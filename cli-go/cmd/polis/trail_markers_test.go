@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -27,8 +29,12 @@ var servedClosedSources = []string{
 
 var (
 	markerPhrase = regexp.MustCompile(`Pull the thread|TRAIL MARKER|· trail marker`)
-	// A link to the public repo names a repo path after its prefix.
-	githubPrefix = regexp.MustCompile(`(?:https?://)?github\.com/vdibart/polis-cli/(?:blob|tree)/main/`)
+	// A link to the public repo names a repo path after its prefix. The old
+	// address, github.com/vdibart/polis-cli, counts too: GitHub redirects it, and
+	// files whose bytes are frozen keep it (the unsupported v4 shape, which must
+	// render as it always has, and the widget, pinned by its integrity hash
+	// until its next version).
+	githubPrefix = regexp.MustCompile(`(?:https?://)?github\.com/(?:polis-sites/polis|vdibart/polis-cli)/(?:blob|tree)/main/`)
 	// A repo path a marker names: a top-level directory of this repo, then
 	// path segments. Prose like "the webapp" has no slash and is not a path.
 	markerPath = regexp.MustCompile(`(?:^|[^A-Za-z0-9_./-])((?:AGENTS\.md)|(?:cli-go|cli-bash|webapp|discovery-service|docs|skills|completions|plans|scripts)/[A-Za-z0-9_./-]*[A-Za-z0-9_/])`)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -12,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // countingStore counts reads, so a test can prove an unchanged file is not

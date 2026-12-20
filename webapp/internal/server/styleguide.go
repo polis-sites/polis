@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/styleguide"
+	"github.com/polis-sites/polis/cli-go/pkg/styleguide"
 )
 
 // handleStyleGuide serves the v5 style guide at styleguide.Path, on every

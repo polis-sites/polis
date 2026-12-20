@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package theme
 
 import (
@@ -7,8 +9,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // v5SiteWithTheme is a site with the reference payload and one theme whose

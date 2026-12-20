@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package actor implements pub.polis.actor — an OPERATOR's signed registry of
 // the system actors it runs.
 //
@@ -93,12 +95,12 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.
@@ -205,7 +207,7 @@ type Registry struct {
 
 	// unrecognised are the JSON members of the parsed document that this build
 	// does not declare — captured by Parse, consulted by Verify and
-	// VerifyCountersignature (SIGNET epic 47, tolerant verifiers).
+	// VerifyCountersignature.
 	//
 	// ⚠️ Nil for a registry this process built in memory, and that is correct
 	// rather than a gap: there were no foreign bytes to meet.
@@ -217,7 +219,7 @@ type Registry struct {
 //
 // A caller that reports a `valid` status MUST also report this when it is
 // non-empty: the signature verified over the fields this build knows, and these
-// are NOT covered by it (SIGNET epic 47, row 2 of the table).
+// are NOT covered by it.
 func (r *Registry) UnrecognisedFields() []string {
 	if r == nil {
 		return nil
@@ -422,7 +424,7 @@ func VerifyCountersignature(r *Registry, e *Entry, actorPublicKeySSH []byte) (Si
 	}
 	ok, err := signing.VerifySignature(canonical, actorPublicKeySSH, e.Countersignature)
 
-	// SIGNET epic 47 — the tolerance rule, over THIS ENTRY's own subtree only.
+	// The tolerance rule, over THIS ENTRY's own subtree only.
 	// See entryUnrecognised for why the file-level list is not the right one.
 	switch out := signing.Resolve(ok && err == nil, r.entryUnrecognised(e)); out.Status {
 	case signing.StatusUnknown:
@@ -461,7 +463,7 @@ func Verify(r *Registry, operatorPublicKeySSH []byte) (SignatureStatus, error) {
 	}
 	ok, err := signing.VerifySignature(canonical, operatorPublicKeySSH, r.Signature)
 
-	// SIGNET epic 47 — the tolerance rule. A rebuild that FAILS while the file
+	// The tolerance rule. A rebuild that FAILS while the file
 	// carries members this build does not declare is "I could not check this",
 	// never "this is forged". ⚠️ The `valid` row is silent on purpose — see
 	// UnrecognisedFields.
@@ -690,8 +692,8 @@ func WithdrawRegistry(siteDir string) error {
 // event that does not say which is not an audit trail.
 //
 // ⭐ AttributionAsTenant and AttributionCoSigned are ALREADY PUBLISHED
-// vocabulary — docs/ops/admin/operator-guide.md §1, shipped in epic 22.
-// AttributionAsSelf is the state this epic creates and the published pair does
+// vocabulary — docs/ops/admin/operator-guide.md §1.
+// AttributionAsSelf is the state the registry adds, which the published pair does
 // not cover: an actor signing with its own key and nobody else's.
 const (
 	// AttributionAsSelf — the actor signed with its OWN key, alone. Judge's

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor_test
 
 import (
@@ -24,9 +26,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tailor"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/tailor"
 )
 
 // ERA FIXTURES — old sites, built by the releases that wrote them.
@@ -34,7 +36,7 @@ import (
 // The unit tests and the golden fleet describe old layouts from memory: a
 // fixture written today by the person who also wrote the migration. This test
 // does not trust that memory. For each era it downloads the polis release that
-// shipped then (github.com/vdibart/polis-cli), has THAT binary build a site
+// shipped then (github.com/polis-sites/polis), has THAT binary build a site
 // (init, a post, a follow, a signed comment where the release can do them
 // without the network), and then runs the CURRENT Tailor over the result:
 //
@@ -535,7 +537,7 @@ func eraBinary(version string) (string, error) {
 		return "", err
 	}
 	asset := fmt.Sprintf("polis-%s-%s.tar.gz", runtime.GOOS, runtime.GOARCH)
-	base := fmt.Sprintf("https://github.com/vdibart/polis-cli/releases/download/v%s/", version)
+	base := fmt.Sprintf("https://github.com/polis-sites/polis/releases/download/v%s/", version)
 	sums, err := httpGet(base + "checksums.txt")
 	if err != nil {
 		return "", err

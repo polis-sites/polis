@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // =============================================================================
 // HANDBOOK TRAIL MARKER — DS-to-stream thread (event-to-FeedItem transformer)
 // =============================================================================
@@ -13,9 +15,9 @@
 //   cursor + cache — cli-go/pkg/stream/store.go (Store)
 //
 // Pull the thread:
-//   https://github.com/vdibart/polis-cli/blob/main/docs/handbook/ds-to-stream.md  (tour)
-//   https://github.com/vdibart/polis-cli/blob/main/docs/general/concepts/content-types.md
-//   https://github.com/vdibart/polis-cli/blob/main/AGENTS.md                      (map)
+//   https://github.com/polis-sites/polis/blob/main/docs/handbook/ds-to-stream.md  (tour)
+//   https://github.com/polis-sites/polis/blob/main/docs/general/concepts/content-types.md
+//   https://github.com/polis-sites/polis/blob/main/AGENTS.md                      (map)
 // =============================================================================
 
 package feed
@@ -23,7 +25,7 @@ package feed
 import (
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // FeedHandler transforms discovery stream events into FeedItems.

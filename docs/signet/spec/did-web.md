@@ -12,7 +12,7 @@ shapes.** This page is the profile — exactly what polis emits, and what a reso
 
 ## 1. Why there is anything to specify
 
-Polis identity was, from the beginning: *a keypair bound to a domain, with the public key published at
+polis identity was, from the beginning: *a keypair bound to a domain, with the public key published at
 a well-known location, and trust anchored in DNS plus TLS.* That is `did:web`, arrived at
 independently and written in a different encoding.
 
@@ -77,7 +77,7 @@ tenant a clean trust origin instead of putting the whole fleet under one apex.
 ```
 
 Serialised with two-space indentation and a trailing newline, in exactly the field order above. The
-output is **deterministic**: the same key and host always produce the same bytes.
+output is **deterministic**: the same key and host (and display websites, §3.7) always produce the same bytes.
 
 ### 3.1 `@context` — and why this one
 
@@ -165,10 +165,29 @@ never author it here.
 
 ### 3.6 No polis fields
 
-The document carries **nothing outside the five members above** — no generator marker, no version
+The document carries **nothing outside the members above and `alsoKnownAs` (§3.7)** — no generator marker, no version
 stamp, no polis-specific extension. Elsewhere polis stamps files it writes with
 `polis-cli-go/<version>`; that convention stops at this file. A DID Document is read by other people's
 tooling in a format polis does not own, and decorating it is the opposite of carrying a standard.
+
+### 3.7 `alsoKnownAs` — a display website, linked both ways
+
+A site that has authorised a display website (a live `pub.polis.attestation.projection` record, see
+[attestation.md](attestation.md) §4) names it, after `id`:
+
+```json
+  "id": "did:web:vdibart.polis.pub",
+  "alsoKnownAs": ["https://vdibart.com"],
+```
+
+- **Only when the link is made both ways.** The record is the site's half, signed; it is issued only after the
+  website's own confirmation file (`/.well-known/polis-projection`) has named the site, which is the website's
+  half. A domain the site merely claims is never named. `alsoKnownAs` is self-asserted in the DID spec; a
+  reader who wants the website's side checks its confirmation file, or its `rel="me"` link back.
+- **Absent, not empty.** A site with no display website publishes the document it always did, **byte for byte**.
+- **Derived, like the rest.** It comes from the site's own records, so Medic regenerates it and `polis validate`
+  reports a stale one with no network call. Authorising or withdrawing a display website rewrites the document
+  where the site publishes one; several are listed sorted.
 
 ## 4. Discovery — no pointer
 
@@ -223,7 +242,7 @@ prove one key handed authority to the next. So a resolver reading a **stale** co
 is stale, and a document is only as trustworthy as the TLS fetch that produced it.
 
 That is a property of the method, not a gap in this profile — durable, self-proving key succession is
-what `did:webs` (did:web + KERI) exists for. Polis carries the succession proof in its **own** shape
+what `did:webs` (did:web + KERI) exists for. polis carries the succession proof in its **own** shape
 instead: [`public_key_history`](key-history.md) holds the validity dates and the per-entry
 `transition_sig`, so the chain proves itself with no service and no resolver in the loop. *One key,
 two shapes* becomes *its history, two shapes* — and the shape that can express the proof is the one
@@ -235,12 +254,12 @@ that carries it.
 
 ## 8. What this does not do
 
-- **It does not make polis-signed content verifiable by VC tooling.** Polis signs with the SSH
+- **It does not make polis-signed content verifiable by VC tooling.** polis signs with the SSH
   signature format; a VC verifier expects a JWS or a Data Integrity proof. That needs a second signing
   path and is not built.
-- **It does not add a login or authentication flow.** Polis is not an identity provider.
-- **It does not carry `alsoKnownAs`, `service`, or a `jwks.json`.** All are cheap; none has a consumer
-  yet.
+- **It does not add a login or authentication flow.** polis is not an identity provider.
+- **It does not carry `service` or a `jwks.json`.** Both are cheap; neither has a consumer yet.
+  `alsoKnownAs` is carried only for a display website (§3.7).
 - **It does not survive losing the domain.** The identifier *is* the domain.
 - **It does not carry the succession proof.** The keys are all there; the signed handovers between
   them are in [`key-history.md`](key-history.md). See §7.
@@ -277,3 +296,8 @@ than silently dropping it.
   carries the succession proof
 - [`license.md`](license.md) — the other half of *carry the standard, own the binding*
 - [`../../general/security/security-model.md`](../../general/security/security-model.md) — keys, domain binding, and the threat model
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

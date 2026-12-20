@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package postpath is a post's PATH: the address its author chose for it, and
 // where its signed source lives.
 //
@@ -25,11 +27,12 @@ package postpath
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"path"
 	"regexp"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/publicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/publicfile"
 )
 
 // PostDir is where every post's signed source lives.
@@ -41,6 +44,13 @@ const MaxLen = 200
 // segmentRe is one segment of a path: lowercase letters, digits, dash,
 // underscore and dot, starting with a letter or digit.
 var segmentRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{0,99}$`)
+
+// defaultNameRe is the name of a post at its default address, lowercased. It is
+// made from the post's title (publish.Slugify), which keeps the letters of every
+// script, so it is wider than segmentRe: "café-notes", "東京". Marks are allowed
+// because another writer may keep them. ⛔ Never a separator, a space, a "%" or
+// an invisible character.
+var defaultNameRe = regexp.MustCompile(`^[\p{L}\p{Nd}][\p{L}\p{M}\p{Nd}._-]{0,99}$`)
 
 var dateRe = regexp.MustCompile(`^[0-9]{8}$`)
 
@@ -54,9 +64,14 @@ var reserved = map[string]bool{
 	// The core bundle's other mounts: a post never sits among a tag's,
 	// an attestation's, an actor's or the follow list's pages.
 	"follow": true, "tags": true, "attestations": true, "actors": true,
-	"robots.txt": true, "sitemap.xml": true, "rsl.xml": true, "styles.css": true, "favicon.svg": true,
+	"robots.txt": true, "sitemap.xml": true, "rsl.xml": true, "feed.xml": true, "styles.css": true, "favicon.svg": true,
 	"favicon.ico": true, "v5.js": true, "stream.js": true, "widget.js": true,
 }
+
+// reservedSince are first segments reserved after posts could already have been
+// published under them: no writer may choose one now, and a post that is there
+// is still a post, read and edited where it is.
+var reservedSince = map[string]bool{"base.css": true}
 
 // ErrInvalid is a path no writer may take.
 var ErrInvalid = errors.New("not a usable post path")
@@ -64,6 +79,22 @@ var ErrInvalid = errors.New("not a usable post path")
 // Normalize checks a path an author asked for and returns it in its one form
 // (leading "/", no trailing "/"). "" stays "" (the system default).
 func Normalize(p string) (string, error) {
+	p, err := normalize(p)
+	if err != nil {
+		return "", err
+	}
+	if first, _, _ := strings.Cut(strings.TrimPrefix(p, "/"), "/"); reservedSince[first] {
+		return "", errReserved(first)
+	}
+	return p, nil
+}
+
+func errReserved(first string) error {
+	return fmt.Errorf("%w: /%s is one of the site's own addresses", ErrInvalid, first)
+}
+
+// normalize is Normalize for a path a post may already have.
+func normalize(p string) (string, error) {
 	p = strings.TrimSpace(p)
 	if p == "" {
 		return "", nil
@@ -88,7 +119,7 @@ func Normalize(p string) (string, error) {
 		}
 	}
 	if reserved[segs[0]] || strings.HasPrefix(segs[0], ".") {
-		return "", fmt.Errorf("%w: /%s is one of the site's own addresses", ErrInvalid, segs[0])
+		return "", errReserved(segs[0])
 	}
 	if len(segs) < 2 {
 		return "", fmt.Errorf("%w: a path has at least two parts, e.g. /writing/my-post", ErrInvalid)
@@ -135,16 +166,16 @@ func IsPostSource(key string) bool {
 		return false
 	}
 	if p, custom := FromSource(key); custom {
-		n, err := Normalize(p)
+		n, err := normalize(p)
 		return err == nil && n == p
 	}
 	rest := strings.TrimSuffix(strings.TrimPrefix(key, PostDir), ".md")
 	date, name, ok := strings.Cut(rest, "/")
 	if !ok {
 		// A legacy undated post, directly under post/.
-		return segmentRe.MatchString(strings.ToLower(rest))
+		return defaultNameRe.MatchString(strings.ToLower(rest))
 	}
-	return dateRe.MatchString(date) && segmentRe.MatchString(strings.ToLower(name)) && !strings.Contains(name, "/")
+	return dateRe.MatchString(date) && defaultNameRe.MatchString(strings.ToLower(name)) && !strings.Contains(name, "/")
 }
 
 // PageFile is the page a custom-path post renders to, relative to the site:
@@ -213,6 +244,10 @@ func PageFileFor(key string) string {
 // an address that is none of those. It is mechanical (no lookup): an address
 // a post moved AWAY from still names the old key, which the site's index leads
 // on from (metadata.CurrentPathFor).
+//
+// ⭐ A percent-encoded address and the same one written out are one address: a
+// browser copies /posts/20260101/caf%C3%A9.html for /posts/20260101/café.html.
+// The key is always the written-out form, which is the post's file.
 func SourceKeyOf(addr string) (string, bool) {
 	a := strings.TrimSpace(addr)
 	if i := strings.Index(a, "://"); i >= 0 {
@@ -225,6 +260,15 @@ func SourceKeyOf(addr string) (string, bool) {
 	}
 	if i := strings.IndexAny(a, "?#"); i >= 0 {
 		a = a[:i]
+	}
+	if strings.Contains(a, "%") {
+		// ⛔ The decoded form is checked by the rules below like any other, so
+		// an encoded "/", ".." or "%" makes no key it could not make plainly.
+		dec, err := url.PathUnescape(a)
+		if err != nil {
+			return "", false
+		}
+		a = dec
 	}
 	a = strings.TrimPrefix(a, "/")
 	switch {
@@ -245,7 +289,7 @@ func SourceKeyOf(addr string) (string, bool) {
 		return "", false
 	}
 	stem := strings.TrimSuffix(strings.TrimSuffix(a, ".html"), ".md")
-	p, err := Normalize("/" + stem)
+	p, err := normalize("/" + stem)
 	if err != nil || p == "" {
 		return "", false
 	}

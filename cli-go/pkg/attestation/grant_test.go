@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// Signet epic 11 — the grant: a user's record of what an agent is to her.
+// The grant: a user's record of what an agent is to her.
 
 const grantSite = "https://alice.example"
 

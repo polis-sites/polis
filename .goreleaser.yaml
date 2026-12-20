@@ -180,8 +180,8 @@ checksum:
 
 release:
   github:
-    owner: vdibart
-    name: polis-cli
+    owner: polis-sites
+    name: polis
   extra_files:
     - glob: ./vercel-dist/*
   # ⛔ A DRAFT: publish.sh signs checksums.txt and attaches checksums.txt.sig, and only then publishes. Assets
@@ -205,7 +205,7 @@ release:
 
     **Quick install (Linux/macOS):**
     ```bash
-    curl -fsSL https://raw.githubusercontent.com/vdibart/polis-cli/main/scripts/install.sh | bash
+    curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
     ```
 
     **Manual download:** Choose your platform and binary type below.

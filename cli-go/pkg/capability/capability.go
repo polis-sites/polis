@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package capability derives what an instance can do from the mode it runs in,
 // and publishes that as a versioned descriptor.
 //
@@ -36,7 +38,7 @@
 package capability
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // Version is the descriptor's schema version.

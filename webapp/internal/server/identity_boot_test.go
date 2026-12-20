@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,8 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // ⭐ A server-signed instance with no key generates one on first boot and is

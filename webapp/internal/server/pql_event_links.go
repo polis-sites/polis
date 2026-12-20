@@ -1,12 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/notification"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // v5EventLink is where an event in "all activity about me" takes the owner:
@@ -31,6 +33,16 @@ func v5EventLink(e notification.StateEntry) string {
 		v, _ := e.Payload[k].(string)
 		return strings.TrimSpace(v)
 	}
+	// The post a comment event is about: target_url on an entry an older
+	// writer stored, root_post or in_reply_to on one the sync records from
+	// the discovery service's events (which carry no target_url).
+	post := str("target_url")
+	if post == "" {
+		post = str("root_post")
+	}
+	if post == "" {
+		post = str("in_reply_to")
+	}
 	switch e.RuleID {
 	case "new-follower", "lost-follower":
 		if d := recordDomain(e.Actor); d != "" {
@@ -48,12 +60,12 @@ func v5EventLink(e notification.StateEntry) string {
 		}
 		return "/_/write/pql/all+comments+from+me"
 	case "new-comment":
-		if p := postPath(str("target_url")); p != "" {
+		if p := postPath(post); p != "" {
 			return "/_/write#" + p
 		}
 		return "/_/write"
 	case "blessing-requested":
-		if post := str("target_url"); post != "" {
+		if post != "" {
 			return "/_/write/pql/all+comments+on+" + url.PathEscape(polisurl.NormalizeToMD(post)) + "+to+bless"
 		}
 		return "/_/write/pql/all+comments+from+all+polis+to+bless"

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -20,7 +22,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/privatepath"
+	"github.com/polis-sites/polis/cli-go/pkg/privatepath"
 )
 
 // ⭐⭐ THE BUILD MODEL IS A PREBUILT BUILD OUTPUT API DEPLOYMENT. The function

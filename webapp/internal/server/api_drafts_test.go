@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
 )
 
 func sendJSON(t *testing.T, h http.Handler, method, path, token, body string) (int, map[string]any) {

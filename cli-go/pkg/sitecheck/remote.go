@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -8,15 +10,15 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // notServedOverHTTP is the reason every owner-only check gives in remote form.
@@ -24,11 +26,11 @@ const notServedOverHTTP = "a site's private state is never served over HTTP — 
 
 // indexFreshness is the limit every statement about an enumeration must carry.
 //
-// ⛔ Signet epic 37 D4. Remote form used to print "a polis site publishes no
+// ⛔ Remote form used to print "a polis site publishes no
 // index of these, and HTTP does not list directories" for tags and
-// attestations. It was HALF TRUE, and nobody could tell which half: epic 25 put
-// both types in index.jsonl, but only a rebuild wrote them until epic 37 made
-// them write-triggered — so the sentence was false of some sites, literally true
+// attestations. It was HALF TRUE, and nobody could tell which half: both
+// types were in index.jsonl, but only a rebuild wrote them until they became
+// write-triggered — so the sentence was false of some sites, literally true
 // of the operator site, and printed for all of them.
 //
 // ⚠️ The replacement must not trade one overclaim for the opposite one. What
@@ -47,19 +49,19 @@ type Remote struct {
 	keyCache map[string][]byte
 	keyErrs  map[string]error
 
-	// chains and chainNotes hold each domain's usable key history (epic 31),
+	// chains and chainNotes hold each domain's usable key history,
 	// parsed from the SAME .well-known/polis fetch as the key — the history
 	// costs no second request.
 	chains     map[string]*site.KeyHistoryBlock
 	chainNotes map[string]string
 
-	// SIGNET epic 32: each domain's `witnesses` pointer (from the same
+	// Each domain's `witnesses` pointer (from the same
 	// .well-known/polis fetch), and the witness set it leads to, fetched once.
 	pointers     map[string]string
 	witnessFiles map[string]*site.WitnessFile
 	witnessNotes map[string]string
 
-	// DSKeys is where witness signatures get their discovery-service keys (D8).
+	// DSKeys is where witness signatures get their discovery-service keys.
 	// NewRemote fetches them over HTTPS from the DS each witness names; a test
 	// or a caller with pinned keys replaces it. An unreachable DS leaves a
 	// witness unchecked, never failed.
@@ -73,7 +75,7 @@ type Remote struct {
 	DSRecords DSRecordLookup
 
 	// bodies remembers every artifact fetched, so the index pass and the content
-	// passes over one site fetch each artifact once (SIGNET epic 44).
+	// passes over one site fetch each artifact once.
 	bodies map[string]fetched
 
 	// KeyFetches counts how many times a key was actually fetched, as opposed
@@ -217,12 +219,13 @@ func (rr *Remote) RunArtifact(contentURL string) *Report {
 	body, err := rr.client.FetchContent(contentURL)
 	if err != nil {
 		r.FatalError = fmt.Sprintf("could not fetch %s: %v", contentURL, err)
+		r.Refused = remote.IsThrottled(err)
 		return r
 	}
 
 	baseURL := remote.ExtractBaseURL(contentURL)
 
-	// SIGNET epic 42 V2: a JSON record is the other signing family. It used to
+	// A JSON record is the other signing family. It used to
 	// fall through to ParseFrontmatter and read "no frontmatter found" even when
 	// it verified.
 	if trimmed := strings.TrimSpace(body); strings.HasPrefix(trimmed, "{") {
@@ -251,7 +254,7 @@ func (rr *Remote) RunArtifact(contentURL string) *Report {
 	case res.Signature == SigValid:
 		r.pass("content.artifact", FamilyContent, "signature verifies against the key published at "+baseURL, 1)
 	case res.Signature == SigUnsigned:
-		r.pass("content.artifact", FamilyContent, "unsigned — nothing to verify, which is a legal state", 1)
+		r.pass("content.artifact", FamilyContent, "not signed, which is allowed; there is no signature to check", 1)
 	default:
 		detail := errText(res.SigError)
 		if chain == nil && chainNote != "" {
@@ -269,14 +272,14 @@ func (rr *Remote) RunArtifact(contentURL string) *Report {
 		r.na("content.hash", FamilyContent, "the artifact declares no current-version, so there is no hash to check")
 	}
 
-	// SIGNET epic 32 D8 — the witness axis, from the site's published set.
+	// The witness axis, from the site's published set.
 	witFile, witNote := rr.witnessSet(base, rr.pointers[base])
 	reportArtifactWitness(r, witFile, witNote, contentURL, res, VersionHashesBody, rr.DSKeys)
 
 	return r
 }
 
-// ---------- JSON records (SIGNET epic 42 V2) ----------
+// ---------- JSON records ----------
 
 // recordProbe reads just enough of a JSON document to tell which record type it
 // is and whose key signed it.
@@ -301,7 +304,7 @@ type recordKind struct {
 	signer func(p recordProbe) string
 	// verify checks the record against the signer's current key and, through
 	// chain (nil = current key only), the retired key its claimed signing time
-	// selects (SIGNET epic 44 E5).
+	// selects.
 	verify func(body, pubKey []byte, chain *site.KeyHistoryBlock) recordResult
 	// signingTime names the field that is the type's CLAIMED signing time, ""
 	// when the type carries none — and then no retired key can ever be selected
@@ -330,7 +333,7 @@ type recordResult struct {
 // whose own package has no history-aware predicate to call.
 //
 // unrecognised is the fetched document's unrecognised-member list, so the
-// tolerance rule (SIGNET epic 47) applies here too: a record no key in the
+// tolerance rule applies here too: a record no key in the
 // chain verifies, carrying members this build does not declare, is "I could not
 // check this" rather than "this is forged".
 func historyStatus(signature string, verify func(key []byte) (bool, error), pubKey []byte, chain *site.KeyHistoryBlock, claimed, field string, unrecognised []string) (string, *site.KeyHistoryEntry, error) {
@@ -352,8 +355,7 @@ func historyStatus(signature string, verify func(key []byte) (bool, error), pubK
 // before the ones recognised by a distinctive field.
 //
 // ⛔ NO ACTOR REGISTRY ROW, and not by oversight: pkg/actor imports this
-// package, so importing pkg/actor here is an import cycle (first found by
-// epic 42's full test run).
+// package, so importing pkg/actor here is an import cycle.
 var recordKinds = []recordKind{
 	{
 		name: "attestation",
@@ -363,8 +365,8 @@ var recordKinds = []recordKind{
 		signer: func(p recordProbe) string { return p.Issuer },
 		verify: func(body, key []byte, chain *site.KeyHistoryBlock) recordResult {
 			// ⭐ Parse, not json.Unmarshal: it records the members this build
-			// does not declare, which is what makes the verifier tolerant
-			// (SIGNET epic 47). A plain unmarshal drops them silently and the
+			// does not declare, which is what makes the verifier tolerant.
+			// A plain unmarshal drops them silently and the
 			// verifier then reports a newer record as forged.
 			rec, err := attestation.Parse(body)
 			if err != nil {
@@ -476,7 +478,7 @@ func (rr *Remote) runRecord(r *Report, contentURL, baseURL string, body []byte) 
 			r.pass("content.artifact", FamilyContent, kind.name+" signature verifies against "+where, 1)
 		}
 	case "unsigned":
-		r.pass("content.artifact", FamilyContent, "unsigned "+kind.name+" — nothing to verify, which is a legal state", 1)
+		r.pass("content.artifact", FamilyContent, kind.name+" not signed, which is allowed; there is no signature to check", 1)
 	case "invalid":
 		r.fail("content.artifact", FamilyContent, kind.name+" signature does NOT verify against "+where, 1, rr.recordFailureDetail(v))
 	case "":
@@ -500,7 +502,7 @@ func (rr *Remote) runRecord(r *Report, contentURL, baseURL string, body []byte) 
 		}
 	}
 
-	// SIGNET epic 32 D8 — a record's witness binds its version, from the signing
+	// A record's witness binds its version, from the signing
 	// site's published set.
 	witFile, witNote := rr.witnessSet(v.signer, rr.pointers[v.signer])
 	reportArtifactWitness(r, witFile, witNote, contentURL, ContentResult{CurrentVersion: v.version}, VersionHashesRecord, rr.DSKeys)
@@ -518,7 +520,7 @@ type recordVerdict struct {
 // verifyRecord identifies a JSON record and verifies it against the key of the
 // site that signed it — its `issuer` where it names one, else host — resolving a
 // retired key through that site's published history. The one path for a
-// per-URL run and a site-wide run (SIGNET epic 44 F2).
+// per-URL run and a site-wide run.
 func (rr *Remote) verifyRecord(body []byte, host string) recordVerdict {
 	var v recordVerdict
 	var p recordProbe
@@ -575,6 +577,7 @@ func (rr *Remote) RunSite(baseURL string) *Report {
 	wkBody, err := rr.client.FetchContent(base + "/.well-known/polis")
 	if err != nil {
 		r.FatalError = fmt.Sprintf("could not fetch %s/.well-known/polis: %v", base, err)
+		r.Refused = remote.IsThrottled(err)
 		return r
 	}
 
@@ -687,9 +690,9 @@ func privateUncheckedLine(u PrivateUnchecked) string {
 // lists, through the same verifyRecord a per-URL run uses, and reports them in
 // the same words as the local form.
 //
-// ⛔ SIGNET epic 44 F2. This used to say "the site's index lists 2
+// ⛔ This used to say "the site's index lists 2
 // attestations, which this run does not verify" — an excellent disclosure of a
-// capability epic 42 had already built and never wired to the surface people
+// capability already built and never wired to the surface people
 // use. Produced but never consumed.
 //
 // A record the index lists and that does not serve, does not parse as its type,
@@ -761,12 +764,11 @@ func censusRecordBody(c *witnessCensus, entryType string, body []byte) {
 
 // indexedRecordsNone is the reason for a type the index lists nothing of.
 //
-// ⭐ SIGNET epic 44 D3 restores the `polis validate <record-url>` hint. HISTORY:
-// epic 37 added it; epic 33 found it sent the reader somewhere broken
-// (RunArtifact parsed every URL as markdown) and it was removed 2026-09-13
-// (60213e00); epic 42 V2 fixed the command. ⛔ An instruction inside a true
+// ⭐ The `polis validate <record-url>` hint was once removed, because it sent
+// the reader somewhere broken (RunArtifact parsed every URL as markdown), and
+// came back when the command was fixed. ⛔ An instruction inside a true
 // statement is a NEW CLAIM — this one was run against a live record before it
-// was written back (see the epic 44 plan).
+// was written back.
 func indexedRecordsNone(noun string) string {
 	return fmt.Sprintf("the site's index lists no %ss — that means nothing indexed, never that none exist: %s, and HTTP does not list directories. To check one whose address you know, run `polis validate <record-url>`",
 		noun, indexFreshness)
@@ -790,7 +792,7 @@ func (rr *Remote) checkRemoteKeyHistory(r *Report, base string, wkBody []byte, p
 		return
 	}
 	if block == nil {
-		if didDoc, ferr := rr.client.FetchContent(base + "/.well-known/did.json"); ferr == nil {
+		if didDoc, ferr := rr.fetch(base + "/.well-known/did.json"); ferr == nil {
 			if erased := ChainErasure(nil, []byte(didDoc)); !erased.OK {
 				r.fail("identity.key_history", FamilyIdentity, erased.Message, 1)
 				r.na("identity.key_history_head", FamilyIdentity, "the key history was erased, so there is no head to compare")
@@ -814,11 +816,11 @@ func (rr *Remote) checkRemoteKeyHistory(r *Report, base string, wkBody []byte, p
 	// running this against a real rotated site on localhost:8931, where the
 	// signed domain was "localhost" and this said "localhost:8931".
 	domain := polisurl.ExtractDomain(base)
-	r.fromStatus("identity.key_history", FamilyIdentity, ChainValidity(block, domain))
+	reportChainValidity(r, "identity.key_history", block, domain)
 
 	// did.json is optional; fetch it only to complete the head comparison, and
 	// treat its absence as absence rather than as a problem.
-	didDoc, ferr := rr.client.FetchContent(base + "/.well-known/did.json")
+	didDoc, ferr := rr.fetch(base + "/.well-known/did.json")
 	var didBytes []byte
 	if ferr == nil {
 		didBytes = []byte(didDoc)
@@ -826,13 +828,13 @@ func (rr *Remote) checkRemoteKeyHistory(r *Report, base string, wkBody []byte, p
 	r.fromStatus("identity.key_history_head", FamilyIdentity, ChainHead(block, publicKey, didBytes))
 	// The chain against the record of the discovery service the site's witness
 	// set names (through this fetcher's client), and the rotation witnesses the
-	// chain carries (SIGNET epic 32).
+	// chain carries.
 	set, setNote := rr.witnessSet(base, site.WitnessesPointerFromWellKnown(wkBody))
 	reportKeyHistoryWitness(r, block, domain, set, setNote, rr.DSKeys, rr.DSRecords)
 }
 
 func (rr *Remote) checkRemoteDID(r *Report, base string, pubKey []byte) {
-	body, err := rr.client.FetchContent(base + "/.well-known/did.json")
+	body, err := rr.fetch(base + "/.well-known/did.json")
 	if err != nil {
 		r.na("identity.did_document", FamilyIdentity, "no .well-known/did.json served — most sites publish none, and absence is honest")
 		return
@@ -881,11 +883,16 @@ func (rr *Remote) checkRemoteBundles(r *Report, base string, bundles map[string]
 	}
 	sort.Strings(names)
 
-	var missing []string
+	// ⛔ A 429 is not a missing file: the server declined to answer this run.
+	var missing, refused []string
 	var core []byte
 	for _, name := range names {
 		p := strings.TrimPrefix(bundles[name].Path, "/")
 		body, err := rr.client.FetchContent(base + "/" + p)
+		if remote.IsThrottled(err) {
+			refused = append(refused, bundles[name].Path)
+			continue
+		}
 		if err != nil {
 			missing = append(missing, fmt.Sprintf("%s declares %s, which does not serve", name, bundles[name].Path))
 			continue
@@ -896,6 +903,8 @@ func (rr *Remote) checkRemoteBundles(r *Report, base string, bundles map[string]
 	}
 	if len(missing) > 0 {
 		r.fail("bundle.declared", FamilyBundle, "declared bundle file(s) do not serve", len(names), missing...)
+	} else if len(refused) > 0 {
+		r.na("bundle.declared", FamilyBundle, refusedNote(strings.Join(refused, ", ")))
 	} else {
 		r.pass("bundle.declared", FamilyBundle, fmt.Sprintf("%d declared bundle(s) serve at their declared paths", len(names)), len(names))
 	}
@@ -907,6 +916,11 @@ func (rr *Remote) checkRemoteBundles(r *Report, base string, bundles map[string]
 	r.fromStatus("bundle.json", FamilyBundle, BundleJSONBytes(core, nil))
 }
 
+// refusedNote says a fetch was rate limited, so what it was for is not checked.
+func refusedNote(what string) string {
+	return what + ": NOT checked, the server refused the request (429, rate limited), which says nothing about the site"
+}
+
 // noPhantomsRemotely is what a remote index.consistency cannot do, said in every
 // result it gives.
 const noPhantomsRemotely = "phantom detection is not possible remotely (HTTP does not list directories)"
@@ -915,8 +929,8 @@ const noPhantomsRemotely = "phantom detection is not possible remotely (HTTP doe
 // current_version, by the same per-type rule the local form uses, and returns
 // the entries for the content pass.
 //
-// ⛔ SIGNET epic 44 F1. This skipped every entry that was not a post — the exact
-// line epic 42 removed from the local form — so a site whose index listed only
+// ⛔ This skipped every entry that was not a post — the exact
+// line the local form once had — so a site whose index listed only
 // attestations got a green tick having fetched nothing. Entries of a type with no
 // rule are now counted and named, as locally; nothing is skipped silently.
 //
@@ -926,6 +940,10 @@ const noPhantomsRemotely = "phantom detection is not possible remotely (HTTP doe
 // let "index consistent" mean less than the local run's identical words.
 func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remote.PublicIndexEntry {
 	entries, skipped, err := rr.client.FetchPublicIndexReport(base)
+	if remote.IsThrottled(err) {
+		r.na("index.consistency", FamilyIndex, refusedNote("index.jsonl"))
+		return nil
+	}
 	if err != nil {
 		r.na("index.consistency", FamilyIndex, "no index.jsonl served — the site has published nothing, or does not serve its index")
 		return nil
@@ -957,6 +975,7 @@ func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remo
 			types = append(types, fmt.Sprintf("%s %d", t, listed[t]))
 		}
 		sort.Strings(types)
+		r.PostToCheck = newestPostURL(base, entries)
 		r.na("index.consistency", FamilyIndex, fmt.Sprintf("the index is served and parses, listing %d entries (%s), "+
 			"but a site-level check does not fetch each item it lists to compare it: validate an item at its own address",
 			len(entries), strings.Join(types, ", ")))
@@ -964,7 +983,7 @@ func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remo
 	}
 
 	checked, unchecked := map[string]int{}, map[string]int{}
-	total := 0
+	total, refused := 0, 0
 	for _, e := range entries {
 		rule, ok := indexEntryRules[e.Type]
 		if !ok {
@@ -974,6 +993,10 @@ func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remo
 		checked[e.Type]++
 		total++
 		body, ferr := rr.fetch(contentURLFor(base, e))
+		if remote.IsThrottled(ferr) {
+			refused++
+			continue
+		}
 		if ferr != nil {
 			issues = append(issues, fmt.Sprintf("orphan: %s (indexed but does not serve)", e.GetPath()))
 			continue
@@ -992,6 +1015,8 @@ func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remo
 
 	if len(issues) > 0 {
 		r.fail("index.consistency", FamilyIndex, fmt.Sprintf("%d issues; %s", len(issues), noPhantomsRemotely), total, issues...)
+	} else if refused > 0 {
+		r.na("index.consistency", FamilyIndex, refusedNote(fmt.Sprintf("%d of %d indexed entries", refused, total)))
 	} else {
 		r.pass("index.consistency", FamilyIndex, indexCensus(checked, unchecked)+"; "+noPhantomsRemotely, total)
 	}
@@ -1159,6 +1184,10 @@ func (rr *Remote) checkRemoteLicense(r *Report, base, pointer string, pubKey []b
 		return nil
 	}
 	body, err := rr.client.FetchContent(base + "/" + strings.TrimPrefix(pointer, "/"))
+	if remote.IsThrottled(err) {
+		r.na("content.license", FamilyContent, refusedNote("the licence at "+pointer))
+		return nil
+	}
 	if err != nil {
 		// A dangling pointer is NOT benign: the site advertises terms and
 		// serves nothing, so a consumer sees "unstated" for an author who
@@ -1183,7 +1212,7 @@ func (rr *Remote) checkRemoteLicense(r *Report, base, pointer string, pubKey []b
 		return license.Verify(f, key)
 	}, pubKey, chain, f.Updated, "updated")
 	historyConsulted := chain != nil && len(chain.History) > 0
-	// SIGNET epic 47 — the tolerance rule, through license.Status.
+	// The tolerance rule, through license.Status.
 	status, why := license.Status(f, ok)
 	switch {
 	case status == license.StatusUnknown:
@@ -1215,6 +1244,25 @@ func (rr *Remote) checkRemoteLicense(r *Report, base, pointer string, pubKey []b
 
 // contentURLFor resolves an index entry to its canonical fetch URL, supporting
 // both modern path-based entries and legacy URL-based ones.
+// newestPostURL is the signed source address of the newest post entries
+// lists, or "" when they list none.
+func newestPostURL(base string, entries []remote.PublicIndexEntry) string {
+	var newest *remote.PublicIndexEntry
+	for i := range entries {
+		e := &entries[i]
+		if e.Type != "post" || e.GetPath() == "" {
+			continue
+		}
+		if newest == nil || e.Published > newest.Published {
+			newest = e
+		}
+	}
+	if newest == nil {
+		return ""
+	}
+	return contentURLFor(base, *newest)
+}
+
 func contentURLFor(base string, e remote.PublicIndexEntry) string {
 	if e.URL != "" {
 		return e.URL

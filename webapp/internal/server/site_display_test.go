@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,13 +10,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitedisplay"
+	"github.com/polis-sites/polis/cli-go/pkg/sitedisplay"
 )
 
 func confirmedCache(t *testing.T, source, origin string) *sitedisplay.Cache {
 	t.Helper()
 	c := &sitedisplay.Cache{
-		List:    func(context.Context) ([]sitedisplay.Claim, error) { return []sitedisplay.Claim{{Source: source, Display: origin}}, nil },
+		List: func(context.Context) ([]sitedisplay.Claim, error) {
+			return []sitedisplay.Claim{{Source: source, Display: origin}}, nil
+		},
 		Confirm: func(context.Context, string, string) (bool, error) { return true, nil },
 	}
 	if err := c.Refresh(context.Background()); err != nil {

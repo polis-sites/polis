@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -7,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // buildSite writes a minimal but real polis site: an identity document, a
@@ -187,7 +189,7 @@ func TestRunLocal_OwnersCopyAnswersWhatACloneCannot(t *testing.T) {
 	}
 }
 
-// D5. Most artifacts on most sites are unsigned. A validator that reads
+// Most artifacts on most sites are unsigned. A validator that reads
 // absent-as-failure tells nearly every self-hoster their site is broken.
 func TestRunLocal_AnEntirelyUnsignedSiteIsOK(t *testing.T) {
 	b := newSite(t)
@@ -320,7 +322,7 @@ func indexOf(h, n string) int {
 }
 
 // The index check must actually run — it is one of the three families that did
-// not exist before this epic, and a malformed index.jsonl silently reporting
+// not exist at first, and a malformed index.jsonl silently reporting
 // "empty index" is exactly how a check can look present and do nothing.
 func TestRunLocal_IndexConsistencyCatchesOrphansAndPhantoms(t *testing.T) {
 	b := newSite(t)
@@ -387,7 +389,7 @@ func TestSitecheck_NeverClones(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if strings.Contains(string(data), "polis-cli/cli-go/pkg/"+"clone") {
+		if strings.Contains(string(data), "polis-sites/polis/cli-go/pkg/"+"clone") {
 			t.Errorf("%s references the clone package — validation must never clone", e.Name())
 		}
 	}

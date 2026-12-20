@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
@@ -7,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // The production shape: on hosted, Medic runs in the same process as the

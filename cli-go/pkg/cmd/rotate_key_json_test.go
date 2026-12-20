@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,8 +12,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // runRotateKeyJSON runs the real handler in --json mode and returns data.

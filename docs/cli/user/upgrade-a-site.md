@@ -611,7 +611,7 @@ longer lists them. A theme of your own there is kept.
 #### `cli-update`
 
 *report.* Asks GitHub for the latest polis release and, when it is newer than the polis you run, says so. It never downloads
-anything. To upgrade, download the release from [the releases page](https://github.com/vdibart/polis-cli/releases), verify
+anything. To upgrade, download the release from [the releases page](https://github.com/polis-sites/polis/releases), verify
 that release's `checksums.txt` with its `checksums.txt.sig` and the polis release key, check your download against
 `checksums.txt` (both steps are in [SECURITY.md](../../general/security/SECURITY.md#security-best-practices-for-users)),
 and replace your binary. For `polis` itself, the installer in the README does both checks for you and

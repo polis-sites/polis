@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing
 
 import (
@@ -5,7 +7,7 @@ import (
 	"testing"
 )
 
-// legacyContentToSign is the pre-epic-08 rule, frozen here as TEST DATA.
+// legacyContentToSign is the original rule, frozen here as TEST DATA.
 //
 // It is the canary's other half: every fixture below is run through both this
 // and MarkdownSigningBase, and any disagreement has to be a case the old rule
@@ -37,7 +39,7 @@ func legacyContentToSign(content string, isComment bool) string {
 }
 
 // ---------------------------------------------------------------------------
-// The regression test the epic exists to add.
+// The regression test this file exists for.
 // ---------------------------------------------------------------------------
 
 // TestMarkdownSigningBase_BodyKeywordLinesSurvive is the DELIBERATE regression
@@ -134,7 +136,7 @@ func TestMarkdownSigningBase_PostKeepsItsAuthorLine(t *testing.T) {
 // that they agree EXCEPT where the old one was demonstrably wrong.
 //
 // ⭐ This is the "old and new side by side, report disagreement before cutover"
-// the epic's Actors section requires. Judge, Patrol, Medic and the DS all verify
+// a change here requires. Judge, Patrol, Medic and the DS all verify
 // signatures, so a silent difference here is a fleet-wide false alarm rather
 // than a quiet failure — green unit tests on the new rule alone would not be
 // evidence.

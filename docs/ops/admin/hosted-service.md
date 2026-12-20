@@ -1,4 +1,4 @@
-# Polis Hosted Service
+# polis Hosted Service
 
 *For* [Operators](../../README.md#running-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Hosted service](../README.md) — *See also* [concept](../../general/concepts/actors.md)
 
@@ -128,15 +128,15 @@ Tenant handlers are lazily loaded and cached in `TenantCache` (LRU, 500 entries;
 ## Security Notes
 
 - Sessions use 32-byte cryptographically random tokens (hex-encoded), stored as rows in `hosted_sessions`. Nothing is signed with a server secret: a session is valid only while its row exists and is unexpired, so deleting rows revokes sessions.
-- Magic links expire after 15 minutes and are single-use.
+- Magic links expire after 15 minutes and are single-use. The 6-digit code beside one lasts 10 minutes and allows 5 tries; for 2 minutes after the code signs someone in, the same code signs them in again (within those tries), but only for the page that used it (it sends a random retry value with the code, stored as a hash), so a phone that lost the answer can retry while, to anyone else, the code is spent. A link that was used never re-opens its code.
 - The `polis_session` cookie is `HttpOnly`, `Secure`, `SameSite=Lax`, scoped to `.polis.pub`.
 - A request carrying more than one `polis_session` cookie is treated as signed out, and logged as
   `pub.polis.security.cookie_tossing`. A second cookie of that name can only have been set by another page under
   `.polis.pub`, so neither is trusted.
 - No tenant can serve script from its subdomain. Every tenant is the same site as every other and shares the
-  `.polis.pub` cookies, so a tenant's own `.js` or `.svg` could reach its visitors' sessions and widget tokens. The
+  `.polis.pub` cookies, so a tenant's own `.js`, `.svg` or `.xml` could reach its visitors' sessions and widget tokens. The
   tenant pages' Content-Security-Policy allows script only from the tenant's own origin and `polis.pub`, and no
-  write a tenant can make produces a `.js` or `.svg` file in its directory; a test drives every write path to check.
+  write a tenant can make produces a `.js`, `.svg` or `.xml` file in its directory, beyond the sitemap, feed and licence terms polis generates; a test drives every write path to check.
 - The listener (hosted and self-hosted alike) drops a client that takes more than 10 seconds to send its request headers, and closes idle
   keep-alive connections after 120 seconds, so a slow client cannot hold connections open.
 - API requests require the session handle to match the subdomain -- a user authenticated as `alice` cannot call the API on `bob.polis.pub`.

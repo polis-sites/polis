@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -15,7 +17,7 @@ import (
 //     by the site and the key's id (a personal token, or a sign-in token's
 //     connection), never by address. Deletes have a smaller budget of their
 //     own, on top.
-//   - per address, on requests that carry no token: the public reads, and
+//   - per address (IPv6 by /64), on requests that carry no token: the public reads, and
 //     the refusals of anyone without one.
 //
 // ⛔ The owner's own full-access token is not limited: it is the owner, not
@@ -110,6 +112,18 @@ func (h *handlers) clientAddr(r *http.Request) string {
 	return r.RemoteAddr
 }
 
+// AddressBucket is what an address is counted under: itself for IPv4, its /64
+// for IPv6, which is what one subscriber is routinely given: per full address,
+// one machine could take a fresh budget whenever it liked. ⚠️ For counting
+// only, never for trust or for a log.
+func AddressBucket(client string) string {
+	ip := net.ParseIP(client)
+	if ip == nil || ip.To4() != nil {
+		return client
+	}
+	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+}
+
 // edge is every /v1 route's outermost wrapper: the per-address budget for a
 // request that carries neither a token nor a site's signature.
 func (h *handlers) edge(next http.HandlerFunc) http.HandlerFunc {
@@ -122,7 +136,7 @@ func (h *handlers) edge(next http.HandlerFunc) http.HandlerFunc {
 		// ⭐ The owner's own interface, signed in, is not an anonymous caller.
 		if r.Header.Get("Authorization") == "" && r.Header.Get("X-Polis-Signature") == "" && !h.ownerSession(r) {
 			addr := h.clientAddr(r)
-			if ok, retry, first := addressCalls.take(addr, rateLimitNow()); !ok {
+			if ok, retry, first := addressCalls.take(AddressBucket(addr), rateLimitNow()); !ok {
 				if first {
 					h.logSecurity(RateLimitedEvent, map[string]interface{}{
 						"limit": "address", "ip": addr, "path": r.URL.Path,

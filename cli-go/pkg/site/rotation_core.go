@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -5,12 +7,12 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // The offline core of a key rotation, shared by every command that rotates a
@@ -111,7 +113,8 @@ type RotationResult struct {
 func CompleteRotation(ctx context.Context, site storage.Site, keys *RotationKeys, opts RotationOptions) (*RotationResult, error) {
 	timestamp := opts.Timestamp
 	if timestamp == "" {
-		timestamp = time.Now().UTC().Format("2006-01-02T15:04:05Z")
+		chain, _ := LoadKeyHistory(site)
+		timestamp = RotationTimestamp(chain)
 	}
 	res := &RotationResult{NewPublicKey: keys.NewPub, Timestamp: timestamp}
 
@@ -200,4 +203,43 @@ func CompleteRotation(ctx context.Context, site storage.Site, keys *RotationKeys
 		}
 	}
 	return res, nil
+}
+
+// rotationNow and rotationSleep are the clock RotationTimestamp reads and waits
+// on; variables only so a test can drive it.
+var (
+	rotationNow   = time.Now
+	rotationSleep = time.Sleep
+)
+
+// maxRotationWait bounds how long RotationTimestamp waits for the clock. A
+// longer wait means the last history timestamp is ahead of this clock; the
+// rotation is then stamped one second after it without waiting.
+const maxRotationWait = 2 * time.Second
+
+// RotationTimestamp is a new rotation's valid_from, chosen so the rotation can
+// never give a key a zero-width window or orphan a signature.
+//
+// Windows are half-open at whole-second resolution, so a rotation stamped in the
+// same second as the one before it leaves that key an empty window
+// (valid_from == valid_until), and anything the old key signed earlier in the
+// rotation's own second claims a time the old window no longer holds. So the
+// timestamp is the next whole second after now and after the chain's last
+// timestamp, and this waits until the clock reaches it: valid_from is strictly
+// later than anything signed before the rotation began, and never in the future.
+//
+// ⛔ The chain's timestamps are parsed for comparison only; nothing here
+// re-renders one. The returned string is formatted from the clock.
+func RotationTimestamp(chain *KeyHistoryBlock) string {
+	now := rotationNow().UTC()
+	target := now.Truncate(time.Second).Add(time.Second)
+	if chain != nil {
+		if last, err := time.Parse(historyTimestampLayout, chain.Current.ValidFrom); err == nil && !target.After(last) {
+			target = last.Add(time.Second)
+		}
+	}
+	if wait := target.Sub(now); wait > 0 && wait <= maxRotationWait {
+		rotationSleep(wait)
+	}
+	return target.Format(historyTimestampLayout)
 }

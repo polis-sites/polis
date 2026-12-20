@@ -88,9 +88,9 @@ Rate limit: IP 300/hr
   "created_at": "2026-01-18T12:00:00Z",
   "registration_version": 1,
   "service_attestation": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----",
-  "attestation_key_id": "ds-primary",
+  "attestation_key_id": "ds-2026-02",
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 
 // Response 200 (not registered)
@@ -100,7 +100,7 @@ Rate limit: IP 300/hr
 }
 ```
 
-### GET /v1/sites/public-key?key_id=ds-primary
+### GET /v1/sites/public-key?key_id=ds-2026-02
 
 Get the discovery service's public key for verifying attestations and response signatures.
 
@@ -112,7 +112,7 @@ Rate limit: IP 30/hr
 // Response 200
 {
   "public_key": "ssh-ed25519 AAAA...",
-  "key_id": "ds-primary"
+  "key_id": "ds-2026-02"
 }
 ```
 
@@ -148,7 +148,7 @@ The signature covers `{"version":1,"action":"unregister","domain":"alice.com","t
 
 ### GET /v1/sites/list
 
-Paginated, searchable directory of registered sites. Unauthenticated; the listing never includes a site's email. Used by profile-discovery and "all profiles" views in the webapp.
+Paginated, searchable directory of the sites the operator lists (every registered site with `listing=all`). Unauthenticated; the listing never includes a site's email. Used by profile-discovery and "all profiles" views in the webapp.
 
 Rate limit: per-IP via `DS_RATE_IP_SITES_LIST` (default 300/hr).
 
@@ -160,6 +160,7 @@ Rate limit: per-IP via `DS_RATE_IP_SITES_LIST` (default 300/hr).
 | `cursor` | string | — | The `next_cursor` from the previous page. Opaque; a malformed cursor starts from the beginning |
 | `sort` | enum | `name` | `name` (author name, falling back to domain, A→Z) or `activity` (most recently active first). Anything else is `400` |
 | `search` | string | — | Case-insensitive; every word must begin a word of the author name or of the site's handle (the domain without its shared suffix: `alice.polis.pub` → `alice`, `example.com` → `example`), or begin the domain itself. A word never matches inside another word, and `polis` or `pub` alone matches no hosted site by its suffix. A site whose handle is the whole search comes first. First 100 characters, up to eight words |
+| `listing` | enum | `listed` | `listed`: only the sites the operator lists (a `pub.polis.listing` rule, see the [policy grammar](../../general/reference/policy-grammar.md), Layer 3); a site no rule names is not listed. `all`: every registered site. Anything else is `400` |
 
 ```json
 // Response 200
@@ -246,7 +247,7 @@ Quota: per-domain 2,000 **new** records per rolling 30 days. Updating a record t
     "public_key": "ssh-ed25519 AAAA...",
     "artifact_hash": "sha256:def456...",
     "ds": "https://ds.polis.pub",
-    "ds_key_id": "ds-primary",
+    "ds_key_id": "ds-2026-02",
     "witnessed_at": "2026-01-15T12:00:00.123Z",
     "signature": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----"
   }
@@ -338,6 +339,8 @@ Rate limit: IP 600/hr
 
 **Query parameters:** `type` (required), `actor` (optional domain filter), `limit` (default 100, max 100), `offset` (default 0, max 10000), `metadata.<key>` (optional exact-match filters; combine with AND)
 
+`listing` (optional): `listed` returns only records whose actor the operator lists (the all-of-polis views ask for this); `all`, the default, returns every record. Anything else is `400 INVALID_PAYLOAD`. A DS from before `listing` ignores it.
+
 `search` (optional, `type=pub.polis.post` only): words, every one of which must begin a word of the post's title, case-insensitive, at most 100 characters and eight words. It searches every active registered post, whoever wrote it and however old. The DS holds a post's title, never its text, so this is a title search. Any other type answers 400 `INVALID_PAYLOAD`. ⚠️ A DS from before `search` ignores the parameter and answers unfiltered, so a client that may talk to one filters the titles it gets back as well.
 
 Only these metadata keys can be filtered, per type. Any other `metadata.*` parameter, including any on a type not listed, is `400 INVALID_PAYLOAD` with an `error` naming the keys that type allows:
@@ -372,7 +375,7 @@ Only these metadata keys can be filtered, per type. Any other `metadata.*` param
     }
   ],
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 ```
 
@@ -627,7 +630,7 @@ Rate limit: IP 600/hr
     }
   ],
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 ```
 
@@ -644,7 +647,7 @@ Rate limit: IP 600/hr (shared with `GET /v1/relationships`)
 {
   "targets": ["bob.com", "carol.com"],
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 ```
 
@@ -683,7 +686,7 @@ Rate limit: per-domain 5/hr
     "timestamp": "2026-01-20T12:00:00Z",
     "transition_sig": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----",
     "ds": "https://ds.polis.pub",
-    "ds_key_id": "ds-primary",
+    "ds_key_id": "ds-2026-02",
     "witnessed_at": "2026-01-20T12:00:00.417Z",
     "signature": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----"
   }
@@ -799,7 +802,7 @@ Rate limit: per-IP 300/hr
     }
   ],
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 ```
 
@@ -857,6 +860,7 @@ Rate limit: IP 1200/hr
 - `created_after` (optional, ISO 8601 — only events created at or after this time)
 - `order` (optional, `oldest` (default) or `newest`)
 - `before` (optional, cursor; only with `order=newest`, 400 otherwise)
+- `listing` (optional, `all` (default) or `listed`: only events whose actor the operator lists, for the all-of-polis views; a site's sync reads `all`)
 - `limit` (default 1000, max 1000)
 
 `source` matches the event's `actor`; `target` matches `payload.target_domain`. All filters combine with AND.
@@ -889,10 +893,10 @@ or sites that joined across polis, where reading the whole stream forward would 
       "authority": "self"
     }
   ],
-  "cursor": "42",
+  "cursor": "-3:42",
   "has_more": false,
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 ```
 
@@ -960,7 +964,7 @@ Each sub-query accepts `since`, `limit`, `types`, `actors`, `targetDomain`, `sou
     }
   ],
   "ds_signature": "...",
-  "ds_key_id": "ds-primary"
+  "ds_key_id": "ds-2026-02"
 }
 ```
 
@@ -1042,7 +1046,7 @@ Rate limit: IP 1200/hr (shared with `GET /v1/stream`)
 
 **Headers (optional):** `X-Polis-Domain`, `X-Polis-Timestamp`, `X-Polis-Signature`
 
-The service resolves only public scopes. A sentence with no scope means all of polis.
+The service resolves only public scopes. A sentence with no scope means all of polis. With the all-of-polis scope the events are only those of the sites the operator lists (`pub.polis.listing`); a site's own scope (`from @handle`) is not limited.
 
 ### GET /v1/stream/health
 
@@ -1066,13 +1070,15 @@ Rate limit: IP 300/hr
 
 All admin endpoints require `Authorization: Bearer <operator-api-key>` header (set via `OPERATOR_API_KEYS` env var, comma-separated for rotation, or legacy `OPERATOR_API_KEY`). A missing or wrong key is `401`. Rate limit: IP 30/hr across all admin endpoints. Every admin action is logged and written, best-effort, to `admin_audit_log`, with `operator_key_index` (the authenticating key's position in `OPERATOR_API_KEYS`) among its params.
 
-Content blocking is **policy-based**: every block is a row in the `ds_operator_policies` table, expressed in the Layer 3 vocabulary of the policy grammar (`allow|deny <type> from <source> [at <domain>]`) and evaluated in insertion order, first match winning. The legacy `admin_blocked_domains` / `admin_blocked_types` tables and the `/v1/admin/blocks*` and `/v1/admin/stream/mode` endpoints have been removed.
+Content blocking is **policy-based**: every block is a row in the `ds_operator_policies` table, expressed in the Layer 3 vocabulary of the policy grammar (`allow|deny <type> from <source> [at <domain>]`) and evaluated in `position` order, first match winning. A rule naming a domain is placed first by default and any other rule last; `position` (`"first"` / `"last"`) or `before` (a policy id) sets it explicitly (policy grammar, *How a DS operator's rules are ordered*).
+
+Every rule a write stores is parsed with the operator (Layer 3) parser and refused with `400` if it does not parse. A write aimed at a policy id that does not exist (or a `before` naming one) answers `404` and changes nothing. `admin_audit_log` records each write's outcome as its `result`: `success`, `refused` (400) or `not_found` (404). The legacy `admin_blocked_domains` / `admin_blocked_types` tables and the `/v1/admin/blocks*` and `/v1/admin/stream/mode` endpoints have been removed.
 
 ### GET /v1/admin/policies
 
-List operator policy rules, oldest first.
+List operator policy rules in evaluation order (ascending `position`, ties by id).
 
-**Query parameters:** `limit` (default 200, max 1000), `cursor` (the previous page's `cursor`)
+**Query parameters:** `limit` (default 200, max 1000), `cursor` (the previous page's `cursor`, `<position>:<id>`)
 
 ```json
 // Response 200
@@ -1080,6 +1086,7 @@ List operator policy rules, oldest first.
   "policies": [
     {
       "id": 42,
+      "position": -3,
       "active": true,
       "policy": "deny all from all at spam.example.com",
       "reason": "spam",
@@ -1087,14 +1094,14 @@ List operator policy rules, oldest first.
       "updated_at": "2026-04-01T12:00:00Z"
     }
   ],
-  "cursor": "42",
+  "cursor": "-3:42",
   "has_more": false
 }
 ```
 
 ### POST /v1/admin/policies
 
-Add a policy rule. The rule string uses the same v2 grammar as site policies; see `docs/general/reference/policy-grammar.md`. Refused with `400` if `policy` is missing, longer than 500 characters, or does not parse.
+Add a policy rule. The rule string uses the same v2 grammar as site policies, read with the operator (Layer 3) parser; see `docs/general/reference/policy-grammar.md`. Refused with `400` if `policy` is missing, longer than 500 characters, or does not parse, or if `reason` is not a string. Optional placement: `position` (`"first"` or `"last"`) or `before` (a policy id; `404` if there is none), not both. Without one, a rule naming a domain goes first and any other rule last.
 
 ```json
 // Request
@@ -1104,12 +1111,16 @@ Add a policy rule. The rule string uses the same v2 grammar as site policies; se
 }
 
 // Response 200
-{ "success": true, "id": 42 }
+{ "success": true, "id": 42, "position": -3, "rule": "deny all from all at spam.example.com" }
 ```
+
+### GET /v1/admin/listing
+
+What the directory lists under the current rules: `{"filter": {"only": [<domains>]}}` (only these sites) or `{"filter": {"except": [<domains>]}}` (every site but these, after a catch-all listing allow).
 
 ### DELETE /v1/admin/policies/:id
 
-Remove a policy rule by ID.
+Remove a policy rule by ID. `404` if there is none.
 
 ```json
 // Response 200
@@ -1118,7 +1129,7 @@ Remove a policy rule by ID.
 
 ### PATCH /v1/admin/policies/:id
 
-Enable or disable a policy without removing it. `active` must be a boolean (`400` otherwise).
+Change one rule: any of `active` (a boolean), `policy` (a rule, validated as on `POST`), `reason`, and a placement (`position` or `before`, as on `POST`). `400` if the body changes nothing or a field is invalid; `404` if the id (or `before`) names no rule. Nothing is changed unless all of it is valid.
 
 ```json
 // Request
@@ -1130,19 +1141,19 @@ Enable or disable a policy without removing it. `active` must be a boolean (`400
 
 ### POST /v1/admin/block/domain
 
-Convenience wrapper that adds a `deny all from all at <domain>` policy (domain lowercased).
+Convenience wrapper that adds a `deny all from all at <domain>` policy (domain lowercased), placed **first**, so it wins over every catch-all allow. `400` unless `domain` is a domain name.
 
 ```json
 // Request
 { "domain": "spam.example.com", "reason": "spam" }
 
 // Response 200
-{ "success": true, "id": 43 }
+{ "success": true, "id": 43, "position": -4 }
 ```
 
 ### DELETE /v1/admin/block/domain
 
-Convenience wrapper that removes every `deny all from all at <domain>` rule, matched case-insensitively.
+Convenience wrapper that removes every `deny all from all at <domain>` rule, matched case-insensitively. `404` if there is none.
 
 ```json
 // Request
@@ -1172,13 +1183,34 @@ Purge events matching filters (combined with AND). At least one filter is requir
 }
 ```
 
+### POST /v1/admin/ds-keys/handover
+
+The first step of rotating the DS's own signing key. The running DS signs, with the key it holds, a handover
+to the key the operator is about to install, and stores it **staged**. When the DS next boots running that key,
+it publishes the entry in `public_key_history`; until then nothing published changes. Calling it again replaces
+a staged handover that was never installed. The body carries only the new **public** key.
+
+```json
+// Request
+{ "key_id": "ds-2027-01", "public_key": "ssh-ed25519 AAAA..." }
+
+// Response 200
+{ "staged": { "epoch": 1, "key_id": "ds-2027-01", "key": "ssh-ed25519 AAAA...",
+              "valid_from": "2027-01-15T12:00:00.000Z", "transition_sig": "-----BEGIN SSH SIGNATURE-----\n..." } }
+```
+
+`400` for a malformed key id or key. `409` when the DS has no history yet, when the key it is running is not the
+history's current key, or when the key or key id is already in the history (an id is never reused).
+
 ---
 
 ## Infrastructure
 
 ### GET /health
 
-Health check. External requests get minimal info; internal requests (identified by the platform's internal forwarding header) get diagnostics.
+Health check. Every caller gets `status` and `service`. ⚠️ The diagnostics (uptime, counts, database latency) are meant for
+requests from inside the deployment only, but `ds.polis.pub` currently sends them to everyone. They hold no personal data; don't
+build on them.
 
 ```json
 // External response 200
@@ -1219,16 +1251,29 @@ Readiness probe.
 
 ### GET /.well-known/polis
 
-DS identity endpoint.
+DS identity endpoint: the current key, and the DS's own key history (`public_key_history`), every key it
+has signed with since it began publishing one, each handover signed by the key before it. Format and
+how to verify it: [witness spec §2](../../signet/spec/witness.md#the-dss-own-key-history). ⚠️ Not a site
+identity document, though it shares the path: see
+[`.well-known/polis` §5](../../spec/well-known-polis.md#5-a-discovery-services-well-knownpolis-is-a-different-document).
+`public_key` is whatever the service is configured with; polis.pub's serves a bare base64 Ed25519 key, not the
+OpenSSH form a site uses, and its history records each key in the form it was published.
 
 ```json
 // Response 200
 {
-  "public_key": "ssh-ed25519 AAAA...",
-  "key_id": "ds-primary",
-  "signing_algorithm": "ed25519-ssh"
+  "public_key": "qohN5YV1JQfws1/uqPaIt80Kv8rmj//Icks+A4TAxeE=",
+  "key_id": "ds-2026-02",
+  "signing_algorithm": "ed25519-ssh",
+  "public_key_history": {
+    "current": { "epoch": 0, "key_id": "ds-2026-02", "key": "qohN5YV1JQfws1/uqPaIt80Kv8rmj//Icks+A4TAxeE=",
+                 "valid_from": "2026-02-20T00:00:00.000Z", "transition_sig": null },
+    "history": []
+  }
 }
 ```
+
+`public_key_history` is absent on a DS that has not yet written one.
 
 ### GET /policies/rules.jsonl
 

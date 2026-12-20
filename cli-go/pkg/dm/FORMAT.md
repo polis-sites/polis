@@ -1,4 +1,4 @@
-# Polis DM at-rest format (`pub.polis.core` direct messages)
+# polis DM at-rest format (`pub.polis.core` direct messages)
 
 This documents the on-disk format and crypto primitives for encrypted direct
 messages, so the data can be decrypted by an independent tool — the polis CLI
@@ -22,7 +22,7 @@ site zip) carries everything required: the keyring (both wraps + KDF params), th
 `key_epoch` tags, and the message ciphertext.
 
 1. **In the web UI (recommended).** Unzip the export, run `polis serve` inside it, open the
-   printed localhost URL, and enter your password in **Messages** — the same in-browser unlock
+   one-time link it prints, and enter your password in **Messages** — the same in-browser unlock
    you use hosted, fully offline. Messages are read-only here (see the `polis serve` section of
    `docs/cli/user/command-reference.md`).
 2. **On the command line.** `polis dm decrypt` (point it at the unzipped export) prints the

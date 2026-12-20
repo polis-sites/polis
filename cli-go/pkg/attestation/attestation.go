@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package attestation implements pub.polis.attestation — a signed claim one
 // party makes about someone or something else.
 //
@@ -49,7 +51,7 @@
 // it" becomes impossible by construction.
 //
 // The precedent is deliberate: IETF AIPREF (draft-ietf-aipref-vocab-06 §6.4)
-// says unknown labels MUST be ignored rather than treated as failure. Epic 01
+// says unknown labels MUST be ignored rather than treated as failure. The licence
 // already carries that standard's vocabulary; this carries its robustness rule.
 //
 // Full specification, sufficient to build a second implementation:
@@ -73,12 +75,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.
@@ -120,8 +122,8 @@ const (
 	// PredicateIntegrity — an integrity OBSERVATION: the issuer examined this
 	// site's signed artifacts from a stated vantage at a stated moment.
 	//
-	// ⛔ THE PREDICATE NAMES WHAT WAS EXAMINED, NEVER WHAT WAS FOUND (Signet epic
-	// 05 E1). The finding is the REQUIRED payload key `result`, with no default;
+	// ⛔ THE PREDICATE NAMES WHAT WAS EXAMINED, NEVER WHAT WAS FOUND.
+	// The finding is the REQUIRED payload key `result`, with no default;
 	// a reader that cannot read the payload must not interpret the record. It
 	// used to read "this site's signed artifacts verify" — so a failure published
 	// under it would have asserted the opposite of what its issuer meant. See
@@ -144,10 +146,10 @@ const (
 	//
 	// ⚠️ A withdrawal ADDS a record; it never removes one. Retraction is a
 	// claim like any other, so it is signed, dated, and permanent — the thing
-	// it retracts stays exactly where it was. See Withdraw and epic 03 D6.
+	// it retracts stays exactly where it was. See Withdraw.
 	PredicateWithdrawal = "pub.polis.attestation.withdrawal"
 	// PredicateCustody — an OPERATOR declares that it holds this tenant's
-	// identity key, and says how it signs with it (Signet epic 17).
+	// identity key, and says how it signs with it.
 	//
 	// ⭐ Signed with the OPERATOR's own key, so it is the half of custody the
 	// operator cannot manufacture for someone else and cannot later disclaim.
@@ -196,7 +198,7 @@ const (
 	CustodyKeyAttribution = "attribution"
 	// CustodyAttributionAsTenant — the operator signs AS the tenant.
 	//
-	// ⚠️ It must stay legal (epic 17 D2). An operator that signs as the tenant
+	// ⚠️ It must stay legal. An operator that signs as the tenant
 	// and SAYS SO is being honest about worse behaviour; if `co-signed` were the
 	// only value, that operator would simply not declare.
 	CustodyAttributionAsTenant = "as-tenant"
@@ -207,9 +209,9 @@ const (
 	CustodyKeyScope = "scope"
 	// CustodyScopeCustodial is the only scope: custody authorises everything
 	// the key can do, and the record says that rather than implying a list of
-	// tasks it does not have (epic 17 D3).
+	// tasks it does not have.
 	CustodyScopeCustodial = "custodial"
-	// CustodyKeyBasis is REQUIRED on a grant: how it was obtained (D4).
+	// CustodyKeyBasis is REQUIRED on a grant: how it was obtained.
 	CustodyKeyBasis = "basis"
 	// CustodyBasisHostingTerms — issued by the operator under its hosting terms.
 	CustodyBasisHostingTerms = "hosting-terms"
@@ -279,7 +281,7 @@ func checkIntegrityObservation(r *Record) error {
 	return nil
 }
 
-// checkCustody is the WRITER rule for both custody predicates (epic 17).
+// checkCustody is the WRITER rule for both custody predicates.
 //
 // Like every rule in Issue it constrains what we write and nothing a reader
 // accepts. ⛔ No field has a default: a declaration without `attribution` would
@@ -373,9 +375,9 @@ func IsDisplayOrigin(s string) bool {
 // Subject types.
 //
 // URI and IDENTITY, and deliberately no third. Every demonstration and every
-// downstream epic written down so far is covered by these two; a third type
+// use planned so far is covered by these two; a third type
 // with no consumer would be produced-and-never-consumed, which is the exact
-// pattern epics 01, 02 and 09 each found in shipped code. Tolerance means a
+// pattern already found three times in shipped code. Tolerance means a
 // third can be added the day something needs it — with its consumer.
 const (
 	// SubjectURI — a work, a comment, or another attestation. Anything with a
@@ -465,7 +467,7 @@ type Record struct {
 	Version string `json:"current_version"`
 
 	// WithdrawnBy is the URL of the withdrawal that retracts this record, when
-	// there is one — a FORWARD REFERENCE, written by Withdraw (Signet epic 17 D7).
+	// there is one — a FORWARD REFERENCE, written by Withdraw.
 	//
 	// ⚠️ It is NOT SIGNED, and that is what lets it be added to a record whose
 	// signed bytes are frozen: CanonicalJSON builds from its own hand-listed
@@ -489,7 +491,7 @@ type Record struct {
 
 	// unrecognised are the JSON members of the parsed document that this build
 	// does not declare — captured by Parse, consulted by every Verify in this
-	// package (SIGNET epic 47, tolerant verifiers).
+	// package.
 	//
 	// ⚠️ Nil for a record this process built in memory, and that is correct
 	// rather than a gap: there were no foreign bytes to meet.
@@ -506,7 +508,7 @@ type Record struct {
 //
 // A caller that reports a `valid` status MUST also report this when it is
 // non-empty: the signature verified over the fields this build knows, and these
-// are NOT covered by it (SIGNET epic 47, row 2 of the table).
+// are NOT covered by it.
 func (r *Record) UnrecognisedFields() []string {
 	if r == nil {
 		return nil
@@ -636,8 +638,8 @@ func ID(r *Record) string {
 //
 // ⚠️ A different question is still open: the type's declared `mount`
 // (/attestations) renders no record view — /attestations/<id> 404s while this
-// content path serves — although epic 11 now writes agents.json and its page
-// under that mount (agent.MountDir). Epic 06's; see
+// content path serves — although agents.json is written and its page
+// under that mount (agent.MountDir). See
 // TestKnownBug_PathsHardcodeInsteadOfResolvingTheBundle.
 const DirKey = "content/pub.polis.core/attestation"
 
@@ -679,7 +681,7 @@ var versionPinRe = regexp.MustCompile(`^sha256:[0-9a-f]{64}$`)
 // while a reader that enforced the same rules would make the format unextendable
 // by anyone but us. Load() enforces none of this.
 //
-// ⛔ It REFUSES pub.polis.attestation.withdrawal (Signet epic 33). A withdrawal
+// ⛔ It REFUSES pub.polis.attestation.withdrawal. A withdrawal
 // is only ever written by Withdraw, which enforces three safeguards this path
 // cannot: the target must verify against this site's own key, one withdrawal per
 // claim, and no withdrawing a withdrawal. Accepting the predicate here would let
@@ -779,7 +781,7 @@ func issue(site storage.Site, r *Record, privateKey []byte) (string, error) {
 		}
 		// Stamped BEFORE signing. `generator` is inside the signing base, so
 		// stamping after would produce a record that writes cleanly, parses
-		// cleanly, and never verifies again — epic 02's E4, exactly.
+		// cleanly, and never verifies again.
 		r.Generator = GetGenerator()
 
 		if err := signAndStamp(r, privateKey); err != nil {
@@ -840,7 +842,7 @@ func createRecord(site storage.Site, key string, r *Record) error {
 // refreshIndex brings the site's attestation entries in index.jsonl up to date,
 // AT WRITE TIME — the way publish does for a post.
 //
-// ⛔ Signet epic 37 D1. Before this, records reached the index only when
+// ⛔ Before this, records reached the index only when
 // somebody ran `polis rebuild`, so a site's answer to "what have you attested?"
 // was truthful and arbitrarily stale at the same time, and a reader could not
 // tell which. The operator site issued two agent-disclosures and published an
@@ -946,7 +948,7 @@ func writeRecord(site storage.Site, key string, r *Record) error {
 // retracted" — so eviction requires a signed revocation rather than an absence.
 // A withdrawal implemented as `rm` would teach the network to read 404 as
 // retraction AND destroy the record, which is the one operation nothing can
-// undo. See epic 03 D6.
+// undo.
 //
 // The withdrawal PINS the target's current_version. A claim event is immutable,
 // so the pin costs nothing and says exactly which bytes were retracted — which
@@ -1036,7 +1038,7 @@ func Withdraw(site storage.Site, id string, privateKey []byte) (string, error) {
 		return "", err
 	}
 
-	// ⭐ Epic 17 D7: the retracted record gains a FORWARD REFERENCE to its
+	// ⭐ The retracted record gains a FORWARD REFERENCE to its
 	// withdrawal, so a reader holding only the record can learn it was retracted.
 	// Only the unsigned region moves — the signed bytes, current_version and the
 	// id are untouched. It applies to every withdrawn record, not only grants:
@@ -1087,7 +1089,7 @@ func List(site storage.Site) ([]*Record, error) {
 // parse — invalid JSON, or JSON Parse refuses.
 //
 // ⛔ Malformed means CANNOT BE PARSED and nothing else. A record with an
-// unrecognised field parses (it reads `unknown` when verified, SIGNET epic 47),
+// unrecognised field parses (it reads `unknown` when verified),
 // and so does one whose signature fails; neither is ever listed here. Medic
 // quarantines what is listed here, so widening it would move a user's signed
 // artifact on a judgement Medic is not entitled to make.
@@ -1168,7 +1170,7 @@ func Verify(r *Record, publicKeySSH []byte) (SignatureStatus, error) {
 
 	ok, err := signing.VerifySignature(canonical, publicKeySSH, r.Signature)
 
-	// SIGNET epic 47 — the tolerance rule. A rebuild that FAILS while the
+	// The tolerance rule. A rebuild that FAILS while the
 	// record carries members this build does not declare is "I could not check
 	// this", never "this is forged": the signature covers a wider field set
 	// than the one reconstructed above.
@@ -1192,11 +1194,11 @@ func Verify(r *Record, publicKeySSH []byte) (SignatureStatus, error) {
 
 // VerifyWithHistory is Verify for an issuer that may have rotated its key: the
 // issuer's current key first, then the key its published history resolves for
-// the record's CLAIMED signing time, `asserted` (SIGNET epic 44, E5-wide).
+// the record's CLAIMED signing time, `asserted`.
 //
 // ⛔ WITHOUT THIS, THE DAY AN ISSUER ROTATES, EVERY RECORD IT EVER SIGNED READS
-// AS INVALID — permanently, for everyone. That is why epic 05 (Judge publishing
-// `integrity` attestations about sites it does not own) depends on it.
+// AS INVALID — permanently, for everyone. Judge publishing
+// `integrity` attestations about sites it does not own depends on it.
 //
 // chain must already be trusted — sitecheck.ResolvingChain over the ISSUER's
 // .well-known/polis — and nil means current key only, which is exactly Verify.
@@ -1218,7 +1220,7 @@ func VerifyWithHistory(r *Record, publicKeySSH []byte, chain *sitepkg.KeyHistory
 		return signing.VerifySignature(canonical, key, r.Signature)
 	}, publicKeySSH, chain, r.Asserted, "asserted")
 
-	// SIGNET epic 47 — the tolerance rule, applied AFTER the history walk. A
+	// The tolerance rule, applied AFTER the history walk. A
 	// record that no key in the chain verifies, carrying members this build
 	// does not declare, is still "I could not check this": the reason the bytes
 	// never matched may be the field set rather than the key.
@@ -1242,7 +1244,7 @@ func VerifyWithHistory(r *Record, publicKeySSH []byte, chain *sitepkg.KeyHistory
 // ⚠️ It is NOT how a key history is consulted. Trying every key an issuer ever
 // held ignores each key's window, which is the one constraint that stops a
 // retired key speaking for moments after it was retired — VerifyWithHistory is
-// the rule (SIGNET epics 31 and 44).
+// the rule.
 func VerifyAgainst(r *Record, keys [][]byte) (SignatureStatus, error) {
 	if r == nil || r.Signature == "" {
 		return StatusUnsigned, nil
@@ -1254,7 +1256,7 @@ func VerifyAgainst(r *Record, keys [][]byte) (SignatureStatus, error) {
 	// ⚠️ The tolerance rule needs no separate arm here: Verify already applies
 	// it per key, so a record with unrecognised members reports StatusUnknown
 	// for every key and the loop reaches the last one holding that status
-	// rather than StatusInvalid (SIGNET epic 47).
+	// rather than StatusInvalid.
 	var lastErr error
 	lastStatus := StatusInvalid
 	for _, k := range keys {
@@ -1274,7 +1276,7 @@ func VerifyAgainst(r *Record, keys [][]byte) (SignatureStatus, error) {
 // than an inlined field read for a specific reason. A site publishes exactly one
 // key today — `public_key` in .well-known/polis — so a record signed before a
 // rotation cannot be verified from the site alone afterwards. Publishing a key
-// HISTORY is its own epic; when it lands it widens THIS FUNCTION, and every
+// HISTORY is its own work; when it lands it widens THIS FUNCTION, and every
 // verification path in this package already goes through it, so nothing else has
 // to move. Returning a slice today, rather than a single key, is what makes that
 // true: callers already handle "more than one".
@@ -1334,10 +1336,10 @@ func VerifyFile(site storage.Site, id string) (SignatureStatus, error) {
 //
 // ⭐ That sibling exists: sitecheck.VerifyIssuedAttestation fetches the
 // ISSUER's .well-known/polis and resolves retired keys through the issuer's own
-// history (close-out F4c). It lives in pkg/sitecheck because the chain trust
+// history. It lives in pkg/sitecheck because the chain trust
 // rule does, and this package cannot import it.
 //
-// ⭐ SIGNET EPIC 11 (review F1): it resolves retired keys through the site's own
+// ⭐ It resolves retired keys through the site's own
 // published key history, so a record signed before a rotation still verifies.
 // See VerifyRecordResolved.
 func VerifyRecord(site storage.Site, r *Record) (SignatureStatus, error) {

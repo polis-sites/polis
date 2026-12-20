@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
 import (
@@ -6,7 +8,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // ⭐ The announcement reaches the DS carrying the handover verbatim and a

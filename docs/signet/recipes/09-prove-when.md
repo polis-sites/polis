@@ -100,7 +100,7 @@ does not have:
 
 ```bash exit=1
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.witnesses") | {outcome}'
+  | jq -c '.data.checks[] | select(.id == "content.witnesses") | {outcome}'
 ```
 
 ```json output

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package hooks provides post-action automation for polis events.
 package hooks
 

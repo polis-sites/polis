@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -9,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 func originCall(h http.Handler, method, path, token, origin, body string) *httptest.ResponseRecorder {

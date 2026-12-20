@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package secret is the one seam every secret a polis instance holds is read
 // through: what it is called, which modes require it, what shape it must have,
 // and what may never happen to it.

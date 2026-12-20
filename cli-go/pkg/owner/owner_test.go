@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package owner
 
 import (
@@ -6,10 +8,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
-// stub is the fake provider D7 requires.
+// stub is the fake provider the seam requires.
 //
 // ⭐⭐⭐ IT IS THE TEST OF THE SEAM'S AGNOSTICISM, not a convenience. Two
 // providers are deferred on non-design grounds — the password one on scope, the
@@ -132,20 +134,64 @@ func TestNoProvidersMeansNoNotYes(t *testing.T) {
 	}
 }
 
-// ⭐⭐⭐ THE NO-OP PROPERTY: a laptop keeps working with no enrolment.
-func TestLocalOnLoopbackNeedsNoEnrolment(t *testing.T) {
+// ⭐ A laptop needs no enrolment: the way in is the launch secret `polis serve`
+// made and printed. ⛔ Loopback alone is no longer the owner: a bare request
+// from any local process (curl, another account, a dev container, a forwarded
+// port) is refused.
+func TestLocalOnLoopbackIsTheOwnerOnlyWithTheLaunchSecret(t *testing.T) {
 	reset()
 	Register(LoopbackProvider{})
 	t.Cleanup(func() { reset(); Register(LoopbackProvider{}) })
 
-	ok, err := IsOwner(Instance{Mode: mode.Local, Loopback: true}, req())
-	if err != nil || !ok {
-		t.Fatalf("polis serve on a laptop must need no enrolment: ok=%v err=%v", ok, err)
+	inst := Instance{Mode: mode.Local, Loopback: true, LaunchSecret: "s3cret", LaunchCookie: LaunchCookieName(8765)}
+	if ok, err := IsOwner(inst, req()); ok || err != nil {
+		t.Errorf("a bare loopback request was the owner: ok=%v err=%v", ok, err)
 	}
-	// ⭐ And the zero value behaves as local, so a caller that has not wired a
-	// mode yet is not silently locked out mid-migration.
-	if ok, err := IsOwner(Instance{Loopback: true}, req()); err != nil || !ok {
-		t.Errorf("an unset mode on loopback should behave as local: ok=%v err=%v", ok, err)
+	withCookie := req()
+	withCookie.AddCookie(&http.Cookie{Name: LaunchCookieName(8765), Value: "s3cret"})
+	if ok, err := IsOwner(inst, withCookie); !ok || err != nil {
+		t.Errorf("the launch cookie was refused: ok=%v err=%v", ok, err)
+	}
+	withHeader := req()
+	withHeader.Header.Set(LaunchSecretHeader, "s3cret")
+	if ok, _ := IsOwner(inst, withHeader); !ok {
+		t.Error("the launch secret header was refused")
+	}
+	// ⭐ And the zero mode behaves as local.
+	zero := inst
+	zero.Mode = ""
+	if ok, _ := IsOwner(zero, withHeader); !ok {
+		t.Error("an unset mode on loopback should behave as local")
+	}
+	for name, r := range map[string]*http.Request{
+		"wrong header": func() *http.Request { r := req(); r.Header.Set(LaunchSecretHeader, "s3creT"); return r }(),
+		"another port's cookie": func() *http.Request {
+			r := req()
+			r.AddCookie(&http.Cookie{Name: LaunchCookieName(9999), Value: "s3cret"})
+			return r
+		}(),
+		"wrong cookie": func() *http.Request {
+			r := req()
+			r.AddCookie(&http.Cookie{Name: LaunchCookieName(8765), Value: "x"})
+			return r
+		}(),
+		"wrong header beats cookie": func() *http.Request {
+			r := req()
+			r.Header.Set(LaunchSecretHeader, "nope")
+			r.AddCookie(&http.Cookie{Name: LaunchCookieName(8765), Value: "s3cret"})
+			return r
+		}(),
+	} {
+		if ok, _ := IsOwner(inst, r); ok {
+			t.Errorf("%s: admitted", name)
+		}
+	}
+	// ⛔ Fail closed: no secret, no owner, even when the request names an empty one.
+	empty := Instance{Mode: mode.Local, Loopback: true, LaunchCookie: LaunchCookieName(8765)}
+	blank := req()
+	blank.AddCookie(&http.Cookie{Name: LaunchCookieName(8765), Value: ""})
+	if ok, _ := IsOwner(empty, blank); ok {
+		t.Error("an instance with no launch secret admitted a request")
 	}
 }
 
@@ -229,7 +275,7 @@ func TestRegisteredOrderIsStable(t *testing.T) {
 	}
 }
 
-// ⭐ D7: a new provider needs no code outside its own file. If this stops
+// ⭐ A new provider needs no code outside its own file. If this stops
 // compiling or passing, the seam has grown a provider-specific pathway.
 func TestANewProviderNeedsNoCodeOutsideItself(t *testing.T) {
 	withProviders(t, LoopbackProvider{}, stub{name: "newcomer", available: true, enrolled: true, owner: true})

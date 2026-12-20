@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -10,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐ A query's answer gives each of the site's own posts and comments the

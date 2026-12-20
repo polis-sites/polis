@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package secret
 
 import (
@@ -5,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // Kind distinguishes the two disciplines. See the package comment.

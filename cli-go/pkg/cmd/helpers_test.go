@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
 )
 
 // Tests for pure helpers in the cmd package. The handlers themselves

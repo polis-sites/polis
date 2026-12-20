@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitemap"
+	"github.com/polis-sites/polis/cli-go/pkg/sitemap"
 )
 
 // TestPublishStream_BoundedWriteCount asserts that publishing into a corpus of ≥10

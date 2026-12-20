@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 // ⭐ THE THEME GALLERY: the v5 public site drawn in every theme the bundle
@@ -30,7 +32,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 var v5GalleryDir = flag.String("v5-gallery", "", "write the theme gallery's rendered sites into this directory")

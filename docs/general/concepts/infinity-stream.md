@@ -46,7 +46,7 @@ The infinity stream replaced what was, in the v3 design, a modal nav: separate F
 
 ## Three POVs on the same shape
 
-Polis content lives in *three* viewing contexts simultaneously. The infinity stream serves all three without forking.
+polis content lives in *three* viewing contexts simultaneously. The infinity stream serves all three without forking.
 
 ### POV 1 — Owner (you, on your own SPA)
 
@@ -101,7 +101,7 @@ See [`webapp/developer/feed-architecture.md`](../../webapp/developer/feed-archit
 
 ## Why this represents polis.pub
 
-The infinity stream is the right shape for polis.pub specifically because polis.pub's value isn't *individual posts* — it's *flow through content the network has authored*. Polis is a decentralized network; the things that make it interesting aren't isolated, they're contextualized by your network's activity.
+The infinity stream is the right shape for polis.pub specifically because polis.pub's value isn't *individual posts* — it's *flow through content the network has authored*. polis is a decentralized network; the things that make it interesting aren't isolated, they're contextualized by your network's activity.
 
 A blog shape would optimize for *what Alice wrote*. The infinity stream optimizes for *what's happening, with Alice as one input among many*. Both are real ways to use polis — and the bundle ships both shapes precisely because both are valid. But the network's leading edge — discovery, blessing, threading, following — only makes sense in a view where activity *streams in*. That's the shape polis.pub leads with, and that's why the v4 work was the architectural pivot rather than a feature add.
 

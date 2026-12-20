@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -6,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // callIndex is the position of the first call matching method+path, or -1.

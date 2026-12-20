@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
 	"context"
 	"sync"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // The live grant a request acts under, carried from the one place a token is

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -7,7 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"net/url"
@@ -15,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // maxWellKnownSize is the maximum size of a .well-known/polis response.
@@ -107,6 +109,12 @@ func (s *Sender) SendMessage(recipientURL, content, replyToID string) (*MailboxM
 			"recipient_domain": recipientDomain, "error": err.Error()})
 		return nil, fmt.Errorf("fetch recipient key: %w", err)
 	}
+	// The key is pinned on first use; a different one is refused until the
+	// owner accepts it (pins.go). Nothing is saved for a refused send.
+	if err := usePin(s.Site, recipientDomain, base64.StdEncoding.EncodeToString(peerX25519PK[:]), recipientEpoch); err != nil {
+		s.Logger.Event("dm.send.key_changed", map[string]any{"recipient_domain": recipientDomain})
+		return nil, err
+	}
 
 	// Sender's current-epoch sealing material (bootstrap → server_dek; password → locked).
 	site := s.Site
@@ -190,9 +198,12 @@ type SealedBox struct {
 //   - sent:     box sealed to the sender's OWN epoch key (stored for re-reading).
 //   - boxPubB64: the sender's epoch pubkey — the envelope BoxPub the recipient
 //     opens the delivery box with, and the stored sent copy's BoxPub.
+//   - recipientKeyB64: the recipient messages key the browser sealed the
+//     delivery box to. It must be the key the recipient publishes now, and it
+//     goes through the same pin as a site-sealed send.
 //
 // Mirrors SendMessage's envelope/deliver/store flow, minus the server-side seal.
-func (s *Sender) SendSealed(recipientURL string, senderEpoch, recipientEpoch int, boxPubB64 string, delivery, sent SealedBox, replyToID string) (*MailboxMessage, error) {
+func (s *Sender) SendSealed(recipientURL string, senderEpoch, recipientEpoch int, boxPubB64, recipientKeyB64 string, delivery, sent SealedBox, replyToID string) (*MailboxMessage, error) {
 	recipientDomain := extractDomain(recipientURL)
 	if recipientDomain == "" {
 		return nil, fmt.Errorf("invalid recipient URL: %s", recipientURL)
@@ -209,6 +220,20 @@ func (s *Sender) SendSealed(recipientURL string, senderEpoch, recipientEpoch int
 
 	s.Logger.Event("dm.send_sealed.initiated", map[string]any{
 		"recipient_domain": recipientDomain, "sender_epoch": senderEpoch, "recipient_epoch": recipientEpoch})
+
+	// The key the box was sealed to must be the one the recipient publishes,
+	// and it is pinned (or checked against the pin) as a site-sealed send's is.
+	_, published, publishedEpoch, err := s.fetchRecipientKey(recipientURL)
+	if err != nil {
+		return nil, fmt.Errorf("fetch recipient key: %w", err)
+	}
+	if recipientKeyB64 != base64.StdEncoding.EncodeToString(published[:]) || recipientEpoch != publishedEpoch {
+		return nil, fmt.Errorf("the recipient's messages key changed while sending: %w", ErrRecipientKeyStale)
+	}
+	if err := usePin(s.Site, recipientDomain, recipientKeyB64, recipientEpoch); err != nil {
+		s.Logger.Event("dm.send.key_changed", map[string]any{"recipient_domain": recipientDomain})
+		return nil, err
+	}
 
 	envelope := MessageEnvelope{
 		Version:          MessageEnvelopeVersion,
@@ -399,6 +424,9 @@ func bodyDigest(body []byte) string {
 var (
 	ErrRecipientUnreachable   = errors.New("the recipient's site could not be reached")
 	ErrRecipientNoMessagesKey = errors.New("the recipient publishes no messages key this site can use")
+	// ErrRecipientKeyStale is a sealed send whose box was sealed to a key the
+	// recipient no longer publishes (or never did): fetch the key and seal again.
+	ErrRecipientKeyStale = errors.New("the message was sealed to a key the recipient does not publish now")
 )
 
 func (s *Sender) fetchRecipientKey(recipientURL string) ([]byte, [32]byte, int, error) {

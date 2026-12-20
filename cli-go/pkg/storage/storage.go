@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package storage is the single seam between polis and where its bytes live.
 //
 // A polis site is a tree of files. On a laptop or a VPS that tree is a real

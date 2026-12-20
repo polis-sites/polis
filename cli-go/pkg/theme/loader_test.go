@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package theme
 
 import (
 	"context"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"

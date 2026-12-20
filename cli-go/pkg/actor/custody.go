@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
@@ -8,14 +10,14 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 // The custody check — a tenant's own view of custody, run from HER machine
-// (Signet epic 17, docs/signet/spec/custody.md §12).
+// (docs/signet/spec/custody.md §12).
 //
 // Three plain questions, answered from what is published:
 //
@@ -39,7 +41,7 @@ import (
 //
 // It never decides whether the operator kept its word. Only the tenant knows
 // which events she made herself, so the check lays the declaration beside the
-// events and stops. Comparing them automatically is epic 18's.
+// events and stops. Nothing compares them automatically.
 //
 // # ⛔ Absence is never a finding
 //
@@ -127,11 +129,11 @@ type CustodyEvents struct {
 	SignedWithYourKey int `json:"signed_with_your_key"`
 	// SignedByYou is SignedWithYourKey minus the acts a user agent marked.
 	// ⚠️ Still includes whatever the operator signed as you: an operator actor
-	// never carries a marker (epic 46), so custody is not separable here.
+	// never carries a marker, so custody is not separable here.
 	SignedByYou int `json:"signed_by_you"`
 	// SignedByAgent counts acts signed with your key BY A USER AGENT under a
 	// grant — the event carries the agent marker (`agent` and `grant`) the
-	// discovery service copied from the signed act (Signet epic 46).
+	// discovery service copied from the signed act.
 	SignedByAgent int `json:"signed_by_agent"`
 	// AgentActs lists them, each with the grant it cites (bounded).
 	AgentActs []CustodyAgentAct `json:"agent_acts"`
@@ -500,7 +502,7 @@ func readCustodyEvents(fetch Fetcher, dsURL, domain string) *CustodyEvents {
 }
 
 // agentMarker reads the user-agent marker from an event payload. ⛔ Both
-// fields or neither: a half marker is not a marker (Signet epic 46), and the
+// fields or neither: a half marker is not a marker, and the
 // act is counted as the site's own.
 func agentMarker(payload map[string]interface{}) (agent, grant string, ok bool) {
 	agent, _ = payload["agent"].(string)

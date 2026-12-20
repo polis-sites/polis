@@ -1,19 +1,70 @@
-# Contributing to Polis
+# Contributing to polis
 
-*For* [Contributors](https://github.com/vdibart/polis-cli/blob/main/docs/README.md#contributing-to-polis) — *Kind* [Guide](https://github.com/vdibart/polis-cli/blob/main/docs/README.md#kinds-of-page) — *See also* [tour](https://github.com/vdibart/polis-cli/blob/main/docs/handbook/README.md)
+*For* [Contributors](https://github.com/polis-sites/polis/blob/main/docs/README.md#contributing-to-polis) — *Kind* [Guide](https://github.com/polis-sites/polis/blob/main/docs/README.md#kinds-of-page) — *See also* [tour](https://github.com/polis-sites/polis/blob/main/docs/handbook/README.md)
 
-Thank you for your interest in contributing to Polis! This document covers the development setup for each component and the conventions to follow.
+Thank you for your interest in contributing to polis! This document says how a contribution reaches the code, then covers the development setup for each component and the conventions to follow.
+
+## Where development happens
+
+**polis is developed in a private repository, which publishes to this one.** Each release copies the public part of
+the private tree here as one commit (`Release vX.Y.Z`), so this repository's history is a series of releases, not
+the day-to-day commits. Nothing is developed here directly, and a pull request is never merged on GitHub.
+
+**Pull requests are welcome, and are applied by hand:**
+
+1. For anything large (a new command, a change to a data format or the protocol, a new platform), **open an issue
+   first**, so we can agree on the approach before you write it.
+2. Open the pull request here as usual, with every commit signed off (below).
+3. If it is accepted, we apply it in the private repository **with you kept as the commit's author** and your
+   sign-off kept, and it ships in the next release.
+4. We then close the pull request with a link to the release that carries it. A closed pull request with that link
+   is an accepted one; a pull request we cannot take is closed with the reason.
+
+**Sign off every commit** (`git commit -s`). The `Signed-off-by:` line certifies the
+[Developer Certificate of Origin](https://developercertificate.org/): that you wrote the change, or have the right
+to submit it, under the licence of the files it changes ([Licensing](#licensing)). The full text and the
+check that enforces it are under [Sign your work](#sign-your-work-the-dco).
+
+### Tests on every push
+
+The [tests workflow](https://github.com/polis-sites/polis/actions/workflows/tests.yml) runs on every push and pull
+request here: the Go CLI's and the server's tests (on Linux and macOS) and the bash CLI's (on Linux). It runs what
+this repository holds; the hosted service and the discovery service are not published, and their tests run in the
+private repository before each release.
+
+### The version stamp
+
+A released binary reports its version as `X.Y.Z+<commit>` (`polis version`), for example `0.72.0+1a2b3c4d`. The
+part after the `+` is the commit **in the private repository** that the release was built from. You cannot look it
+up here; it tells us exactly which source a bug report is about, so include it. The public commit for the same
+code is the `Release vX.Y.Z` commit, tagged `vX.Y.Z`.
+
+### Built with AI, and the marks in the comments
+
+**polis is built with AI assistance.** Most of the code and these docs were written by AI coding agents, directed and reviewed
+by a person, so the comments are longer than you may be used to: they say why a thing is the way it is, for the next
+person or agent to change it. Three marks in them are worth knowing:
+
+| Mark | Means |
+|---|---|
+| ⛔ | a rule: breaking it breaks something, usually a security property or a signature |
+| ⭐ | the point: the one thing to take from the passage |
+| ⚠️ | a trap: something that looks fine and is not, or a limit to know about |
+
+The names that appear in the code (Patrol, Medic, Judge and the rest) are explained under
+[Names you will meet](https://github.com/polis-sites/polis/blob/main/docs/README.md#names-you-will-meet). Contributions written with AI are welcome on the same terms as any
+other: you sign off that you have the right to submit them, and you can answer for what they do.
 
 ## Repository Layout
 
-Polis has four main components:
+polis has four main components:
 
 | Component | Language | Status | Description |
 |-----------|----------|--------|-------------|
 | `cli-go/` | Go | Active | Go CLI — core packages imported by the webapp |
-| `webapp/` | Go | Active | The server: the owner app (at `/_/`), the site's API (`/v1`), and the hosted service (polis.pub) |
-| `cli-bash/` | Bash | Feature-frozen | Original CLI — correctness and security fixes only; its version number tracks the Go CLI's, not its capability |
-| Discovery Service | TypeScript | Active (closed for now) | Hono server for discovery coordination. Source not yet in the public repo. The [DS API reference](https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/api-reference.md) is the stable public contract. |
+| `webapp/` | Go | Active | The server: the owner app (at `/_/`) and the site's API (`/v1`). polis.pub's hosted service is built on it, but the hosted service's own code is not in the public repository |
+| `cli-bash/` | Bash | A maintained subset of the Go CLI | The original CLI. It gets correctness and security fixes, and may not receive every other update; its version number tracks the Go CLI's, not its capability |
+| Discovery Service | TypeScript | Active (closed for now) | Hono server for discovery coordination. Source not yet in the public repo. The [DS API reference](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md) is the stable public contract. |
 
 **Key dependency rule:** The Go CLI (`cli-go/pkg/`) owns all core packages. The webapp imports from the CLI, never the reverse.
 
@@ -42,6 +93,8 @@ Feature requests are welcome! Please:
 
 ### Submitting Changes
 
+How an accepted pull request is taken in is under *Where development happens*, above.
+
 1. **Fork** the repository
 2. **Create a branch** for your changes:
    ```bash
@@ -49,7 +102,7 @@ Feature requests are welcome! Please:
    ```
 3. **Make your changes** following the conventions below
 4. **Test** your changes (see component-specific sections)
-5. **Commit** with clear, descriptive messages
+5. **Commit** with clear, descriptive messages, each signed off (`git commit -s`; see [Sign your work](#sign-your-work-the-dco))
 6. **Open a Pull Request** with:
    - Clear description of the changes
    - Which component(s) are affected
@@ -59,7 +112,7 @@ Feature requests are welcome! Please:
 
 ### Prerequisites
 
-- **Go 1.24+**
+- **Go 1.26+** (`cli-go/go.mod`; with `GOTOOLCHAIN=local` an older Go refuses to build)
 
 ### Development
 
@@ -90,7 +143,7 @@ Core packages live in `cli-go/pkg/` and are designed to be importable:
 - `pkg/discovery/` — Discovery service HTTP client
 - `pkg/metadata/` — Public index (JSONL) management
 
-See [cli-go/README.md](https://github.com/vdibart/polis-cli/blob/main/cli-go/README.md) for the full package list and library usage examples.
+See [cli-go/README.md](https://github.com/polis-sites/polis/blob/main/cli-go/README.md) for the full package list and library usage examples.
 
 ### Version Propagation
 
@@ -113,7 +166,7 @@ Packages that write version strings into files must follow this pattern:
 
 ### Prerequisites
 
-- **Go 1.24+**
+- **Go 1.27+** (`webapp/go.mod`)
 
 ### Development
 
@@ -140,7 +193,7 @@ go build -o polis-server ./cmd/server && ./polis-server
 - Add or update tests for every handler change
 - Check bash CLI parity when modifying behavior that both CLIs share
 
-See the [webapp development guide](https://github.com/vdibart/polis-cli/blob/main/docs/webapp/developer/development.md) for detailed patterns, handler conventions, and frontend architecture.
+See the [webapp development guide](https://github.com/polis-sites/polis/blob/main/docs/webapp/developer/development.md) for detailed patterns, handler conventions, and frontend architecture.
 
 ### Key Files
 
@@ -153,12 +206,12 @@ See the [webapp development guide](https://github.com/vdibart/polis-cli/blob/mai
 
 ⛔ A site action (publish, comment, follow, …) has one implementation, in the action layer
 (`cli-go/pkg/ops`), reached through `/v1`; nothing new goes under `/api/`. The
-[webapp development guide](https://github.com/vdibart/polis-cli/blob/main/docs/webapp/developer/development.md#adding-an-operation)
+[webapp development guide](https://github.com/polis-sites/polis/blob/main/docs/webapp/developer/development.md#adding-an-operation)
 says how to add one.
 
 ## Bash CLI (`cli-bash/`)
 
-> The bash CLI is **feature-frozen**: correctness and security fixes are accepted, new features go in the Go CLI. Its version number tracks the Go CLI's, so a matching version does not mean matching capability — see [implementation-parity.md](https://github.com/vdibart/polis-cli/blob/main/docs/cli/implementation-parity.md).
+> The bash CLI is **a maintained subset of the Go CLI**: correctness and security fixes are welcome, and new features go in the Go CLI first. Its version number tracks the Go CLI's, so a matching version does not mean matching capability — see [implementation-parity.md](https://github.com/polis-sites/polis/blob/main/docs/cli/implementation-parity.md).
 
 ### Prerequisites
 
@@ -171,7 +224,7 @@ says how to add one.
 cd cli-bash
 
 # Lint
-shellcheck bin/polis
+shellcheck polis
 
 # Run tests
 ./tests/run_tests.sh
@@ -193,18 +246,87 @@ shellcheck bin/polis
 
 The DS source is not part of the public repo at this time, so contributions to the DS itself are not yet accepted via pull request. Issues, API-contract feedback, and proposed event-stream additions are welcome — open an issue.
 
-See the [DS API reference](https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/api-reference.md) and [stream architecture doc](https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/stream-architecture.md) for the stable public contract.
+See the [DS API reference](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md) and [stream architecture doc](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/stream-architecture.md) for the stable public contract.
+
+## Licensing
+
+polis is not under one licence. Which one covers a file depends on where it is:
+
+| Path | Licence |
+|---|---|
+| `cli-go/pkg/signing/`, `cli-go/pkg/did/`, `cli-go/pkg/storage/` | Apache-2.0 (the `LICENSE` and `NOTICE` in each directory) |
+| `sdk/packages/sdk/`, `sdk/packages/next/` (the npm packages) | Apache-2.0 (the `LICENSE` and `NOTICE` in each directory) |
+| `docs/signet/spec/` | CC-BY-4.0 ([`NOTICE`](https://github.com/polis-sites/polis/blob/main/docs/signet/spec/NOTICE)) |
+| `docs/spec/` | CC-BY-4.0 ([`NOTICE`](https://github.com/polis-sites/polis/blob/main/docs/spec/NOTICE)) |
+| everything else | AGPL-3.0 (the `LICENSE` at the root) |
+
+A source file under Apache-2.0 says so on its first line (`SPDX-License-Identifier: Apache-2.0`), except the SDK's generated and copied files
+(`formats.d.ts`, `widget.js`, `social-core.js`), which their directory's `LICENSE` covers.
+
+**Inbound = outbound.** A contribution is licensed under the licence of the files it changes, and a new
+file takes the licence of the directory it is added to. There is no separate contributor agreement: you
+keep your copyright, and the project receives your contribution under the same terms everyone else
+receives polis under.
+
+## Sign your work: the DCO
+
+Every commit in a pull request must carry a `Signed-off-by:` line naming the commit's author, with the
+same email address as the commit:
+
+```
+Signed-off-by: Your Name <you@example.com>
+```
+
+`git commit -s` adds it. To sign off commits already on a branch, run `git rebase --signoff main` and
+force-push the branch.
+
+The sign-off certifies the [Developer Certificate of Origin 1.1](https://developercertificate.org/):
+
+> By making a contribution to this project, I certify that:
+>
+> (a) The contribution was created in whole or in part by me and I
+>     have the right to submit it under the open source license
+>     indicated in the file; or
+>
+> (b) The contribution is based upon previous work that, to the best
+>     of my knowledge, is covered under an appropriate open source
+>     license and I have the right under that license to submit that
+>     work with modifications, whether created in whole or in part
+>     by me, under the same open source license (unless I am
+>     permitted to submit under a different license), as indicated
+>     in the file; or
+>
+> (c) The contribution was provided directly to me by some other
+>     person who certified (a), (b) or (c) and I have not modified
+>     it.
+>
+> (d) I understand and agree that this project and the contribution
+>     are public and that a record of the contribution (including all
+>     personal information I submit with it, including my sign-off) is
+>     maintained indefinitely and may be redistributed consistent with
+>     this project or the open source license(s) involved.
+
+A check on every pull request fails when a commit has no sign-off from its author. Merge commits are not checked.
+
+## What polis.pub runs
+
+polis.pub runs the code in this repository and also hosting code that is not published: the multi-tenant
+hosted service (accounts, sign-up, sign-in mail), its background actors, and the discovery service at
+ds.polis.pub. Outside contributions are merged only into the published parts, which are the files in this
+repository.
 
 ## Pull Request Process
 
-1. Ensure tests pass for affected components
+1. Ensure tests pass for affected components, and that every commit is signed off
 2. Update documentation if you've changed user-facing functionality
-3. Add entries to CHANGELOG.md for notable changes
+3. Describe notable changes in the pull request; the changelog is written at each release, so do not edit
+   CHANGELOG.md
 4. Keep PRs focused — one feature or fix per PR
+5. Sign off every commit (`git commit -s`)
 
 ## Community Guidelines
 
 - Be respectful and constructive in discussions
 - Help others when you can
 
-Thank you for contributing to Polis!
+Thank you for contributing to polis!

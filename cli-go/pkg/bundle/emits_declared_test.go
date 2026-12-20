@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle
 
 import (
@@ -156,7 +158,7 @@ func requireRepoWithDS(t *testing.T) string {
 // an event a type DECLARES that nothing emits. A declaration is a promise about
 // what a site's software does, and five were false — `pub.polis.post.removed`
 // (the DS emits `.unpublished`), the two licence events and the two theme
-// events (Signet epic 41, close-out E1).
+// events.
 //
 // ⚠️ The scan has to include the discovery service: the events a content
 // registration produces are emitted THERE, in TypeScript, which is exactly why
@@ -194,7 +196,7 @@ func TestEveryDeclaredEventIsActuallyEmitted(t *testing.T) {
 // remediations flag per-field drift instead of repairing it. An event parked
 // here waits for a named migration in Medic and Tailor that ships a deploy
 // BEFORE the declaration — as `pub.polis.post.unpublished` and
-// `pub.polis.comment.unpublished` did (close-out E1-R2, medic.UnpublishedEmits).
+// `pub.polis.comment.unpublished` did (medic.UnpublishedEmits).
 var eventsNotYetDeclared = map[string]bool{}
 
 // Every event the DS emits for a declared content type is either declared or

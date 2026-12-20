@@ -1,9 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"bytes"
 	"context"
-	"github.com/vdibart/polis-cli/cli-go/pkg/styleguide"
+	"encoding/xml"
+	"github.com/polis-sites/polis/cli-go/pkg/styleguide"
+	"io"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -15,10 +19,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publicfile"
-	"github.com/vdibart/polis-cli/webapp/internal/serve"
+	"github.com/polis-sites/polis/cli-go/pkg/atom"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/publicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/sitemap"
+	"github.com/polis-sites/polis/webapp/internal/serve"
 )
 
 // ⛔ THE PROPERTY: nothing a site's owner (or an agent holding their token) can
@@ -29,7 +36,7 @@ import (
 // `polis_widget_token` are `Domain=.polis.pub` cookies, and the tenant CSP is
 // `script-src 'self' https://polis.pub`, where 'self' is the tenant's own
 // subdomain. So tenant isolation lasts exactly as long as a tenant cannot get a
-// `.js` or `.svg` (serve.ScriptCapableExtensions) served from its own origin.
+// `.js`, `.svg` or `.xml` (serve.ScriptCapableExtensions) served from its own origin.
 // serve/static_execution_test.go covers snippets by hand; this sweeps EVERY
 // route the tenant handler mounts and EVERY site API operation (which the MCP
 // endpoint projects), so a new write path is covered the day it is added,
@@ -46,6 +53,10 @@ var hostileNames = []string{
 	"posts/../evil.svg",
 	"site/snippets/evil.js",
 	"stream.js",
+	"evil.xml",
+	"../../evil.xml",
+	"site/snippets/evil.xml",
+	"feed.xml",
 }
 
 // hostileBody is a JSON body with every string field any handler in this
@@ -132,8 +143,60 @@ func routePatterns(t *testing.T) []string {
 	return out
 }
 
+// xmlIsInert reports whether the XML file at key is one polis generates and every
+// element in it is of that file's own vocabulary, with no processing instruction
+// and no DOCTYPE: the rule Patrol holds every site to on polis.pub. It is written
+// out here because Patrol's package is not published and this test is.
+func xmlIsInert(key string, data []byte) bool {
+	space, ok := map[string]string{
+		sitemap.Filename: sitemap.Namespace,
+		atom.Filename:    atom.Namespace,
+		"rsl.xml":        license.RSLNamespace,
+	}[key]
+	if !ok {
+		return false
+	}
+	dec := xml.NewDecoder(bytes.NewReader(data))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return err == io.EOF
+		}
+		switch t := tok.(type) {
+		case xml.StartElement:
+			if t.Name.Space != space {
+				return false
+			}
+		case xml.ProcInst:
+			if t.Target != "xml" {
+				return false
+			}
+		case xml.Directive:
+			return false
+		}
+	}
+}
+
+func TestXMLIsInertRefusesWhatABrowserRuns(t *testing.T) {
+	for name, c := range map[string]struct {
+		key, body string
+		want      bool
+	}{
+		"a sitemap":    {sitemap.Filename, `<?xml version="1.0"?><urlset xmlns="` + sitemap.Namespace + `"><url/></urlset>`, true},
+		"live element": {sitemap.Filename, `<urlset xmlns="` + sitemap.Namespace + `"><s:script xmlns:s="http://www.w3.org/1999/xhtml"/></urlset>`, false},
+		"a stylesheet": {sitemap.Filename, `<?xml-stylesheet href="x.xsl"?><urlset xmlns="` + sitemap.Namespace + `"/>`, false},
+		"not polis's":  {"other.xml", `<urlset xmlns="` + sitemap.Namespace + `"/>`, false},
+	} {
+		if got := xmlIsInert(c.key, []byte(c.body)); got != c.want {
+			t.Errorf("%s: inert = %v, want %v", name, got, c.want)
+		}
+	}
+}
+
 // scriptFiles is every served, script-capable file in the site, except the v4
-// stream controller when it is byte-for-byte the bundle's own.
+// stream controller when it is byte-for-byte the bundle's own, and the XML files
+// polis generates (the sitemap, the feed, the licence terms) while they hold
+// nothing a browser could run (xmlIsInert).
 func scriptFiles(t *testing.T, dataDir string, controller []byte) []string {
 	t.Helper()
 	var found []string
@@ -148,6 +211,11 @@ func scriptFiles(t *testing.T, dataDir string, controller []byte) []string {
 		}
 		if key == "stream.js" {
 			if b, _ := os.ReadFile(p); bytes.Equal(b, controller) {
+				return nil
+			}
+		}
+		if strings.HasSuffix(key, ".xml") {
+			if b, _ := os.ReadFile(p); xmlIsInert(key, b) {
 				return nil
 			}
 		}
@@ -193,6 +261,17 @@ func TestNoTenantWritePathProducesAScriptFile(t *testing.T) {
 		}
 	}
 	report("the test site itself")
+	// The sweep sees what it looks for: one planted file of each kind is found.
+	for _, name := range []string{"planted.js", "planted.svg", "planted.xml", "feed.xml"} {
+		p := filepath.Join(s.DataDir, name)
+		if err := os.WriteFile(p, []byte(`<script xmlns="http://www.w3.org/1999/xhtml">alert(1)</script>`), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := scriptFiles(t, s.DataDir, controller); len(got) != 1 || got[0] != name {
+			t.Fatalf("a planted %s was not seen: %v", name, got)
+		}
+		os.Remove(p)
+	}
 
 	stalled := map[string]bool{}
 	// 1. Every owner route, every method, hostile path tail, and three shapes of
@@ -209,7 +288,7 @@ func TestNoTenantWritePathProducesAScriptFile(t *testing.T) {
 		attempts = append(attempts, attempt{v, hostileBody(t, fields, v)}, attempt{v, []byte("{}")})
 	}
 	for _, f := range fields {
-		for _, v := range []string{"evil.js", "evil.svg"} {
+		for _, v := range []string{"evil.js", "evil.svg", "evil.xml"} {
 			attempts = append(attempts, attempt{v, hostileBody(t, []string{f}, v)})
 		}
 	}

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -6,8 +8,8 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -16,10 +18,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // seedAPIKey writes an APIKeyFile fixture to .polis/api-keys.json and returns

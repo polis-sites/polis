@@ -1,19 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 // strangerWorld is a tiny network: an operator, the actor it lists, and
@@ -417,7 +419,7 @@ func (w *strangerWorld) rotate(domain, operator, rotatedAt string) (oldKey []byt
 	return oldKey
 }
 
-// Close-out F4c: an action signed BEFORE its signer rotated still verifies at
+// An action signed BEFORE its signer rotated still verifies at
 // step 1, through the signer's own published key history. Before this, step 1
 // checked the signer's CURRENT key only, so every record a rotated actor ever
 // signed read as a forgery here — permanently, for every stranger.
@@ -447,7 +449,7 @@ func TestStrangerCheck_ActionSignedBeforeTheSignerRotatedStillVerifies(t *testin
 	assertKinds(t, CheckAction(late, "x", "", w.fetch), FindingSignatureInvalid)
 }
 
-// SIGNET epic 47 at step 1: an action that does not verify while carrying a
+// Step 1: an action that does not verify while carrying a
 // member this build does not model is "could not check", never a forgery —
 // the signature may cover a field set this build cannot rebuild.
 func TestStrangerCheck_UnverifiableActionWithAnUnknownFieldIsUnknownNotAFinding(t *testing.T) {
@@ -468,7 +470,7 @@ func TestStrangerCheck_UnverifiableActionWithAnUnknownFieldIsUnknownNotAFinding(
 	assertSteps(t, c, "1:unknown 2:not_reached 3:not_reached 4:not_reached 5:not_reached 6:not_reached")
 }
 
-// E4 (round 2), step 3: a registry the operator signed BEFORE it rotated is
+// Step 3: a registry the operator signed BEFORE it rotated is
 // still the operator's statement. Before this, step 3 checked the operator's
 // CURRENT key only and emitted registry_untrusted — accusing a correct site.
 func TestStrangerCheck_RegistrySignedBeforeTheOperatorRotatedStillCounts(t *testing.T) {
@@ -493,7 +495,7 @@ func TestStrangerCheck_RegistrySignedBeforeTheOperatorRotatedStillCounts(t *test
 	assertKinds(t, CheckAction(w.action("judge.example", attestation.PredicateIntegrity), "x", "", w.fetch), FindingRegistryUntrusted)
 }
 
-// E4 (round 2), step 5: a countersignature the actor made BEFORE it rotated
+// Step 5: a countersignature the actor made BEFORE it rotated
 // is genuine consent under a key the actor really held. It is not a finding —
 // before this it read as countersignature_invalid, "the operator changed this
 // entry", an accusation against a correct operator. ⚠️ A countersignature
@@ -599,7 +601,7 @@ func TestStrangerCheck_UnusableActorChainIsSaidAtStepFive(t *testing.T) {
 }
 
 // R2-2: a `valid` signature over a document carrying members this build does
-// not model MUST say they are not covered (epic 47 row 2) — at steps 1, 3
+// not model MUST say they are not covered — at steps 1, 3
 // and 5 alike.
 func TestStrangerCheck_ValidWithUnrecognisedFieldsSaysSo(t *testing.T) {
 	w := newStrangerWorld(t)

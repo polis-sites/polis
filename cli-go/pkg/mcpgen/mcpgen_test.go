@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package mcpgen_test
 
 import (
@@ -11,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mcpgen"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/mcpgen"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
 )
 
 // A query operation as a site describes one, beside the core operations.

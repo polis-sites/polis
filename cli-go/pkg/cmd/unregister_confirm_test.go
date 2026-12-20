@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -10,8 +12,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // `polis unregister` used to remove the site from the discovery service with no
@@ -92,7 +94,7 @@ func TestUnregister_JSONWithoutForceRemovesNothing(t *testing.T) {
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() == 0 {
 		t.Fatalf("unregister --json without --force exited 0; want non-zero\n%s", out)
 	}
-	if !strings.Contains(out, `"success":false`) || !strings.Contains(out, "--force") {
+	if !strings.Contains(out, `"status":"error"`) || !strings.Contains(out, `"code":"refused"`) || !strings.Contains(out, "--force") {
 		t.Errorf("want a JSON error naming --force, got:\n%s", out)
 	}
 	if n := hits.Load(); n != 0 {

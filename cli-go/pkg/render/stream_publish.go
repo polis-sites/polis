@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -8,9 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitemap"
+	"github.com/polis-sites/polis/cli-go/pkg/sitemap"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // PublishStream incrementally re-renders v4 output after a single post is published

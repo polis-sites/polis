@@ -1,4 +1,4 @@
-# Polis Policy Grammar
+# polis Policy Grammar
 
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *About* [Relationships](../README.md#relationships) — *Kind* [Spec](../../README.md#kinds-of-page) — *Code* [`cli-go/pkg/policy`](../../../cli-go/pkg/policy) — *See also* [concept](in-defense-of-bless.md) · [guide](../../cli/user/policies.md)
 
@@ -15,7 +15,7 @@ a single place that answers "which verbs apply where, and why."
 
 ## TL;DR
 
-Polis has **three policy layers**. Each layer uses the vocabulary that
+polis has **three policy layers**. Each layer uses the vocabulary that
 matches the kind of decision it makes:
 
 | Layer | Purpose | Verbs | Lives in |
@@ -98,7 +98,29 @@ administrative firewall vocabulary.
 | `pub.polis.follow` | `allow`, `deny` | Admit follow announcement to stream | same |
 | `pub.polis.site` | `allow`, `deny` | Admit site-registration announcement to stream | same |
 | any other `pub.polis.*` type (tag, attestation, actor, …) | `allow`, `deny` | Admit that announcement to stream | same |
+| `pub.polis.listing` | `allow`, `deny` | ⭐ **Not ingestion: promotion.** Whether the DS puts a site forward in its directory and its all-of-polis reads. ⛔ **Unmatched = unlisted** | `listingFilterFromPolicies` in `discovery-service/core/listing.ts` |
 | `pub.polis.comment` | `bless`, `review` | ⚠️ **Parsed and stored, never applied** — see *Why bless/review appear here* | no evaluator |
+
+**Listing (`pub.polis.listing`).** A DS keeps every registered site, its
+events and its content; listing decides only what it *promotes*. A listed
+site appears in the site directory (`GET /v1/sites/list`, which shows listed
+sites unless asked `listing=all`), in the content and stream reads that ask
+`listing=listed` (the all-of-polis views), and in the DS's own `/pql/` with
+the all-polis scope. Rules are read in the same first-match-wins order as
+ingestion (see *How a DS operator's rules are ordered*). **A DS lists every
+site by default:** its seeded rules end with the catch-all
+`allow pub.polis.listing from all`, and a DS that predates it gains it once,
+as its last rule, at its first boot after the change. A per-site
+`deny pub.polis.listing from all at <domain>` unlists (mutes) one: placed
+first by default, it wins over the catch-all. ⚠️ With no catch-all, **a site no
+rule matches is unlisted**: an operator who removes it lists only the sites
+named by `allow pub.polis.listing from all at <domain>` rows, and the DS does
+not put the catch-all back. Do not add a catch-all
+`deny pub.polis.listing from all`: unlisted is already what no match means. Broader rules count too: `deny all from all at <domain>`
+unlists that domain if it comes first, and a catch-all `allow all from all`
+would list every site. The seeded `allow pub.polis.site from all` does not
+cover this type (it is outside that prefix). Only `from all` (with or without
+`at <domain>`) can match; `on <target>` never does.
 
 **Who writes Layer 3 rules.** The DS operator, via `ds_operator_policies`
 rows. These rules are not authored by tenants. They must not appear in
@@ -110,9 +132,11 @@ public `rules.jsonl` when a comment announcement arrived, decide the blessing
 itself, and fall back to its own seeded blessing rows when that fetch failed.
 **It no longer decides a blessing for anyone:** registering a comment records a
 pending request and wakes the post author, whose own site applies these verbs
-(Layer 1). The seeded `bless`/`review` rows still ship — in the
-`ds_operator_policies` seed and in `DS_DEFAULT_POLICIES_CONTENT` /
-`core/default-policies.jsonl` — and the operator parser still accepts them, but
+(Layer 1). The seeded `bless` rows still ship — in the DS's default operator
+rules (`DS_DEFAULT_OPERATOR_RULES` in `discovery-service/core/policy.ts`, the
+one declaration, from which the `ds_operator_policies` seed and the in-memory
+fallback for an empty table are both made) — and the operator parser still
+accepts `bless`/`review`, but
 **nothing evaluates them**, and no blessing decision carries a
 `policy_source` or a `fallback_reason` any more. ⚠️ Layer 3's `allow`/`deny`
 ingestion is untouched and live.
@@ -172,8 +196,9 @@ for the target layer. Invalid combinations fail to parse in tenant files
 
 ## Evaluation semantics
 
-- **First-match-wins.** Rules are evaluated in file order. The first rule
-  whose type + source + optional qualifiers match returns its decision.
+- **First-match-wins.** Rules are evaluated in order: file order for a
+  site's files, **position order** for a DS operator's rules (below). The first
+  rule whose type + source + optional qualifiers match returns its decision.
 - **No-match default.** If no rule matches, the decision is `allow` with
   `matched: false`. Consumers distinguish this from an explicit allow via
   the `matched` flag — e.g. the blessing flow treats "no match" as
@@ -181,6 +206,32 @@ for the target layer. Invalid combinations fail to parse in tenant files
 - **Catch-all idiom.** A `deny all from all` terminal line makes the
   default posture explicit and defensive for unknown event types.
 - **Inactive rules.** Rules with `"active": false` are skipped entirely.
+
+### How a DS operator's rules are ordered (Layer 3)
+
+Each `ds_operator_policies` row has a `position`, and the DS evaluates its
+rules in ascending position (ties by id), for ingestion and for listing alike.
+The order is set through the admin API (`/v1/admin/policies`):
+
+- **By default, specific before general.** A rule that names a domain
+  (`at <domain>`) goes **first**, ahead of every rule already there; any other
+  rule goes **last**. So a block, or a per-site `deny`, written after a
+  catch-all allow (`allow pub.polis.post from all`, the seeded allows, or
+  `allow pub.polis.listing from all`) wins over it, and the newest decision
+  about a site comes before older ones about the same site.
+  `POST /v1/admin/block/domain` always places its `deny all from all at
+  <domain>` first.
+- **Explicitly**, on `POST` and `PATCH /v1/admin/policies[/:id]`:
+  `"position": "first"` or `"last"`, or `"before": <id>` (just ahead of that
+  row). A `PATCH` with only a placement moves the row and changes nothing else.
+- ⚠️ A rule naming no domain that should beat an earlier allow (a type-wide
+  `deny pub.polis.post from all`, say) needs `"position": "first"` or a
+  `"before"`: placed last, an earlier allow of the same type matches first.
+- `GET /v1/admin/policies` lists the rules in this order, each with its
+  `position`. Positions are not contiguous and can be negative.
+
+Rows written before the column existed keep the order they had (insertion
+order: their position is their id).
 
 ## Changes made by anyone but the owner: tighten only
 

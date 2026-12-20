@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package following
 
 import (
@@ -5,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// SIGNET epic 47 — tolerant verifiers, over the follow file.
+// Tolerant verifiers, over the follow file.
 //
 // ⭐ THE FIXTURES ARE FAITHFUL, NOT CONVENIENT. Row 3 is not "a broken
 // signature plus a junk field": it is a signature made over a WIDER field set
@@ -90,7 +92,7 @@ func TestToleranceRowValidButTheExtraFieldsAreNotCovered(t *testing.T) {
 }
 
 func TestToleranceRowUnknownWhenSignedOverAWiderFieldSet(t *testing.T) {
-	// ⛔ THE ROW THE EPIC EXISTS FOR. Before this rule, a file a newer writer
+	// ⛔ THE ROW TOLERANCE EXISTS FOR. Before this rule, a file a newer writer
 	// signed correctly read `invalid` here — and nobody could patch the
 	// verifiers already in the field.
 	priv, pub := newTestKeys(t)
@@ -109,7 +111,7 @@ func TestToleranceRowUnknownWhenSignedOverAWiderFieldSet(t *testing.T) {
 	}
 	status, verr := Verify(parsed, pub)
 	if status == StatusInvalid {
-		t.Fatal("a file signed over fields this build does not declare reported INVALID — the exact failure epic 47 removes")
+		t.Fatal("a file signed over fields this build does not declare reported INVALID — the exact failure tolerance removes")
 	}
 	if status != StatusUnknown {
 		t.Fatalf("status = %q (%v), want unknown", status, verr)
@@ -144,8 +146,8 @@ func TestToleranceRowInvalidWhenNothingIsUnrecognised(t *testing.T) {
 }
 
 func TestToleranceSeesAMemberInsideAListEntry(t *testing.T) {
-	// D1: per nesting level, INCLUDING list entries. A top-level-only rule
-	// would miss the shape this epic was actually raised for.
+	// Per nesting level, INCLUDING list entries. A top-level-only rule
+	// would miss the shape the rule was actually written for.
 	priv, pub := newTestKeys(t)
 	canonical := `{"version":"polis-cli-go/newer","following":[{"url":"https://alice.example","added_at":"2026-08-28T00:00:00Z","reason":"met at IIW"}]}`
 	raw := signedOverWiderBytes(t, canonical, map[string]any{

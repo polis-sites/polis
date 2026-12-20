@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -11,7 +13,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mcpgen"
+	"github.com/polis-sites/polis/cli-go/pkg/mcpgen"
 )
 
 // handleMCP serves `polis mcp`: an MCP server over stdio for an agent running
@@ -24,20 +26,12 @@ import (
 // a flag, so it stays out of shell history and process lists.
 func handleMCP(args []string) {
 	site := os.Getenv("POLIS_BASE_URL")
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--site":
-			if i+1 < len(args) {
-				site = args[i+1]
-				i++
-			}
-		case "-h", "--help":
-			fmt.Println(mcpUsage)
-			return
-		}
-	}
+	fs := newFlagSet("mcp")
+	fs.StringVar(&site, "site", site, "The site's address (default: POLIS_BASE_URL)")
+	fs.Usage = func() { fmt.Fprintln(fs.Output(), mcpUsage) }
+	parseArgs(fs, args, noArgs, "[--site <address>]")
 	if site == "" {
-		exitError("polis mcp: name the site with --site <address> (or POLIS_BASE_URL)")
+		exitErrorCode(codeInvalidRequest, "polis mcp: name the site with --site <address> (or POLIS_BASE_URL)")
 	}
 	site = strings.TrimRight(site, "/")
 	client := &http.Client{Timeout: 60 * time.Second}
@@ -71,7 +65,7 @@ func handleMCP(args []string) {
 	}
 }
 
-const mcpUsage = `polis mcp [--site <address>]
+const mcpUsage = `Usage: polis mcp [--site <address>]
 
 Serve MCP over stdio for an agent on this machine. The tools are generated
 from the site's own API description (<address>/v1/openapi.json) and act

@@ -1,20 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // Discovery service configuration, set by the calling application during
@@ -60,7 +64,7 @@ func resolveDiscoveryConfig(cfg *DiscoveryConfig) (dsURL, baseURL string) {
 func Register(r *Record, id string, privateKey []byte, cfg *DiscoveryConfig) error {
 	dsURL, baseURL := resolveDiscoveryConfig(cfg)
 	if dsURL == "" || baseURL == "" {
-		stream.LogSuppressedEmit("pub.polis.attestation.issued", "config_missing",
+		stream.LogSuppressedEmit("pub.polis.attestation.issued", configReason(dsURL, baseURL),
 			discovery.ExtractDomainFromURL(baseURL),
 			map[string]interface{}{"predicate": r.Predicate})
 		return nil
@@ -122,7 +126,7 @@ func Register(r *Record, id string, privateKey []byte, cfg *DiscoveryConfig) err
 		return fmt.Errorf("marshal payload: %w", err)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, dsURL+"/v1/content", bytes.NewReader(body))
+	req, err := discovery.NewRequest(context.Background(), http.MethodPost, dsURL+"/v1/content", bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
@@ -145,7 +149,7 @@ func Register(r *Record, id string, privateKey []byte, cfg *DiscoveryConfig) err
 		return fmt.Errorf("DS returned HTTP %d", resp.StatusCode)
 	}
 
-	// SIGNET epic 32: publish the DS's countersignature. An attestation's
+	// Publish the DS's countersignature. An attestation's
 	// `version` already hashes the whole signed record, so the witness binds all
 	// of it with no artifact_hash needed. Never fails the registration.
 	publishWitness(resp.Body, issued, contentURL)
@@ -166,7 +170,7 @@ func publishWitness(body io.Reader, site storage.Site, artifactURL string) {
 		return
 	}
 	if _, werr := sitepkg.RecordWitness(site, artifactURL, *result.Witness); werr != nil {
-		fmt.Printf("[!] Could not publish the discovery service's witness for %s: %v\n", artifactURL, werr)
+		fmt.Fprintf(os.Stderr, "[!] Could not publish the discovery service's witness for %s: %v\n", artifactURL, werr)
 	}
 }
 
@@ -217,4 +221,11 @@ func RegisterIssued(site storage.Site, id string, privateKey []byte, cfg *Discov
 	withSite := *cfg
 	withSite.Site = site
 	return r, Register(r, id, privateKey, &withSite)
+}
+
+// configReason is the suppression reason for an emit these settings cannot
+// send: the discovery service switched off, or a setting missing.
+func configReason(dsURL, baseURL string) string {
+	reason, _ := stream.ConfigReason(dsURL, baseURL)
+	return reason
 }

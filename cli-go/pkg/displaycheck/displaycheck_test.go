@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package displaycheck
 
 import (
@@ -11,11 +13,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const (

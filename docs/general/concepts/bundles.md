@@ -169,15 +169,12 @@ The contract is identical: every handler receives an `ActionRequest` (`{action, 
 
 ## How a third-party bundle gets used
 
-(Architectural — no third-party bundles ship today, but the dispatch engine is designed to support them.)
+It doesn't, yet. **polis loads one bundle, `pub.polis.core`.** The `bundle.json` format and the handler interface allow
+for others, and neither the server nor the CLI loads one: a bundle placed under `.polis/bundles/` gets no routes, no
+events and no pages. The names in this page's examples show the format only.
 
-1. A community author publishes a bundle (e.g. `pub.alice.gardening`) — typically as a Git repo containing `bundle.json` plus the executable/HTTP handler.
-2. A polis site operator installs it under `.polis/bundles/pub.alice.gardening/`.
-3. The site's `.well-known/polis` points at each installed bundle's declaration under `bundles`. (The discovery service does not record bundles.)
-4. Site visitors and other polis tools can introspect the bundle via `GET /v1/bundles` or `GET /v1/bundles/pub.alice.gardening`.
-5. The dispatch engine routes any incoming action for `pub.alice.gardening.plot/<action>` to the bundle's declared handler.
-
-Custom content types are governed by the same [policy grammar](../reference/policy-grammar.md) as core types — operators can `deny pub.alice.gardening.plot from all` at the DS, individual sites can `deny pub.alice.gardening.plot from <domain>`, and so on.
+Nor is there a way to sign a type of your own: see
+[custom content types are unsigned](../../spec/README.md#custom-content-types-are-unsigned).
 
 ---
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // ⛔ THE PERMISSION RULE FOR A POLIS SITE LIVES HERE, and these MkdirAll calls are
 // deliberately not routed through the storage interface.
 //
@@ -9,7 +11,7 @@
 package site
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"

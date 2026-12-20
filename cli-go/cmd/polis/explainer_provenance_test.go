@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 // The Signet explainer at polis.pub/for/trust shows real excerpts and states

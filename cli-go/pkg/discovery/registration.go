@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
 import (
@@ -8,7 +10,7 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // RegistrationMarker is written to disk when a site successfully registers
@@ -105,6 +107,65 @@ func ReadRegistrationMarker(path string) (*RegistrationMarker, error) {
 // successful unregistration. Returns nil if the file does not exist (idempotent).
 func RemoveRegistrationMarker(site storage.Site, dsURL string) error {
 	key := registrationMarkerKey(dsURL)
+	if key == "" {
+		return nil
+	}
+	// An owed registration goes with it: a site that has just unregistered
+	// must not be registered again by whoever works the owed ones off.
+	if err := ClearRegistrationOwed(site, dsURL); err != nil {
+		return err
+	}
+	return site.Store().Delete(context.Background(), key, storage.IgnoreMissing())
+}
+
+// registrationOwedKey is where a site records that its registration with a
+// discovery service was started and did not finish, beside the marker that
+// records one that did. It is "" when the URL names no domain.
+func registrationOwedKey(dsURL string) string {
+	dsDomain := ExtractDomainFromURL(dsURL)
+	if dsDomain == "" {
+		return ""
+	}
+	return ".polis/ds/" + dsDomain + "/registration_owed.json"
+}
+
+// MarkRegistrationOwed records that this site still has something to register
+// with the discovery service: itself, or a record about it.
+//
+// ⛔ IT IS NOT "HAS NO MARKER". A site may be unregistered because its owner
+// wants it so; only a registration somebody started and could not finish is
+// owed, and only an owed one may be completed without asking the owner.
+func MarkRegistrationOwed(site storage.Site, dsURL string) error {
+	key := registrationOwedKey(dsURL)
+	if key == "" {
+		return fmt.Errorf("could not determine the owed registration's path (empty dsURL?)")
+	}
+	data, err := json.Marshal(map[string]string{
+		"ds_url": dsURL,
+		"since":  time.Now().UTC().Format(time.RFC3339),
+	})
+	if err != nil {
+		return fmt.Errorf("marshal owed registration: %w", err)
+	}
+	if err := site.Store().Put(context.Background(), key, append(data, '\n'), storage.WithMode(0600)); err != nil {
+		return fmt.Errorf("write owed registration: %w", err)
+	}
+	return nil
+}
+
+// RegistrationOwed reports whether MarkRegistrationOwed's record stands.
+func RegistrationOwed(site storage.Site, dsURL string) bool {
+	key := registrationOwedKey(dsURL)
+	if !site.Valid() || key == "" {
+		return false
+	}
+	present, _ := site.Store().Exists(context.Background(), key)
+	return present
+}
+
+// ClearRegistrationOwed removes the record. Returns nil if there is none.
+func ClearRegistrationOwed(site storage.Site, dsURL string) error {
+	key := registrationOwedKey(dsURL)
 	if key == "" {
 		return nil
 	}

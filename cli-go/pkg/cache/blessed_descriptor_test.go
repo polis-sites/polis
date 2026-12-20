@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cache
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 )
 
 const (

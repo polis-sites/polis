@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
 )
 
 // minimalEnv builds a HandlerEnv with just a Resolver pointing at a

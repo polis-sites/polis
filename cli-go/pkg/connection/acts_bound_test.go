@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package connection
 
 import (
@@ -5,7 +7,7 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⛔ The owner's acts never push a connection's out of the record. The owner

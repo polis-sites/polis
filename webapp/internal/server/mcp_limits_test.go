@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
 )
 
 func mcpStatus(s *Server, token, addr string) int {

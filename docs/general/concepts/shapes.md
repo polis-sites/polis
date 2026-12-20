@@ -79,7 +79,7 @@ When a site is rendered (locally via `polis render`, or on-the-fly via the webap
 
 This is the **theme-overrides-shape** pattern: a theme can choose to ship its own `post.html` (`studio13-nk` does this for the blog shape: it ships its own `index.html`, `post.html` and `posts.html`) when it needs structural changes that go beyond CSS. Most themes don't — they ship only CSS and inherit every template from the shape. Changing a template in the shape immediately updates every CSS-only theme.
 
-For a v5 site, rendering writes each post's and comment's own page (`posts/<date>/<slug>.html`, `comments/<date>/<slug>.html`), the home page (`index.html`, the newest posts), the profile (`about.html`, served at `/about`), `styles.css` (the shape's stylesheet, then the theme's tokens, then the site's own CSS) and `/v5.js`. Every page reads without script; `v5.js` opens and folds cards and, for a view's address (`/pql/<sentence>`, which the server answers with `index.html` marked with its sentence), fetches the sentence's items from the site's own `/pql/` as JSON and draws each by taking its card from its own page.
+For a v5 site, rendering writes each post's and comment's own page (`posts/<date>/<slug>.html`, `comments/<date>/<slug>.html`), the home page (`index.html`, the newest posts), the profile (`about.html`, served at `/about`), `styles.css` (the shape's stylesheet, then the theme's tokens, then the site's own CSS), `/v5.js`, `sitemap.xml` and the site's feed (`feed.xml`, [below](#the-feed-feedxml)). Every page reads without script; `v5.js` opens and folds cards and, for a view's address (`/pql/<sentence>`, which the server answers with `index.html` marked with its sentence), fetches the sentence's items from the site's own `/pql/` as JSON and draws each by taking its card from its own page.
 
 For sites still on the *stream* shape (`v4`), rendering produces a single HTML page (`stream.html`) that loads `stream.js`. The script hydrates the stream-screen by:
 
@@ -89,6 +89,22 @@ For sites still on the *stream* shape (`v4`), rendering produces a single HTML p
 4. Rendering them into the stream's layout around the server-rendered focus post.
 
 See [`pql.md`](../reference/pql.md) for how sentences compose, and [`webapp/developer/feed-architecture.md`](../../webapp/developer/feed-architecture.md) for how the stream fetches data.
+
+---
+
+## The feed (`/feed.xml`)
+
+Every v5 site publishes a feed at **`/feed.xml`**, so anyone can follow it from an ordinary feed reader, with no polis software and no discovery service. It is an [Atom](https://www.rfc-editor.org/rfc/rfc4287) feed (what people usually call an RSS feed) of the site's **newest 50 posts, in full**. Every page of the site links it in its head (`<link rel="alternate" type="application/atom+xml" href="/feed.xml">`), so a reader given the site's address finds it.
+
+⭐ **The feed is a projection of the signed markdown, exactly as the HTML pages are.** A post's signed markdown is the source. The feed, like each page, is derived from it on every render: regenerated, never authored, and **not signed itself**. Delete `feed.xml` and the next render writes the same file again. So the feed is not a second copy of the content and not a way of publishing it; it is one more view of what the site has signed. Whoever wants proof follows an entry to its source:
+
+- Each entry links the post's page (`rel="alternate"`, `text/html`) and **its signed markdown** (`rel="related"`, `text/markdown`), whose signature anyone can check against the site's key ([verify content](../../signet/guides/verify-content.md)).
+- The site's current terms are in the feed's `<rights>`, as a sentence, with a `rel="license"` link to the site's terms page. A post that carries its own terms, frozen when it was published, carries them on its entry. A site that states no terms has none in its feed. See [licence](../../signet/spec/license.md).
+- Where the owner's own website displays the site (a [projection](../../signet/spec/attestation.md#42-projection-authorises-a-display-site-and-the-display-confirms) the site authorised and the website confirmed), each entry's page link is the post's address on that website, where its page lives. If the projection is withdrawn, the entries link the polis site's pages again. The signed markdown is always linked on the polis site.
+
+Publishing, editing and unpublishing a post each show in the feed after the render that follows them. The feed is a static file written beside the pages, so it works on any static host (S3, GitHub Pages, a plain web server). On polis.pub, existing sites got their feed from Medic's re-render after the deploy that added it. The blog (`v3`) and stream (`v4`) shapes publish no feed.
+
+⚠️ This is not the *following feed* in the owner app (what the people you follow have posted, `pub.polis.feed`), which is a private cache built from the discovery service.
 
 ---
 

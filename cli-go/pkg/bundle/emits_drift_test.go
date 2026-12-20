@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle
 
 import (
@@ -30,7 +32,7 @@ var publishEventLiteral = regexp.MustCompile(`stream\.PublishEvent\(\s*"([^"]+)"
 
 // repoRoot walks up from the package directory to the directory holding both
 // modules. Returns "" when the layout is not the planning repo — the public
-// polis-cli mirror does not carry discovery-service/.
+// public mirror (polis-sites/polis) does not carry discovery-service/.
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.Abs(".")

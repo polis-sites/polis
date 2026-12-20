@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⛔ Passkeys are not offered where there is an operator: a custodied tenant

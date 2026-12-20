@@ -1,19 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index_test
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
 // The tag and attestation contributors read their records through local
-// structs, because those packages now import this one (epic 37 D1). This holds
+// structs, because those packages now import this one. This holds
 // the local spellings to the owning packages, so a renamed JSON key fails here
 // instead of silently emptying the index.
 func TestContributorsMatchTheirPackages(t *testing.T) {
@@ -43,7 +45,7 @@ func TestContributorsMatchTheirPackages(t *testing.T) {
 
 // A record our writers did not produce can carry values the hosted service's
 // index check rejects, and that check fails the WHOLE SITE on one bad line.
-// Since epic 37 these entries are written on every issue and healed across the
+// These entries are written on every issue and healed across the
 // fleet, so such a record must cost one skipped entry and nothing more. (That
 // the check accepts the result is asserted where the check lives.)
 func TestRecordsPatrolWouldRejectAreSkippedNotIndexed(t *testing.T) {

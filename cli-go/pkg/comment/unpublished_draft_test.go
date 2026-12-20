@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 const publishedComment = `---
@@ -31,7 +33,7 @@ My reply.
 // Unpublishing a comment returns it to a draft, and the confirmation promises
 // that republishing it asks for blessing again. That was impossible: the draft
 // kept no reply fields, so SignComment refused it with "in_reply_to is
-// required" (close-out E2).
+// required".
 func TestAnUnpublishedCommentCanBeSignedAgain(t *testing.T) {
 	dir := t.TempDir()
 	draftsDir := filepath.Join(dir, ".polis", "bundles", "pub.polis.core", "comments", "drafts")

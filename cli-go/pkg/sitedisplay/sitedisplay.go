@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package sitedisplay knows which polis sites have a display website, so a
 // page that names a site can show it by its display domain
 // (www.danawrites.com) instead of its polis domain
@@ -34,9 +36,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
 )
 
 const (
@@ -184,7 +187,7 @@ func ListFrom(ctx context.Context, client *http.Client, ds string) ([]Claim, err
 	if client == nil {
 		client = http.DefaultClient
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, strings.TrimRight(ds, "/")+"/v1/projections?all=1", nil)
+	req, err := discovery.NewRequest(ctx, http.MethodGet, strings.TrimRight(ds, "/")+"/v1/projections?all=1", nil)
 	if err != nil {
 		return nil, err
 	}

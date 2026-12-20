@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -15,7 +17,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ PUBLISH = DEPLOY. Deploy rebuilds the instance's production deployment

@@ -25,13 +25,13 @@ The internet never got a real identity layer of its own. It has *addresses* — 
 
 The mechanism pairs two ordinary things. A **domain** is a web address you hold — `you.com`, `alice.blog` — rented from a registrar or handed to you by a host. A **keypair** is two matched halves: a secret one you keep, and a public one you publish. You *sign* a piece of writing with the secret half — a small cryptographic stamp — and anyone holding the public half can confirm two things at once: that it came from you, and that not a character has changed since. No company sits in the middle; the math is the proof.
 
-Put those together — a key that signs, a domain that addresses, a published public half anyone can check against — and you have an identity that is yours in a way a platform account never is. It can't be issued, because you made it. It can't be revoked, because no one granted it.
+Put those together — a key that signs, a domain that addresses, a published public half anyone can check against — and you have an identity that is yours in a way a platform account never is. No one issued it, because you made it, and no one can take the key from you. The address is the one part you rent: keep the domain and the identity is yours to keep.
 
 The conceptual shift is starkest in miniature. Take alice. On Instagram she is `instagram.com/alice`. Her identity is quite literally scoped to their domain. It is meaningless beyond the confines of Instagram. So she keeps another identity on LinkedIn and another on Reddit and another on Hacker News...
 
 On polis she is `alice.polis.pub` (default managed hosting), or `alice.otherpolisprovider.com` (an independent managed host), or `alice.com` (self-hosted). She is a place, not a record. She is the destination, not the sidepath.
 
-Concretely, on day one, with no network at all, this gives you a website you own outright — your writing, your identity, your archive, as plain files on a domain no company serves to you and no company can take down. That is true for a single person. Everything after this step is what happens when many people hold the same thing.
+Concretely, on day one, with no network at all, this gives you a website you own outright — your writing, your identity, your archive, as plain files you can serve from any host, at a domain you control. That is true for a single person. Everything after this step is what happens when many people hold the same thing.
 
 **What "you own it" means on polis, exactly:**
 
@@ -49,26 +49,26 @@ But "easy" must never quietly mean "we kept your keys and you didn't notice." Th
 <a id="part-2-experience-principles"></a>
 ### Meeting everyone where they are
 
-Ownership that only a developer can claim isn't ownership; it's a hobby. So the same guarantee has to reach the careful tinkerer and the person who only wants to post, through a ladder of convenience that never changes what's underneath.
+Ownership that only a developer can claim isn't ownership; it's a hobby. So the same guarantee has to reach the careful tinkerer and the person who only wants to post, through a ladder of convenience that never changes what's underneath. **This is the ladder we are building, not a list of what ships.** Today there are three rungs: polis.pub, which holds your key and signs in by a link sent to your email; the command line and web app on your own machine, which hold it locally; and a running instance on your own host, which is experimental. There is no installer or desktop app yet.
 
-| Level | Archetype | Key Location | Content Location | What polis provides |
+| Level | Archetype | Key Location | Content Location | What it would take |
 |-------|-----------|--------------|------------------|---------------------|
 | 1 | **Builder** | Local, self-managed | Local, self-hosted | Spec + CLI + reference impl |
 | 2 | **Developer** | Local | Local + deploy templates | CLI + templates + discovery |
 | 3 | **Power User** | Local (guided) | Local (guided) | Installer + guided setup |
 | 4 | **Technical Writer** | Local (in app) | Local (visible folder) | Desktop app wrapping CLI |
 | 5 | **Blogger** | Browser/local | Managed (markdown files) | Web app + storage backend |
-| 6 | **Burned Before** | Custodied (encrypted) | Managed | Full social + visible safety net |
-| 7 | **Casual** | Custodied (encrypted) | Managed | Turnkey, indistinguishable from platforms |
+| 6 | **Burned Before** | Custodied | Managed | Full social + visible safety net |
+| 7 | **Casual** | Custodied | Managed | Turnkey, indistinguishable from platforms |
 
-The two ends look nothing alike and are identical underneath. **Level 1** is raw CLI and manual everything. **Level 4** wraps that same CLI in a desktop app whose files sit in a normal, browsable folder — the moment a careful person realizes the data was theirs all along. **Level 6** is mobile-first social with a visible safety net: the "Download Everything" button matters less for being clicked than for being *seen*. **Level 7** is a username, a password, and a post box indistinguishable from any platform — and the promise still holds, because the data is still markdown and the key is still theirs.
+The two ends look nothing alike and are identical underneath. **Level 1** is raw CLI and manual everything. **Level 4** wraps that same CLI in a desktop app whose files sit in a normal, browsable folder — the moment a careful person realizes the data was theirs all along. **Level 6** is mobile-first social with a visible safety net: the "Download Everything" button matters less for being clicked than for being *seen*. **Level 7** is a sign-in and a post box indistinguishable from any platform — and the promise still holds, because the data is still markdown and the key can be downloaded and taken elsewhere.
 
 What keeps that true is a short list of things that must hold at *every* level, for *every* user:
 
 1. **Content is always markdown files** — never a proprietary format or a database schema.
 2. **Signatures are always the same format** — made the same way, verified the same way.
 3. **Keys are always exportable** — even custodied keys can be downloaded and rotated, and a post, comment or record signed under an old key keeps verifying through the site's published key history.
-4. **Export produces identical output** — a Level 7 export is byte-for-byte usable at Level 1.
+4. **Export produces identical output** — a Level 7 export is the same files, usable at Level 1.
 5. **The CLI is always the foundation** — every layer above is calling it, or faithfully reimplementing it.
 
 These aren't features to be reprioritized later. They're the terms of the deed.
@@ -79,7 +79,7 @@ Nobody signs up for a foundation. People come for something to do and someone to
 
 So the things you already do online get rebuilt on owned ground. **Publishing** becomes signing files to your domain. **Following** becomes a list of URLs, with no algorithm deciding what you see. **Conversation** becomes linked posts across domains, where no single party owns the thread.
 
-That last one needs care, and it's where the **blessing** model comes in: anyone can reply to your work — their reply lives on *their* domain, signed by *their* key — and you choose which replies your own site amplifies. Nothing is censored; the reply exists whether you bless it or not. What you control is your own front page, not other people's speech — which is [why polis says *bless*, not *moderate*](reference/in-defense-of-bless.md). The connective tissue is the **Discovery Service** — a thin coordination layer that stores metadata about content on the network, never the content itself, so people can find and follow each other across domains. Most will use the canonical one; some will run their own; some will use none, and nothing breaks.
+That last one needs care, and it's where the **blessing** model comes in: anyone can reply to your work — their reply lives on *their* domain, signed by *their* key — and you choose which replies your own site amplifies. Nothing is censored; the reply exists whether you bless it or not. What you control is your own front page, not other people's speech — which is [why polis says *bless*, not *moderate*](reference/in-defense-of-bless.md). The connective tissue is the **Discovery Service** — a thin coordination layer that stores metadata about content on the network, never the content itself, so people can find and follow each other across domains. Today there is one, `ds.polis.pub`. A site can also use none: it still publishes, follows and verifies, and only what travels between sites through the index waits on one, comments first ([what works without a discovery service](concepts/without-a-discovery-service.md)). Several discovery services are an aspiration with no design yet: that needs people wanting it, and the service's source being open.
 
 The social experience is what brings people in. The ownership is what they keep.
 
@@ -95,7 +95,7 @@ Once the network is real, the domain-and-key you've been carrying stops being a 
 
 You already know the shape of this. `you@gmail.com` is a name with a place on the other side of it: recognizably yours, routable by other systems, handed out as shorthand for "this is where to find me." Email got one thing right that the platforms later un-learned — identity as an address, not the property of any single app.
 
-Polis is that shape with the missing piece restored. `you@gmail.com` you rent; the provider holds the account, and your name ends the day they close it. `you.polis.pub` you can walk away from: your key and your writing come with you, and because your identity is the key — not the address — you are still you at the next one. The address can change (and old links to the old one break); the identity cannot be repossessed. Email made your name an address. Polis makes your name something you hold the deed to.
+polis is that shape with the missing piece restored. `you@gmail.com` you rent; the provider holds the account, and your name ends the day they close it. `you.polis.pub` you can walk away from: your key and your writing come with you, and the old key signs the handover to the next address, so anyone can check that you are still you there. What doesn't come is the old address itself: old links stay behind, and your followers have to follow the new one. On a domain of your own, even the address is yours for as long as you keep it. Email made your name an address. polis makes your name something you hold the deed to.
 
 ## Step six — invert the model
 
@@ -111,22 +111,22 @@ This isn't a leap the [architecture](concepts/architecture.md) has to make somed
 
 There is a consequence at the scale of the whole web, too. Because content is already separated from its presentation and openly readable — public files served over ordinary HTTPS, no login wall, no API key between a reader and the words, person or machine — the network behaves like one structured body of content the size of the internet, that no one administers. (Private content stays private; this is the public tier, by design.) It is exactly the substrate that software agents should read from and write to as well — under consent their owner grants and revokes, never a platform's.
 
-**What polis has to build to make it real.** This is the honest part: the inversion is not free, and most of the remaining work lives here.
+**What it takes to make it real.** This is the honest part: the inversion is not free. Some of it ships today, and the rest is most of the remaining work.
 
-- **A consent layer.** Scoped, revocable permission — "this application may post comments as me, and nothing else" — granted in pieces and taken back at will. The reassuring part is that this rides standard web authorization, not new cryptography to invent.
-- **Signing without surrendering the key.** An application acting for you must never hold your secret key. Instead it asks *your* host — the custodian of your key, which at the higher convenience levels is already signing on your behalf — to sign and publish. The custody model exists; the delegation plumbing is the work.
+- **A consent layer.** Scoped, revocable permission — "this application may post comments as me, and nothing else" — granted in pieces and taken back at will. This ships: each app or agent you connect gets its own signed permission, checked on every request, and you can withdraw it.
+- **Signing without surrendering the key.** An application acting for you must never hold your secret key. Instead it asks *your* host — the custodian of your key, which at the higher convenience levels is already signing on your behalf — to sign and publish. This ships too, for an application connected to your site: your host signs, and the result is marked inside the signature as that application's.
 - **A shared vocabulary of content types.** For applications to read and write each other's content, they need agreed definitions of what a "post," a "photo," a "review" actually is — extensible, namespaced, common. (This is also what keeps one body of content from being one undifferentiated heap: types and visibility scopes let a working note, a holiday photo, and a half-serious quip stay different things for different rooms, surfaced where you choose.) Today only the reference set ships; a real ecosystem of these is the prize that makes step six more than a demonstration.
-- **An identity that survives time.** Keys rotate, domains change, people move. The identity has to stay continuously, provably *you* across all of it, or the whole structure is brittle.
+- **An identity that survives time.** Keys rotate, domains change, people move. The identity has to stay continuously, provably *you* across all of it, or the whole structure is brittle. Key rotation and the signed handover to a new domain ship; followers moving with you does not.
 
-None of these is a research problem. They are engineering and adoption — which is to say, they are the work, and the reason the unglamorous early steps matter.
+None of what remains is a research problem. It is engineering and adoption — which is to say, it is the work, and the reason the unglamorous early steps matter.
 
 ## Why this isn't a pipe dream
 
 It's fair to wonder, at the end of a vision like this, whether it's only a vision. Three things keep it on the ground.
 
-**The pieces already exist.** Nothing here waits on an invention. Ed25519 signatures, static web hosting, domains, `.well-known` files, ordinary HTTPS — decades old, boring, everywhere. Polis is an assembly of proven parts, not a bet on a breakthrough.
+**The pieces already exist.** Nothing here waits on an invention. Ed25519 signatures, static web hosting, domains, `.well-known` files, ordinary HTTPS — decades old, boring, everywhere. polis is an assembly of proven parts, not a bet on a breakthrough.
 
-**Every layer can be replaced — including us.** A promise of ownership is worth exactly the ease of walking away from it, and polis's is structural. The binary, the authoring app, where your files live, how your key is held, the rendering, the theme, the host, the discovery service, the reader — each is a separate concern with a swappable default. Don't like the app? The files are plain markdown. Don't like the host? They're static files; move them. Don't like the discovery service? Run your own, or none. Don't like polis? Take your key and your content and go. What *can't* be swapped is a small, fixed contract — Ed25519 signatures over canonical content, an identity file at `.well-known/polis`, a published namespace, a discovery API, the minimum shape of the core content types — and everything else is a choice. That is what makes the ownership real instead of rhetorical: you don't own what you can't leave with. (The full layer-by-layer account is in [snap-off-architecture.md](concepts/snap-off-architecture.md).)
+**Every layer can be replaced — including us.** A promise of ownership is worth exactly the ease of walking away from it, and polis's is structural. The binary, the authoring app, where your files live, how your key is held, the rendering, the theme, the host, the discovery service, the reader — each is a separate concern with a swappable default. Don't like the app? The files are plain markdown. Don't like the host? They're static files; move them. Don't like the discovery service? Use none, or write one against its published API. Don't like polis? Take your key and your content and go. What *can't* be swapped is a small, fixed contract — Ed25519 signatures over canonical content, an identity file at `.well-known/polis`, a published namespace, a discovery API, the minimum shape of the core content types — and everything else is a choice. That is what makes the ownership real instead of rhetorical: you don't own what you can't leave with. (The full layer-by-layer account is in [snap-off-architecture.md](concepts/snap-off-architecture.md).)
 
 ---
 
@@ -136,7 +136,7 @@ None of this is a prediction that the web *will* turn this way. It is a bet that
 
 ## Appendix: how polis relates to neighboring work
 
-Polis did not invent cryptographic identity, owned data, or applications-as-views — it assembles them in a particular way. Several efforts share parts of the same horizon; this is a quick orientation for readers who know them, not a scorecard, and several are kindred work rather than rivals.
+polis did not invent cryptographic identity, owned data, or applications-as-views — it assembles them in a particular way. Several efforts share parts of the same horizon; this is a quick orientation for readers who know them, not a scorecard, and several are kindred work rather than rivals.
 
 | Project | Shared ground | Where polis is its own thing |
 |---|---|---|

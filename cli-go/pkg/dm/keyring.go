@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -5,9 +7,9 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is the CLI version, set by cmd/root.go at startup (the project-wide

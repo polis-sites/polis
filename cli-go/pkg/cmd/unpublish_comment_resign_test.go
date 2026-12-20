@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // `polis unpublish` on a comment promises the draft can be republished. Before
-// close-out E2 the draft kept no reply fields, so `polis comment sign` refused
+// then the draft kept no reply fields, so `polis comment sign` refused
 // it with "in_reply_to is required".
 func TestRunUnpublish_CommentDraftCanBeSignedAgain(t *testing.T) {
 	dir, _ := setupUnpublishSite(t)

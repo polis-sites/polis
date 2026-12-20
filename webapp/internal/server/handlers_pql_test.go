@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -12,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
 )
 
 // pqlRequest performs a GET against /pql/<path-tail> with the given Accept

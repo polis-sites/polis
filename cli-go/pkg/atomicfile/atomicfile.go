@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package atomicfile provides atomic file writes via temp+rename.
 //
 // Use these helpers anywhere a partial write would corrupt durable state —
@@ -10,7 +12,7 @@ package atomicfile
 import (
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // WriteFile writes data to path atomically: writes a temp file beside it,

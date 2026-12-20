@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // The capability descriptor, served rather than injected.

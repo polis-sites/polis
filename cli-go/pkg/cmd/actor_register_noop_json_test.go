@@ -1,15 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/actor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/actor"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // TestRegisterNoop_JSONFollowsTheSuccessContract — in --json mode the no-op must

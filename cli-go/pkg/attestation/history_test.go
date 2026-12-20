@@ -1,21 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation_test
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// SIGNET epic 44, E5-wide — ⛔ epic 05's blocker.
-//
 // attestation.Verify checks the issuer's CURRENT key only, so the day an issuer
 // rotates, every record it ever signed reads as invalid. Every fixture here
 // ACTUALLY ROTATES through site.RecordKeyRotation, the seam all three rotation
@@ -97,7 +97,7 @@ func signedRecord(t *testing.T, k keypair, asserted string) *attestation.Record 
 	return r
 }
 
-// ⭐ THE DONE-WHEN: an attestation issued before a rotation still verifies after it.
+// ⭐ THE POINT: a attestation issued before a rotation still verifies after it.
 func TestAnAttestationIssuedBeforeARotationVerifiesAfterIt(t *testing.T) {
 	k0, k1 := newKeypair(t), newKeypair(t)
 	chain := rotatedIssuer(t, k0, k1)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -8,13 +10,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/version"
+	"github.com/polis-sites/polis/cli-go/pkg/version"
 )
 
 func handleExtract(args []string) {
-	if len(args) < 2 {
-		exitError("Usage: polis extract <file> <hash>")
-	}
+	args = plainArgs("extract", args, exactly(2), "<file> <hash>")
 
 	file := args[0]
 	targetHash := args[1]
@@ -31,7 +31,7 @@ func handleExtract(args []string) {
 	// keys by design, and routing this through it would break the documented
 	// behaviour rather than preserve it.
 	if _, err := os.Stat(fullPath); errors.Is(err, fs.ErrNotExist) {
-		exitError("File not found: %s", file)
+		exitErrorCode(codeNotFound, "File not found: %s", file)
 	}
 
 	// Ensure hash has sha256: prefix
@@ -41,6 +41,9 @@ func handleExtract(args []string) {
 
 	// Reconstruct the version
 	content, err := version.ReconstructVersion(fullPath, targetHash, ".versions")
+	if errors.Is(err, version.ErrVersionNotFound) {
+		exitErrorCode(codeNotFound, "Failed to reconstruct version: %v", err)
+	}
 	if err != nil {
 		exitError("Failed to reconstruct version: %v", err)
 	}

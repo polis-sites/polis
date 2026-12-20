@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
@@ -6,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // custodyWorld is a tenant, her operator and a discovery service, served
@@ -295,7 +297,7 @@ func TestCustodyCheckWhenTheDiscoveryServiceIsUnreachable(t *testing.T) {
 	}
 }
 
-// Close-out F16a (epic 46): an act a user agent signed with the tenant's key
+// An act a user agent signed with the tenant's key
 // under a grant is NOT "signed by you". The marker the check reads is the one
 // the discovery service copied from the signed act into the event payload
 // (`agent`, `grant`, `grant_state` on pub.polis.comment.blessing.*).
@@ -318,7 +320,7 @@ func TestCustodyCheckSplitsAgentActsFromYours(t *testing.T) {
 	if a.ID != "2" || a.Agent != "rosie" || a.Grant != grantURL || a.GrantState != "active" || a.Type != "pub.polis.comment.blessing.granted" {
 		t.Fatalf("agent act = %+v", a)
 	}
-	// A half marker is not a marker: both fields or neither (epic 46).
+	// A half marker is not a marker: both fields or neither.
 	half := event(4, cwTenant, "self")
 	half["payload"] = map[string]interface{}{"agent": "rosie"}
 	w.serveEvents(half)

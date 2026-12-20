@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 func TestIsProtected(t *testing.T) {

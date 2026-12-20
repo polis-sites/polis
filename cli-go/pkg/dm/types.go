@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package dm implements encrypted direct messaging between polis instances.
 //
 // Messages are end-to-end encrypted with NaCl box (X25519 + XSalsa20-Poly1305) to a

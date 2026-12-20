@@ -29,7 +29,7 @@ SITE_DIR=$PWD
 cd "$(mktemp -d)"
 unset POLIS_BASE_URL
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.attestations") | {outcome, detail}'
+  | jq -c '.data.checks[] | select(.id == "content.attestations") | {outcome, detail}'
 ```
 
 ```json output
@@ -60,7 +60,7 @@ was current at its `asserted` time, not the key the site publishes now. A strang
 cd "$(mktemp -d)"
 unset POLIS_BASE_URL
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.attestations") | {outcome, detail}'
+  | jq -c '.data.checks[] | select(.id == "content.attestations") | {outcome, detail}'
 ```
 
 ```json output

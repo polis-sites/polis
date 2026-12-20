@@ -25,7 +25,9 @@ to 30 per client IP.
 Content blocking decisions are driven by the `ds_operator_policies` table.
 Rules use the Layer 3 vocabulary of the
 [policy grammar](../../general/reference/policy-grammar.md) (`allow`/`deny`),
-are evaluated in insertion order (first match wins), and gate the event
+are evaluated in position order (first match wins: a rule naming a domain
+goes first by default, any other rule last, and `"position": "first"|"last"` or
+`"before": <id>` on a POST or PATCH sets it), and gate the event
 stream: an event whose actor or type a `deny` rule matches is not recorded, and
 a direct `POST /v1/stream` from it is rejected with 403. No matching rule means
 allow. Changes made through this API take effect immediately.
@@ -45,6 +47,12 @@ curl -X POST -H "Authorization: Bearer $KEY" \
 curl -X DELETE -H "Authorization: Bearer $KEY" \
   "$DS_URL/v1/admin/policies/42"
 
+# Move a rule ahead of every other (or "before": <id>)
+curl -X PATCH -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"position":"first"}' \
+  "$DS_URL/v1/admin/policies/42"
+
 # Disable a policy without removing it
 curl -X PATCH -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
@@ -55,7 +63,7 @@ curl -X PATCH -H "Authorization: Bearer $KEY" \
 ### Convenience: Domain Blocking
 
 ```bash
-# Block a domain (adds "deny all from all at <domain>" policy)
+# Block a domain (adds "deny all from all at <domain>", first in the order)
 curl -X POST -H "Authorization: Bearer $KEY" \
   -H "Content-Type: application/json" \
   -d '{"domain":"spam.example.com","reason":"spam"}' \
@@ -67,6 +75,39 @@ curl -X DELETE -H "Authorization: Bearer $KEY" \
   -d '{"domain":"spam.example.com"}' \
   "$DS_URL/v1/admin/block/domain"
 ```
+
+### Listing: which sites the service promotes
+
+Blocking stops ingestion. Listing is separate and lighter: it decides only
+whether the service puts a site forward, in the site directory
+(`GET /v1/sites/list`) and in the all-of-polis reads (`listing=listed` on
+`GET /v1/content` and `GET /v1/stream`, and `/pql/` with the all-polis
+scope). An unlisted site keeps its registration, its events and its content.
+**Every site is listed by default:** the seeded rules end with the catch-all
+`allow pub.polis.listing from all` (a DS that predates it gains it once, at its
+next boot). You unlist (mute) a site with a per-site deny. ⚠️ If you remove the
+catch-all, a site no rule names is unlisted and the directory lists only the
+sites you allow by name. The rules are `pub.polis.listing` rows (see the
+[policy grammar](../../general/reference/policy-grammar.md), Layer 3).
+
+```bash
+# Unlist (mute) a site: a rule naming a domain is placed first, ahead of the catch-all
+curl -X POST -H "Authorization: Bearer $KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"policy":"deny pub.polis.listing from all at spam.example.com","reason":"seo"}' \
+  "$DS_URL/v1/admin/policies"
+
+# List it again: remove (or disable) that row, by its id from GET /v1/admin/policies
+curl -X DELETE -H "Authorization: Bearer $KEY" "$DS_URL/v1/admin/policies/57"
+
+# Every registered site, listed or not
+curl "$DS_URL/v1/sites/list?listing=all&limit=100"
+```
+
+⛔ Don't add a catch-all `deny pub.polis.listing from all`: without the
+catch-all allow, unlisted is already what no match means. A
+`deny pub.polis.listing from all at <domain>` wins over the catch-all allow
+because a rule naming a domain is placed first.
 
 ### Stream Purge
 

@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 )
 
 // The bug this guards: `polis post` prints a content path

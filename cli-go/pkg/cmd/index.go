@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -11,15 +13,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 func handleIndex(args []string) {
+	plainArgs("index", args, noArgs, "")
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Resolved through the bundle pointer, not assumed: `dir` and `mount` are
@@ -52,8 +55,7 @@ func handleIndex(args []string) {
 	}
 
 	// A line that does not parse is COUNTED and reported, never dropped in
-	// silence: a listing of the parseable half is not a listing of the index
-	// (Signet epic 44 C1, close-out F15).
+	// silence: a listing of the parseable half is not a listing of the index.
 	var entries []map[string]interface{}
 	skippedLines := []int{}
 	lineNo := 0

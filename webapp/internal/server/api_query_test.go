@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 func queryRoutes(t *testing.T) (*Server, http.Handler) {

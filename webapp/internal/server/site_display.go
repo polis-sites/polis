@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,9 +10,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/netguard"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitedisplay"
+	"github.com/polis-sites/polis/cli-go/pkg/netguard"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/sitedisplay"
 )
 
 // ⭐ A SITE WITH A DISPLAY WEBSITE IS SHOWN BY ITS DISPLAY DOMAIN. Every JSON

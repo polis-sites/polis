@@ -1,18 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
 )
 
 // createOldSite creates a pre-bundle polis site (v0.42.0 era) for testing.

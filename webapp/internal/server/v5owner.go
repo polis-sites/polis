@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,9 +10,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/webfont"
 )
 
 // ⭐ THE v5 OWNER APP: the owner's interface for a site switched to v5, served
@@ -22,7 +25,7 @@ import (
 // spaHandler and polis.pub's serveTenantSPA), so the two cannot drift.
 
 // ⭐ A site on v5 gets the v5 owner app, on every instance (a laptop, a remote
-// instance, polis.pub); a site still on v4 or v3 keeps the v4 app. D1's switch
+// instance, polis.pub); a site still on v4 or v3 keeps the v4 app. The shape switch
 // is the site's version, which moves app and shape together. The POLIS_V5_APP
 // hold that kept the app back while it was built is gone: every polis.pub
 // tenant runs v5, and a new site starts on it.
@@ -92,7 +95,7 @@ func V5SectionForSentence(sentence string) string {
 // redirect is "" when the address is a v5 place and the shell answers it;
 // otherwise it is where to send the browser (302), with the query kept.
 //
-// ⭐ EVERY ADDRESS KEEPS WORKING (D3). The v5 places are spec 3.9's table;
+// ⭐ EVERY ADDRESS KEEPS WORKING. The v5 places are spec 3.9's table;
 // everything else under /_/ is a legacy address from today's app, its
 // notification links or emails already sent, and goes to its v5 place as
 // 3.9's legacy table says. Anything left over goes to /_/ (the signed-in
@@ -210,7 +213,63 @@ func V5OwnerShell(fsys fs.FS, nonce string) ([]byte, error) {
 	out = expandVersioned(out, "{{site:", func(name string) (string, string) {
 		return "/" + name, fileVersion(fsys, name)
 	})
+	out = strings.ReplaceAll(out, "{{fonts}}", V5OwnerFontsPrefix+"fonts.css?v="+v5FontsVersion())
 	return []byte(strings.ReplaceAll(out, "{{csp_nonce}}", nonce)), nil
+}
+
+// V5OwnerFontsPrefix is where the owner app's fonts are served: the
+// instance's own copy (pkg/webfont), never Google Fonts, so the owner's browser
+// asks no third party on every visit. ⭐ Under /_/, beside the app's files, on
+// every instance (polis.pub serves /_/ to the signed-in owner only).
+const V5OwnerFontsPrefix = V5OwnerPrefix + "fonts/"
+
+// v5OwnerFontFamilies are the families the app draws in. ⚠️ JetBrains Mono is
+// named in the editor's font stack but was never loaded; it stays unloaded, so
+// the app looks as it did.
+var v5OwnerFontFamilies = []string{"Inter", "Newsreader"}
+
+// v5FontsStylesheet is the app's fonts.css, its files under V5OwnerFontsPrefix.
+func v5FontsStylesheet() string {
+	return webfont.StylesheetAt(strings.TrimSuffix(V5OwnerFontsPrefix, "/"), webfont.Version, v5OwnerFontFamilies...)
+}
+
+// v5FontsVersion is the stylesheet's address version: a hash of its bytes,
+// which name each file's own version.
+func v5FontsVersion() string {
+	sum := sha256.Sum256([]byte(v5FontsStylesheet()))
+	return hex.EncodeToString(sum[:])[:16]
+}
+
+// serveV5OwnerFont answers a request under V5OwnerFontsPrefix: the stylesheet,
+// a font file, or a font's licence. Anything else is a 404.
+func serveV5OwnerFont(w http.ResponseWriter, r *http.Request, name string) {
+	var data []byte
+	switch {
+	case name == "fonts.css":
+		data = []byte(v5FontsStylesheet())
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+	case strings.HasSuffix(name, ".woff2") || (strings.HasPrefix(name, "OFL-") && strings.HasSuffix(name, ".txt")):
+		b, err := webfont.File(name)
+		if err != nil || strings.Contains(name, "/") {
+			http.NotFound(w, r)
+			return
+		}
+		data = b
+		if strings.HasSuffix(name, ".woff2") {
+			w.Header().Set("Content-Type", "font/woff2")
+		} else {
+			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		}
+	default:
+		http.NotFound(w, r)
+		return
+	}
+	if r.URL.Query().Get("v") != "" {
+		w.Header().Set("Cache-Control", "private, max-age=31536000, immutable")
+	} else {
+		w.Header().Set("Cache-Control", "no-cache")
+	}
+	_, _ = w.Write(data) //nolint:gosec // G705: the binary's own font files and the stylesheet built from them
 }
 
 // expandVersioned replaces each <open>name}} in s with the address ref gives
@@ -239,6 +298,10 @@ func expandVersioned(s, open string, ref func(name string) (addr, version string
 func ServeV5Owner(w http.ResponseWriter, r *http.Request, fsys fs.FS) {
 	if target := V5OwnerPlace(r.URL.Path, r.URL.RawQuery); target != "" {
 		http.Redirect(w, r, target, http.StatusFound) //nolint:gosec // G710: the target is one of the site's own /_/ addresses or its own public path, built from the request's path
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, V5OwnerFontsPrefix) {
+		serveV5OwnerFont(w, r, strings.TrimPrefix(r.URL.Path, V5OwnerFontsPrefix))
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, V5OwnerPrefix) {

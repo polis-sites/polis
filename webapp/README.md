@@ -1,13 +1,13 @@
-# Polis Webapp
+# polis Webapp
 
-Go HTTP server with an embedded single-page application for managing a Polis site
+Go HTTP server with an embedded single-page application for managing a polis site
 through the browser.
 
 ---
 
 ## Overview
 
-The webapp provides a browser-based interface for all Polis operations: publishing posts,
+The webapp provides a browser-based interface for all polis operations: publishing posts,
 managing comments and blessings, editing snippets, following other sites, and browsing
 your feed. It embeds its SPA as static files compiled into the binary — no separate
 frontend build step.
@@ -66,7 +66,7 @@ All three share the version from `cli-go/version.txt`.
 
 ## Building
 
-**Prerequisites:** Go 1.22+
+**Prerequisites:** Go 1.27+ (the `go` line in `go.mod`; with `GOTOOLCHAIN=local` an older Go refuses to build)
 
 ### Using Makefile (from repo root)
 
@@ -106,7 +106,7 @@ cd ../webapp && go build -o polis-server ./cmd/server && go test ./...
 
 ## Running
 
-The server operates on a **data directory** containing a Polis site:
+The server operates on a **data directory** containing a polis site:
 
 ```bash
 # Default: current working directory

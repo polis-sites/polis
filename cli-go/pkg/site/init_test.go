@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 )
 
 func TestInit_BundleLayout(t *testing.T) {
@@ -481,6 +483,34 @@ func TestInit_GitignoreContents(t *testing.T) {
 		if !strings.Contains(content, expected) {
 			t.Errorf(".gitignore should contain %q", expected)
 		}
+	}
+}
+
+// GitHub Pages runs Jekyll unless the site has a .nojekyll file, and Jekyll
+// drops .well-known/ and every .versions/ directory.
+func TestInitWritesNoJekyllSoGitHubPagesPublishesDotDirectories(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Init(storage.At(dir), InitOptions{}); err != nil {
+		t.Fatalf("Init failed: %v", err)
+	}
+	data, err := os.ReadFile(filepath.Join(dir, ".nojekyll"))
+	if err != nil {
+		t.Fatalf(".nojekyll not written: %v", err)
+	}
+	if len(data) != 0 {
+		t.Errorf(".nojekyll should be empty, got %q", data)
+	}
+
+	// An existing one is left alone.
+	other := t.TempDir()
+	if err := os.WriteFile(filepath.Join(other, ".nojekyll"), []byte("mine\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Init(storage.At(other), InitOptions{}); err != nil {
+		t.Fatalf("Init failed: %v", err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(other, ".nojekyll")); string(data) != "mine\n" {
+		t.Errorf("an existing .nojekyll was overwritten: %q", data)
 	}
 }
 

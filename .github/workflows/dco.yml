@@ -1,0 +1,45 @@
+# Every commit in a pull request carries a Signed-off-by from its author (the DCO; CONTRIBUTING.md).
+# Plain git, no third-party action and no GitHub app. It runs on pull_request, never pull_request_target,
+# so a fork's code never runs with write access, and the token it gets is read-only.
+name: DCO
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  signed-off-by:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every commit is signed off by its author
+        env:
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git init -q pr && cd pr
+          git fetch -q --no-tags --filter=blob:none "$REPO_URL" \
+            "+refs/pull/$PR_NUMBER/head:refs/remotes/pr/head" "$BASE_SHA"
+          failed=0
+          checked=0
+          for c in $(git rev-list --no-merges "$BASE_SHA..$HEAD_SHA"); do
+            checked=$((checked + 1))
+            email=$(git log -1 --format='%ae' "$c" | tr '[:upper:]' '[:lower:]')
+            if git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$c" \
+                | tr '[:upper:]' '[:lower:]' | grep -qF "<$email>"; then
+              continue
+            fi
+            echo "::error::$(git log -1 --format='%h %s' "$c"): no Signed-off-by from its author <$email>"
+            failed=1
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "Sign off each commit (git commit -s, or git rebase --signoff on an existing branch)."
+            echo "CONTRIBUTING.md, 'Sign your work: the DCO', says what the sign-off certifies."
+            exit 1
+          fi
+          echo "$checked commit(s) checked, every one signed off by its author."

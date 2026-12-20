@@ -1,13 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 )
 
 // The owner gate: every API route is private unless it says otherwise.
@@ -36,6 +39,57 @@ import (
 //	                     refused. This is the mode the gate exists for, and the
 //	                     mode that does not ship yet.
 
+// publicRoute is one public entry: why it is public, and the budget every
+// request to it is charged to.
+type publicRoute struct {
+	why    string
+	budget publicBudget
+}
+
+// publicBudget names one per-client allowance. Routes sharing a budget share
+// its count. The gate charges it (admitPublic, publiclimit.go); past it the
+// answer is 429 with Retry-After.
+type publicBudget string
+
+const (
+	// budgetReads: public content and PQL, with /v1/query. One count for the
+	// whole process, so on a multi-site deployment a client cannot reset it by
+	// moving to another site.
+	budgetReads publicBudget = "reads"
+	// budgetDescriptor: the capability descriptor, per site.
+	budgetDescriptor publicBudget = "descriptor"
+	// Getting signed in, per site. ⭐ Three counts, so a flood at one door
+	// does not close another.
+	budgetSignIn   publicBudget = "sign-in"
+	budgetRecovery publicBudget = "recovery"
+	budgetEnrol    publicBudget = "enrolment"
+)
+
+// The limits. Each is one client's, unless it says otherwise.
+const (
+	// publicContentRateLimit is budgetReads' hourly allowance. One page can
+	// make several of these calls; ordinary reading and scrolling stay far
+	// below it, and a crawler or a loop does not.
+	publicContentRateLimit  = 1000
+	publicContentRateWindow = time.Hour
+
+	// descriptorRateLimit is budgetDescriptor's hourly allowance. The answer
+	// may be cached for a minute, so a well-behaved caller needs 60.
+	descriptorRateLimit  = 3000
+	descriptorRateWindow = time.Hour
+
+	// attemptsPerAddress is one address's share of each signing-in budget per
+	// attemptWindow. ⭐ High enough that an owner fumbling a paste or a PIN a
+	// few times is unaffected (a sign-in is two requests: begin and complete).
+	attemptsPerAddress = 10
+
+	// attemptsPerProcess caps each signing-in budget per window, across all
+	// addresses. ⛔ Twenty times the share: no small set of addresses reaches it.
+	attemptsPerProcess = 200
+
+	attemptWindow = time.Minute
+)
+
 // publicAPIRoutes are the API paths a stranger may reach.
 //
 // ⛔ ADDING A LINE HERE IS A SECURITY DECISION. Before you do: does this
@@ -43,61 +97,69 @@ import (
 // text reveal structure — a path, a missing file, a validation failure? ⭐ "The
 // SPA needs it before login" is a reason to TRIM the response, not to open the
 // route.
-var publicAPIRoutes = map[string]string{
-	// path : why it is public
-	"/api/capabilities": "a third party reads it to decide how to talk to this site; " +
+//
+// Every entry also names the budget its callers are charged to, above.
+var publicAPIRoutes = map[string]publicRoute{
+	// path : why it is public, and its budget
+	"/api/capabilities": {budget: budgetDescriptor, why: "a third party reads it to decide how to talk to this site; " +
 		"behind the gate it returns 401, which reads as 'no API at all' and is the " +
-		"opposite of what the descriptor says",
+		"opposite of what the descriptor says"},
 
-	RecoveryChallengePath: "the recovery door. ⛔ PUBLIC BY NECESSITY — you cannot authenticate " +
+	RecoveryChallengePath: {budget: budgetRecovery, why: "the recovery door. ⛔ PUBLIC BY NECESSITY — you cannot authenticate " +
 		"to reach the thing that lets you authenticate, and a locked-out owner is refused by " +
-		"everything else. It mints a nonce and nothing more; rate-limited in the handler",
-	RecoveryVerifyPath: "the recovery door. ⛔ PUBLIC BY NECESSITY, same reason. It accepts only a " +
-		"signature over a challenge this instance just issued, so there is no secret to guess",
+		"everything else. It mints a nonce and nothing more"},
+	RecoveryVerifyPath: {budget: budgetRecovery, why: "the recovery door. ⛔ PUBLIC BY NECESSITY, same reason. It accepts only a " +
+		"signature over a challenge this instance just issued, so there is no secret to guess"},
 
-	SignInBeginPath: "the sign-in ceremony. ⛔ PUBLIC BY NECESSITY — somebody not signed in is " +
+	SignInBeginPath: {budget: budgetSignIn, why: "the sign-in ceremony. ⛔ PUBLIC BY NECESSITY — somebody not signed in is " +
 		"exactly who needs it, and it refuses a caller with nothing enrolled rather than " +
-		"handing out a usable ceremony. Rate-limited",
-	SignInCompletePath: "the sign-in ceremony, same reason. It accepts only an assertion over a " +
-		"challenge this instance just issued",
+		"handing out a usable ceremony"},
+	SignInCompletePath: {budget: budgetSignIn, why: "the sign-in ceremony, same reason. It accepts only an assertion over a " +
+		"challenge this instance just issued"},
 
 	// ⭐ These two already serve public content to anonymous visitors on hosted
 	// tenants — the operator releases them before its own session check, so
 	// gating them here would break the v4 shape's public pages (the only
 	// caller left: v4 is unsupported but still renders).
-	"/api/v1/stream/focus-comment": "public comment content, already served to anonymous visitors",
-	"/api/v1/stream/body":          "a post's body for the stream to show in place: the owner may ask for any post; anyone else only this site's or a followed site's, so it is no one's fetching proxy",
+	"/api/v1/stream/focus-comment": {budget: budgetReads, why: "public comment content, already served to anonymous visitors"},
+	"/api/v1/stream/body":          {budget: budgetReads, why: "a post's body for the stream to show in place: the owner may ask for any post; anyone else only this site's or a followed site's, so it is no one's fetching proxy"},
 }
 
 // publicAPIPrefixes are path prefixes a stranger may reach.
 //
 // ⚠️ A PREFIX IS BLUNTER THAN A PATH and each one is a standing commitment that
 // everything beneath it is safe. Prefer exact paths; justify every prefix.
-var publicAPIPrefixes = map[string]string{
+var publicAPIPrefixes = map[string]publicRoute{
 	// ⛔ A PREFIX, AND IT MUST BE MATCHED AS ONE. It used to sit in the exact
 	// map above, so /api/enrol/passkey/begin never matched and the gate refused
 	// it 403 before recovery's enrolment session was ever looked at: a fresh
 	// remote owner could never enrol. Tests that called the handler directly
 	// bypassed the gate and could not see it.
-	EnrolPathPrefix: "⛔ NOT public in effect — handleEnrol refuses first unless the caller holds " +
+	EnrolPathPrefix: {budget: budgetEnrol, why: "⛔ NOT public in effect — handleEnrol refuses first unless the caller holds " +
 		"an enrolment session (from recovery) or is already the owner (enrolAuthorised). It is " +
-		"passed through the gate because a fresh owner has no other way to prove anything yet",
-	"/pql/": "scope-gated at its own layer — first-person scopes (me, my-*, dm, drafts) " +
+		"passed through the gate because a fresh owner has no other way to prove anything yet"},
+	"/pql/": {budget: budgetReads, why: "scope-gated at its own layer — first-person scopes (me, my-*, dm, drafts) " +
 		"are owner-private there, and the operator applies the same split upstream. " +
-		"⛔ This entry delegates to that check; it does not replace it",
+		"⛔ This entry delegates to that check; it does not replace it"},
+}
+
+// publicAPIRoute is the public entry a path falls under, if it has one.
+func publicAPIRoute(path string) (publicRoute, bool) {
+	if route, ok := publicAPIRoutes[path]; ok {
+		return route, true
+	}
+	for prefix, route := range publicAPIPrefixes {
+		if strings.HasPrefix(path, prefix) {
+			return route, true
+		}
+	}
+	return publicRoute{}, false
 }
 
 // isPublicAPIRoute reports whether a path is on the public list.
 func isPublicAPIRoute(path string) bool {
-	if _, ok := publicAPIRoutes[path]; ok {
-		return true
-	}
-	for prefix := range publicAPIPrefixes {
-		if strings.HasPrefix(path, prefix) {
-			return true
-		}
-	}
-	return false
+	_, ok := publicAPIRoute(path)
+	return ok
 }
 
 // guarded reports whether a path is subject to the gate at all.
@@ -121,8 +183,12 @@ func (s *Server) instance() owner.Instance {
 	if m == "" {
 		m = mode.Local
 	}
-	return owner.Instance{Mode: m, SiteID: s.DataDir, Loopback: s.BoundToLoopback, Dev: s.devServer,
+	inst := owner.Instance{Mode: m, SiteID: s.DataDir, Loopback: s.BoundToLoopback, Dev: s.devServer,
 		BaseURL: s.GetBaseURL(), Store: s.ownerStore(), Cache: s.ownerCache()}
+	if s.launch != nil {
+		inst.LaunchSecret, inst.LaunchCookie = s.launch.secret, s.launch.cookie
+	}
+	return inst
 }
 
 // ownerGateMiddleware refuses a privileged request that cannot be shown to come
@@ -154,8 +220,14 @@ func (s *Server) ownerGateMiddleware(next http.Handler) http.Handler {
 			_, _ = w.Write([]byte(`{"error":"cross-site request refused"}`))
 			return
 		}
-		if !guarded(r.URL.Path) || (!ownerPQL && isPublicAPIRoute(r.URL.Path)) {
+		if !guarded(r.URL.Path) {
 			next.ServeHTTP(w, r)
+			return
+		}
+		if route, public := publicAPIRoute(r.URL.Path); public && !ownerPQL {
+			if s.admitPublic(w, r, route.budget) {
+				next.ServeHTTP(w, r)
+			}
 			return
 		}
 

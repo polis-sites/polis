@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -6,7 +8,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // A site with no conversations has no conversations directory, and every

@@ -30,7 +30,7 @@ What's going on?
 
 **The URL string isn't tracking what you see. The URL string is what you see.**
 
-That sentence — `all activity from my network` — is a **PQL** sentence (Polis Query Language). It's the active filter on the stream-screen. When you click an icon or change a filter, the polis code mutates the sentence, pushes the new URL through `history.pushState`, and the stream re-filters to match. The URL is the source of truth for "what view is on screen."
+That sentence — `all activity from my network` — is a **PQL** sentence (polis Query Language). It's the active filter on the stream-screen. When you click an icon or change a filter, the polis code mutates the sentence, pushes the new URL through `history.pushState`, and the stream re-filters to match. The URL is the source of truth for "what view is on screen."
 
 This is *not* a feature retrofitted onto a normal SPA router. It's the core design of the stream shape's screen in the previous owner app — there's only one screen, the filter is the URL, every navigation gesture is a filter mutation.
 
@@ -73,7 +73,7 @@ Two vocabularies live side by side in this file: the **PQL grammar tokens** (use
 
 This is why the URL is *readable*: the file went out of its way to keep the user-facing vocabulary in the URL itself, even though the internal code uses hyphenated machine tokens.
 
-### 3. Consumer: [`cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js)
+### 3. Consumer: [`cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js)
 
 The stream controller — installed per-tenant from the embedded bundle fixture, served at `/bundle-assets/pub.polis.core/shapes/v4/stream.js`. It owns the actual rendering: hydrate the DOM, fetch matching content, insert items, observe scroll.
 
@@ -144,7 +144,7 @@ If you followed the thread end-to-end:
 - The grammar is **one contract** — `cli-go/pkg/pql` (Go) and `discovery-service/core/pql.ts` (TS), both asserting the same `docs/general/reference/pql-golden.jsonl` so they can't drift. (The previous owner app's browser parser, `pql.js`, was a third; it is deleted with that app.)
 - The same sentence is also a **server endpoint**: `GET /pql/<sentence>` content-negotiates (JSON for the owner app and developers, HTML for visitors), and the discovery service exposes its own `/pql/` for public cross-tenant queries.
 - This wasn't a routing trick — it was the core architecture of the stream shape's screen, and the stream shape is itself a *shape* a site could choose.
-- The same grammar that filters the stream is intentionally close to the grammar that writes policy rules. Polis is leaning into "sentence as primary abstraction" across multiple surfaces.
+- The same grammar that filters the stream is intentionally close to the grammar that writes policy rules. polis is leaning into "sentence as primary abstraction" across multiple surfaces.
 
 See [`../general/reference/pql.md`](../general/reference/pql.md) for the grammar (incl. the `from`/`about` relations and the scope-resolution boundary) and [`../ds/developer/pql-json-api.md`](../ds/developer/pql-json-api.md) for the JSON API.
 

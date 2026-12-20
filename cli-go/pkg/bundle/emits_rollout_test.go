@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle_test
 
 import (
@@ -6,12 +8,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tailor"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/tailor"
 )
 
 // tenantEmitsBeforeE1 is what every existing tenant's bundle.json declares: the
-// defaults as they shipped before close-out E1 removed the five events nothing
+// defaults as they shipped before an audit removed the five events nothing
 // emits. It is a fixture of the fleet, not of the code — ⛔ do not "update" it
 // to match a later default, or the rollout question it answers disappears.
 var tenantEmitsBeforeE1 = map[string][]string{
@@ -25,7 +27,7 @@ var tenantEmitsBeforeE1 = map[string][]string{
 	"pub.polis.actor":       {"pub.polis.actor.registered", "pub.polis.actor.reregistered", "pub.polis.actor.withdrawn"},
 }
 
-// unpublishedEmitsMigration is close-out E1-R2's named migration, the event each
+// unpublishedEmitsMigration is the named migration, the event each
 // of two core types gains: what Tailor's unpublished-emits check adds to a
 // self-hosted site. A fixture, like the one above; the hosted service's twin is
 // held to the same two strings where it lives.
@@ -39,7 +41,7 @@ var unpublishedEmitsMigration = map[string]string{
 // Tailor compares a site's declarations against the current defaults as a
 // superset test (`want ⊆ got`) and never repairs per-field drift, so REMOVING
 // an event from the defaults is free while ADDING one puts every site the
-// migration has not reached into drift. E1-R2 added the two `unpublished`
+// migration has not reached into drift. A later change added the two `unpublished`
 // events behind a named migration. The hosted half of this (Patrol and Medic
 // against the same fixture) is asserted where those actors live.
 

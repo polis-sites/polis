@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package theme
 
 import (
@@ -8,7 +10,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // The site's own CSS (CustomCSSKey): read it, replace it. Replacing it does not

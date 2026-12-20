@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package styleguide
 
 import (
@@ -35,7 +37,7 @@ func TestTheGuidesLinksAreAbsolute(t *testing.T) {
 			t.Errorf("a relative link is left: %s", bad)
 		}
 	}
-	if !strings.Contains(got, "](https://github.com/vdibart/polis-cli/blob/main/docs/general/concepts/themes.md)") {
+	if !strings.Contains(got, "](https://github.com/polis-sites/polis/blob/main/docs/general/concepts/themes.md)") {
 		t.Error("the themes link was not resolved against the page")
 	}
 	if !strings.Contains(got, "](#4-alignment)") {

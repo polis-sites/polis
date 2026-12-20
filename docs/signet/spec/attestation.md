@@ -267,6 +267,12 @@ discovery service (see [witness.md](witness.md)). Never describe it as preventin
 **Withdrawing it** is the ordinary `withdrawal` record (§6); nothing is deleted. A display that moves to
 another origin is a withdrawal and a new record.
 
+**The same link, in the vocabularies other software reads.** While the record is live, the source also says
+it the ways other readers look for it: every v5 page links the website with `<link rel="me">` (the website
+links back with the same rel, which the SDK's `relMe(site)` writes), and the source's `did.json` names the
+website in `alsoKnownAs` ([did-web.md](did-web.md) §3.7). Both are derived from the record, so a withdrawal
+takes them away at the next render or rewrite.
+
 ## 5 Subjects
 
 Two types, `uri` and `identity`, and the referent lives under a **uniform `id` key** in both cases.
@@ -358,7 +364,7 @@ to it: `withdrawn_by`, the URL of the withdrawal record.
   fixed set of fields and serialises them back drops anything it did not declare, which here would
   silently un-withdraw a record.
 
-Polis ships `polis attest withdraw <id>`, which writes the new record and removes nothing. **There is
+polis ships `polis attest withdraw <id>`, which writes the new record and removes nothing. **There is
 no delete operation, and there should not be one.**
 
 ### `same-as` is a pair, and the pair is the argument
@@ -432,7 +438,7 @@ Rules, all of which matter:
 5. **`payload` and `subject.version` are omitted entirely when empty**, never emitted as `{}` or `""`.
    An absent payload and a present-but-empty one must have one byte sequence, not two.
 6. **Payload keys sort lexicographically**, by byte.
-7. **UTF-8.** Note that Go's `encoding/json` escapes `<`, `>` and `&` as `\u003c`, `\u003e` and
+7. **UTF-8,** with the escapes of [the signing base §5.2](signing-base.md#52--html-escaping--the-one-that-will-catch-you), which has the full table. Note that Go's `encoding/json` escapes `<`, `>` and `&` as `\u003c`, `\u003e` and
    `\u0026`. A URL containing them — rare, but legal — must be escaped the same way, or the bytes
    diverge.
 
@@ -611,7 +617,7 @@ Rules, all of which matter:
 4. **Empty optional entry fields are omitted**, not emitted as `""`.
 5. **An empty roster is `[]`, never `null`.** A site that follows nobody has exactly one byte
    sequence.
-6. **UTF-8.** Note that Go's `encoding/json` escapes the characters `<`, `>` and `&` as
+6. **UTF-8,** with the escapes of [the signing base §5.2](signing-base.md#52--html-escaping--the-one-that-will-catch-you), which has the full table. Note that Go's `encoding/json` escapes the characters `<`, `>` and `&` as
    `\u003c`, `\u003e` and `\u0026`. A URL containing them — rare, but legal — must be escaped
    the same way, or the bytes diverge.
 
@@ -743,14 +749,31 @@ laundered back into review by republishing. Truth about *what is blessed now* is
 |---|---|---|
 | `version` | yes | ⚠️ **The generator string**, not a document version — the same historical misnomer as the follow file's, kept for the same reason. **It is part of the signed content** and is **re-stamped by the writer on every write, before signing.** Stamping it after signing produces a file that parses and never verifies. |
 | `comments` | yes | Grouped by the post replied to. May be `[]`. |
-| `comments[].post` | yes | Site-relative path of the post the blessed comments reply to. |
+| `comments[].post` | yes | The post the blessed comments reply to, in one of several forms: see *How a post is named*, below. |
 | `comments[].blessed` | yes | The blessed comments for that post. May be `[]`. |
-| `comments[].blessed[].url` | yes | The blessed comment's URL, on its own author's site. |
+| `comments[].blessed[].url` | yes | The blessed comment: its URL on its author's site, or a path on **this** site (`content/pub.polis.core/comment/…`) when the comment is this site's own, blessed elsewhere. |
 | `comments[].blessed[].version` | yes | ⚠️ **The version pin — the load-bearing field.** It records *which version* was blessed, so divergence from the comment's live `current_version` is the canonical **"edited since blessing"** signal. An empty pin means *cannot tell*, which readers must not report as *not edited*. |
 | `comments[].blessed[].blessed_at` | yes | RFC 3339, `Z`, second precision. |
 | `comments[].blessed[].agent` | no | The **agent marker**: the user's name for the user agent that added this entry under the user's grant (e.g. `rosie`). **Omitted entirely on an entry the user added** — never `""`. See [`delegation.md` §5.2](delegation.md#52-a-blessing-list-entry--blessedjson). |
 | `comments[].blessed[].grant` | no | The source URL of the grant record the agent acted under. Present exactly when `agent` is. |
 | `signature` | no | Absent means **unsigned**, a legitimate state (§5). |
+
+**Two kinds of entry share the list.** Most are other people's comments on this site's posts, which its author
+blessed. The rest are this site's **own** comments on other people's posts, added when the other author blessed them:
+their `post` is on another site. A reader that wants the comments this site admitted onto its pages keeps the entries
+whose `post` is one of its own.
+
+**How a post is named.** Live lists hold all of these for one post, and a reader MUST accept each:
+
+| Form | Example |
+|---|---|
+| the signed source's URL | `https://alice.example/content/pub.polis.core/post/20260101/hello.md` |
+| a path under the post mount | `posts/20260101/hello.md`, or `.html` |
+| the page's URL | `https://alice.example/posts/20260101/hello.html` |
+
+To match one, map it to the [source address](../../spec/object-identity.md#4-legacy-addresses-and-how-they-map) first,
+taking a path with no host as this site's. Today's writers shorten any address containing `/posts/` to the path from
+there on, and write any other address as it was given.
 
 ⚠️ **Nothing may reconstruct this file from discovery-service state.** The DS stores *which* comment
 was blessed and never *which version* — so a rebuild from DS records silently erases every pin, and
@@ -871,3 +894,8 @@ not everything is that nail.
 - [`../../general/concepts/content-types.md`](../../general/concepts/content-types.md) — where this file sits in the data model
 - [`../../general/security/security-model.md`](../../general/security/security-model.md) — the signature envelope and threat model
 - [`../../general/concepts/content-system.md`](../../general/concepts/content-system.md) — the version pin and the "edited since blessing" signal
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

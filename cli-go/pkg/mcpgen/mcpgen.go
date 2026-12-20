@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package mcpgen turns a polis site's API description into MCP tools, and
 // calls them.
 //

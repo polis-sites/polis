@@ -55,13 +55,10 @@ policies/                            # public policies (one rule per line, JSONL
   rules.jsonl
 
 # RENDERED OUTPUT (generated from content/ via mount points)
-posts/                               # mount: /posts (rendered HTML + copied .md)
+posts/                               # mount: /posts (rendered HTML; the source stays under content/)
   YYYYMMDD/slug.html
-  YYYYMMDD/slug.md
 comments/                            # mount: /comments
   YYYYMMDD/slug.html
-  YYYYMMDD/slug.md
-  blessed.json                       # copied from content/
 
 .polis/                              # ALL PRIVATE STATE
   keys/
@@ -687,43 +684,16 @@ declared bundle type (see the note in that section).
 
 ### The content index — `index.jsonl`
 
-⭐ **This is the format's specification.** It went unwritten for a long time, and
-in that time four separate Go structs disagreed about it — which is how
-`polis rebuild` came to publish an index the site's own integrity checker
-rejected on every line.
+⭐ **The format's specification is [`spec/index-jsonl.md`](../../spec/index-jsonl.md)**: where the file is,
+every member of a line, what `current_version` hashes per type, the order of lines, and what a reader must
+tolerate. It went unwritten for a long time, and in that time four separate Go structs disagreed about it,
+which is how `polis rebuild` came to publish an index the site's own integrity checker rejected on every
+line. This section keeps only what is particular to this implementation.
 
-**Path:** `content/<bundle>/index.jsonl`, discovered by following
-`.well-known/polis` → `bundles` → each bundle's `bundle.json`. Never assume
-`content/pub.polis.core/` — `dir` and `mount` are user-configurable.
+**Path:** `content/pub.polis.core/index.jsonl`, beside the core bundle's `bundle.json`. The implementation
+follows `.well-known/polis` → `bundles` when it reads a site's own files, but its HTTP reader fetches this
+fixed address, so a remote reader can only find an index here (see the spec, §2).
 **Mode:** `0644`. It is public content served over HTTP.
-**Format:** one JSON object per line, newline-terminated, no wrapper array.
-
-| Field | Type | Required | Meaning |
-|---|---|---|---|
-| `type` | string | ✅ | `post` · `comment` · `tag` · `attestation` |
-| `path` | string | ✅ | Site-relative, slash-separated path of the **signed source**, e.g. `content/pub.polis.core/post/20260101/hello.md` |
-| `title` | string | — | Human label. The tag name for a tag; the predicate for an attestation |
-| `published` | string | ✅ | RFC 3339. The `published` frontmatter field for a post or comment, `created` for a tag, `asserted` for an attestation |
-| `current_version` | string | ✅ | `sha256:<64 hex>` — the content version, copied from the source's own field rather than recomputed |
-| `in_reply_to` | object | — | Comments only: `{"url": …, "version": …}` |
-| `license` | object | — | The work's materialised terms, read from its signed frontmatter. A **projection**, refreshed whenever the entry is rewritten |
-
-**`type` uses the index's own short vocabulary** (`post`, not `pub.polis.post`).
-The fully-qualified name is the bundle's; this file has said `post` and
-`comment` since it existed.
-
-⚠️ **The address is the source, never a projection.** `path` points at the
-signed markdown or JSON, not at the rendered `/posts/…` mount. That is what
-makes an entry verifiable: you fetch the bytes that were signed. A consumer
-that wants the rendered page derives it from the mount declaration.
-
-**Ordering is ASCENDING by `published`** — the order an append-built index
-naturally has. Consumers that want newest-first reverse it.
-
-⚠️ **A reader must tolerate an unknown `type` and unknown fields.** The list is
-open: a bundle may declare content types this reader has never met, and dropping
-a line it cannot classify is the destructive choice. Filter on the types you
-handle; carry the rest through.
 
 #### Who writes it, and the rule that governs them
 
@@ -762,7 +732,7 @@ The implementation is `cli-go/pkg/index` and there is exactly one of it: Tailor'
 Posts are the primary content unit in polis -- markdown files with signed frontmatter published to the author's domain.
 
 **Source path:** `content/pub.polis.core/post/YYYYMMDD/slug.md`
-**Mount path:** `posts/YYYYMMDD/slug.html` (rendered), `posts/YYYYMMDD/slug.md` (copied)
+**Mount path:** `posts/YYYYMMDD/slug.html` (rendered). The markdown is served at its source path
 **Private path:** `.polis/bundles/pub.polis.core/posts/drafts/`
 **Renderer:** `html`
 **Storage:** Dated directories (`YYYYMMDD`), with version history in `.versions/`
@@ -788,7 +758,7 @@ Drafts are read with PQL (`all drafts from me`). Saving and discarding them are 
 Comments are replies to posts or other comments, published on the commenter's own domain. They participate in the blessing workflow -- the original author must approve (bless) a comment before it is promoted.
 
 **Source path:** `content/pub.polis.core/comment/YYYYMMDD/slug.md`
-**Mount path:** `comments/YYYYMMDD/slug.html` (rendered), `comments/YYYYMMDD/slug.md` (copied)
+**Mount path:** `comments/YYYYMMDD/slug.html` (rendered). The markdown is served at its source path
 **Private paths:**
 - `.polis/bundles/pub.polis.core/comments/drafts/` -- comment drafts
 - `.polis/bundles/pub.polis.core/comments/pending/` -- comments awaiting blessing
@@ -878,7 +848,7 @@ Direct messages are private, end-to-end encrypted messages between polis instanc
 | `protection_status` | Bearer token | Report whether messages are protected by a password yet. |
 | `mark_read` | Bearer token | Mark messages in a conversation as read. |
 | `delete` | Bearer token | Delete a conversation locally. |
-| `retry` | Bearer token | Retry delivering unsent messages. |
+| `retry` | Bearer token | List the messages that were not delivered. Despite its name it resends nothing. |
 
 The `deliver` action accepts **signed-request auth** (not a Bearer token) so remote instances can push messages without a pre-shared API key. See [`api/developer/reference.md` § Authentication](../../api/developer/reference.md#authentication).
 

@@ -74,7 +74,15 @@
     return rows;
   }
 
-  var model = { KINDS: KINDS, WAITING: WAITING, view: view, counts: counts, label: label, merge: merge, postKey: postKey, thread: thread };
+  // emptyView is what an empty write says, and the one thing to do next:
+  // a first post, the whole list again, or something to answer in gather.
+  function emptyView(s) {
+    if (s.waitingOn) return { text: 'Nothing is waiting for you. A comment on your posts that needs your blessing shows here.', button: 'Show everything', act: 'everything' };
+    if (s.picked.length === 1 && s.picked[0] === 'comment') return { text: 'You haven\u2019t commented yet. Your replies to other people\u2019s posts show here.', button: 'Find something to answer', act: 'gather' };
+    return { text: 'Nothing here yet. What you publish shows here, and on your site at its own address.', button: 'Write your first post', act: 'write' };
+  }
+
+  var model = { KINDS: KINDS, WAITING: WAITING, view: view, counts: counts, label: label, merge: merge, postKey: postKey, thread: thread, emptyView: emptyView };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
 
   // ── The drawing ──────────────────────────────────────────────────────
@@ -125,8 +133,12 @@
     }).join('');
     list._items = items;
     if (!items.length) {
-      list.innerHTML = '<p class="cm-none"></p>';
-      list.firstChild.textContent = st.waitingOn ? 'Nothing is waiting for you.' : 'Nothing here yet.';
+      var e0 = emptyView(st);
+      Card.empty(list, e0.text, e0.button, function () {
+        if (e0.act === 'everything') pick('waiting');
+        else if (e0.act === 'gather') ctx.go('gather');
+        else sheet.open('new');
+      });
     }
     Card.fits(list);
     // The review queue: picking waiting opens each post that has one (2.1).

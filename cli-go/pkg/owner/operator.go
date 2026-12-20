@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package owner
 
 import (
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // The operator provider: in custodied mode, somebody already checked.

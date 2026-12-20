@@ -1,12 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package stream
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"sort"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 func TestFollowHandler_TypePrefix(t *testing.T) {

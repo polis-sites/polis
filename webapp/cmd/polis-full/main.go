@@ -1,16 +1,19 @@
-// polis-full is the bundled Polis binary with both CLI commands and the serve command.
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// polis-full is the bundled polis binary with both CLI commands and the serve command.
 package main
 
 import (
+	"flag"
 	"fmt"
 	"io/fs"
 	"log"
 	"os"
-	"strconv"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/cmd"
-	"github.com/vdibart/polis-cli/webapp/internal/server"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/cmd"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/webapp/internal/server"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // Version is set at build time with -ldflags
@@ -19,6 +22,8 @@ var Version = "dev"
 func main() {
 	// Set version for CLI commands
 	cmd.Version = Version
+	cmd.Product = "polis-full"
+	discovery.SetProduct(cmd.Product, Version)
 
 	// Check if first argument is "serve" to start the server
 	if len(os.Args) > 1 && os.Args[1] == "serve" {
@@ -55,62 +60,20 @@ Read an exported archive offline:
 `)
 }
 
+// parseServeArgs reads serve's command line by the CLI's one rule: nothing
+// typed is ignored, and a mistake is the CLI's usage error.
+func parseServeArgs(args []string) server.CommandLine {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	fs.Usage = printServeUsage
+	c := server.DeclareFlags(fs)
+	cmd.ParseArgs(fs, args, server.CommandLineSynopsis)
+	return *c
+}
+
 func runServer(args []string, cliVersion string) {
 	server.OneLinePerLogEntry() // one log entry, one line: a value cannot forge a second
-	dataDir := "."
-	port := 0 // 0 = auto-pick
-
-	// Two-axis mode flags (step 5.a) — see cmd/server/main.go for the
-	// full description; same parsing rules apply.
-	dataMode := ""
-	surface := ""
-	devMode := false
-
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--help", "-h":
-			printServeUsage()
-			return
-		case "--dev":
-			// Developer mode: enable the localhost messaging UI (read-only by
-			// default). See docs/cli/user/command-reference.md (polis serve).
-			devMode = true
-		case "--data-dir", "-d":
-			if i+1 < len(args) {
-				dataDir = args[i+1]
-				i++
-			}
-		case "--port", "-p":
-			if i+1 < len(args) {
-				p, err := strconv.Atoi(args[i+1])
-				if err != nil || p <= 0 || p > 65535 {
-					log.Fatalf("invalid --port %q", args[i+1]) //nolint:gosec // G706: %q quotes the argument
-				}
-				port = p
-				i++
-			}
-		case "--owner":
-			if dataMode != "" {
-				log.Fatalf("--owner conflicts with prior --%s", dataMode)
-			}
-			dataMode = server.DataModeOwner
-		case "--mirror":
-			if dataMode != "" {
-				log.Fatalf("--mirror conflicts with prior --%s", dataMode)
-			}
-			dataMode = server.DataModeMirror
-		case "--editor":
-			if surface != "" {
-				log.Fatalf("--editor conflicts with prior --%s", surface)
-			}
-			surface = server.SurfaceEditor
-		case "--reader":
-			if surface != "" {
-				log.Fatalf("--reader conflicts with prior --%s", surface)
-			}
-			surface = server.SurfaceReader
-		}
-	}
+	c := parseServeArgs(args)
+	c.Options.CLIVersion = cliVersion // for metadata
 
 	// Get the embedded web UI filesystem
 	webFS, err := fs.Sub(webui.Assets, "www")
@@ -118,12 +81,5 @@ func runServer(args []string, cliVersion string) {
 		log.Fatal("Failed to create sub filesystem:", err)
 	}
 
-	// Run the server with CLI version for metadata
-	server.Run(webFS, dataDir, server.RunOptions{
-		CLIVersion: cliVersion,
-		Port:       port,
-		DataMode:   dataMode,
-		Surface:    surface,
-		DevMode:    devMode,
-	})
+	server.Run(webFS, c.DataDir, c.Options)
 }

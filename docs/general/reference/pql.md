@@ -1,4 +1,4 @@
-# PQL v0 — Polis Query Language
+# PQL v0 — polis Query Language
 
 *For* [Developers](../../README.md#building-on-polis) — *About* [Content](../README.md#content) — *Kind* [Spec](../../README.md#kinds-of-page) — *Code* [`cli-go/pkg/pql`](../../../cli-go/pkg/pql) — *See also* [concept](../concepts/infinity-stream.md) · [reference](../../ds/developer/pql-json-api.md)
 
@@ -8,8 +8,9 @@
 
 PQL is the sentence grammar behind every list view in polis: each view
 in the owner app's gather and write is a PQL sentence run on `/v1/query`,
-and the same sentences are served to anyone at a site's `/pql/<sentence>`,
-to agents through the `query_pql` tool, and across the network by the
+and the same sentences are served at a site's `/pql/<sentence>` (to anyone
+for a public sentence; a first-person one, or drafts or messages, only to
+the signed-in owner, and anyone else gets `401`), to agents through the `query_pql` tool, and across the network by the
 discovery service. A view's sentence is also its address
 (`/_/gather/pql/all+activity+from+my+network`). This doc is the
 canonical spec — what tokens are valid, how they compose, and how
@@ -318,8 +319,8 @@ surface. The test is the first-person tokens **`me` / `my`**:
 | `me`, `my network`, `my mutuals` (+ `about me`) | the **owner**, via the webapp/auth API | ❌ rejected (`PQL_OWNER_RELATIVE_UNSUPPORTED`) |
 | `messages` (DMs), `drafts` (types) | the owner only | ❌ owner-local |
 
-This is a **dispatch policy, not a grammar fork** — all three parsers
-(JS/Go/TS) parse every scope identically; each *surface* then narrows
+This is a **dispatch policy, not a grammar fork** — both parsers
+(Go and TypeScript) parse every scope identically; each *surface* then narrows
 what it will resolve:
 
 - **Discovery service** (`ds…/pql/…`) resolves only public scopes; it
@@ -439,13 +440,16 @@ new vocabulary term: add a row to the parser's lookup tables.
 **Canonical machine-readable vocabulary.** The lookup tables above
 (qualifiers, types, relations, scope atoms, modifiers, handle pattern)
 are mirrored in [`pql-vocabulary.json`](pql-vocabulary.json), which every
-parser embeds/loads — the JS parser (`pql.js`), the Go parser
-(`cli-go/pkg/pql`), and the DS TypeScript parser
-(`discovery-service/core/pql.ts`). All three assert against the shared
+parser embeds/loads — the Go parser (`cli-go/pkg/pql`) and the DS
+TypeScript parser (`discovery-service/core/pql.ts`). Both assert against the shared
 golden corpus [`pql-golden.jsonl`](pql-golden.jsonl) so the grammar can
 never drift between languages. When you add a vocabulary term, edit the
 JSON + add a golden line; the parsers pick it up and the cross-language
 tests enforce agreement.
+
+⚠️ **The golden corpus fixes how a sentence PARSES, not what it RETURNS.** Each line is a sentence
+and its parse tree. Which items a parsed sentence selects on a given site is specified only by the
+prose on this page, and checked by each implementation's own tests, not by a shared corpus.
 
 ## Future direction
 

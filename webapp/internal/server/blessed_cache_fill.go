@@ -1,12 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
 )
 
 // blessedFillNegativeTTL is how long a failed render-time fill (unreachable

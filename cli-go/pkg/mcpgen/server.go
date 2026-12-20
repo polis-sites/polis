@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package mcpgen
 
 import (
@@ -9,8 +11,8 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agentguide"
-	"github.com/vdibart/polis-cli/cli-go/pkg/styleguide"
+	"github.com/polis-sites/polis/cli-go/pkg/agentguide"
+	"github.com/polis-sites/polis/cli-go/pkg/styleguide"
 )
 
 // Instructions are sent to every client at initialize.

@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pagecursor"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/pagecursor"
 )
 
 // The core bundle's operations, described.
@@ -57,12 +59,14 @@ var coreOperations = []apidesc.Operation{
 			"limit":  fmt.Sprintf("Optional: how many posts per page (at most %d; a larger limit is cut to it). Without it, every post.", pagecursor.MaxLimit),
 			"cursor": fmt.Sprintf("Optional: the next_cursor of the previous page. Given without limit, the page holds %d.", pagecursor.DefaultLimit),
 		},
+		QueryTypes: map[string]map[string]any{"limit": apidesc.Integer(1, pagecursor.MaxLimit)},
 	},
 	{
 		Type: typePost, Action: "create", Title: "Publish a post", Method: "POST", Path: at("post"),
 		Summary: "Publish a new post, signed with the site's key",
 		Description: "Publishes a new post in the owner's name: the markdown is signed with the site's key, " +
-			"registered with the discovery service, and the site is rebuilt so readers see it. The first " +
+			"registered with the discovery service, and the site is rebuilt so readers see it. (A slow discovery " +
+			"service is not waited for: the answer's discovery says where the registration stands.) The first " +
 			"heading or line becomes the title. A published post is public and permanent in the sense that " +
 			"others may already have a signed copy; publish only what the owner asked for.",
 		Input: apidesc.Object(map[string]any{
@@ -208,7 +212,9 @@ var coreOperations = []apidesc.Operation{
 			"Which send: this one seals the message ON THE SITE, so the site sees its text; use it from a script or a " +
 			"tool that holds the text. dm.send_sealed is for a client that seals the message itself (the owner's " +
 			"app, when the owner keeps a messages password), so the site never sees the text. A message saved but " +
-			"not delivered answers 202 with a warning, and can be retried.",
+			"not delivered answers 202 with a warning, and can be retried. The site pins the recipient's messages key " +
+			"on the first send; a send to a different key answers 409 messages_key_changed, naming both fingerprints, " +
+			"until the owner compares them and accepts the new key (dm.accept_key).",
 		Input: apidesc.Object(map[string]any{
 			"recipient_url": apidesc.String("The recipient site's address, e.g. https://alice.polis.pub."),
 			"content":       apidesc.String("The message text."),
@@ -216,6 +222,7 @@ var coreOperations = []apidesc.Operation{
 		}, "recipient_url", "content"),
 		Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull,
 		Write: true, Signs: true,
+		Conflict: "The recipient's messages key is not the one this site pinned for it (messages_key_changed, naming both fingerprints); nothing was sent. Compare them with the recipient by another route, then accept the new key (dm.accept_key).",
 	},
 	{
 		Type: typeDM, Action: "mark_read", Method: "POST", Path: action("dm", "mark_read"),

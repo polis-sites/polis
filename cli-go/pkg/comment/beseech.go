@@ -1,18 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	pathpkg "path"
+	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	// ⚠️ ALIASED: `site` is the parameter name throughout the site-handle
 	// migration, and an unaliased import of this package shadows it.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Discovery service configuration. Set by the calling application
@@ -36,12 +43,18 @@ type DiscoveryConfig struct {
 	// registration (and so the blessing request) and sent with it
 	// (delegation.md §7). Zero for the owner's own send and for upkeep.
 	Marker discovery.AgentMarker
+	// Announcer is how the comment just published is sent (pkg/announce); one
+	// it could not send is listed as owed, and SendOwed sends it later. nil
+	// waits for the discovery service however long, and lists nothing: the
+	// caller sends it again itself.
+	Announcer *announce.Announcer
 }
 
 // BeseechResult contains the result of a comment beseech request.
 type BeseechResult struct {
 	Success     bool         `json:"success"`
-	Status      string       `json:"status"` // "created" or "updated"
+	Status      string       `json:"status"`    // "created" or "updated"
+	Discovery   string       `json:"discovery"` // registered, pending (it goes on being sent) or skipped
 	Message     string       `json:"message"`
 	AutoBlessed bool         `json:"auto_blessed"` // true only if the post author had already blessed it (the DS decides nothing)
 	Comment     *CommentMeta `json:"comment"`      // comment metadata (for callers that need it for hooks etc.)
@@ -79,7 +92,7 @@ func commentRegistrationMetadata(meta *CommentMeta, beseech bool) map[string]int
 	return m
 }
 
-func registerCommentContent(site storage.Site, meta *CommentMeta, commentID string, privateKey []byte, dsURL, baseURL string, beseech bool, marker discovery.AgentMarker) (*discovery.ContentRegisterResponse, error) {
+func registerCommentContent(site storage.Site, meta *CommentMeta, commentID string, privateKey []byte, dsURL, baseURL string, beseech bool, marker discovery.AgentMarker, deadline time.Time) (*discovery.ContentRegisterResponse, error) {
 	ts, err := time.Parse("2006-01-02T15:04:05Z", meta.Timestamp)
 	if err != nil {
 		return nil, fmt.Errorf("invalid timestamp: %w", err)
@@ -93,7 +106,7 @@ func registerCommentContent(site storage.Site, meta *CommentMeta, commentID stri
 	commentURL := polisurl.CommentContentURL(baseURL, dateDir, commentID)
 
 	commentMetadata := commentRegistrationMetadata(meta, beseech)
-	// SIGNET epic 32: bind the DS's witness to the whole published comment, not
+	// Bind the DS's witness to the whole published comment, not
 	// only the body `version` hashes. The file is the one PublishComment (or
 	// RepublishComment) just wrote; if it cannot be read the registration goes
 	// ahead and the witness binds `version` alone.
@@ -115,7 +128,7 @@ func registerCommentContent(site storage.Site, meta *CommentMeta, commentID stri
 		return nil, fmt.Errorf("sign: %w", err)
 	}
 
-	client := discovery.NewClient(dsURL)
+	client := discovery.NewClient(dsURL).Until(deadline)
 	resp, err := client.RegisterContent(&discovery.ContentRegisterRequest{
 		Type:      "pub.polis.comment",
 		URL:       commentURL,
@@ -129,7 +142,7 @@ func registerCommentContent(site storage.Site, meta *CommentMeta, commentID stri
 	if err == nil && resp != nil && resp.Witness != nil {
 		// Never fails the registration; see publish.RegisterPost.
 		if _, werr := sitepkg.RecordWitness(site, commentURL, *resp.Witness); werr != nil {
-			fmt.Printf("[!] Could not publish the discovery service's witness for %s: %v\n", commentURL, werr)
+			fmt.Fprintf(os.Stderr, "[!] Could not publish the discovery service's witness for %s: %v\n", commentURL, werr)
 		}
 	}
 	return resp, err
@@ -166,19 +179,22 @@ func publishAndRegisterComment(site storage.Site, commentID string, privateKey [
 	}
 	var dsURL, baseURL string
 	var marker discovery.AgentMarker
+	var announcer *announce.Announcer
 	if len(dsCfg) > 0 && dsCfg[0] != nil {
 		dsURL = dsCfg[0].DiscoveryURL
 		baseURL = dsCfg[0].BaseURL
 		marker = dsCfg[0].Marker
+		announcer = dsCfg[0].Announcer
 	} else {
 		dsURL = DiscoveryURL
 		baseURL = BaseURL
 	}
 
-	if dsURL == "" {
-		return nil, fmt.Errorf("discovery service not configured")
-	}
-	if baseURL == "" {
+	// No discovery service (DISCOVERY_SERVICE_URL=none resolves to an empty
+	// URL, and an unset one to the default): the comment is published on this
+	// site, and nothing is sent anywhere, there being no one to ask.
+	dsOff := dsURL == ""
+	if baseURL == "" && !dsOff {
 		return nil, fmt.Errorf("POLIS_BASE_URL not configured")
 	}
 
@@ -207,41 +223,157 @@ func publishAndRegisterComment(site storage.Site, commentID string, privateKey [
 	// error here would force callers to treat a known + expected state
 	// (unregistered site = no DS contact) as a runtime failure, which
 	// produced confusing HTTP 500s on the v4 SPA's first comment.
+	if dsOff {
+		// Published here (above); not sent. The error says why, and the
+		// comment stays in pending, so it can be sent once a DS is set.
+		return nil, fmt.Errorf("published on this site, not sent: %w", discovery.ErrNoDiscoveryService)
+	}
 	if !discovery.IsRegisteredLocally(site, dsURL) {
 		return &BeseechResult{
-			Success: true,
-			Status:  "deferred",
-			Message: "Site not registered with discovery — comment saved locally. Register and re-beseech to send for blessing.",
-			Comment: signed.Meta,
+			Success:   true,
+			Status:    "deferred",
+			Discovery: announce.Skipped,
+			Message:   "Site not registered with discovery — comment saved locally. Register and re-beseech to send for blessing.",
+			Comment:   signed.Meta,
 		}, nil
 	}
 
 	// Register the comment content with the discovery service (beseech controls
 	// whether the DS also requests a blessing).
-	resp, err := registerCommentContent(site, signed.Meta, commentID, privateKey, dsURL, baseURL, beseech, marker)
-	if err != nil {
-		return nil, fmt.Errorf("register: %w", err)
-	}
-
-	result := &BeseechResult{
-		Success: resp.Success,
-		Status:  resp.Status,
-		Message: resp.Message,
-		Comment: signed.Meta,
-	}
-
-	// ⚠️ Signet epic 45: the discovery service decides nothing for the post
+	//
+	// ⚠️ The discovery service decides nothing for the post
 	// author, so a FIRST registration always answers "pending" and the post
 	// author's own site decides later — the commenter learns asynchronously, and
 	// no caller may promise a blessing here. "granted" now means only that the
 	// post author blessed this comment earlier (a re-registration), which is a
 	// fact worth reflecting locally. (Never granted when beseech=false.)
-	if resp.RelationshipStatus == "granted" {
-		if err := MoveComment(site, commentID, StatusPending, StatusBlessed, privateKey); err != nil {
-			return result, fmt.Errorf("move already-blessed comment: %w", err)
-		}
-		result.AutoBlessed = true
+	result := &BeseechResult{Comment: signed.Meta}
+	pending, err := announceComment(site, signed.Meta, privateKey, dsURL, baseURL, beseech, marker, announcer,
+		func(resp *discovery.ContentRegisterResponse, granted bool) {
+			result.Success, result.Status, result.Message, result.AutoBlessed = resp.Success, resp.Status, resp.Message, granted
+		})
+	if pending {
+		return &BeseechResult{Success: true, Discovery: announce.Pending, Comment: signed.Meta}, nil
 	}
-
+	if errors.Is(err, errMoveBlessed) {
+		return result, err
+	}
+	if err != nil {
+		return nil, fmt.Errorf("register: %w", err)
+	}
+	result.Discovery = announce.Registered
 	return result, nil
+}
+
+// errMoveBlessed is a comment that was sent, and that its post's author had
+// already blessed, but that could not be moved to the blessed ones here.
+var errMoveBlessed = errors.New("move already-blessed comment")
+
+// announceComment tells the discovery service of a comment as it was just
+// published, or republished, the way the host announces. answered is given the
+// service's answer, and whether the comment moved to blessed for it; after a
+// pending one it is called in the background, so it may only touch what the
+// caller no longer reads.
+func announceComment(site storage.Site, meta *CommentMeta, privateKey []byte, dsURL, baseURL string, beseech bool, marker discovery.AgentMarker,
+	how *announce.Announcer, answered func(resp *discovery.ContentRegisterResponse, granted bool)) (pending bool, err error) {
+	path, err := publishedPath(meta)
+	if err != nil {
+		return false, err
+	}
+	m, key := *meta, append([]byte(nil), privateKey...) // the caller may zero its key
+	item := announce.NewItem(announce.Comment, path, "")
+	return how.Run(announce.Act{
+		Send: func(deadline time.Time) error {
+			return announce.InTurn(site, dsURL, func() error {
+				// Edited again, or taken down, while this one waited its turn:
+				// there is nothing of it left to announce.
+				if now, ok := commentAt(site, path); !ok || now.CommentVersion != m.CommentVersion {
+					return nil
+				}
+				return sendComment(site, &m, key, dsURL, baseURL, beseech, marker, deadline, answered)
+			})
+		},
+		Owe: func(err error) error {
+			if how == nil || errors.Is(err, errMoveBlessed) {
+				return nil
+			}
+			if err != nil && !announce.Retryable(err) {
+				return announce.Settle(site, dsURL, item)
+			}
+			if err != nil {
+				return announce.OweStill(site, dsURL, item)
+			}
+			_, oerr := announce.Owe(site, dsURL, item)
+			return oerr
+		},
+		Done: func() error { return announce.Settle(site, dsURL, item) },
+	})
+}
+
+// sendComment registers the comment and, when its post's author has already
+// blessed it, moves it to the blessed ones here.
+func sendComment(site storage.Site, meta *CommentMeta, privateKey []byte, dsURL, baseURL string, beseech bool, marker discovery.AgentMarker,
+	deadline time.Time, answered func(*discovery.ContentRegisterResponse, bool)) error {
+	resp, err := registerCommentContent(site, meta, meta.ID, privateKey, dsURL, baseURL, beseech, marker, deadline)
+	if err != nil {
+		return err
+	}
+	granted := false
+	if resp.RelationshipStatus == "granted" && localBlessingState(site, meta.ID) == StatusPending {
+		if merr := MoveComment(site, meta.ID, StatusPending, StatusBlessed, privateKey); merr != nil {
+			err = fmt.Errorf("%w: %w", errMoveBlessed, merr)
+		} else {
+			granted = true
+		}
+	}
+	if answered != nil {
+		answered(resp, granted)
+	}
+	return err
+}
+
+// publishedPath is where the comment's signed source is published.
+func publishedPath(meta *CommentMeta) (string, error) {
+	ts, err := time.Parse("2006-01-02T15:04:05Z", meta.Timestamp)
+	if err != nil {
+		return "", fmt.Errorf("invalid timestamp: %w", err)
+	}
+	return "content/pub.polis.core/comment/" + ts.Format("20060102") + "/" + meta.ID + ".md", nil
+}
+
+// commentAt is the comment at path as a registration names it, read
+// from its signed source. False when no comment is there.
+func commentAt(site storage.Site, path string) (*CommentMeta, bool) {
+	data, err := site.Store().Get(context.Background(), path)
+	if err != nil {
+		return nil, false
+	}
+	m := metaOf(strings.TrimSuffix(pathpkg.Base(path), ".md"), "", string(data))
+	if m.RootPost == "" {
+		m.RootPost = m.InReplyTo
+	}
+	return m, m.CommentVersion != "" && m.InReplyTo != ""
+}
+
+// SendOwed sends the comment a site owes the discovery service, as it stands
+// now, unless the service has it. Nothing is sent for one that was taken down.
+// It is a re-registration, so it carries no agent marker: the comment itself
+// says who made it.
+func SendOwed(site storage.Site, item announce.Item, privateKey []byte, dsURL, baseURL string, deadline time.Time) (sent bool, err error) {
+	err = announce.InTurn(site, dsURL, func() error {
+		meta, ok := commentAt(site, item.Of)
+		if !ok {
+			return nil
+		}
+		held, err := discovery.NewClient(dsURL).Until(deadline).Lists("pub.polis.comment", strings.TrimRight(baseURL, "/")+"/"+item.Of, meta.CommentVersion)
+		if err != nil || held {
+			return err
+		}
+		sent = true
+		return sendComment(site, meta, privateKey, dsURL, baseURL, true, discovery.AgentMarker{}, deadline, nil)
+	})
+	if errors.Is(err, errMoveBlessed) { // it was sent; comment sync moves it
+		err = nil
+	}
+	return sent && err == nil, err
 }

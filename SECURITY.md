@@ -1,9 +1,9 @@
 # Security Policy
 
 > **Scope:** This file documents the vulnerability reporting policy only. For the deeper security docs, see:
-> - [`security-model.md`](https://github.com/vdibart/polis-cli/blob/main/docs/general/security/security-model.md) — full threat model, cryptographic design (Ed25519 signing, key continuity / proto-TOFU), trust model, attack vectors
-> - [`dm-encryption.md`](https://github.com/vdibart/polis-cli/blob/main/docs/general/security/dm-encryption.md) — direct-message encryption design
-> - [`registration-and-privacy.md`](https://github.com/vdibart/polis-cli/blob/main/docs/general/security/registration-and-privacy.md) — discovery-service registration, what unregistering removes, privacy guarantees
+> - [`security-model.md`](https://github.com/polis-sites/polis/blob/main/docs/general/security/security-model.md) — full threat model, cryptographic design (Ed25519 signing, key continuity / proto-TOFU), trust model, attack vectors
+> - [`dm-encryption.md`](https://github.com/polis-sites/polis/blob/main/docs/general/security/dm-encryption.md) — direct-message encryption design
+> - [`registration-and-privacy.md`](https://github.com/polis-sites/polis/blob/main/docs/general/security/registration-and-privacy.md) — discovery-service registration, what unregistering removes, privacy guarantees
 
 ## Supported Versions
 
@@ -12,14 +12,14 @@ you by upgrading. Earlier releases are not patched.
 
 ## Reporting a Vulnerability
 
-We take security seriously. If you discover a security vulnerability in Polis CLI, please report it responsibly.
+We take security seriously. If you discover a security vulnerability in polis CLI, please report it responsibly.
 
 ### How to Report
 
 **Please do NOT report security vulnerabilities through public GitHub issues.**
 
 Instead, please email security concerns to: **security@polis.pub**, or use **Report a vulnerability** on the
-[Security tab of polis-cli](https://github.com/vdibart/polis-cli/security), which opens a private advisory only you and the
+[Security tab of polis-sites/polis](https://github.com/polis-sites/polis/security), which opens a private advisory only you and the
 maintainers can see.
 
 The same contact is published in machine-readable form at
@@ -75,7 +75,7 @@ does not reach belongs with that project.
 
 1. **Verify downloads**: Each release publishes a `checksums.txt` of SHA-256 sums for its files and, from the first
    signed release on, `checksums.txt.sig`: a signature over it by the polis release key. The key's public half is
-   [`release/release-signing-key.pub`](https://github.com/vdibart/polis-cli/blob/main/release/release-signing-key.pub)
+   [`release/release-signing-key.pub`](https://github.com/polis-sites/polis/blob/main/release/release-signing-key.pub)
    in this repository. Download `checksums.txt`, `checksums.txt.sig` and the archive into one directory, then check the
    signature first and the archive second:
    ```bash

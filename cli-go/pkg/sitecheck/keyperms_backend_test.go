@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⛔⛔ THE ONE CONSUMER OF Capabilities().Modes MUST BE ABLE TO SEE A BACKEND

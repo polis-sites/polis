@@ -1,21 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
 	"fmt"
+	"io"
+	"net/http"
 	"os"
 	"sort"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/actor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/actor"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // `polis actor` — an OPERATOR's registry of the system actors it runs.
@@ -33,8 +38,7 @@ import (
 
 func handleActor(args []string) {
 	if len(args) < 1 {
-		printActorUsage()
-		os.Exit(1)
+		exitUsage("", printActorUsage)
 	}
 	sub, subArgs := args[0], args[1:]
 	switch sub {
@@ -43,6 +47,7 @@ func handleActor(args []string) {
 	case "withdraw":
 		handleActorWithdraw(subArgs)
 	case "list":
+		plainArgs("actor list", subArgs, noArgs, "")
 		handleActorList()
 	case "verify":
 		handleActorVerify(subArgs)
@@ -51,14 +56,12 @@ func handleActor(args []string) {
 	case "announce":
 		handleActorAnnounce(subArgs)
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown actor subcommand: %s\n", sub)
-		printActorUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown actor subcommand: %s", sub), printActorUsage)
 	}
 }
 
 func printActorUsage() {
-	fmt.Print(`Polis Actor - the registry of system actors this operator runs
+	fmt.Print(`polis Actor - the registry of system actors this operator runs
 
 An operator that runs software acting on the network publishes a signed list of
 it: which actors are ours, whose authority each exercises, and what we EXPECT
@@ -105,7 +108,8 @@ Run from ANYWHERE — no site, no key, nothing but HTTPS (the stranger's check):
     --operator <domain>         Read this operator's declarations (default: the
                                 operator your newest standing grant names)
     --ds <url>                  Discovery service to read events from (default:
-                                DISCOVERY_SERVICE_URL, else https://ds.polis.pub)
+                                DISCOVERY_SERVICE_URL, else the default; none
+                                means no events are read)
 
   Custody is made VISIBLE here, not reduced. Records are verified against keys
   fetched from the sites that signed them, so an operator can withhold them but
@@ -153,46 +157,20 @@ type actorRegisterFlags struct {
 
 func parseActorRegisterFlags(args []string) (*actorRegisterFlags, error) {
 	f := &actorRegisterFlags{}
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		next := func() (string, error) {
-			if i+1 >= len(args) {
-				return "", fmt.Errorf("%s requires a value", a)
-			}
-			i++
-			return args[i], nil
-		}
-		var err error
-		switch {
-		case a == "--authority":
-			f.authority, err = next()
-		case a == "--expects":
-			var v string
-			v, err = next()
-			if err == nil {
-				f.expects = append(f.expects, v)
-			}
-		case a == "--countersign-with":
-			f.countersignWith, err = next()
-		case a == "--no-attest":
-			f.noAttest = true
-		case a == "--no-announce":
-			f.noAnnounce = true
-		case strings.HasPrefix(a, "-"):
-			err = fmt.Errorf("unknown flag: %s", a)
-		default:
-			if f.domain != "" {
-				err = fmt.Errorf("unexpected argument: %s", a)
-			}
-			f.domain = a
-		}
-		if err != nil {
-			return nil, err
-		}
+	fs := newFlagSet("actor register")
+	fs.StringVar(&f.authority, "authority", "", "Whose authority the actor exercises: operator or user (required)")
+	fs.Func("expects", "An action type expected of it; repeatable", func(v string) error {
+		f.expects = append(f.expects, v)
+		return nil
+	})
+	fs.StringVar(&f.countersignWith, "countersign-with", "", "The actor's own site directory, whose key countersigns its entry")
+	fs.BoolVar(&f.noAttest, "no-attest", false, "Skip the permanent agent-disclosure record")
+	fs.BoolVar(&f.noAnnounce, "no-announce", false, "Skip the network announcement")
+	rest, err := readArgs(fs, args, exactly(1))
+	if err != nil {
+		return nil, err
 	}
-	if f.domain == "" {
-		return nil, fmt.Errorf("usage: polis actor register <domain> --authority <operator|user> [--expects <type>]")
-	}
+	f.domain = rest[0]
 	if strings.Contains(f.domain, "/") || strings.Contains(f.domain, ":") {
 		return nil, fmt.Errorf("%q looks like a URL — an entry names a DOMAIN, so that it survives a key rotation", f.domain)
 	}
@@ -223,11 +201,11 @@ func parseActorRegisterFlags(args []string) (*actorRegisterFlags, error) {
 // verifier at a document that does not carry the signing key.
 func operatorIdentity() string {
 	if strings.TrimSpace(baseURL) == "" {
-		exitError("POLIS_BASE_URL is not set — a registry must name the origin its signature binds to")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL is not set — a registry must name the origin its signature binds to")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("could not derive a domain from POLIS_BASE_URL=%q", baseURL)
+		exitErrorCode(codeNotReady, "could not derive a domain from POLIS_BASE_URL=%q", baseURL)
 	}
 	return domain
 }
@@ -283,7 +261,7 @@ func loadOrCreateRegistry(dataDir, operator string) *actor.Registry {
 func handleActorRegister(args []string) {
 	f, err := parseActorRegisterFlags(args)
 	if err != nil {
-		exitError("%v", err)
+		usageError(err, "actor register", "<domain> --authority <operator|user> [--expects <type>]")
 	}
 	dataDir := getDataDir()
 
@@ -305,7 +283,7 @@ func handleActorRegister(args []string) {
 		}
 		return
 	case registerBroken:
-		exitError("this site has an actor registry file but publishes no actor_registry pointer — a broken operator, not an ordinary site; restore the pointer before registering (refusing to write)")
+		exitErrorCode(codeNotReady, "this site has an actor registry file but publishes no actor_registry pointer — a broken operator, not an ordinary site; restore the pointer before registering (refusing to write)")
 	}
 
 	operator := operatorIdentity()
@@ -448,33 +426,21 @@ func handleActorRegister(args []string) {
 }
 
 func handleActorWithdraw(args []string) {
-	domain := ""
-	noAttest, noAnnounce := false, false
-	for _, a := range args {
-		switch {
-		case a == "--no-attest":
-			noAttest = true
-		case a == "--no-announce":
-			noAnnounce = true
-		case strings.HasPrefix(a, "-"):
-			exitError("unknown flag: %s", a)
-		default:
-			domain = a
-		}
-	}
-	if domain == "" {
-		exitError("Usage: polis actor withdraw <domain>")
-	}
+	fs := newFlagSet("actor withdraw")
+	withoutAttest := fs.Bool("no-attest", false, "Skip the permanent withdrawal record")
+	withoutAnnounce := fs.Bool("no-announce", false, "Skip the network announcement")
+	domain := parseArgs(fs, args, exactly(1), "<domain> [--no-attest] [--no-announce]")[0]
+	noAttest, noAnnounce := *withoutAttest, *withoutAnnounce
 
 	dataDir := getDataDir()
 	operator := operatorIdentity()
 
 	r, err := actor.Load(actor.RegistryPath(dataDir))
 	if err != nil {
-		exitError("No registry to withdraw from: %v", err)
+		exitErrorCode(codeNotFound, "No registry to withdraw from: %v", err)
 	}
 	if r.Find(domain) == nil {
-		exitError("%s is not in this operator's registry", domain)
+		exitErrorCode(codeNotFound, "%s is not in this operator's registry", domain)
 	}
 
 	privKey, err := loadPrivateKey(dataDir)
@@ -600,63 +566,48 @@ func handleActorList() {
 }
 
 func handleActorVerify(args []string) {
-	tenantsDir, operator, action, custody, ds := "", "", "", "", ""
-	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--tenants-dir" && i+1 < len(args):
-			tenantsDir = args[i+1]
-			i++
-		case args[i] == "--operator" && i+1 < len(args):
-			operator = args[i+1]
-			i++
-		case args[i] == "--custody" && i+1 < len(args):
-			custody = args[i+1]
-			i++
-		case args[i] == "--ds" && i+1 < len(args):
-			ds = args[i+1]
-			i++
-		case strings.HasPrefix(args[i], "-"):
-			exitError("unknown flag: %s", args[i])
-		default:
-			if action != "" {
-				exitError("unexpected argument: %s", args[i])
-			}
-			action = args[i]
-		}
+	var tenantsDir, operator, action, custody, ds string
+	fs := newFlagSet("actor verify")
+	fs.StringVar(&tenantsDir, "tenants-dir", "", "Check each listed actor's site under this directory")
+	fs.StringVar(&operator, "operator", "", "Ask this operator, instead of the one the signer claims")
+	fs.StringVar(&custody, "custody", "", "Check this site's own custody records")
+	fs.StringVar(&ds, "ds", "", "Discovery service to read events from (with --custody)")
+	if rest := parseArgs(fs, args, between(0, 1), "[<action-url-or-file>] [--operator <domain>] | --custody <domain> [--operator <domain>] [--ds <url>]"); len(rest) > 0 {
+		action = rest[0]
 	}
 
-	// ⭐ Signet epic 17: --custody is a TENANT's check of her own custody records,
+	// ⭐ --custody is a TENANT's check of her own custody records,
 	// read-only and keyless, so it runs from her machine rather than from any
 	// surface her operator hosts.
 	if custody != "" {
 		if action != "" || tenantsDir != "" {
-			exitError("--custody checks one site's custody records; it does not combine with an action or --tenants-dir")
+			exitErrorCode(codeInvalidRequest, "--custody checks one site's custody records; it does not combine with an action or --tenants-dir")
 		}
 		handleActorVerifyCustody(custody, operator, ds)
 		return
 	}
 	if ds != "" {
-		exitError("--ds is only used with --custody <domain>")
+		exitErrorCode(codeInvalidRequest, "--ds is only used with --custody <domain>")
 	}
 
-	// ⭐ An argument selects the STRANGER's form (Signet epic 33 D8). Without one,
+	// ⭐ An argument selects the STRANGER's form. Without one,
 	// this is the operator checking its own registry off local disk.
 	if action != "" {
 		if tenantsDir != "" {
-			exitError("--tenants-dir checks this operator's own registry; it does not combine with an action")
+			exitErrorCode(codeInvalidRequest, "--tenants-dir checks this operator's own registry; it does not combine with an action")
 		}
 		handleActorVerifyAction(action, operator)
 		return
 	}
 	if operator != "" {
-		exitError("--operator needs an action to check: polis actor verify <action-url-or-file> --operator <domain>")
+		exitErrorCode(codeInvalidRequest, "--operator needs an action to check: polis actor verify <action-url-or-file> --operator <domain>")
 	}
 
 	dataDir := getDataDir()
 
 	r, err := actor.Load(actor.RegistryPath(dataDir))
 	if err != nil {
-		exitError("No registry to verify: %v", err)
+		exitErrorCode(codeNotFound, "No registry to verify: %v", err)
 	}
 	wk, err := site.LoadWellKnown(getSite())
 	if err != nil {
@@ -725,7 +676,7 @@ func handleActorVerify(args []string) {
 func handleActorVerifyAction(source, operator string) {
 	operator = strings.TrimRight(strings.TrimPrefix(strings.TrimPrefix(operator, "https://"), "http://"), "/")
 	if strings.Contains(operator, "/") {
-		exitError("--operator names a DOMAIN, e.g. polis.polis.pub, got %q", operator)
+		exitErrorCode(codeInvalidRequest, "--operator names a DOMAIN, e.g. polis.polis.pub, got %q", operator)
 	}
 
 	client := remote.NewClient()
@@ -749,13 +700,13 @@ func handleActorVerifyAction(source, operator string) {
 
 	// ⭐ Parse, never json.Unmarshal: it keeps the members this build does not
 	// model, which is what lets step 1 say "could not check" instead of calling
-	// a newer record forged (SIGNET epic 47).
+	// a newer record forged.
 	rec, err := attestation.Parse(body)
 	if err != nil {
-		exitError("%s is not a JSON record: %v", source, err)
+		exitErrorCode(codeInvalidRequest, "%s is not a JSON record: %v", source, err)
 	}
 	if rec.Type != attestation.TypeName {
-		exitError("%s is a %q, and only %s records can be checked today", source, rec.Type, attestation.TypeName)
+		exitErrorCode(codeInvalidRequest, "%s is a %q, and only %s records can be checked today", source, rec.Type, attestation.TypeName)
 	}
 
 	fetch := func(u string) ([]byte, error) {
@@ -783,13 +734,18 @@ func handleActorVerifyAction(source, operator string) {
 // the site's files.
 func handleActorVerifyCustody(siteDomain, operator, ds string) {
 	if ds == "" {
-		ds = discoveryURL
-	}
-	if ds == "" {
-		ds = "https://ds.polis.pub"
+		ds = resolvedDiscoveryURL()
+		if ds == "" {
+			noteDSSkipped("reading your events (the custody declarations and grants are still checked)")
+		}
 	}
 	client := remote.NewClient()
+	dsPrefix := strings.TrimRight(ds, "/") + "/"
 	fetch := func(u string) ([]byte, error) {
+		// The events come from the discovery service, which is told who asks.
+		if ds != "" && strings.HasPrefix(u, dsPrefix) {
+			return fetchFromDS(u)
+		}
 		s, err := client.FetchContent(u)
 		return []byte(s), err
 	}
@@ -965,6 +921,10 @@ func announceActorEvent(eventType, targetDomain, dataDir string, privKey []byte,
 	if skip {
 		return false
 	}
+	if dsOff() {
+		noteDSSkipped("the announcement")
+		return false
+	}
 	if discoveryURL == "" || baseURL == "" {
 		fmt.Fprintf(os.Stderr, "[i] Announcement skipped: DISCOVERY_SERVICE_URL or POLIS_BASE_URL not set\n")
 		return false
@@ -1020,18 +980,9 @@ func upsert(entries []actor.Entry, e actor.Entry) []actor.Entry {
 // machine as its operator. When it does, `register --countersign-with` writes
 // this pointer for you.
 func handleActorDeclareOperator(args []string) {
-	operator := ""
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
-			exitError("unknown flag: %s", a)
-		}
-		operator = a
-	}
-	if operator == "" {
-		exitError("Usage: polis actor declare-operator <operator-domain>")
-	}
+	operator := plainArgs("actor declare-operator", args, exactly(1), "<operator-domain>")[0]
 	if strings.Contains(operator, "/") || strings.Contains(operator, ":") {
-		exitError("%q looks like a URL — name the operator's site ORIGIN as a domain", operator)
+		exitErrorCode(codeInvalidRequest, "%q looks like a URL — name the operator's site ORIGIN as a domain", operator)
 	}
 
 	if err := site.SetOperatorPointer(getSite(), operator); err != nil {
@@ -1061,16 +1012,7 @@ func handleActorDeclareOperator(args []string) {
 // and it announces `reregistered` where the first announcement means
 // `registered`.
 func handleActorAnnounce(args []string) {
-	domain := ""
-	for _, a := range args {
-		if strings.HasPrefix(a, "-") {
-			exitError("unknown flag: %s", a)
-		}
-		domain = a
-	}
-	if domain == "" {
-		exitError("Usage: polis actor announce <domain>")
-	}
+	domain := plainArgs("actor announce", args, exactly(1), "<domain>")[0]
 
 	dataDir := getDataDir()
 	operator := operatorIdentity()
@@ -1134,4 +1076,22 @@ func checkAnnounceable(dataDir, domain string) error {
 		return fmt.Errorf(".well-known/polis publishes no actor_registry pointer — a reader following the announcement could not find the file")
 	}
 	return nil
+}
+
+// fetchFromDS reads one discovery-service answer (at most 8 MiB), carrying
+// this program's User-Agent.
+func fetchFromDS(u string) ([]byte, error) {
+	req, err := discovery.NewRequest(context.Background(), http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := (&http.Client{Timeout: 30 * time.Second}).Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("the discovery service answered %d", resp.StatusCode)
+	}
+	return io.ReadAll(io.LimitReader(resp.Body, 8<<20))
 }

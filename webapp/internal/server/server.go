@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package server provides the HTTP server implementation for the Polis webapp.
 package server
 
@@ -23,42 +25,45 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/deploy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dispatch"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitedisplay"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitelatest"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/deploy"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/dispatch"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitedisplay"
+	"github.com/polis-sites/polis/cli-go/pkg/sitelatest"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
+	"github.com/polis-sites/polis/webapp/internal/api"
+	"github.com/polis-sites/polis/webapp/internal/serve"
 )
 
-// DefaultDiscoveryServiceURL is the default discovery service URL matching the CLI
-const DefaultDiscoveryServiceURL = "https://ds.polis.pub"
+// DefaultDiscoveryServiceURL is the default discovery service URL, the CLI's
+// own (discovery.DefaultURL, the one place it is defined).
+const DefaultDiscoveryServiceURL = discovery.DefaultURL
 
 // Request body size limits
 const (
@@ -167,6 +172,11 @@ type Server struct {
 	SiteDisplay     *sitedisplay.Cache
 	siteLatestOnce  sync.Once
 	siteLatestStore *sitelatest.FileStore
+	// The following feed read from the followed sites themselves, when there
+	// is no discovery service (feed_direct.go). directFeedClient: tests only.
+	directFeedOnce   sync.Once
+	directFeed       *feed.DirectReader
+	directFeedClient *http.Client
 	// SwitchedOff reports whether the host's operator has switched a feature
 	// off, right now (api/switches.go). Asked on every gated request, never
 	// copied: a tenant server is cached, so a value set at load would freeze.
@@ -193,7 +203,16 @@ type Server struct {
 	logLevelSet      bool   // LOG_LEVEL was present and valid, so 0 means off, not unset
 	LogRetentionDays int    // From .env LOG_RETENTION_DAYS (default 7)
 	BaseURL          string // From POLIS_BASE_URL env var (runtime config, not stored in .well-known/polis)
-	DiscoveryURL     string // From .env / env var DISCOVERY_SERVICE_URL (not stored in webapp/config.json)
+	DiscoveryURL     string // From .env / env var DISCOVERY_SERVICE_URL (not stored in webapp/config.json); "" when it is none
+	discoveryOff     bool   // DISCOVERY_SERVICE_URL=none: no default is applied
+
+	// Announcing counts the posts still being registered with the discovery
+	// service after their publish was answered (announcer). A caller that closes
+	// the server after one publish, and a test, wait for it.
+	Announcing sync.WaitGroup
+	// AnnounceUnwaited answers a publish without waiting for the registration
+	// at all: polis.pub's signup, where a newcomer is waiting.
+	AnnounceUnwaited bool
 
 	// Site is this server's site: where it is, and what it is stored on.
 	//
@@ -266,6 +285,11 @@ type Server struct {
 	// safety property into a universal bypass.
 	BoundToLoopback bool
 
+	// launch is `polis serve`'s per-launch secret (launch.go), set by Run on
+	// its loopback listener and nowhere else. Nil means the loopback provider
+	// admits no one.
+	launch *launch
+
 	// Recovery proves ownership for the first enrolment and after access is
 	// lost. ⭐ Nil, or configured with no key, on local and custodied — neither
 	// needs it: loopback answers on one, the operator fixes logins on the other.
@@ -281,6 +305,9 @@ type Server struct {
 	ownerCacheV   *owner.Cache
 	signInLimit   *attemptLimiter
 	recoveryLimit *attemptLimiter
+	enrolLimit    *attemptLimiter
+	// descriptorLimit is the capability descriptor's budget (ownergate.go).
+	descriptorLimit *publicContentLimiter
 
 	// mcpKeys caches the keys file for /mcp; mcpFail counts /mcp requests
 	// that failed to authenticate, per address (mcp.go).
@@ -364,7 +391,7 @@ type Server struct {
 	Proxy ProxyKind
 
 	// RosiePaused is the hosted operator switch POLIS_ROSIE, seen from one
-	// tenant's server (Signet epic 11 D12). While true, Rosie resolves no grant,
+	// tenant's server. While true, Rosie resolves no grant,
 	// makes no decision and sends no marked request — a marked request to a
 	// discovery service that predates the marker fails with 401. Settings →
 	// Rosie still saves the user's choice and says she has not started.
@@ -852,7 +879,7 @@ func (l *Logger) Event(event string, fields map[string]interface{}) {
 
 // EventWithSource is Event with an explicit `source`. Use it only for a source
 // the shared schema already defines — today `security`, for events an operator
-// must see on the security stream (Signet epic 11's agent_act_without_grant).
+// must see on the security stream (agent_act_without_grant).
 func (l *Logger) EventWithSource(source, event string, fields map[string]interface{}) {
 	if l == nil || l.level < LogLevelBasic {
 		return
@@ -1069,6 +1096,16 @@ func (s *Server) LogDebug(format string, args ...interface{}) {
 	}
 }
 
+// LogSuppressionsToOwnLog sends every skipped discovery-service emit
+// (pub.polis.emit.suppressed) to this server's own log: its file under
+// .polis/logs/, and stdout only where JSON output is on. ⭐ Without it the
+// record was a raw JSON line on the terminal that ran `polis serve`, as it once
+// was on the CLI's. Only the self-hosted server calls it (Run); the hosted
+// service keeps stderr, which Fly ships to Axiom.
+func (s *Server) LogSuppressionsToOwnLog() {
+	stream.SetSuppressionSink(s.LogEvent)
+}
+
 // LogEvent logs a structured event. Nil-safe delegate to Logger.Event().
 func (s *Server) LogEvent(event string, fields map[string]interface{}) {
 	if s.Logger != nil {
@@ -1259,9 +1296,92 @@ func (s *Server) newContentEngine() (*ops.Engine, error) {
 		// recipient only on the owner's own machine.
 		DMHTTPClient:             s.SharedHTTPClient,
 		AllowPrivateDMRecipients: s.allowPrivateDMRecipients(),
+		Announcer:                s.announcer(),
 		// Built per write, so a hook configured in settings since start applies.
 		AfterWrite: func(ctx context.Context, w ops.Written) { s.afterWrite().Apply(ctx, w) },
 	})
+}
+
+// announceWait is how long a request that published something waits for the
+// discovery service before it is answered and the announcement goes on in the
+// background.
+const announceWait = 3 * time.Second
+
+// announcer is how this server tells the discovery service of a post, a
+// comment, a follow or an unpublish: it waits briefly, so an answer usually
+// says the service has it, and never longer. One that fails, or that the
+// platform stops once the request is answered (a serverless instance), stays
+// on the site's owed lists, and sendOwed tries it again.
+func (s *Server) announcer() *publish.Announcer {
+	wait := announceWait
+	if s.AnnounceUnwaited {
+		wait = 0
+	}
+	return &publish.Announcer{Wait: wait, Background: &s.Announcing}
+}
+
+// owedRetry is how long what could not be announced waits before this server
+// tries it again.
+const owedRetry = 5 * time.Minute
+
+// sendOwed tells the discovery service of what it could not be told of at the
+// time: posts, then comments, follows and unpublishes. Each sync calls it; a
+// site that owes nothing costs two reads.
+func (s *Server) sendOwed() {
+	s.registerOwedPosts()
+	cfg := s.DiscoveryConfig()
+	if cfg == nil || s.PrivateKey == nil {
+		return
+	}
+	owed, err := announce.Owed(s.Site(), cfg.DiscoveryURL)
+	if err != nil {
+		s.LogWarn("the list of what the discovery service has yet to be told could not be read: %v", err)
+		return
+	}
+	// As for posts: a failure stops the pass, and its entry goes last.
+	if len(owed) == 0 || tooSoon(owed[len(owed)-1].Since) {
+		return
+	}
+	sent, err := ops.SendOwed(ops.OwedSite{Site: s.Site(), PrivateKey: s.PrivateKey, BaseURL: cfg.BaseURL, DiscoveryURL: cfg.DiscoveryURL}, time.Minute)
+	fields := sent.Fields()
+	fields["result"] = "ok"
+	if err != nil {
+		fields["result"], fields["error"] = "failed", err.Error()
+	}
+	s.LogEvent("pub.polis.site.announce_owed", fields)
+}
+
+// tooSoon reports whether a failed announcement is too recent to try again.
+func tooSoon(since string) bool {
+	last, err := time.Parse(time.RFC3339, since)
+	return err == nil && time.Since(last) < owedRetry
+}
+
+// registerOwedPosts registers the posts the discovery service could not be
+// told of when they were published.
+func (s *Server) registerOwedPosts() {
+	cfg := s.DiscoveryConfig()
+	if cfg == nil || s.PrivateKey == nil {
+		return
+	}
+	owed, err := publish.OwedPosts(s.Site(), cfg.DiscoveryURL)
+	if err != nil {
+		s.LogWarn("the list of posts not yet registered could not be read: %v", err)
+		return
+	}
+	if len(owed) == 0 {
+		return
+	}
+	// A failure stops the pass, so the last entry is the latest failure.
+	if tooSoon(owed[len(owed)-1].Since) {
+		return
+	}
+	registered, left, err := publish.RegisterOwedPosts(s.Site(), s.PrivateKey, cfg, time.Minute)
+	fields := map[string]interface{}{"registered": registered, "owed": left, "result": "ok"}
+	if err != nil {
+		fields["result"], fields["error"] = "failed", err.Error()
+	}
+	s.LogEvent("pub.polis.post.announce_owed", fields)
 }
 
 // PublishAsOwner publishes a post in the owner's own name through the action
@@ -1691,7 +1811,14 @@ func (s *Server) LoadEnv() {
 	}
 
 	// Apply discovery service settings
-	if url := env["DISCOVERY_SERVICE_URL"]; url != "" {
+	// DISCOVERY_SERVICE_URL=none switches the discovery service off: the
+	// URL stays empty (every DS step checks for that and skips), and the
+	// default is not applied over it.
+	url := env["DISCOVERY_SERVICE_URL"]
+	s.discoveryOff = discovery.IsNone(url)
+	if s.discoveryOff {
+		s.DiscoveryURL = ""
+	} else if url != "" {
 		s.DiscoveryURL = url
 	}
 
@@ -1719,6 +1846,10 @@ func (s *Server) LoadEnv() {
 // This ensures the webapp works out of the box without requiring .env configuration.
 // The discovery service key is no longer needed — all auth uses Ed25519 signatures.
 func (s *Server) ApplyDiscoveryDefaults() {
+	if s.discoveryOff {
+		log.Printf("%s", discovery.SkippedNotice("every discovery-service step (registration, blessing requests, the network stream)"))
+		return
+	}
 	if s.DiscoveryURL == "" {
 		s.DiscoveryURL = DefaultDiscoveryServiceURL
 	}
@@ -1896,7 +2027,7 @@ func (s *Server) Initialize() {
 		// pkg/following did it for five months, and pkg/license is doing it in
 		// production right now. The assignment is one line; the silence is not.
 		attestation.Version = s.CLIVersion
-		license.Version = s.CLIVersion // E2 — see cmd/root.go
+		license.Version = s.CLIVersion // see cmd/root.go
 	}
 
 	// Migrate .polis/drafts -> .polis/bundles/pub.polis.core/posts/drafts if needed
@@ -2065,6 +2196,17 @@ func (s *Server) TriggerSync() {
 	}
 }
 
+// registerSyncHandlers sets the built-in handlers every sync cycle fans its
+// events out to.
+func (s *Server) registerSyncHandlers() {
+	s.syncHandlers = nil
+	s.RegisterSyncHandler(&feedSyncHandler{server: s})
+	s.RegisterSyncHandler(&followSyncHandler{server: s})
+	s.RegisterSyncHandler(&commentStatusSyncHandler{server: s})
+	s.RegisterSyncHandler(&blessingSyncHandler{server: s})
+	s.RegisterSyncHandler(&activitySyncHandler{server: s})
+}
+
 // StartBackgroundSync registers built-in handlers and starts the unified
 // sync loop that processes ALL event types in a single coordinated cycle.
 func (s *Server) StartBackgroundSync() {
@@ -2072,12 +2214,7 @@ func (s *Server) StartBackgroundSync() {
 	s.syncTrigger = make(chan struct{}, 1)
 	s.syncDone = make(chan struct{})
 
-	// Register handlers
-	s.syncHandlers = nil
-	s.RegisterSyncHandler(&feedSyncHandler{server: s})
-	s.RegisterSyncHandler(&followSyncHandler{server: s})
-	s.RegisterSyncHandler(&commentStatusSyncHandler{server: s})
-	s.RegisterSyncHandler(&blessingSyncHandler{server: s})
+	s.registerSyncHandlers()
 
 	go func() {
 		// Initial catch-up: run legacy comment sync for pre-existing pending comments
@@ -2207,8 +2344,8 @@ func (s *Server) syncFeed() {
 	cm := s.feedCacheForScope("network")
 
 	if s.DiscoveryURL == "" {
-		log.Printf("[feed-sync] skip: no discovery config (url=%q)", s.DiscoveryURL)
-		_ = cm.MarkChecked()
+		// No discovery service: the followed sites are read directly.
+		s.syncFeedDirect()
 		return
 	}
 	baseURL := s.GetBaseURL()
@@ -2548,6 +2685,7 @@ func Run(webFS fs.FS, dataDir string, opts ...RunOptions) {
 	}
 	server.EnableHooks = true // Localhost mode: hooks are safe to run
 	defer server.Close()
+	server.LogSuppressionsToOwnLog()
 
 	// Start background sync (notifications + feed). Mirror mode skips —
 	// the data dir is a clone, not the operator's tenant; no DS announce
@@ -2595,14 +2733,13 @@ func Run(webFS fs.FS, dataDir string, opts ...RunOptions) {
 
 	// R18-18 (2026-05-18): bind is HARDCODED to `localhost` so the
 	// localhost server can't accidentally be exposed on a non-loopback
-	// interface. The "owner-trust by construction" model — under which
-	// /api/content/ (drafts, etc.) and many other endpoints serve
-	// without auth — assumes the only callers reach the loopback
-	// interface, which on a single-user machine means the owner.
+	// interface. The owner is a request over loopback that presents the
+	// per-launch secret (launch.go, owner.LoopbackProvider); loopback alone
+	// is not, since any local account, container or forwarded port reaches it.
 	//
-	// Do NOT add a `--host` / `--bind` RunOptions field without also
-	// gating sensitive endpoints behind auth. The handlers themselves
-	// trust loopback unconditionally. If you need cross-machine access,
+	// Do NOT add a `--host` / `--bind` RunOptions field: the launch secret
+	// travels over plain http and the loopback provider rests on the bind
+	// being local (owner.Instance.Loopback). If you need cross-machine access,
 	// run the hosted multi-tenant binary instead (which has session
 	// + magic-link auth) or front this with an SSH tunnel + your own
 	// access controls.
@@ -2612,15 +2749,36 @@ func Run(webFS fs.FS, dataDir string, opts ...RunOptions) {
 	addr := fmt.Sprintf("localhost:%d", port)
 	url := fmt.Sprintf("http://%s", addr)
 
+	// ⭐ The per-launch secret (launch.go): loopback alone is not the owner.
+	// The editor surface makes one, writes it for scripts, and prints the
+	// one-time link that hands it to a browser. ⛔ A failure stops the start:
+	// without it nobody could reach the owner app.
+	open := url + "/"
+	if surface == SurfaceEditor {
+		l, err := newLaunch(port)
+		if err != nil {
+			log.Fatalf("[error] %v", err)
+		}
+		if err := writeLaunchSecret(dataDir, l.secret); err != nil {
+			log.Fatalf("[error] could not write the launch secret: %v", err)
+		}
+		server.launch = l
+		open = l.link(url)
+	}
+
 	fmt.Printf("[i] Starting polis server...\n")
-	fmt.Printf("[i] Listening on %s\n", url)
+	fmt.Printf("[i] Your site: %s/\n", url)
+	if server.launch != nil {
+		fmt.Printf("[i] Your app (this link works once, in one browser): %s\n", open)
+		fmt.Printf("[i] Scripts: send the header %s with the contents of %s\n", owner.LaunchSecretHeader, filepath.Join(dataDir, filepath.FromSlash(LaunchSecretKey)))
+	}
 	fmt.Printf("[i] Data directory: %s\n", dataDir)
 	fmt.Printf("[i] Mode: --%s --%s\n", dataMode, surface)
 
 	// Open browser after a short delay
 	go func() {
 		time.Sleep(500 * time.Millisecond)
-		OpenBrowser(url)
+		OpenBrowser(open)
 	}()
 
 	// Every request first checks the key file (keyreload.go), then the
@@ -2628,17 +2786,20 @@ func Run(webFS fs.FS, dataDir string, opts ...RunOptions) {
 	// ⭐ The bind below is hardcoded to localhost, so this is true by
 	// construction here — recorded from the listener, never inferred later.
 	server.BoundToLoopback = true
-	// ⭐ The shared middleware order (instanceHandler), inside the localhost
-	// guard and the rest of localhostModeHandler.
-	mux := server.instanceHandler(routes)
+	// ⭐ The shared middleware order (instanceHandler), inside the launch
+	// check, the localhost guard and the rest of localhostModeHandler.
+	var mux http.Handler = server.instanceHandler(routes)
+	if server.launch != nil {
+		mux = server.launch.middleware(mux)
+	}
 	if err := NewHTTPServer(addr, localhostModeHandler(server.Logger, mux)).ListenAndServe(); err != nil {
 		log.Fatal("Server error:", err)
 	}
 }
 
-// spaHandler serves the owner's app (the v5 app at /_/ and below, the
-// instance's root redirecting there), the embedded files it loads, and the
-// site's own generated files; 404 for anything else.
+// spaHandler serves the owner's app (the v5 app at /_/ and below), the
+// embedded files it loads, and the site's own generated files, its front page
+// at the root; 404 for anything else.
 func spaHandler(fsys fs.FS, site storage.Site) http.Handler {
 	fileServer := http.FileServer(http.FS(fsys))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2649,9 +2810,15 @@ func spaHandler(fsys fs.FS, site storage.Site) http.Handler {
 			ServeV5Owner(w, r, fsys)
 			return
 		}
-		// The instance's root is the owner's app, as it always was here.
+		// ⭐ The instance's root is the site's own front page, as on
+		// polis.pub; the owner app is at /_/. A site with no front page yet
+		// (nothing rendered) sends its owner to the app instead of a 404.
 		if path == "" || path == "index.html" {
-			http.Redirect(w, r, "/_/", http.StatusFound)
+			if ok, _ := site.Store().Exists(r.Context(), "index.html"); !ok {
+				http.Redirect(w, r, "/_/", http.StatusFound)
+				return
+			}
+			serve.ServeTenantPublic(w, r, NewDataDirStorage(site), "", nil)
 			return
 		}
 		// If the file exists in the embedded FS, serve it directly
@@ -2659,19 +2826,21 @@ func spaHandler(fsys fs.FS, site storage.Site) http.Handler {
 			fileServer.ServeHTTP(w, r)
 			return
 		}
-		// The site's own generated files (robots.txt, rsl.xml, licence pages,
-		// .well-known/) come from the data dir, 404 when absent — never the
-		// shell with a 200 (epic 29 E2).
-		if isSiteFilePath(site, r.URL.Path) {
-			serveSiteFile(w, r, site)
-			return
-		}
-		// ⛔ ANY OTHER PATH IS A 404, as on hosted. Serving the shell with a 200
-		// for everything made a mistyped page, a retired URL and a private name
-		// (/.env, /.polis/keys/…) all look served, to a crawler and to any check
-		// that reads the status; on a remote instance every such path reaches
-		// this handler, since the deployment's static files answer the rest.
-		http.NotFound(w, r)
+		// ⭐ Every other path is the site's own published files (its posts,
+		// its pages, robots.txt, rsl.xml, the licence pages, .well-known/),
+		// served from the data dir through the shared public handler, so a
+		// post is readable at its address the moment it is published, with
+		// the same content types, headers and private-name refusals as
+		// --reader and hosted. Before this, the default local server answered
+		// 404 for the post its owner had just published, and only --reader
+		// showed it.
+		//
+		// ⛔ A PATH THE SITE DOES NOT HAVE IS STILL A 404, never the shell with
+		// a 200: that made a mistyped page, a retired URL and a private name
+		// (/.env, /.polis/keys/…) all look served, to a crawler and to any
+		// check that reads the status. On a remote instance every
+		// path the deployment's static files do not answer reaches here.
+		serve.ServeTenantPublic(w, r, NewDataDirStorage(site), "", nil)
 	})
 }
 
@@ -2828,9 +2997,16 @@ func (s *Server) EnsureAPIPointer() {
 // the owner's alone. The API checks the owner's token for those itself;
 // /pql/ keeps its session-based gate.
 func (s *Server) apiQuery() *api.Query {
+	read := WithDisplays(s.displays, s.handleStreamPQL)
 	return &api.Query{
-		Handler: http.HandlerFunc(publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, WithDisplays(s.displays, s.handleStreamPQL))),
-		Scope:   PQLScope,
+		Handler: publicReadMiddleware(func(w http.ResponseWriter, r *http.Request) {
+			// ⭐ Charged here because the owner gate does not see /v1/ as a
+			// public route. Same budget as /pql/, counted once either way.
+			if s.admitPublic(w, r, budgetReads) {
+				read(w, r)
+			}
+		}),
+		Scope: PQLScope,
 	}
 }
 

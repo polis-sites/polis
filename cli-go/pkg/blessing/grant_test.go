@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package blessing
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 func TestExtractPostPath(t *testing.T) {
@@ -267,7 +269,7 @@ func TestGrant_LocalMetadataFailureDoesNotBlockGrant(t *testing.T) {
 	}
 }
 
-// TestGrantSignsTheBlessingList — SIGNET epic 14. Granting a blessing is the
+// TestGrantSignsTheBlessingList: granting a blessing is the
 // author's own act, so the list it writes must verify against the site's
 // published identity key. The assertion is on the resulting STATUS, not on the
 // presence of a signature field: a signature stamped in the wrong order writes

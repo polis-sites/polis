@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle
 
 import (
@@ -7,7 +9,7 @@ import (
 	"io/fs"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // referencePayload holds the canonical bundle payload shipped with the CLI.

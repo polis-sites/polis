@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
@@ -7,22 +9,22 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// SIGNET epic 14 — the blessing list is signed.
+// The blessing list is signed.
 //
 // `blessed.json` is AUTHORED, not derived. The causality runs one way — the
 // blesser decides, the local record is written, and the DS learns afterward —
 // so the signature is the author asserting "these are the comments I have
-// blessed". It is the same shape as `following.json` (epic 02) and this file is
+// blessed". It is the same shape as `following.json` and this file is
 // deliberately a close copy of `pkg/following`: one proven mechanism, not two.
 //
 // ⚠️ Signing it does NOT back-sign the individual blessings. The claim is
 // "this is my current list", which is true of a file written today regardless of
-// when each entry was granted. See Signet epic 14, D5.
+// when each entry was granted.
 
 // SignatureStatus is the outcome of checking a blessing list's signature.
 //
@@ -31,7 +33,7 @@ import (
 // 2):
 //
 //   - StatusUnsigned — no signature. A FACT, not a defect. Every file written
-//     before this epic has none, and most will keep none until their author
+//     before signing has none, and most will keep none until their author
 //     next blesses something. Reporting it as a failure turns the fleet red.
 //   - StatusValid    — signature present and verifies.
 //   - StatusInvalid  — signature present and does NOT verify. Report it; the
@@ -52,6 +54,14 @@ const (
 	StatusInvalid  SignatureStatus = "invalid"
 	StatusUnknown  SignatureStatus = "unknown"
 )
+
+// CanonicalBlessedJSON is canonicalBlessedJSON for a caller outside this
+// package that must show the blessing list's signing base: the published test
+// vectors, which are generated from this function so they cannot drift from
+// what SignBlessed signs.
+func CanonicalBlessedJSON(bc *BlessedComments) ([]byte, error) {
+	return canonicalBlessedJSON(bc)
+}
 
 // canonicalBlessedJSON produces the deterministic byte sequence that the
 // signature covers. THIS FUNCTION IS THE SPEC — a second implementation must
@@ -133,16 +143,16 @@ func VerifyBlessed(bc *BlessedComments, publicKeySSH []byte) (SignatureStatus, e
 
 	ok, err := signing.VerifySignature(canonical, publicKeySSH, bc.Signature)
 
-	// SIGNET epic 47 — the tolerance rule. A rebuild that FAILS while the
+	// The tolerance rule. A rebuild that FAILS while the
 	// document carries members this build does not declare is "I could not
 	// check this", never "this is forged": the signature covers a wider field
 	// set than the one reconstructed above.
 	//
-	// ⭐ THIS TYPE IS WHY THE EPIC EXISTS. Epic 11's agent marker (`agent`,
+	// ⭐ THIS TYPE IS WHY THE RULE EXISTS. The agent marker (`agent`,
 	// `grant`) is a signed field added to an entry AFTER blessing lists were
 	// already being signed, and a verifier built before it would have called
-	// every marked list forged. That one field was sequenced by hand (epic 46
-	// R9.1); this rule is so the next one need not be.
+	// every marked list forged. That one field was sequenced by hand; this
+	// rule is so the next one need not be.
 	//
 	// ⚠️ The `valid` row is silent on purpose — see UnrecognisedFields.
 	switch out := signing.Resolve(ok && err == nil, bc.unrecognised); out.Status {

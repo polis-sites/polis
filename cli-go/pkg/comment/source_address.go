@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
@@ -5,7 +7,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 )
 
 // ErrNotASource is an in_reply_to that names no post or comment.

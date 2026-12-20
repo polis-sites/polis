@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -7,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
-// SIGNET epic 42 V2 — `polis validate <record-url>` failed on a valid record.
+// `polis validate <record-url>` failed on a valid record.
 //
 // RunArtifact ran ParseFrontmatter on every URL, so an attestation, tag or
 // follow file read "not a signed polis artifact: no frontmatter found" even
@@ -190,7 +192,7 @@ func TestRunArtifactRecognisesAnUnsignedFollowFile(t *testing.T) {
 
 	r := NewRemote().RunArtifact(ts.URL + "/content/pub.polis.core/follow/following.json")
 	c := checkByID(t, r, "content.artifact")
-	if c.Outcome != OutcomePassed || !strings.Contains(c.Detail, "unsigned follow file") {
+	if c.Outcome != OutcomePassed || !strings.Contains(c.Detail, "follow file not signed") {
 		t.Errorf("content.artifact = %s %q", c.Outcome, c.Detail)
 	}
 }

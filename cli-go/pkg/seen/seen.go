@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package seen holds how far the owner has seen each section of their app:
 // one time per section, "seen up to when you arrived".
 //
@@ -25,7 +27,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Sections are the parts of the owner's app that keep a seen time: every

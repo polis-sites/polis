@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/base64"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // TestRotateKeyUpdatesWellKnown verifies the JSON update logic used by rotate-key

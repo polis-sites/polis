@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
@@ -8,7 +10,6 @@ import (
 
 // TestCanonicalJSON_Vector locks an attestation record's canonical bytes, in full,
 // against the exact vector published in docs/signet/spec/signing-base.md —
-// Signet epic 08, D2.
 //
 // ⭐ THE VECTOR IS THE SPEC AND THIS TEST IS WHAT KEEPS IT TRUE. The published
 // field order is Go's STRUCT DECLARATION order, which is invisible from the

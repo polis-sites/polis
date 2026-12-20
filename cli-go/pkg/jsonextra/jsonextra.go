@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package jsonextra keeps the members of a JSON object that a struct does not
 // model, so an UNSIGNED file loaded into that struct and saved again loses
 // nothing a newer (or older) build wrote into it.

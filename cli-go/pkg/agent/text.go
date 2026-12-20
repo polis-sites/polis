@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package agent
 
 import "strings"
 
-// Text is the one friendly description of Rosie (epic 11 D11).
+// Text is the one friendly description of Rosie.
 //
 // ⛔ ONE SOURCE. `polis init` prints Plain(); the site's Rosie settings
 // (GET /v1/agents/rosie) serve the same fields. Two copies would drift, and the
@@ -21,7 +23,7 @@ type Text struct {
 	// Anytime says the choice can be changed at any time.
 	Anytime string `json:"anytime"`
 	// CatchUp is shown when switching her on: she also looks at comments
-	// already waiting (epic 11 D13).
+	// already waiting.
 	CatchUp string `json:"catch_up"`
 	// Traced says her acts are marked as hers.
 	Traced string `json:"traced"`

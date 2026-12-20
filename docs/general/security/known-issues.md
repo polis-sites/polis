@@ -43,9 +43,9 @@ convenience copy, not part of what was signed. Every polis verifier (the site
 itself, the discovery service, the Judge and Patrol integrity actors, and the
 in-browser reader) verifies each signature against the author's **real,
 published key** from their `.well-known/polis`, and ignores the embedded copy.
-So affected content is, and always was, **authentic and correctly signed** — an
-independent audit of the full corpus confirmed every item validates against its
-author's real key.
+So affected content is, and always was, **authentic and correctly signed** — our
+own check, on 2026-05-31, of all 1,077 items on discover.polis.pub found that every
+one validates against its author's real key. There has been no outside security audit of polis.
 
 ### What it does affect
 

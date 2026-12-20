@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -5,9 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/contentpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pagecursor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/contentpath"
+	"github.com/polis-sites/polis/cli-go/pkg/pagecursor"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 	"io/fs"
 	"net/http"
 	"os"
@@ -15,20 +17,21 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/draft"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/draft"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
 	// ⚠️ ALIASED: `site` is the parameter name in the site-handle migration.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // BuiltinCoreHandler handles operations for the pub.polis.core bundle.
@@ -159,7 +162,8 @@ func (h *BuiltinCoreHandler) unpublishPost(req ActionRequest, env HandlerEnv) (*
 	if !strings.HasPrefix(path, postSourcePrefix) {
 		return nil, fmt.Errorf("invalid path: it must be one of the site's posts (%s…)", postSourcePrefix)
 	}
-	res, err := Unpublish(env.Resolver.Site(), path, env.BaseURL, env.DiscoveryURL, env.PrivateKey)
+	res, err := Unpublish(env.Resolver.Site(), path, env.BaseURL, env.DiscoveryURL, env.PrivateKey,
+		Announcing(env.Announcer, env.EmitEvent, "pub.polis.post.unpublish_announce", map[string]any{"path": path}))
 	if err != nil {
 		return nil, err
 	}
@@ -236,8 +240,7 @@ func (h *BuiltinCoreHandler) listPosts(req ActionRequest, env HandlerEnv) (*Acti
 		// Only posts. ⚠️ Key on `type`, never on a path prefix: comment
 		// entries are written as content/pub.polis.core/comment/… and never
 		// matched the old "comments/" test, so they have always leaked into
-		// this list — and tag + attestation entries would join them (Signet
-		// epic 25).
+		// this list — and tag + attestation entries would join them.
 		entryType, _ := entry["type"].(string)
 		entryPath, _ := entry["path"].(string)
 		if entryType != "" {
@@ -363,14 +366,21 @@ func (h *BuiltinCoreHandler) publishPost(req ActionRequest, env HandlerEnv) (*Ac
 
 	return &ActionResult{
 		Status: "success",
-		Data:   postResultData(result),
+		Data:   postResultData(result, env.BaseURL),
 	}, nil
 }
 
 // postResultData is what a publish or republish answers: the post's source
 // path, its page path (its author's, or "" for the system default), where it
 // moved from (a republish that changed it), and the rest.
-func postResultData(result *publish.PublishResult) map[string]any {
+//
+// url is the post's canonical address, its signed markdown source. Publish sets
+// it from its own configuration, which is absent when the host has no discovery
+// service and the author wrote no licence, so the site's own base URL fills it.
+func postResultData(result *publish.PublishResult, baseURL string) map[string]any {
+	if result.URL == "" {
+		result.URL = publish.SourceURL(baseURL, result.Path)
+	}
 	d := map[string]any{
 		"path":      result.Path,
 		"page_path": result.PostPath,
@@ -378,6 +388,7 @@ func postResultData(result *publish.PublishResult) map[string]any {
 		"version":   result.Version,
 		"signature": result.Signature,
 		"url":       result.URL,
+		"discovery": result.Discovery,
 	}
 	if result.PreviousPath != "" {
 		d["previous_path"] = result.PreviousPath
@@ -392,17 +403,44 @@ func postResultData(result *publish.PublishResult) map[string]any {
 // the discovery service is unset: then the configuration carries the package
 // defaults beside it, so registration behaves as a nil configuration would.
 func postDiscoveryConfig(env HandlerEnv, authoredLicense string) *publish.Config {
+	announcer := postAnnouncer(env)
 	if env.DiscoveryURL != "" && env.BaseURL != "" {
-		return &publish.Config{DiscoveryURL: env.DiscoveryURL, BaseURL: env.BaseURL, LicenseProfile: authoredLicense}
+		return &publish.Config{DiscoveryURL: env.DiscoveryURL, BaseURL: env.BaseURL, LicenseProfile: authoredLicense, Announcer: announcer}
 	}
-	if authoredLicense == "" {
+	if authoredLicense == "" && announcer == nil {
 		return nil
 	}
 	baseURL := env.BaseURL
 	if baseURL == "" {
 		baseURL = publish.BaseURL
 	}
-	return &publish.Config{DiscoveryURL: publish.DiscoveryURL, BaseURL: baseURL, LicenseProfile: authoredLicense}
+	return &publish.Config{DiscoveryURL: publish.DiscoveryURL, BaseURL: baseURL, LicenseProfile: authoredLicense, Announcer: announcer}
+}
+
+// postAnnouncer is the host's announcer with each registration that failed, or
+// that the writer did not wait for, logged on the write it belongs to.
+func postAnnouncer(env HandlerEnv) *publish.Announcer {
+	if env.Announcer == nil {
+		return nil
+	}
+	a := *env.Announcer
+	report := a.Report
+	a.Report = func(result publish.PublishResult, background bool, took time.Duration, err error) {
+		if env.EmitEvent != nil {
+			fields := map[string]any{
+				"path": result.Path, "version": result.Version, "background": background,
+				"duration_ms": took.Milliseconds(), "result": "ok",
+			}
+			if err != nil {
+				fields["result"], fields["error"] = "failed", err.Error()
+			}
+			env.EmitEvent("pub.polis.post.announce", fields)
+		}
+		if report != nil {
+			report(result, background, took, err)
+		}
+	}
+	return &a
 }
 
 // postSourcePrefix is where the site's post sources live; republish names
@@ -444,6 +482,11 @@ func (h *BuiltinCoreHandler) republishPost(req ActionRequest, env HandlerEnv) (*
 			newPath = &fp
 		}
 	}
+	// The address it already has is not a new one, so it is not checked again:
+	// a name reserved since the post was published does not stop its edits.
+	if cur, custom := postpath.FromSource(path); custom && newPath != nil && strings.TrimSpace(*newPath) == cur {
+		newPath = nil
+	}
 	if publish.HasFrontmatter(markdown) {
 		markdown = publish.StripFrontmatter(markdown)
 	}
@@ -457,7 +500,7 @@ func (h *BuiltinCoreHandler) republishPost(req ActionRequest, env HandlerEnv) (*
 	}
 	return &ActionResult{
 		Status: "success",
-		Data:   postResultData(result),
+		Data:   postResultData(result, env.BaseURL),
 	}, nil
 }
 
@@ -517,6 +560,7 @@ func (h *BuiltinCoreHandler) republishComment(req ActionRequest, env HandlerEnv)
 		dsCfg = &comment.DiscoveryConfig{
 			DiscoveryURL: env.DiscoveryURL,
 			BaseURL:      env.BaseURL,
+			Announcer:    Announcing(env.Announcer, env.EmitEvent, "pub.polis.comment.announce", map[string]any{"path": path}),
 		}
 	}
 
@@ -536,6 +580,7 @@ func (h *BuiltinCoreHandler) republishComment(req ActionRequest, env HandlerEnv)
 			"blessing_state": result.BlessingState,
 			"rebeseeched":    result.Rebeseeched,
 			"deferred":       result.Deferred,
+			"discovery":      result.Discovery,
 		},
 	}, nil
 }
@@ -552,7 +597,7 @@ func (h *BuiltinCoreHandler) writeComment(req ActionRequest, env HandlerEnv) (*A
 		return nil, fmt.Errorf("in_reply_to and markdown are required to write a comment, or comment_id is required to send one already signed here")
 	}
 	// ⭐ The one implementation of writing a comment (comment_write.go).
-	signed, sent, err := WriteComment(commentSiteOf(env), &comment.CommentDraft{
+	signed, sent, err := WriteComment(commentSiteOf(env, map[string]any{"in_reply_to": inReplyTo}), &comment.CommentDraft{
 		InReplyTo: inReplyTo,
 		RootPost:  rootPost,
 		Content:   markdown,
@@ -571,9 +616,11 @@ func (h *BuiltinCoreHandler) writeComment(req ActionRequest, env HandlerEnv) (*A
 	return &ActionResult{Status: "success", Data: CommentSentFields(sent, map[string]any{"comment": signed.Meta})}, nil
 }
 
-// commentSiteOf is the site a handler writes a comment as.
-func commentSiteOf(env HandlerEnv) CommentSite {
-	return CommentSite{Site: env.Resolver.Site(), PrivateKey: env.PrivateKey, BaseURL: env.BaseURL, DiscoveryURL: env.DiscoveryURL, Marker: env.Marker}
+// commentSiteOf is the site a handler writes a comment as; fields name the
+// comment on the event that reports its announcement.
+func commentSiteOf(env HandlerEnv, fields map[string]any) CommentSite {
+	return CommentSite{Site: env.Resolver.Site(), PrivateKey: env.PrivateKey, BaseURL: env.BaseURL, DiscoveryURL: env.DiscoveryURL, Marker: env.Marker,
+		Announcer: Announcing(env.Announcer, env.EmitEvent, "pub.polis.comment.announce", fields)}
 }
 
 // beseechComment sends a comment to the discovery service for blessing.
@@ -582,19 +629,11 @@ func (h *BuiltinCoreHandler) beseechComment(req ActionRequest, env HandlerEnv) (
 	if commentID == "" {
 		return nil, fmt.Errorf("comment_id is required")
 	}
-	sent := SendComment(commentSiteOf(env), commentID)
+	sent := SendComment(commentSiteOf(env, map[string]any{"comment_id": commentID}), commentID)
 	if sent.Err != nil {
 		return nil, fmt.Errorf("beseech: %w", sent.Err)
 	}
-	return &ActionResult{
-		Status: "success",
-		Data: map[string]any{
-			"success":      true,
-			"status":       sent.Status,
-			"message":      sent.Message,
-			"auto_blessed": sent.AutoBlessed,
-		},
-	}, nil
+	return &ActionResult{Status: "success", Data: CommentSentFields(sent, map[string]any{"success": sent.Sent})}, nil
 }
 
 // ── Follow operations ───────────────────────────────────────────────
@@ -634,7 +673,7 @@ func (h *BuiltinCoreHandler) listFollowing(env HandlerEnv) (*ActionResult, error
 		entryMaps = append(entryMaps, m)
 	}
 
-	// SIGNET epic 02 — report the roster's signature state alongside the roster.
+	// Report the roster's signature state alongside the roster.
 	// A caller asking "who do I follow" is exactly who should be told whether
 	// that answer is signed, and this is one of the few follow-file reads whose
 	// result is actually SURFACED to someone. Verification costs one small file
@@ -643,7 +682,7 @@ func (h *BuiltinCoreHandler) listFollowing(env HandlerEnv) (*ActionResult, error
 	// It is a FACT, never a gate: the list is returned in full whatever the
 	// status says. Whether "unsigned" or "invalid" is acceptable belongs to
 	// whoever is asking (Law 2), and an unsigned follow file is the normal
-	// state until the epic-11 backfill.
+	// state.
 	sigStatus, sigErr := following.VerifySite(site)
 	signature := map[string]any{"status": string(sigStatus)}
 	if sigErr != nil {
@@ -1094,7 +1133,7 @@ func (h *BuiltinCoreHandler) applyTag(req ActionRequest, env HandlerEnv) (*Actio
 		}
 	}
 	if err := tag.SyncTag(site, tf, env.PrivateKey, dsCfg); err != nil {
-		fmt.Printf("[!] Tag DS sync skipped: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[!] Tag DS sync skipped: %v\n", err)
 	}
 
 	return &ActionResult{
@@ -1137,7 +1176,7 @@ func (h *BuiltinCoreHandler) removeTag(req ActionRequest, env HandlerEnv) (*Acti
 		}
 	}
 	if err := tag.UnregisterTarget(tagName, targetURI, env.PrivateKey, dsCfg); err != nil {
-		fmt.Printf("[!] Tag DS unregister skipped: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[!] Tag DS unregister skipped: %v\n", err)
 	}
 
 	return &ActionResult{
@@ -1192,7 +1231,7 @@ func (h *BuiltinCoreHandler) deleteTag(req ActionRequest, env HandlerEnv) (*Acti
 	}
 	for _, target := range tf.Targets {
 		if err := tag.UnregisterTarget(tf.Tag, target.URI, env.PrivateKey, dsCfg); err != nil {
-			fmt.Printf("[!] Tag DS unregister skipped for %s: %v\n", target.URI, err)
+			fmt.Fprintf(os.Stderr, "[!] Tag DS unregister skipped for %s: %v\n", target.URI, err)
 		}
 	}
 

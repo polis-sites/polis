@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -22,10 +24,10 @@ func TestHelp_DocumentsAllCommands(t *testing.T) {
 	// Commands that have no test coverage today and could easily
 	// drift out of help text on rename.
 	// ⚠️ This list is HAND-MAINTAINED, which is the reason `polis license`
-	// stayed invisible in help from epic 01 until epic 03's E3 found it: a
+	// stayed invisible in help for so long: a
 	// command absent from BOTH printUsage and this slice is a command no test
 	// can miss, because nothing asserts the two are the same set. Add every new
-	// command here. See the epic 03 review log.
+	// command here.
 	wantPresent := []string{
 		"polis license",
 		"polis attest withdraw",
@@ -146,7 +148,7 @@ var commandsExemptFromHelp = map[string]string{
 // ⚠️ THIS IS THE TEST THE HAND-MAINTAINED LIST COULD NOT BE. `polis license`
 // shipped documented, dispatched and audit-logged, and was missing from BOTH
 // printUsage and TestHelp_DocumentsAllCommands' wantPresent slice — so it was
-// invisible to `polis help` for two epics and no test could notice, because a
+// invisible to `polis help` for a long time and no test could notice, because a
 // command absent from both lists is absent from nothing. Adding a command to
 // the switch now fails this test until help mentions it or the exemption above
 // says why not.

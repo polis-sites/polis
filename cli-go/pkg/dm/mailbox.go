@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -15,10 +17,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Per-DM-tree mutation lock (DM-14): the mailbox does load→mutate→save on messages.jsonl,

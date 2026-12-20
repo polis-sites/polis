@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package discovery provides a client for the polis discovery service.
 package discovery
 
@@ -15,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // ErrRateLimited is returned (wrapped) when the discovery service rejects a
@@ -108,6 +110,8 @@ type Client struct {
 	RequestID     string                                                        // optional: propagated as X-Request-Id for cross-boundary tracing
 	Logger        func(method, path string, durationMs int64, requestID string) // optional: DS roundtrip timing
 	CreatedAfter  string                                                        // optional: ISO 8601 timestamp floor for stream queries
+	Caller        string                                                        // optional: the role inside this program (`clerk`), added to its User-Agent
+	deadline      time.Time                                                     // see Until
 }
 
 // NewClient creates a new discovery service client (unauthenticated GET requests).
@@ -189,11 +193,21 @@ func (c *Client) setRequestID(req *http.Request) {
 	}
 }
 
+// ErrNoDiscoveryService is every request's answer from a client that names no
+// discovery service: it is switched off, so nothing is sent.
+var ErrNoDiscoveryService = errors.New("no discovery service is configured (it is switched off)")
+
 // doWithTiming executes an HTTP request, calling the Logger callback if set.
 func (c *Client) doWithTiming(req *http.Request) (*http.Response, error) {
+	// ⛔ No discovery service (DISCOVERY_SERVICE_URL=none resolves to ""):
+	// refuse before any request leaves, rather than send one somewhere odd.
+	if strings.TrimSpace(c.BaseURL) == "" {
+		return nil, ErrNoDiscoveryService
+	}
 	c.setRequestID(req)
+	SetUserAgent(req, c.Caller)
 	start := time.Now()
-	resp, err := c.HTTPClient.Do(req)
+	resp, err := c.do(req)
 	if c.Logger != nil {
 		durationMs := time.Since(start).Milliseconds()
 		c.Logger(req.Method, req.URL.Path, durationMs, c.RequestID)
@@ -261,8 +275,8 @@ type ContentRegisterResponse struct {
 	RelationshipStatus string `json:"relationship_status,omitempty"`
 	Error              string `json:"error,omitempty"`
 
-	// Witness is the DS's countersignature over this registration (SIGNET epic
-	// 32), or nil when the DS did not witness. The caller publishes it with
+	// Witness is the DS's countersignature over this registration,
+	// or nil when the DS did not witness. The caller publishes it with
 	// site.RecordWitness; nil is never a failure.
 	Witness *Witness `json:"witness,omitempty"`
 }
@@ -341,7 +355,7 @@ type RelationshipUpdateRequest struct {
 	TargetURL string `json:"target_url"`
 	Action    string `json:"action"` // "grant" or "deny"
 	Timestamp string `json:"timestamp"`
-	// Agent and Grant carry the agent marker (Signet epic 11) — absent unless a
+	// Agent and Grant carry the agent marker — absent unless a
 	// user agent made the decision. See relationshipCanonicalPayload.
 	Agent     string `json:"agent,omitempty"`
 	Grant     string `json:"grant,omitempty"`
@@ -349,7 +363,7 @@ type RelationshipUpdateRequest struct {
 }
 
 // AgentMarker names the user agent that made an act and the grant it acted
-// under (Signet epic 11). Both fields travel INSIDE the signed bytes; outside
+// under. Both fields travel INSIDE the signed bytes; outside
 // them the trace would be strippable and decorative.
 //
 // The zero value means "the user acted herself" and changes nothing on the wire.
@@ -482,7 +496,7 @@ func (c *Client) RegisterContent(req *ContentRegisterRequest) (*ContentRegisterR
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
 			return nil, fmt.Errorf("%w (status %d): %s", ErrRateLimited, resp.StatusCode, msg)
 		}
-		return nil, fmt.Errorf("content registration failed (status %d): %s", resp.StatusCode, msg)
+		return nil, statusErrorf(resp.StatusCode, "content registration failed (status %d): %s", resp.StatusCode, msg)
 	}
 
 	var result ContentRegisterResponse
@@ -594,7 +608,7 @@ func (c *Client) UnpublishContentMarked(contentType, contentURL, timestamp, sign
 
 	if resp.StatusCode >= 400 {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxDSResponseSize))
-		return fmt.Errorf("content unpublish failed with status %d: %s", resp.StatusCode, string(respBody))
+		return statusErrorf(resp.StatusCode, "content unpublish failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	return nil
@@ -624,7 +638,7 @@ func (c *Client) CheckContent(contentType, contentURL string) (*ContentCheckResp
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("content check failed with status %d: %s", resp.StatusCode, string(respBody))
+		return nil, statusErrorf(resp.StatusCode, "content check failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	var result ContentCheckResponse
@@ -665,7 +679,7 @@ func (c *Client) QueryContent(contentType string, filters map[string]string) (*C
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("content query failed with status %d: %s", resp.StatusCode, string(respBody))
+		return nil, statusErrorf(resp.StatusCode, "content query failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	var result ContentQueryResponse
@@ -729,7 +743,7 @@ func (c *Client) FollowedTargets(domain string) ([]string, error) {
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("followed-targets query failed with status %d: %s", resp.StatusCode, string(respBody))
+		return nil, statusErrorf(resp.StatusCode, "followed-targets query failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	var result FollowedTargetsResponse
@@ -955,7 +969,7 @@ func (c *Client) UpdateRelationship(relType, sourceURL, targetURL, action string
 // ⚠️ A DISCOVERY SERVICE THAT PREDATES THE MARKER REJECTS A MARKED REQUEST (401):
 // it rebuilds the signed bytes from the five fixed fields. That is why hosted
 // sends none until POLIS_ROSIE is switched on, after the DS that understands
-// the marker is deployed (epic 45).
+// the marker is deployed.
 func (c *Client) UpdateRelationshipMarked(relType, sourceURL, targetURL, action string, marker AgentMarker, privateKey []byte) error {
 	if err := marker.check(); err != nil {
 		return err
@@ -1017,7 +1031,7 @@ func (c *Client) UpdateRelationshipMarked(relType, sourceURL, targetURL, action 
 
 	if resp.StatusCode >= 400 {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxDSResponseSize))
-		return fmt.Errorf("relationship update failed with status %d: %s", resp.StatusCode, string(respBody))
+		return statusErrorf(resp.StatusCode, "relationship update failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	return nil
@@ -1053,7 +1067,7 @@ func (c *Client) QueryRelationships(relType string, filters map[string]string) (
 	}
 
 	if resp.StatusCode >= 400 {
-		return nil, fmt.Errorf("relationship query failed with status %d: %s", resp.StatusCode, string(respBody))
+		return nil, statusErrorf(resp.StatusCode, "relationship query failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	var result RelationshipQueryResponse
@@ -1096,9 +1110,9 @@ type contentCanonicalPayload struct {
 // R20-C-F2 (2026-05-18): timestamp added for replay defense. DS
 // rejects timestamps further than ±5min from server clock.
 //
-// Signet epic 11: `agent` and `grant` follow `timestamp`, ⛔ OMITTED WHEN EMPTY,
+// `agent` and `grant` follow `timestamp`, ⛔ OMITTED WHEN EMPTY,
 // so every request a user makes herself signs exactly the five-field bytes it
-// always did. The DS side of the marker is epic 45's.
+// always did.
 type relationshipCanonicalPayload struct {
 	Type      string `json:"type"`
 	SourceURL string `json:"source_url"`
@@ -1329,6 +1343,9 @@ func (c *Client) CheckSiteRegistration(domain string) (*SiteCheckResponse, error
 		return nil, fmt.Errorf("failed to read response: %w", err)
 	}
 
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		return nil, fmt.Errorf("%w (status %d): %s", ErrRateLimited, resp.StatusCode, string(respBody))
+	}
 	if resp.StatusCode >= 400 {
 		return nil, fmt.Errorf("request failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
@@ -1346,7 +1363,8 @@ func (c *Client) CheckSiteRegistration(domain string) (*SiteCheckResponse, error
 }
 
 // ListSites queries the discovery service's paginated site directory.
-// Returns one page of registered sites + a cursor for the next page
+// Returns one page of the sites its operator lists (a site no listing rule
+// names is left out) + a cursor for the next page
 // (empty when the page is the last one). The underlying endpoint is
 // unauthenticated and unsigned — the response is informational
 // directory data, not security-critical attestation; callers that
@@ -1619,7 +1637,7 @@ type StreamEvent struct {
 	Signature string                 `json:"signature"`
 	Payload   map[string]interface{} `json:"payload"`
 
-	// SIGNET epic 17 — who signed, on whose behalf, under what authority, as
+	// Who signed, on whose behalf, under what authority, as
 	// the discovery service recorded them at ingestion. EMPTY on an event stored
 	// before it recorded them: empty means "not recorded", never "self".
 	SignedBy  string `json:"signed_by,omitempty"`
@@ -1750,10 +1768,15 @@ func (c *Client) StreamQuery(since string, limit int, typeFilter string, actorFi
 // the discovery service's order=newest. before is the previous page's cursor
 // ("" for the first page); the response's Cursor pages further back. Every
 // site's sync reads oldest first (StreamQuery); this is for showing what
-// happened most recently across polis.
-func (c *Client) StreamQueryNewest(types []string, before string, limit int) (*StreamQueryResponse, error) {
+// happened most recently across polis. listedOnly asks for the events of the
+// sites the discovery service's operator lists (listing=listed), as a view
+// that promotes them should; a service from before listing ignores it.
+func (c *Client) StreamQueryNewest(types []string, before string, limit int, listedOnly bool) (*StreamQueryResponse, error) {
 	params := url.Values{}
 	params.Set("order", "newest")
+	if listedOnly {
+		params.Set("listing", "listed")
+	}
 	if before != "" {
 		params.Set("before", before)
 	}
@@ -2014,7 +2037,7 @@ func (c *Client) StreamPublish(eventType, actor string, payload map[string]inter
 
 	if resp.StatusCode >= 400 {
 		respBody, _ := io.ReadAll(io.LimitReader(resp.Body, maxDSResponseSize))
-		return fmt.Errorf("stream publish failed with status %d: %s", resp.StatusCode, string(respBody))
+		return statusErrorf(resp.StatusCode, "stream publish failed with status %d: %s", resp.StatusCode, string(respBody))
 	}
 
 	return nil
@@ -2198,8 +2221,8 @@ func (e *RotationRefusedError) Error() string {
 
 // RotateKey sends a key rotation request to the discovery service.
 //
-// It returns the DS's countersignature over the rotation when the DS issued one
-// (SIGNET epic 32), for the caller to carry in the new key-history entry via
+// It returns the DS's countersignature over the rotation when the DS issued one,
+// for the caller to carry in the new key-history entry via
 // site.RecordKeyRotation. A nil witness with a nil error is a successful,
 // unwitnessed rotation — never a failure.
 func (c *Client) RotateKey(req KeyRotationRequest) (*Witness, error) {

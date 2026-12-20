@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
 )
 
 // PQLRequiresOwner reports whether a /pql/ request asks for owner-private

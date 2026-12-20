@@ -76,16 +76,31 @@
     return { mutual: mutualRows, oneWay: oneWay };
   }
 
+  // ⭐ The person's messages key is pinned on the first send (the site keeps
+  // it), and a send to a different key is refused until the owner accepts it.
+  // A new key is usually ordinary, so the words ask, never accuse: compare
+  // fingerprints by another route, then accept.
+  function keyChange(site) {
+    return site + '\u2019s messages key has changed since you last wrote, so nothing was sent. Usually that means they set a messages password or started again with a new one. It could also be a key someone else put in to read what you send. ' +
+      'Ask ' + site + ' by another route (in person, by phone, an app you trust) to read you the digits their site shows as their own key.';
+  }
+  var COMPARE = 'Read these to each other by another route (in person, by phone, an app you trust). The digits shown here for each of you should be the ones the other\u2019s site shows. If they are, no one has put a key of their own between you.';
+  // keyChanged is a send refused because the key changed (409).
+  function keyChanged(r) {
+    return !!(r && !r.ok && r.status === 409 && r.data && r.data.error && r.data.error.code === 'messages_key_changed');
+  }
+
   var model = {
     LIST: LIST, conversationSite: conversationSite, address: address, counts: counts, label: label,
     mine: mine, latest: latest, words: words, sealing: sealing, picker: picker,
+    keyChange: keyChange, keyChanged: keyChanged, COMPARE: COMPARE,
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
 
   // ── The drawing ──────────────────────────────────────────────────────
 
-  var V5 = root.PolisV5, Card = root.PolisV5Card, Vault = root.PolisV5Key;
-  if (!V5 || !Card || !Vault || !root.document) return;
+  var V5 = root.PolisV5, Card = root.PolisV5Card, Vault = root.PolisV5Key, Sheet = root.PolisV5Sheet;
+  if (!V5 || !Card || !Vault || !Sheet || !root.document) return;
   var doc = root.document;
   var esc = Card.esc;
 
@@ -127,15 +142,26 @@
       '<div class="corner"><div class="ch"><time class="hdt"></time><b class="hh">' + esc(c.site) + '</b></div></div>' +
       '<div class="what pre"></div><div class="what mutual">you follow each other</div>' +
       '<div class="msgs"><div><div class="msgs-in"></div>' +
-      '<div class="ir-in"><textarea class="ir-t" rows="2" aria-label="Your message"></textarea>' +
+      '<div class="ir-in"><div class="keywarn" role="alert" hidden></div><textarea class="ir-t" rows="2" aria-label="Your message"></textarea>' +
       '<p class="sheet-err" role="alert" hidden></p>' +
       '<div class="ir-row"><span class="sp"></span><button class="slim go send" type="button" disabled>Send</button></div></div>' +
-      '<div class="cfoot"><button class="link close" type="button">close</button></div></div></div>';
+      '<div class="keys" hidden></div>' +
+      '<div class="cfoot"><button class="link cmp" type="button">compare keys</button><span class="sp"></span><button class="link close" type="button">close</button></div></div></div>';
     el.convo = c;
     var t = el.querySelector('.ir-t');
     t.placeholder = 'Write to ' + c.site + '…';
-    t.addEventListener('input', function () { el.querySelector('.send').disabled = !t.value.trim(); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
-    t.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && t.value.trim()) send(el); });
+    t.addEventListener('input', function () { el.querySelector('.send').disabled = !t.value.trim() || held(el); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; });
+    t.addEventListener('keydown', function (e) { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && t.value.trim() && !held(el)) send(el); });
+    el.querySelector('.cmp').onclick = function (e) {
+      e.stopPropagation();
+      var k = el.querySelector('.keys');
+      k.hidden = !k.hidden;
+      if (!k.hidden && !el.keys) checkKey(el);
+    };
+    el.querySelector('.keywarn').addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (e.target.closest('.accept')) acceptKey(el, e.target.closest('.accept'));
+    });
     el.querySelector('.send').onclick = function (e) { e.stopPropagation(); send(el); };
     el.querySelector('.close').onclick = function (e) { e.stopPropagation(); shut(el); };
     el.querySelector('.srow').onclick = function (e) { e.stopPropagation(); shut(el, true); };
@@ -176,6 +202,52 @@
     }).join('');
   }
 
+  // ── the person's messages key: its fingerprint beside the owner's, and
+  // the question when it is not the key the site pinned for them ──
+  function held(el) { return !!(el.keys && el.keys.pin === 'changed'); }
+  function fpRow(who, fp) { return '<div class="kr"><span>' + esc(who) + '</span><code class="fp">' + esc(fp || '\u2014') + '</code></div>'; }
+  async function checkKey(el) {
+    var c = el.convo;
+    var r = await ctx.api.get('/v1/messages/recipient-key?recipient_url=' + encodeURIComponent('https://' + c.site));
+    if (!r.ok || !r.data) {
+      el.querySelector('.keys').innerHTML = '<p>' + esc(r.error || 'Their key could not be read just now.') + '</p>';
+      return null;
+    }
+    el.keys = r.data;
+    paintKeys(el);
+    return r.data;
+  }
+  function paintKeys(el) {
+    var c = el.convo, k = el.keys;
+    el.querySelector('.keys').innerHTML = fpRow(c.site + '\u2019s key', k.fingerprint) + fpRow('your key', k.own_fingerprint) +
+      '<p>' + esc(COMPARE) + '</p>' + (k.pin === 'new' ? '<p>You haven\u2019t written to this key yet; your site keeps it when you first send.</p>' : '');
+    var warn = el.querySelector('.keywarn');
+    if (k.pin === 'changed') {
+      warn.innerHTML = '<p>' + esc(keyChange(c.site)) + '</p>' + fpRow('their key now', k.fingerprint) + fpRow('the key before', k.pinned_fingerprint) +
+        '<p class="err" hidden></p><div class="row2"><span class="sp"></span><button class="slim go accept" type="button">They match: use the new key</button></div>';
+      warn.hidden = false;
+    } else {
+      warn.innerHTML = '';
+      warn.hidden = true;
+    }
+    el.querySelector('.send').disabled = !el.querySelector('.ir-t').value.trim() || held(el);
+  }
+  async function acceptKey(el, b) {
+    var k = el.keys, err = el.querySelector('.keywarn .err');
+    if (!k) return;
+    b.disabled = true;
+    var r = await ctx.api.post('/v1/messages/accept-key', { recipient_url: 'https://' + el.convo.site, fingerprint: k.fingerprint });
+    if (!r.ok) {
+      err.textContent = r.error;
+      err.hidden = false;
+      b.disabled = false;
+      await checkKey(el);
+      return;
+    }
+    await checkKey(el);
+    if (el.querySelector('.ir-t').value.trim()) send(el);
+  }
+
   // Opening reads it: the dot goes and the unread count drops (1.6). One
   // conversation is open at a time.
   function openCard(el) {
@@ -202,6 +274,8 @@
         ir.insertBefore(line, ir.firstChild);
       });
     }
+    // Whether their key is still the one pinned for them, before anything is sent.
+    if (!el.keys) checkKey(el);
     setTimeout(function () {
       var t = el.querySelector('.ir-t');
       if (!t.disabled) t.focus({ preventScroll: true });
@@ -217,7 +291,7 @@
   async function send(el) {
     var c = el.convo, t = el.querySelector('.ir-t'), b = el.querySelector('.send'), err = el.querySelector('.sheet-err');
     var text = t.value.trim();
-    if (!text || st.mode === 'locked') return;
+    if (!text || st.mode === 'locked' || held(el)) return;
     b.disabled = true;
     err.hidden = true;
     // With no password the site seals; under one, this browser does (2.3).
@@ -227,6 +301,8 @@
     // A message saved but not delivered answers 2xx with a warning, from
     // either send (the site's, and the browser's sealed one).
     var undelivered = r.ok && r.data && (r.data.warning || r.data.error);
+    // Refused because their key changed: the question, with both fingerprints.
+    if (keyChanged(r) && await checkKey(el)) { b.disabled = held(el); return; }
     if (!r.ok || undelivered) {
       err.textContent = r.ok ? undelivered : r.error;
       err.hidden = false;
@@ -287,10 +363,9 @@
     if (st.mode === 'locked') step('pw');
     st.convos.forEach(function (c) { list.appendChild(cardFor(c)); });
     if (!st.convos.length) {
-      var none = doc.createElement('p');
-      none.className = 'cm-none';
-      none.textContent = 'No messages yet.';
-      list.appendChild(none);
+      // The list holds nothing else, so the empty view is all of it; the
+      // first conversation removes it (openWith, by its class).
+      Card.empty(list, 'No messages yet. A conversation here is private, between you and one other site.', 'Start a conversation', function () { openNew(); });
     }
     paintFilters();
   }
@@ -357,7 +432,7 @@
     b.disabled = false;
     if (!r.ok) { ctx.hint(r.error); return; }
     st.mutuals.push(site);
-    ctx.hint('Following ' + site + '. You follow each other now, so you can message.');
+    ctx.hint('Following ' + site + '. You follow each other now, so you can message.' + (Sheet.untold(r.data) ? Sheet.UNTOLD : ''));
     paintPicks();
   }
   function openNew() {
@@ -516,7 +591,14 @@
       list.className = 'feed convos';
       pwLine = doc.createElement('div');
       pwLine.className = 'pwline';
-      pwLine.innerHTML = 'Your messages aren\u2019t under a password yet, so polis.pub could read them.<a href="/_/enhance/people#message-password">Set a password</a>';
+      // Who could read them is whoever runs the server: polis.pub only where
+      // polis.pub is the operator (the capability descriptor says so), as
+      // enhance's message-password row says it.
+      pwLine.innerHTML = 'Your messages aren\u2019t under a password yet, so <span class="who">the server your site runs on</span> could read them.<a href="/_/enhance/people#message-password">Set a password</a>';
+      ctx.api.get('/v1/openapi.json').then(function (r) {
+        var caps = r.ok && r.data ? r.data['x-polis-capabilities'] || {} : {};
+        if (caps.hasOperator) pwLine.querySelector('.who').textContent = 'polis.pub';
+      });
       unlockCard = doc.createElement('section');
       unlockCard.className = 'item unlock';
       unlockCard.setAttribute('aria-label', 'Your messages are locked');

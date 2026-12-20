@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 // The v5 token contract over the API (the v5 spec, part 6, "How the tokens
@@ -18,8 +20,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 // tokensState is what every one of the three answers with: the contract's

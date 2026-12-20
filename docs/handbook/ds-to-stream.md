@@ -70,7 +70,7 @@ We'll walk each path through the source.
 
 ## Path A — continuous sync
 
-### A.1 Producer: [`webapp/internal/server/sync.go`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/server/sync.go)
+### A.1 Producer: [`webapp/internal/server/sync.go`](https://github.com/polis-sites/polis/blob/main/webapp/internal/server/sync.go)
 
 The webapp runs a background sync goroutine. No timer syncs: it runs once at start, whenever it is asked (`TriggerSync`: after a write, or when the DS wakes the site for an event about it), and when the owner reads their network and the last sync is more than two minutes old (`syncIfStale`, called from the stream-items pipeline that the owner app, an agent over `/v1/query` and MCP all read through). Its 30-second ticker only prunes logs. The core entry point is `runUnifiedSync()`:
 
@@ -114,7 +114,7 @@ Two things to notice. First, the +1 limit trick: the handler fetches one extra r
 
 Cursor pagination is the contract: the response carries the cursor of the last returned event; the next call passes that cursor as `since`.
 
-### A.3 Handlers: [`cli-go/pkg/feed/handler.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/feed/handler.go) (and siblings)
+### A.3 Handlers: [`cli-go/pkg/feed/handler.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/feed/handler.go) (and siblings)
 
 Back on the webapp side, the events returned by the DS go through a fan-out. `runUnifiedSync` knows about four handlers, each one a small interface implementation defined in `sync.go` and registered in `server.go`:
 
@@ -144,7 +144,7 @@ func (h *FeedHandler) Process(events []discovery.StreamEvent) []FeedItem { ... }
 
 The output `FeedItem`s are what eventually land in the local cache as JSONL.
 
-### A.4 Storage: [`cli-go/pkg/stream/store.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/stream/store.go)
+### A.4 Storage: [`cli-go/pkg/stream/store.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/stream/store.go)
 
 The local state and cursor file are managed by `stream.Store`, scoped per discovery service:
 
@@ -159,7 +159,7 @@ The split is deliberate. `config/` carries things you set ("notify me when X hap
 
 The materialized files match cursor keys: cursor `pub.polis.feed` → file `pub.polis.feed.jsonl`. The exception is feed *scopes* — `network` and `global` are separate cached files (the global scope has its own cursor because it's a different DS query), but `followers` and `me` are computed at render time by filtering the network cache via `FilterOptions.AuthorDomains`.
 
-### A.5 Consumer: `webapp/internal/webui/www/app.js` (the previous owner app, since retired) → [`stream.js`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js)
+### A.5 Consumer: `webapp/internal/webui/www/app.js` (the previous owner app, since retired) → [`stream.js`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js)
 
 When the SPA renders the stream-screen, `stream.js` fetches `GET /pql/<sentence>` with `Accept: application/json`. The webapp's `handleStreamPQL` (`webapp/internal/server/handlers_pql.go`) parses the sentence and delegates to the stream-items pipeline in `handlers_stream.go`, which reads from the JSONL cache populated by the sync loop. The PQL sentence in the URL is the filter applied at fetch time. See the [URL-as-filter tour](url-as-filter.md) for that side of the story.
 
@@ -175,7 +175,7 @@ A post in your stream from `bob.polis.pub` shows a comment-count badge: "12 comm
 
 It comes from a cross-tenant aggregation query — Path B.
 
-### B.2 Webapp side: [`webapp/internal/server/handlers_stream.go`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/server/handlers_stream.go)
+### B.2 Webapp side: [`webapp/internal/server/handlers_stream.go`](https://github.com/polis-sites/polis/blob/main/webapp/internal/server/handlers_stream.go)
 
 The webapp stream handler stamps comment counts onto items at render time. It fetches the **whole page's counts in one batched DS call**, synchronously, so every post is stamped deterministically each render:
 
@@ -224,7 +224,7 @@ The handler's design intent is documented at the top of `counts.ts`:
 >
 > Design: keep it stateless and query-time aggregated. No materialized counter table to maintain. The partial expression index `idx_ds_content_metadata_in_reply_to_active` makes the aggregation cheap (single index scan per batch).
 
-Two takeaways. First, this endpoint exists specifically because polis content is decentralized — without the DS as aggregator, no single site can compute network-wide counts. Second, the design is intentionally *not* a materialized counter — counts are recalculated at query time off an indexed column, which keeps the DS schema simple and avoids the consistency bugs that come with maintained counters.
+Two takeaways. First, this endpoint exists specifically because polis content is decentralized — without the DS as aggregator, no single site can compute these counts today: a comment reaches its post's author only through the DS, so only the DS knows every comment on a post (the author's blessing list holds only what they blessed). That is true for now, until comments can travel without one ([what works without a discovery service](../general/concepts/without-a-discovery-service.md#what-a-comment-count-means)). Second, the design is intentionally *not* a materialized counter — counts are recalculated at query time off an indexed column, which keeps the DS schema simple and avoids the consistency bugs that come with maintained counters.
 
 ### B.4 Tying back to the stream
 
@@ -257,7 +257,7 @@ Five concept docs deepen what you just walked:
 
 And one architecture-of-concern doc:
 
-- **[`../general/concepts/snap-off-architecture.md`](../general/concepts/snap-off-architecture.md)** — The DS is a *replaceable layer*. The contract this tour describes — event stream + cursor pagination + counts aggregation — is the contract any DS implementation must speak. A self-hosted DS, a community DS, a regional DS all participate in the same flow you just walked.
+- **[`../general/concepts/snap-off-architecture.md`](../general/concepts/snap-off-architecture.md)** — The DS is a *replaceable layer*. The contract this tour describes — event stream + cursor pagination + counts aggregation — is the contract any DS implementation must speak. One DS runs today, `ds.polis.pub`, and a site uses exactly one. Other DSes (self-hosted, community, regional) are an aspiration with no design yet: that needs people wanting them, and the DS's source being open. What works with no DS at all is in [`../general/concepts/without-a-discovery-service.md`](../general/concepts/without-a-discovery-service.md).
 
 ## What you should now understand
 

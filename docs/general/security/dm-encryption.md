@@ -31,8 +31,23 @@ If you only read one section, read this one.
 - **Until you set a password, we can read your messages.** New accounts start with zero-setup
   messaging: messages you receive before you set a password are sealed with a key the server
   holds, so they are operator-readable. This is the **bootstrap window**. The guarantee is
-  "private from the moment you set a password," not "private always." You can close the window
-  to zero by setting a password proactively, before any message arrives.
+  "private from the moment you **both** have a password," not "private always." You can close your
+  side of the window by setting a password before any message arrives.
+- **It takes both of you.** Either person's key opens a conversation. If the other person has not set a
+  password, their site holds their key, so whoever runs their site can read the messages you exchange, yours
+  included. On polis.pub that is the same operator for both of you. The app warns you before you write to
+  someone with no password.
+- **Whoever holds your site's key can swap your messages key. A sender who has written to you
+  before is stopped and told.** On polis.pub that is us: we hold the key that signs your site's
+  identity, so we could publish a new messages key that we hold, and messages sealed to it
+  *after* that would be readable by us. Messages already sealed stay sealed. A sender's site
+  keeps the key it first sealed a message to you with, and refuses to send to a different one
+  until the sender compares fingerprints with you and accepts it. That catches a swap after the
+  first message; comparing fingerprints catches one before it. ⚠️ On a hosted site the check
+  runs on the host's server and in your browser on code the host serves, so it makes a swap by
+  that host harder and visible to anyone who compares with their own tools, but cannot make it
+  impossible. **Only a self-hosted sender is fully protected.** See [A host can substitute the
+  messages key](#key-substitution) and [Comparing messages keys](#comparing-keys).
 - **We see *that* you message, not *what*.** "We can't read your DMs" is about **content**.
   The operators of your site and your correspondent's site still see who messages whom,
   when, and how often. That is metadata, and a federated network exposes peer domains anyway.
@@ -64,7 +79,10 @@ against:
 - A subpoena served on stored data.
 - An honest operator who is later breached.
 - **The operator's own ability to read your messages**, at rest or in transit, for any epoch
-  past the bootstrap window.
+  past the bootstrap window **on both sides**, as long as the messages were sealed to messages keys the two of
+  you made. A correspondent with no password leaves the conversation readable by whoever runs their site.
+  An operator that publishes a substitute key can read what is sealed to it afterwards; see
+  [NOT protected](#key-substitution).
 
 In all of these the server never holds your password or the unwrapped key, so every party —
 **including the operator** — is demoted from instant reader to offline brute-forcer. A strong
@@ -80,6 +98,35 @@ password plus Argon2id makes that infeasible.
   Content-Security-Policy on the admin app, and the **offline read path** (export + local
   decryption — code you control, not the operator's served JS) as the high-assurance escape.
   We document this; we do not hide it.
+- <a id="key-substitution"></a>**A host can substitute the messages key.** A sender seals to
+  the messages key the recipient's `.well-known/polis` publishes, after checking that the
+  recipient's identity key signed it. So anyone who holds the recipient's identity key can sign
+  a new messages key of their own. On polis.pub the operator holds every tenant's identity key,
+  so the operator can do this; so can whoever controls what the recipient's site serves (it can
+  publish a new identity key too). Messages sealed before the switch stay sealed, and the
+  owner's password and recovery phrase are not exposed; what is at stake is every message sealed
+  to the substitute. What stands in the way is **pinning**: the sender's site keeps the first
+  key it sealed a message to, and a send to any other key is refused until the sender accepts
+  it, ideally after comparing fingerprints with the recipient ([Comparing messages
+  keys](#comparing-keys)). What that does and does not protect:
+  - **A self-hosted sender** (the CLI, or `polis serve` on the sender's own machine) is fully
+    protected after the first message: the pin is on the sender's own disk and is checked by
+    the sender's own code, so a key published later by anyone is refused and shown. Comparing
+    fingerprints with the CLI before the first message closes that first-use gap too.
+  - **A hosted sender** (polis.pub, or any instance someone else runs) is protected against
+    everyone *except its own host*. The pin is kept and checked on the host's server, and a
+    sender with a messages password seals in the browser, on code the host serves. A swap by
+    any other party (the recipient's host, when it is a different one) is caught as above. A
+    swap by the sender's own host, which on polis.pub is the same operator as the recipient's
+    when both are tenants, now needs more than a new key: the host would also have to defeat
+    the check, by changing the pin, the code it serves, or the fingerprints it shows. That
+    raises the bar and makes the swap visible to anyone who compares fingerprints with tools
+    the host does not control. It cannot make it impossible.
+  - **Not protected at all:** a first message sent without comparing fingerprints (trust on
+    first use: a key swapped before it is the key that gets pinned), and a new key accepted
+    without comparing.
+  The operator's own checks catch a messages key whose signature fails, not one the identity
+  key really signed.
 - **Metadata.** The two endpoint operators — the hosts of the sender's and the recipient's
   sites — still see who messages whom, when, frequency, and message sizes. "We can't read
   your DMs" means **content**. Because delivery is [point-to-point](#delivery), no discovery
@@ -88,8 +135,8 @@ password plus Argon2id makes that infeasible.
 - **The bootstrap window.** Messages received before you set a password are sealed to a
   server-held key and are operator-readable. See [The bootstrap window](#bootstrap-window).
 - **Weak passwords.** The entire guarantee is "as strong as your password." A weak password,
-  against an exfiltrated blob, falls to offline cracking. Minimum-strength prompting and the
-  high-entropy recovery phrase are load-bearing, not decorative.
+  against an exfiltrated blob, falls to offline cracking. polis does not check how
+  strong yours is: it accepts any password, so choose a long one. The recovery phrase is always strong.
 - **Intra-epoch forward secrecy.** All messages in one [epoch](#glossary) share a single key;
   compromising that key exposes the whole epoch. This is an accepted trade for a simple
   mailbox model. Rotating to a new epoch bounds the exposure going forward.
@@ -104,9 +151,11 @@ password plus Argon2id makes that infeasible.
 
 DMs do **not** reuse your Ed25519 identity (signing) key. Each site has an independent
 X25519 **messages key** per [epoch](#glossary), published in `.well-known/polis` as a
-`public_key_messages` block and **signed by the identity key** so a sender can verify they are
-sealing to the real recipient and not an operator-substituted key. The identity key signs the
-messages key; it never decrypts messages.
+`public_key_messages` block and **signed by the identity key**. A sender checks that
+signature, so a messages key the identity key did not sign is refused. That is all it shows:
+anyone who holds the identity key (on polis.pub, the operator) can sign a different messages
+key, and the sender would seal to it (see [A host can substitute the messages
+key](#key-substitution)). The identity key signs the messages key; it never decrypts messages.
 
 ### Two-tier keys: DEK and KEK
 
@@ -146,7 +195,7 @@ bootstrap-epoch messages.
 
 This is a deliberate trade for zero-friction onboarding, and it is disclosed, not hidden:
 
-- The guarantee is **"private from the moment you set a password,"** never "private always."
+- The guarantee is **"private from the moment you both have a password,"** never "private always."
 - **Setting a password closes the window.** From then on, new messages are sealed to a
   password epoch the server cannot read. The bootstrap `server_dek` is retained only through a
   short forwarding grace period (so in-flight messages still deliver), then cleared.
@@ -173,7 +222,13 @@ block. It never receives the password, the KEK, the DEK, or the recovery phrase.
 **Changing your password** is an O(1) re-wrap: your browser unwraps the current DEK with the
 old password and re-wraps it under the new one over a fresh salt. No new epoch, no message
 re-encryption, no change to who can read what — instant regardless of how many messages you
-have. The old password stops working immediately.
+have. The site stops accepting the old password at once.
+
+⚠️ **Changing a password does not lock out someone who already has a copy of your wrapped key** (from an old export, a
+server snapshot or a theft). The key inside is the same, so that copy still opens with the old password, and it reads
+new messages too. The same is true of a replaced recovery phrase. If you think someone has both, start a
+fresh key: in Messages, while they are locked, choose *Use your recovery phrase*, then *Lost your phrase too?* and *Create
+a fresh key*. New messages are then sealed to a key they don't have; they can still read the earlier ones.
 
 **Password validation is the AEAD tag.** Deriving the KEK from a wrong password and trying to
 unwrap fails the authentication tag. "Did the unwrap succeed?" *is* "was the password
@@ -196,7 +251,7 @@ a second time. So:
 - **Lose both and the messages are permanently lost** — to you and to us alike. Store the
   phrase offline, outside polis. Anyone who has it can read all your messages.
 
-You can **regenerate** the recovery phrase (retiring the old one) from enhance › People › Message password (*New recovery phrase*);
+You can **regenerate** the recovery phrase (your site stops accepting the old one; see the warning [above](#change-password)) from enhance › People › Message password (*New recovery phrase*);
 this re-wraps the current DEK under a fresh phrase and leaves the password untouched.
 
 ---
@@ -210,12 +265,12 @@ this re-wraps the current DEK under a fresh phrase and leaves the password untou
 2. **It is delivered point-to-point.** Your site POSTs the sealed envelope straight to the
    recipient's site, authenticated instance-to-instance. No central entity relays it.
 3. **It is stored as ciphertext** on the recipient's side — the wire `box`, exactly as
-   received. The recipient's server has no key to open a password-epoch message.
+   received. If the recipient has set a password, their server has no key to open it.
 4. **It sits locked** until the recipient opens it: their browser derives their KEK from their
    password, unwraps their epoch DEK, and opens the box. (A bootstrap-epoch message opens
    server-side, because the server holds that DEK.)
 5. **The sender keeps a copy**, sealed to the sender's own epoch key, so you can re-read your
-   own side later — and the operator cannot.
+   own side later. Your operator cannot open that copy once you have set a password.
 
 ### Operations and who can read
 
@@ -273,8 +328,8 @@ Two server-side re-seal paths touch ciphertext + public keys only, never a passw
 - **Close-the-window re-seal (set-password).** When you set a password, the server — which
   still holds the bootstrap DEK at that moment — opens each prior bootstrap-epoch message and
   re-seals it forward to your new epoch's public key under a fresh ephemeral key, then **clears
-  `server_dek`**. After this, those messages are readable only under your password, and the
-  operator holds no readable DM key. (Implemented in `Mailbox.ReencryptBootstrapForward` +
+  `server_dek`**. After this, the live server holds no key that
+  opens them. Server snapshots taken before that can still contain `server_dek`, for up to 7 days on polis.pub. (Implemented in `Mailbox.ReencryptBootstrapForward` +
   `ClearBootstrapServerDEK`.)
 - **Stale-epoch rejection (delivery).** A delivery must seal to your **current** epoch. A
   message sealed to a superseded epoch (e.g. a sender with a stale cached key after you set a
@@ -328,7 +383,7 @@ therefore also stated in plain language above and in the Terms of Service).
 
 ### No plaintext export — ever
 
-Polis never offers a "download my cleartext messages" feature, not even one gated behind your
+polis never offers a "download my cleartext messages" feature, not even one gated behind your
 password. Every downloadable artifact is **ciphertext**. Decryption happens only on your own
 machine, under your control. This is a deliberate posture, not a missing feature.
 
@@ -358,6 +413,60 @@ It is tracked but not yet shipped.
 
 ---
 
+<a id="comparing-keys"></a>
+
+## Comparing messages keys {#comparing-keys}
+
+Every messages key has a **fingerprint**: 30 digits in six groups of five, such as
+`83010 54522 95357 99850 79452 46957`. It is short enough to read aloud, and two different keys
+will not share one. Comparing fingerprints is how two people check that nobody has put a key of
+their own between them.
+
+**Where to see them.**
+
+- In the owner app, open a conversation and choose **compare keys**: it shows the other site's
+  fingerprint beside your own.
+- From the command line, `polis dm key <their site>` shows the same two, and whether their key is
+  the one you have been writing to.
+
+**How to compare.** Use a route the polis sites are not part of: in person, a phone call, or a
+messaging app you already trust. Each of you reads out the digits your site shows as *your own*
+key, and the other checks them against what their site shows for *you*. Every digit should
+match, in both directions. If they do, the keys your sites seal to are the keys you hold.
+
+**What your site does with the key.** The first time you send someone a message, your site keeps
+the key it sealed that message to (privately, in your site's `.polis` folder; it is never
+served). Later messages go only to that key. If their site publishes a different one, your site
+does not send: it says the key has changed, shows the new fingerprint beside the old one, and
+waits for you. Then:
+
+- **A new key is usually ordinary.** A site gets a new messages key when its owner first sets a
+  messages password (moving off the starter key the server held) or creates a fresh key after
+  losing both password and recovery phrase. Changing a password does **not** change the key.
+- **Compare before you accept.** Ask them, by another route, to read you their key's digits. If
+  they match the new fingerprint, accept it (**They match: use the new key** in the app, or
+  `polis dm accept-key <their site> "<fingerprint>"`), and your message is sent. Your site accepts
+  exactly the key with the fingerprint you compared; if theirs changes again in between, it asks
+  again.
+- **If they don't match**, or they say they changed nothing, don't send. Someone else's key is
+  being published for them.
+
+**With tools the host does not control.** On a hosted site the fingerprints are computed and
+shown by the host's own code, so a host that wanted to hide a swap could show false ones. The
+fingerprint is computed only from the published key, by a fixed rule (`PROTOCOL.md`,
+*Messages-key fingerprint*), so anyone can compute it independently: `polis dm key` on your own
+machine does, and so does this, given a site's address:
+
+```sh
+curl -s https://ana.example/.well-known/polis | python3 -c '
+import sys, json, base64, hashlib
+k = base64.b64decode(json.load(sys.stdin)["public_key_messages"]["current"]["key"])
+d = hashlib.sha256(b"pub.polis.messages-key-fingerprint.v1\n" + k).digest()
+print(" ".join("%05d" % (int.from_bytes(d[i*5:i*5+5], "big") % 100000) for i in range(6)))'
+```
+
+---
+
 <a id="detection-limits"></a>
 
 ## What we can and cannot verify {#detection-limits}
@@ -367,7 +476,8 @@ Honesty about detection matters as much as honesty about the crypto:
 - **Your own instance** can verify that *it* never stored a readable password-epoch key, and
   background actors check that the keyring and published messages-key signatures are intact.
 - **At send time**, a sender's instance verifies the recipient's signed `public_key_messages`
-  before sealing, and can query the recipient's signed `protection_status` (mutuals-gated) to
+  before sealing, checks it against the key it pinned for that recipient (refusing a different
+  one until the owner accepts it, [Comparing messages keys](#comparing-keys)), and can query the recipient's signed `protection_status` (mutuals-gated) to
   warn you that a recipient has not secured their messages.
 - **What cannot be remotely attested:** that a *different* operator's instance, running
   modified code, handles your correspondent's at-rest data honestly. A self-hoster running a
@@ -403,6 +513,10 @@ Honesty about detection matters as much as honesty about the crypto:
   window).
 - **`public_key_messages`** — your site's per-epoch X25519 messages public key, published in
   `.well-known/polis` and signed by your identity key.
+- **Fingerprint** — a messages key shown as 30 digits in six groups of five, for two people to
+  compare by another route. See [Comparing messages keys](#comparing-keys).
+- **Pin** — the recipient's messages key a sender's site keeps from the first message it sent
+  them; a send to a different key waits for the sender to accept it.
 
 See also the repository glossary at `docs/general/reference/glossary.md`.
 

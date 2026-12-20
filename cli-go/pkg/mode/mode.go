@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package mode names the four ways a polis instance can be deployed.
 //
 // ⭐ THIS PACKAGE HOLDS THE VALUE AND NOTHING ELSE. It deliberately contains no

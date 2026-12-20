@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,7 +14,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // `blessing beseech` used to look the comment up at the discovery service, do
@@ -23,6 +25,7 @@ func TestBlessingBeseech_RefusesAVersionNotPendingHere(t *testing.T) {
 	if os.Getenv("POLIS_TEST_BESEECH_HELPER") == "1" {
 		dataDir = os.Getenv("POLIS_TEST_DIR")
 		jsonOutput = os.Getenv("POLIS_TEST_JSON") == "1"
+		currentCommand = commandName("blessing", []string{"beseech", "sha256:abc123"})
 		handleBlessingBeseech([]string{"sha256:abc123"})
 		os.Exit(0)
 	}
@@ -72,8 +75,8 @@ func TestBlessingBeseech_RefusesAVersionNotPendingHere(t *testing.T) {
 		if err := json.Unmarshal([]byte(stdout.String()), &got); err != nil {
 			t.Fatalf("stdout is not one JSON object: %v\n%s", err, stdout.String())
 		}
-		if got.Status != "error" || got.Command != "blessing-beseech" || got.Error.Code != "NOT_FOUND" {
-			t.Errorf("want status error, command blessing-beseech, code NOT_FOUND; got %+v", got)
+		if got.Status != "error" || got.Command != "blessing beseech" || got.Error.Code != codeNotFound {
+			t.Errorf("want status error, command blessing beseech, code not_found; got %+v", got)
 		}
 		if !strings.Contains(got.Error.Message, "polis comment send") || !strings.Contains(got.Error.Message, "polis republish") {
 			t.Errorf("message does not say what can be done: %q", got.Error.Message)

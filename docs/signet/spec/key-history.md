@@ -91,7 +91,7 @@ It mirrors `public_key_messages`, the block that already publishes the DM messag
 - ⚠️ **`witnesses` is the opposite: omitted entirely when there are none.** A site that never rotated,
   or rotated before its discovery service witnessed rotations, publishes a byte-identical document.
 - ⚠️ **So is `signing_domain`: omitted when absent.** Every chain written before it existed — and every
-  entry written by the feature-frozen bash CLI, which does not record it — is byte-identical.
+  entry written by the bash CLI (a maintained subset of the Go CLI), which does not record it — is byte-identical.
 
 **Order:** `history` is **oldest-first**, so `history[last]` is the key `current` succeeded.
 
@@ -144,7 +144,17 @@ over the canonical JSON:
 ```
 
 The canonical JSON has **keys in alphabetical order** — `action`, `domain`, `new_key`, `old_key`,
-`timestamp` — serialised with no whitespace. It is the same message the discovery service verifies at
+`timestamp` — serialised with no whitespace and no trailing newline.
+
+⚠️ **Unlike the artifacts of the signing base, this message sorts its keys, and it escapes
+differently too.** `<`, `>` and `&` are written **raw** here, not as `\u003c`, `\u003e`,
+`\u0026` (the Go writer turns HTML escaping off; the bash writer interpolates with `printf` and escapes
+nothing). In practice no value can hold a character that needs escaping — a domain, two OpenSSH key
+strings and an RFC 3339 timestamp — and a writer MUST NOT put one there: a `"`, a `\` or a control
+character would be escaped by the Go writer and not by the bash one, and the two would sign different
+bytes.
+
+The message is the same one the discovery service verifies at
 `POST /v1/sites/keys/rotate`, so a chain and a DS record are attesting to identical bytes.
 
 Signatures are SSH signatures (`ssh-keygen -Y sign -n file`), like everything else polis signs.
@@ -205,6 +215,8 @@ Beyond the signatures, a well-formed chain satisfies:
   and an artifact signed inside a gap resolves to no key at all;
 - no entry repeats its predecessor's key;
 - `current` has no `valid_until`.
+- a retired entry's `valid_from` may **equal** its `valid_until` (a zero-width window). That is valid,
+  and a verifier reports it rather than failing the chain (see *Zero-width windows* below).
 
 ### Resolving a signature to a key
 
@@ -233,22 +245,48 @@ JSON types. For a post or comment served by a site:
      its **head is `public_key`**. An entry whose handover does not verify is an unsupported assertion,
      and resolving through it would launder the assertion into a pass. A chain that is not usable
      resolves nothing;
-   - `t` is the artifact's own `published:` frontmatter field, which is **inside the signature** for
-     both posts and comments. It must be in the chain's timestamp form (`2006-01-02T15:04:05Z`) — a
-     claim that cannot be placed in the chain is not compared;
-   - `key_at(t)` must land on a **retired** entry (one with a `valid_until`). Landing on `current` means
-     no retired key applies, and a `t` outside every window resolves nothing — **so a retired key
-     claiming a time after it was retired fails.** The window is enforced even though the claim inside
-     it is not checkable;
-   - verify against that entry's key.
+   - the artifact's **claimed signing times** are, in this order: its `updated:` frontmatter field if
+     it has one; otherwise the timestamp of the **last** `version-history` entry (`- sha256:<hash>
+     (<t>)`); then its `published:`. All three are **inside the signature** for both posts and
+     comments. An edited artifact keeps its `published:` and is re-signed by the key current **at the
+     edit**, so the most recent claim comes first. (Files the bash CLI republished
+     before 0.73.0 carry no `updated:`; their last version-history entry is the only record of the
+     re-signing time.)
+   - take each **distinct** claim `t` in turn. A claim not in the chain's timestamp form
+     (`2006-01-02T15:04:05Z`) cannot be placed in the chain and is skipped, never an error;
+   - the entries a claim names are the **retired** entry `key_at(t)` lands on (one with a
+     `valid_until`), and then **every retired entry whose `valid_until` equals `t`**. That second part
+     is the **boundary tolerance**: windows are half-open at whole seconds, so a signature made in a
+     rotation's own second claims the instant that ends the old window, and that second belongs to
+     both keys. It costs one second of the retired key's window, deliberately;
+   - verify against each named entry's key. The **first** claim that names an entry whose key
+     verifies wins, and that claim is the one reported. Landing on `current` names no retired key, and
+     a `t` outside every window names nothing — **so a retired key whose every claim is after its
+     retirement fails.** Each claim is held to its window even though the claim inside it is not
+     checkable, so trying several gives a holder of a retired key nothing it lacked: it could already
+     set `published:` inside its window.
 3. **Report which key verified it.** A verifier must distinguish *verified against the current key*
    from *verified against a retired key (epoch N) at the artifact's claimed signing time* — they are
    different claims with different strength, and a consumer applying policy needs to tell them apart.
-   polis reports `source` (`current` | `retired`), `epoch`, `claimed_signing_time`, and the retired
-   key's `valid_from` / `valid_until`.
+   polis reports `source` (`current` | `retired`), `epoch`, `claimed_signing_time` (the claim that
+   resolved the key), and the retired key's `valid_from` / `valid_until`.
 
-**The same walk, for the signed JSON types.** Only the claimed signing time `t` changes: an
-attestation's `asserted`, a tag file's or a licence's `updated` — each inside its own signature.
+⚠️ **Older verifiers resolved by `published:` alone, with no boundary tolerance.** Such a verifier calls
+an artifact that was edited and then outlived a second rotation invalid, and the same for anything
+signed in a rotation's own second. It cannot be patched on other people's machines, which is why the
+rule was **widened** rather than changed: everything the old rule verified, this one verifies too.
+
+**Zero-width windows.** A chain may hold a retired entry with `valid_from` equal to `valid_until`: a
+rotation made in the same second as the one before it. The chain is still valid — ⛔ it is never
+rebuilt, because its handover signatures cover those exact strings — and only the boundary tolerance
+reaches that key. `polis validate` reports it as a **warning** and Judge's chain status says so; nothing
+heals it. Rotations no longer make one: every rotation path stamps `valid_from` at the next whole
+second after now and after the chain's last timestamp, and waits for the clock to reach it, so
+`valid_from` is strictly later than anything signed before the rotation began.
+
+**The same walk, for the signed JSON types.** Each carries exactly one claimed signing time `t`, and
+the boundary tolerance applies to it the same way: an attestation's `asserted`, a tag file's or a
+licence's `updated` — each inside its own signature.
 ⚠️ **The follow file and the blessing list carry no signing time**, so there is no `t` to resolve and
 they verify against the **current key only**. The author's rotation therefore re-signs both with the
 new key, but ⛔ **only a file that verified under the old one**: anything else is left exactly as it
@@ -256,11 +294,17 @@ was, so a rotation never turns a failing file into a valid one. A file signed un
 some other route reads `invalid` until its author's next write re-signs it
 ([`attestation.md`](attestation.md), each file's *Verifying*).
 
+**Test vectors.** [`test-vectors.json`](test-vectors.json), `key_handover`, is a rotated chain with a signed
+handover and the artifacts a verifier must resolve through it — each claim source, the rotation's own
+second, a retired key claiming a time after its window, and a tag file — each with the outcome this rule
+gives, generated and checked by the reference implementation.
+
 ⛔ **What a retired-key pass means, stated precisely:**
 
 > **This artifact verifies against the key that was current at its CLAIMED signing time.**
 
-**Not** *"this artifact is authentic."* `published:` is self-reported. Someone holding a retired key —
+**Not** *"this artifact is authentic."* Every claimed signing time (`published:`, `updated:`, a
+version-history entry) is self-reported. Someone holding a retired key —
 including a thief, if the key was retired **because** it was compromised — can set `published:` to any
 moment inside that key's window, sign, and the artifact resolves and verifies. `valid_until` bounds the
 window; **it does not bound the signer's choice inside it.** The consumer decides what a self-reported
@@ -405,3 +449,8 @@ it into a document naming fewer keys: that would overwrite the only local eviden
 - **It cannot repair a site that already rotated without it.** Those rotations were never recorded
   locally, and no automatic rule can reconstruct them without asserting successions the author never
   attested.
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

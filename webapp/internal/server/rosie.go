@@ -1,29 +1,31 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/webapp/internal/api"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/blessing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 )
 
-// Rosie, inside the user's own server sync (Signet epic 11 D5, D10, D12, D13).
+// Rosie, inside the user's own server sync.
 //
 // ⭐ She is a BEHAVIOUR here, not a process: the same sync that has always
 // auto-decided blessing requests, now deciding only under the user's live
@@ -34,14 +36,14 @@ import (
 // catch-up pass — goes through rosieDecide, which takes the live grant as a
 // required argument and never falls back to an unmarked signature.
 //
-// ⭐ SINCE EPIC 45 THIS IS THE ONLY PLACE A BLESSING IS AUTO-DECIDED. The
-// discovery service records requests and decides nothing (45 D1), so
+// ⭐ THIS IS THE ONLY PLACE A BLESSING IS AUTO-DECIDED. The
+// discovery service records requests and decides nothing, so
 // rosieEvaluate also does what the DS used to: it fetches and verifies the
-// comment (D5) and resolves `thread-blessed` from the owner's own blessing list
-// (D4). Both steps live here, the one function the stream and the catch-up pass
+// comment and resolves `thread-blessed` from the owner's own blessing list.
+// Both steps live here, the one function the stream and the catch-up pass
 // share.
 
-// The catch-up pass's bound (D13).
+// The catch-up pass's bound.
 //
 // ⚠️ 30 DAYS: a request older than that has sat in the owner's inbox long enough
 // that deciding it now would surprise them more than leaving it. 200 DECISIONS:
@@ -55,8 +57,8 @@ const rosieCatchUpWindow = 30 * 24 * time.Hour
 
 var rosieCatchUpMax = 200
 
-// rosieVerifyContent fetches and verifies a comment before Rosie decides it
-// (epic 45 D5). Nil means verify.VerifyContent; a variable only so tests can
+// rosieVerifyContent fetches and verifies a comment before Rosie decides it.
+// Nil means verify.VerifyContent; a variable only so tests can
 // serve comments without the network.
 var rosieVerifyContent func(url string) (*verify.VerificationResult, error)
 
@@ -109,7 +111,7 @@ func (s *Server) blessingEvalContext(store *stream.Store, myDomain string) polic
 }
 
 // threadBlessedDomains answers `thread-blessed` for one thread from the site
-// owner's OWN blessing list (epic 45 D4): the domains of every comment the owner
+// owner's OWN blessing list: the domains of every comment the owner
 // has blessed under rootPost.
 //
 // ⭐ It holds what the discovery service used to count. blessed.json carries
@@ -176,7 +178,7 @@ type rosieRequest struct {
 	CommentURL string
 	// CommentVersion is the version the REQUEST named. ⛔ It is never what Rosie
 	// blesses: rosieEvaluate replaces it with the version of the bytes she
-	// fetched and verified (epic 45 D5).
+	// fetched and verified.
 	CommentVersion string
 	InReplyTo      string
 	RootPost       string
@@ -192,7 +194,7 @@ type rosieVerified struct {
 }
 
 // rosieVerifyComment fetches the comment from its author's site and verifies its
-// signature (epic 45 D5), reusing the blessed cache's own fetch-and-verify so the
+// signature, reusing the blessed cache's own fetch-and-verify so the
 // decision and the cache can never disagree about what verified.
 //
 // ⛔ ONLY A VALID SIGNATURE PROCEEDS. A fetch failure, an invalid or missing
@@ -238,11 +240,11 @@ func (s *Server) rosieVerifyComment(req rosieRequest) (*rosieVerified, bool) {
 // rosieEvaluate applies the user's rules to one request and, when they decide
 // it, signs the decision. Reports whether a decision was signed.
 //
-// The order is epic 46 The design §8: (the live grant, checked by the caller) →
+// The order: (the live grant, checked by the caller) →
 // fetch and verify → the rules, with `thread-blessed` resolved locally → sign.
 //
 // ⚠️ The rules still decide: no match and `review` leave the request for the
-// owner, exactly as before this epic.
+// owner.
 func (s *Server) rosieEvaluate(live *attestation.LiveGrant, policies []policy.Policy, ctx policy.EvalContext, req rosieRequest, client *discovery.Client, hc *hooks.HookConfig) bool {
 	verified, ok := s.rosieVerifyComment(req)
 	if !ok {
@@ -375,7 +377,7 @@ func (s *Server) refuseAgentAct(req rosieRequest, decision policy.Decision) {
 	})
 }
 
-// rosieCatchUp is the catch-up pass (D13): once per live grant, decide the
+// rosieCatchUp is the catch-up pass: once per live grant, decide the
 // blessing requests still pending, exactly as a new one would be decided.
 //
 // ⭐ "PENDING" IS READ FROM THE DISCOVERY SERVICE, not local stream state. The DS
@@ -483,7 +485,7 @@ func (s *Server) rosieConfig() agent.Config {
 }
 
 // rosieSettings describes Rosie for the Rosie settings (/v1/agents/rosie).
-// Always carries the text, so every reader shows the ONE source string (D11).
+// Always carries the text, so every reader shows the ONE source string.
 func (s *Server) rosieSettings() map[string]interface{} {
 	out := map[string]interface{}{
 		"text":        agent.RosieText,
@@ -509,9 +511,9 @@ func (s *Server) rosieSettings() map[string]interface{} {
 	return out
 }
 
-// handleRosieSettings switches Rosie on or off: the user's one switch (D4).
+// handleRosieSettings switches Rosie on or off: the user's one switch.
 //
-// ⚠️ It works while the hosted operator switch is off (D12): the choice is
+// ⚠️ It works while the hosted operator switch is off: the choice is
 // saved and registered, and she follows it once she starts.
 func (s *Server) handleRosieSettings(w http.ResponseWriter, r *http.Request) {
 	switch r.Method {

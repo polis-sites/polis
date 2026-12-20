@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,13 +9,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/netguard"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/netguard"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // The site's remote projections as /v1 operations: other websites that display
@@ -70,6 +72,7 @@ func (s *Server) projectionRoutes() []api.HostRoute {
 			Input: domainIn,
 			Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true,
 			Write: true, Signs: true,
+			Conflict: "This site has no signing key here, or the website has not confirmed: its /.well-known/polis-projection does not name this site (error.check says why).",
 		}, Serve: s.handleProjectionAdd},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.site", Action: "remove_projection", Title: "Withdraw a website's authorisation", Method: "POST", Path: projectionsPath + "/remove",

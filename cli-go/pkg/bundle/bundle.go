@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package bundle provides types and loading for polis bundles.
 //
 // A bundle is a namespaced package that declares content types, events,
@@ -9,15 +11,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/notification"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // StreamShapeVersion is the single source of truth for the stream shape's
@@ -68,8 +70,11 @@ func checkMounts(b *Bundle) error {
 // V5ShapeVersion is the v5 shape's own version: the cards-and-menu public
 // site. It is never StreamShapeVersion, which every v4 page carries in its
 // controller URL: sharing it would change v4 output whenever v5 moved.
-// Bump it with any change under fixtures/pub.polis.core/shapes/v5/.
-const V5ShapeVersion = "0.3.24"
+// Bump it with any change under fixtures/pub.polis.core/shapes/v5/, and with
+// any change to what a v5 render writes that existing sites must get: it is in
+// the payload digest (render.PayloadDigest), so moving it is what makes Medic
+// re-render every hosted site on its next sweep.
+const V5ShapeVersion = "0.3.31"
 
 // Bundle represents a bundle.json declaration.
 type Bundle struct {
@@ -680,29 +685,35 @@ func (b *Bundle) NotificationRules() []notification.Rule {
 	var rules []notification.Rule
 	for _, ct := range b.Types {
 		for _, nr := range ct.Notifications {
-			enabled := true
-			if nr.Enabled != nil {
-				enabled = *nr.Enabled
-			}
-			icon := nr.Icon
-			if mapped, ok := iconLookup[nr.Icon]; ok {
-				icon = mapped
-			}
-			rule := notification.Rule{
-				ID:        nr.ID,
-				EventType: nr.On,
-				Enabled:   enabled,
-				Filter:    notification.RuleFilter{Relevance: nr.Relevance},
-				Template:  notification.RuleTemplate{Icon: icon, Message: nr.Template},
-			}
-			if nr.Batch != "" {
-				rule.Batch = true
-				rule.BatchWindow = nr.Batch
-			}
-			rules = append(rules, rule)
+			rules = append(rules, nr.toRule())
 		}
 	}
 	return rules
+}
+
+// toRule is one declaration as a notification.Rule, its icon name mapped to
+// the character shown.
+func (nr NotificationRule) toRule() notification.Rule {
+	enabled := true
+	if nr.Enabled != nil {
+		enabled = *nr.Enabled
+	}
+	icon := nr.Icon
+	if mapped, ok := iconLookup[nr.Icon]; ok {
+		icon = mapped
+	}
+	rule := notification.Rule{
+		ID:        nr.ID,
+		EventType: nr.On,
+		Enabled:   enabled,
+		Filter:    notification.RuleFilter{Relevance: nr.Relevance},
+		Template:  notification.RuleTemplate{Icon: icon, Message: nr.Template},
+	}
+	if nr.Batch != "" {
+		rule.Batch = true
+		rule.BatchWindow = nr.Batch
+	}
+	return rule
 }
 
 // DefaultCoreBundle returns the default pub.polis.core bundle definition.
@@ -747,9 +758,9 @@ func DefaultCoreBundle() *Bundle {
 		// whole missing TYPES, and both remediations FLAG per-field drift
 		// rather than repairing it — deliberately, to protect tenant edits. So
 		// a new name here puts every existing tenant into drift that no cycle
-		// heals. Removing one is free, which is why close-out E1 dropped the
+		// heals. Removing one is free, which is why an audit dropped the
 		// five events nothing emitted. `pub.polis.post.unpublished` /
-		// `pub.polis.comment.unpublished` were ADDED (E1-R2) only behind a
+		// `pub.polis.comment.unpublished` were ADDED only behind a
 		// named migration — medic.UnpublishedEmits and Tailor's
 		// checkUnpublishedEmitsMigration — shipped a deploy EARLIER, so every
 		// tenant carried them before these defaults asked for them. The next
@@ -764,7 +775,7 @@ func DefaultCoreBundle() *Bundle {
 				// ⚠️ Every name here is a claim that this software emits that
 				// event. `pub.polis.post.removed` was not: unpublishing emits
 				// `pub.polis.post.unpublished`, from the DS — declared behind
-				// the E1-R2 migration (see the rollout note above).
+				// the unpublished-emits migration (see the rollout note above).
 				Emits: []string{"pub.polis.post.published", "pub.polis.post.republished", "pub.polis.post.unpublished"},
 			},
 			"pub.polis.comment": {

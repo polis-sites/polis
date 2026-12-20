@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -5,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
 )
 
-// Signet epic 11 D11 — `polis init` asks about Rosie with the one source text,
+// `polis init` asks about Rosie with the one source text,
 // and nothing is pre-selected.
 
 func TestRosiePromptShowsTheOneText(t *testing.T) {

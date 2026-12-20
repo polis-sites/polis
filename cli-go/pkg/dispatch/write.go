@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dispatch
 
 import (
 	"context"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 	"strings"
 
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // FromWrite turns one of the site's own writes into its event: a post

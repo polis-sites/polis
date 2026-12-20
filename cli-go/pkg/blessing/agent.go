@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package blessing
 
 import (
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// A user agent's blessing decisions (Signet epic 11).
+// A user agent's blessing decisions.
 //
 // ⭐ SIGNED WITH THE USER'S KEY, MARKED INSIDE THE SIGNATURE. The relationship
 // request and, for a grant, the blessed.json entry both carry {agent, grant},
@@ -38,7 +40,7 @@ func GrantAsAgent(site storage.Site, request *IncomingRequest, client *discovery
 
 // DenyAsAgent turns a blessing request away as a user agent under a live grant.
 // Like Deny, it writes nothing locally; its marker lives in the relationship
-// request (and, once epic 45's DS records it, on the DS event).
+// request (and on the DS event).
 func DenyAsAgent(commentURL, targetURL string, client *discovery.Client, privateKey []byte, live *attestation.LiveGrant) (*DenyResult, error) {
 	if !live.Valid() {
 		return nil, agent.ErrNoLiveGrant

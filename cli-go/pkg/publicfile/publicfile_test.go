@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package publicfile
 
 import "testing"
@@ -11,6 +13,8 @@ func TestServable(t *testing.T) {
 		"notes.txt": false, "backup.tar.gz": false, "site.sqlite": false, "README": false,
 		"deploy.toml": false, "content/x/secrets.yaml": false, "polis-export.zip": false,
 		"posts/robots.txt": false,
+		// The link preview image by its one name, and no other PNG.
+		"og.png": true, "posts/og.png": false, "photo.png": false, "posts/20260101/a.png": false,
 		// Private names, whatever their extension.
 		".polis/keys/id_ed25519": false, ".polis/webapp/config.json": false, ".env": false, ".git/HEAD": false,
 	} {

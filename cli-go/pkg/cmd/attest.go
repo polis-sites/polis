@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // handleAttest dispatches `polis attest`.
@@ -24,8 +26,7 @@ import (
 // never for eviction.
 func handleAttest(args []string) {
 	if len(args) < 1 {
-		printAttestUsage()
-		os.Exit(1)
+		exitUsage("", printAttestUsage)
 	}
 
 	sub, subArgs := args[0], args[1:]
@@ -33,33 +34,23 @@ func handleAttest(args []string) {
 	case "issue":
 		handleAttestIssue(subArgs)
 	case "list":
+		plainArgs("attest list", subArgs, noArgs, "")
 		handleAttestList()
 	case "show":
-		if len(subArgs) < 1 {
-			exitError("Usage: polis attest show <id>")
-		}
-		handleAttestShow(subArgs[0])
+		handleAttestShow(plainArgs("attest show", subArgs, exactly(1), "<id>")[0])
 	case "verify":
 		handleAttestVerify(subArgs)
 	case "withdraw":
-		if len(subArgs) < 1 {
-			exitError("Usage: polis attest withdraw <id>")
-		}
-		handleAttestWithdraw(subArgs[0])
+		handleAttestWithdraw(plainArgs("attest withdraw", subArgs, exactly(1), "<id>")[0])
 	case "register":
-		if len(subArgs) < 1 {
-			exitError("Usage: polis attest register <id>")
-		}
-		handleAttestRegister(subArgs[0])
+		handleAttestRegister(plainArgs("attest register", subArgs, exactly(1), "<id>")[0])
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown attest subcommand: %s\n", sub)
-		printAttestUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown attest subcommand: %s", sub), printAttestUsage)
 	}
 }
 
 func printAttestUsage() {
-	fmt.Print(`Polis Attest - Signed claims about other people and works
+	fmt.Print(`polis Attest - Signed claims about other people and works
 
 An attestation is a claim event: on this date, you asserted this predicate
 about this subject. One claim, one file, one signature.
@@ -139,43 +130,22 @@ func parseAttestIssueFlags(args []string) (*attestIssueFlags, error) {
 		subjectType: attestation.SubjectURI,
 		payload:     map[string]string{},
 	}
-	for i := 0; i < len(args); i++ {
-		next := func(name string) (string, error) {
-			if i+1 >= len(args) {
-				return "", fmt.Errorf("%s requires a value", name)
-			}
-			i++
-			return args[i], nil
+	fs := newFlagSet("attest issue")
+	fs.StringVar(&f.predicate, "predicate", "", "What is being asserted, fully qualified")
+	fs.StringVar(&f.subject, "subject", "", "What the claim is about (an https URL)")
+	fs.StringVar(&f.subjectType, "subject-type", f.subjectType, "identity (a party) or uri (a work)")
+	fs.StringVar(&f.subjectVersion, "subject-version", "", "Pin a uri subject to exact bytes: sha256:<64 hex>")
+	fs.StringVar(&f.asserted, "asserted", "", "RFC 3339 time of the claim (default: now)")
+	fs.Func("payload", "Predicate-specific detail, key=value; repeatable", func(kv string) error {
+		k, v, found := strings.Cut(kv, "=")
+		if !found || strings.TrimSpace(k) == "" {
+			return fmt.Errorf("expected key=value")
 		}
-		var err error
-		switch args[i] {
-		case "--predicate":
-			f.predicate, err = next("--predicate")
-		case "--subject":
-			f.subject, err = next("--subject")
-		case "--subject-type":
-			f.subjectType, err = next("--subject-type")
-		case "--subject-version":
-			f.subjectVersion, err = next("--subject-version")
-		case "--asserted":
-			f.asserted, err = next("--asserted")
-		case "--payload":
-			var kv string
-			kv, err = next("--payload")
-			if err == nil {
-				k, v, found := strings.Cut(kv, "=")
-				if !found || strings.TrimSpace(k) == "" {
-					err = fmt.Errorf("--payload expects key=value, got %q", kv)
-				} else {
-					f.payload[k] = v
-				}
-			}
-		default:
-			err = fmt.Errorf("unknown option: %s", args[i])
-		}
-		if err != nil {
-			return nil, err
-		}
+		f.payload[k] = v
+		return nil
+	})
+	if _, err := readArgs(fs, args, noArgs); err != nil {
+		return nil, err
 	}
 	if f.predicate == "" {
 		return nil, fmt.Errorf("--predicate is required")
@@ -189,7 +159,7 @@ func parseAttestIssueFlags(args []string) (*attestIssueFlags, error) {
 func handleAttestIssue(args []string) {
 	f, err := parseAttestIssueFlags(args)
 	if err != nil {
-		exitError("%v", err)
+		usageError(err, "attest issue", "--predicate <p> --subject <id> [options]")
 	}
 
 	dataDir := getDataDir()
@@ -199,12 +169,12 @@ func handleAttestIssue(args []string) {
 	// cannot name is a record nobody can verify.
 	issuer := strings.TrimRight(baseURL, "/")
 	if issuer == "" {
-		exitError("POLIS_BASE_URL is not set — an attestation must name the site that issued it")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL is not set — an attestation must name the site that issued it")
 	}
 
 	privKey, err := loadPrivateKey(dataDir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	defer signing.ZeroKey(privKey)
 
@@ -238,6 +208,8 @@ func handleAttestIssue(args []string) {
 		if err := attestation.Register(rec, id, privKey, cfg); err != nil {
 			fmt.Fprintf(os.Stderr, "[!] Discovery registration skipped: %v\n", err)
 		}
+	} else if dsOff() {
+		noteDSSkipped("registering the record with the discovery service")
 	}
 
 	if jsonOutput {
@@ -375,11 +347,12 @@ func handleAttestShow(id string) {
 // of those makes a judgment that belongs to whoever is asking. The exit code
 // follows the same rule: it is non-zero only for `invalid`.
 //
-// ⛔ SIGNET epic 44 (C4): a record signed before a key rotation is checked
+// ⛔ A record signed before a key rotation is checked
 // against the key the site's published history says was current at its
 // `asserted` time — the same predicate `polis validate` uses — so the two
 // commands never disagree about the same record. A retired-key pass is named.
 func handleAttestVerify(args []string) {
+	args = plainArgs("attest verify", args, between(0, 1), "[id]")
 	dataDir := getDataDir()
 	v := newAttestVerifier(dataDir)
 
@@ -527,22 +500,22 @@ func reportAttestVerify(statuses map[string]attestation.SignatureStatus, retired
 // served, exactly where it was — a reader that fetches it still gets it, and
 // learns it was withdrawn by finding the withdrawal. That is deliberate:
 // unreachability is evidence for durability, so a 404 must never be the way a
-// retraction is communicated. See epic 03 D6.
+// retraction is communicated.
 func handleAttestWithdraw(id string) {
 	dataDir := getDataDir()
 	if !isPolisSite(dataDir) {
-		exitError("Not a polis site directory (no .well-known/polis found)")
+		exitErrorCode(codeNotReady, "Not a polis site directory (no .well-known/polis found)")
 	}
 
 	privKey, err := loadPrivateKey(dataDir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	defer signing.ZeroKey(privKey)
 
 	target, err := attestation.Load(storage.At(dataDir), id)
 	if err != nil {
-		exitError("No attestation %q to withdraw: %v", id, err)
+		exitErrorCode(codeNotFound, "No attestation %q to withdraw: %v", id, err)
 	}
 
 	newID, err := attestation.Withdraw(storage.At(dataDir), id, privKey)
@@ -567,6 +540,8 @@ func handleAttestWithdraw(id string) {
 		if err := attestation.Register(rec, newID, privKey, cfg); err != nil {
 			fmt.Fprintf(os.Stderr, "[!] Discovery registration skipped: %v\n", err)
 		}
+	} else if dsOff() {
+		noteDSSkipped("registering the withdrawal with the discovery service")
 	}
 
 	if jsonOutput {
@@ -605,9 +580,12 @@ func handleAttestRegister(id string) {
 	dataDir := getDataDir()
 	privKey, err := loadPrivateKey(dataDir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	defer signing.ZeroKey(privKey)
+	if dsOff() {
+		exitDSOff("registering a record")
+	}
 
 	rec, err := attestation.RegisterIssued(storage.At(dataDir), id, privKey, &attestation.DiscoveryConfig{
 		DiscoveryURL: discoveryURL,
@@ -615,7 +593,7 @@ func handleAttestRegister(id string) {
 		Site:         storage.At(dataDir),
 	})
 	if err != nil {
-		exitError("Not registered: %v", err)
+		exitErrorCode(codeNotReady, "Not registered: %v", err)
 	}
 	url := attestation.RecordURL(strings.TrimRight(baseURL, "/"), id)
 	if jsonOutput {

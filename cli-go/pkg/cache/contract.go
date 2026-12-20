@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Kind-agnostic cache contract (the cache upkeep's substrate).
 //
 // This generalizes the concrete blessed-comment cache (blessed.go) into a
@@ -20,11 +22,11 @@ import (
 	"sort"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Store identifies where a kind's cache lives for one tenant under one DS.
@@ -84,7 +86,7 @@ type Sidecar struct {
 
 	// KeyUsed is WHICH of the signer's keys verified the entry when it was
 	// fetched: the key the site publishes now, or a retired one its published
-	// history resolves for the artifact's claimed signing time (epic 31 D4).
+	// history resolves for the artifact's claimed signing time.
 	// The two are claims of different strength, and a reader applying policy
 	// has to be able to tell them apart. Nil when the entry did not verify, and
 	// on entries cached before this was recorded.

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,10 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/deploy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/deploy"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐ A server-signed instance seeded before its first start adopts the seeded

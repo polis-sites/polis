@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -7,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/privatepath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/privatepath"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // routeSet is one routing to hold to the rules below: the template, and the

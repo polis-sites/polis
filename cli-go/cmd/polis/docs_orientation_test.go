@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 // L5 — the orientation line.
@@ -32,14 +34,22 @@ import (
 // reading paths, the vision essay, the vulnerability
 // policy, and tombstones. Every other public page must carry one.
 var noOrientationLine = map[string]string{
-	"docs/general/vision.md":               "an essay, not a page in any door",
-	"docs/general/mcp-preferred.md":        "a policy essay, not a page in any door",
-	"docs/general/security/SECURITY.md":    "a policy GitHub renders specially",
-	"docs/ds/developer/storage-adapter.md": "tombstone",
-	"docs/webapp/designer/README.md":       "tombstone",
-	"docs/webapp/designer/components.md":   "tombstone",
-	"docs/webapp/designer/decisions.md":    "tombstone",
-	"docs/webapp/designer/theme-system.md": "tombstone",
+	"docs/general/vision.md":                   "an essay, not a page in any door",
+	"docs/general/mcp-preferred.md":            "a policy essay, not a page in any door",
+	"docs/general/security/SECURITY.md":        "a policy GitHub renders specially",
+	"docs/ds/developer/storage-adapter.md":     "tombstone",
+	"docs/webapp/designer/README.md":           "tombstone",
+	"docs/webapp/designer/components.md":       "tombstone",
+	"docs/webapp/designer/decisions.md":        "tombstone",
+	"docs/webapp/designer/theme-system.md":     "tombstone",
+	"docs/general/architecture.md":             "forwards: signed posts link here",
+	"docs/general/dm-encryption.md":            "forwards: signed posts link here",
+	"docs/general/in-defense-of-bless.md":      "forwards: signed posts link here",
+	"docs/general/pql.md":                      "forwards: signed posts link here",
+	"docs/general/registration-and-privacy.md": "forwards: signed posts link here",
+	"docs/general/security-model.md":           "forwards: signed posts link here",
+	"docs/general/shapes.md":                   "forwards: signed posts link here",
+	"docs/general/snap-off-architecture.md":    "forwards: signed posts link here",
 }
 
 func carriesNoLine(page string) bool {
@@ -89,7 +99,7 @@ var (
 
 	// folderKinds: where a folder states a kind, the line must agree.
 	folderKinds = []struct{ prefix, kind string }{
-		{"docs/signet/spec/", "Spec"}, {"docs/signet/recipes/", "Recipe"},
+		{"docs/signet/spec/", "Spec"}, {"docs/spec/", "Spec"}, {"docs/signet/recipes/", "Recipe"},
 		{"docs/signet/concepts/", "Concept"}, {"docs/signet/guides/", "Guide"}, {"docs/handbook/", "Tour"},
 	}
 
@@ -132,7 +142,7 @@ func findOrientationLine(md string) (line string, n int, ok bool) {
 // checkOrientation validates one line for the page at page (repo-relative) and
 // returns every problem.
 // linkBase is where an orientation link resolves from: the page's directory,
-// or the repo root for an absolute github.com/vdibart/polis-cli URL (which a page
+// or the repo root for an absolute github.com/polis-sites/polis URL (which a page
 // the release copies to the root must use). It returns the directory and the
 // target to resolve against it.
 func linkBase(page, target string) (string, string) {

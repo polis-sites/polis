@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"context"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐ A released function build is stamped with its version, and the network

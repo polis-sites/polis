@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -7,7 +9,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // ErrLiveIdentityConflict is returned when publishing would replace the

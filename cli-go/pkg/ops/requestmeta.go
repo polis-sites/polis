@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
 	"context"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // ⭐ ONE FIELD SET ON EVERY EVENT A WRITE CAUSES.
@@ -59,7 +61,7 @@ func NoteOp(ctx context.Context, op string) {
 	}
 }
 
-// EventFields adds D8's field set to fields (an event's own fields win): the
+// EventFields adds the shared field set to fields (an event's own fields win): the
 // request id, the operation, the surface, and the agent marker when the write
 // is an agent's. It returns fields, allocating when nil.
 func EventFields(ctx context.Context, op string, marker discovery.AgentMarker, fields map[string]any) map[string]any {

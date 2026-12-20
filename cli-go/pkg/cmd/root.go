@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package cmd provides the CLI command handlers for the polis CLI.
 package cmd
 
@@ -6,29 +8,34 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/actor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/actor"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
 // Version is set at build time with -ldflags
 var Version = "dev"
+
+// Product names this program in the User-Agent of its discovery-service
+// requests (discovery.SetProduct); the bundled binary sets its own.
+var Product = "polis-cli-go"
 
 // Global flags and config
 var (
@@ -41,8 +48,43 @@ var (
 	cliLogFile   *os.File // optional log file (POLIS_LOG_FILE env var)
 )
 
-// DefaultDiscoveryServiceURL is the default discovery service URL.
-const DefaultDiscoveryServiceURL = "https://ds.polis.pub"
+// DefaultDiscoveryServiceURL is the default discovery service URL, used when
+// DISCOVERY_SERVICE_URL is unset. It is discovery.DefaultURL, the one place
+// the default is defined.
+const DefaultDiscoveryServiceURL = discovery.DefaultURL
+
+// resolvedDiscoveryURL is the discovery service this command talks to, read
+// from the environment (which already holds the site's .env): unset is the
+// default, DISCOVERY_SERVICE_URL=none is "" (no discovery service at all).
+func resolvedDiscoveryURL() string {
+	return discovery.URLFromEnv()
+}
+
+// dsOff reports whether the discovery service is switched off
+// (DISCOVERY_SERVICE_URL=none).
+func dsOff() bool {
+	return discovery.IsNone(os.Getenv(discovery.EnvVar))
+}
+
+// noteDSSkipped says, in one line on stderr, which discovery-service step a
+// command skipped because the discovery service is off. stderr, so a --json
+// answer on stdout stays one document.
+func noteDSSkipped(what string) {
+	fmt.Fprintln(os.Stderr, discovery.SkippedNotice(what))
+}
+
+// noteNoBaseURL says, in one line on stderr, that a command skipped a
+// discovery-service step because the site has no address yet: the state of
+// every fresh `polis init` until its owner sets POLIS_BASE_URL.
+func noteNoBaseURL(what string) {
+	fmt.Fprintf(os.Stderr, "[i] The site has no address yet (POLIS_BASE_URL is not set): skipped %s. Once the site is deployed, set it in .env and run: polis register\n", what)
+}
+
+// exitDSOff ends a command whose whole work is a discovery-service call, when
+// the discovery service is off: there is no local part to do.
+func exitDSOff(what string) {
+	exitErrorCode(codeNotReady, "discovery service is off (%s=%s): %s needs one", discovery.EnvVar, discovery.NoneValue, what)
+}
 
 // generateRequestID creates a UUIDv4 using crypto/rand.
 func generateRequestID() string {
@@ -109,6 +151,10 @@ func Execute(args []string) {
 
 	// Initialize CLI file logger (optional, via POLIS_LOG_FILE env var)
 	initCLILogger()
+	// ⛔ A skipped discovery-service emit is a log record, never terminal
+	// output: it goes to the log file, or nowhere without one. What the user
+	// needs to know about it, the command says in words.
+	stream.SetSuppressionSink(logCLIAction)
 	defer func() {
 		if cliLogFile != nil {
 			_ = cliLogFile.Close() // the optional audit log, at exit
@@ -117,6 +163,8 @@ func Execute(args []string) {
 
 	// Compute generator string for metadata files
 	generator = "polis-cli-go/" + Version
+	// Every discovery-service request names this program and its version.
+	discovery.SetProduct(Product, Version)
 
 	// Propagate CLI version to packages that still use package-level globals
 	// as fallback when no explicit generator parameter is passed.
@@ -130,14 +178,14 @@ func Execute(args []string) {
 	site.Version = Version
 	tag.Version = Version
 	attestation.Version = Version
-	// E2 (epic 03): pkg/license has a GetGenerator() that IS read into the
+	// pkg/license has a GetGenerator() that IS read into the
 	// SIGNED licence document, and had no assigner here — so every licence
-	// published since epic 01 says "polis-cli-go/dev" inside its signature.
+	// published until then says "polis-cli-go/dev" inside its signature.
 	// The mirror of pkg/following's bug, which had assigners and no reader.
 	license.Version = Version
 	// pkg/actor's GetGenerator() is read into the SIGNED actor registry, so an
 	// absent assigner here would freeze `generator` at "polis-cli-go/dev"
-	// inside the signature — the exact bug E2 above records. The registry test
+	// inside the signature — the exact bug recorded above. The registry test
 	// asserts the resulting VALUE, not just that the field exists.
 	actor.Version = Version
 
@@ -145,10 +193,7 @@ func Execute(args []string) {
 	loadEnv()
 
 	// Propagate discovery config to packages that register with discovery
-	discoveryURL = os.Getenv("DISCOVERY_SERVICE_URL")
-	if discoveryURL == "" {
-		discoveryURL = DefaultDiscoveryServiceURL
-	}
+	discoveryURL = resolvedDiscoveryURL()
 	baseURL = os.Getenv("POLIS_BASE_URL")
 
 	publish.DiscoveryURL = discoveryURL
@@ -170,12 +215,22 @@ func Execute(args []string) {
 
 	// Parse global flags
 	var filteredArgs []string
+	noDataDirValue := false
+globals:
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		switch {
+		case arg == "--":
+			// Nothing after "--" is a flag, the global ones included.
+			filteredArgs = append(filteredArgs, args[i:]...)
+			break globals
 		case arg == "--json":
 			jsonOutput = true
-		case arg == "--data-dir" && i+1 < len(args):
+		case arg == "--data-dir":
+			if i+1 >= len(args) {
+				noDataDirValue = true
+				continue
+			}
 			dataDir = args[i+1]
 			i++ // Skip the next arg (the value)
 		case len(arg) > 11 && arg[:11] == "--data-dir=":
@@ -186,8 +241,14 @@ func Execute(args []string) {
 	}
 
 	if len(filteredArgs) < 1 {
-		printUsage()
-		os.Exit(1)
+		exitUsage("no command given; see polis --help", printUsage)
+	}
+	// `polis help post` is `polis post --help`.
+	if len(filteredArgs) > 1 && !strings.HasPrefix(filteredArgs[1], "-") {
+		switch filteredArgs[0] {
+		case "help", "--help", "-h":
+			filteredArgs = append(filteredArgs[1:], "--help")
+		}
 	}
 
 	// Propagate DataDir to packages that need it for registration checks
@@ -198,6 +259,17 @@ func Execute(args []string) {
 	following.DiscoveryURL = discoveryURL
 
 	command := filteredArgs[0]
+	currentCommand = commandName(command, filteredArgs[1:])
+	if noDataDirValue {
+		exitErrorCode(codeInvalidRequest, "--data-dir requires a value")
+	}
+
+	// -h or --help prints the command's help and does nothing else, before
+	// anything below can touch the site (help.go).
+	helpRequested, helpWords = false, nil
+	if commandHelp(command, filteredArgs[1:]) {
+		return
+	}
 
 	// One-time migration: consolidate author → author_name in .well-known/polis.
 	// ⛔ Not for branch, which never modifies any existing site: its inputs are
@@ -288,6 +360,7 @@ func Execute(args []string) {
 	case "serve":
 		handleServe(cmdArgs)
 	case "version", "--version", "-v":
+		plainArgs("version", cmdArgs, noArgs, "")
 		if jsonOutput {
 			outputJSON(map[string]interface{}{
 				"status":  "success",
@@ -300,16 +373,22 @@ func Execute(args []string) {
 			fmt.Printf("polis %s\n", Version)
 		}
 	case "help", "--help", "-h":
+		if !helpRequested {
+			plainArgs("help", cmdArgs, noArgs, "[command]")
+		}
 		printUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown command: %s\n", command)
-		printUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown command: %s", command), printUsage)
 	}
 }
 
 func printUsage() {
-	fmt.Print(`Polis - Decentralized Social Network CLI
+	fmt.Print(usageText)
+}
+
+// usageText is the command list `polis help` prints, and the source of each
+// command's lines in its --help (usageLinesFor).
+const usageText = `polis - Decentralized Social Network CLI
 
 Usage:
   polis [--json] <command> [options]
@@ -347,14 +426,17 @@ Commands related to content discovery:
 
 Commands related to notifications:
   polis notifications             List unread notifications
-  polis notifications list        List notifications (--type <types>)
+  polis notifications list        List notifications (--all: the read ones too)
   polis notifications clear       Delete local notification state
 
 Commands related to direct messages:
   polis dm list                   List DM conversations
   polis dm read <conv_id>         Read messages in a conversation
   polis dm send <url> <message>   Send a DM to a recipient
-  polis dm retry [conv_id]        Retry delivering unsent messages
+  polis dm retry [conv_id]        List messages that were not delivered (resends nothing)
+  polis dm key <url>              Show a recipient's messages-key fingerprint beside yours, to compare
+  polis dm accept-key <url> <fingerprint>
+                                  Accept a recipient's changed messages key once you have compared it
   polis dm config                 Show the DM rules in your policy files
   polis dm decrypt [--phrase] [--conversation <id>]
                                   Decrypt and print your messages from a local or exported site
@@ -407,9 +489,9 @@ Commands related to cloning remote polis sites:
   polis clone --diff <url>        Only download new/changed content
 
 Commands related to local configuration:
-  polis init [options]            Initialize Polis directory structure
+  polis init [options]            Initialize polis directory structure
     --site-title <title>          Site display name
-    --author <name>               Author name (default: git config user.name)
+    --author <name>               Your name, as readers see it (omit to be asked)
     --email <address>             Email address (optional, private by default)
     --theme <name>                Initial theme
     --license <reserved|open|none>
@@ -438,17 +520,29 @@ Commands related to local configuration:
                                   sets its configuration and deploys it. Settings
                                   from --config or --platform/--token-file/--team/
                                   --region/--project, else asked for
+  polis branch announce           Tell your discovery service where a branched
+                                  site came from (after polis register)
   polis recover sign --domain HOST [--challenge FILE] [--key PATH]
                                   Sign a sign-in recovery challenge (from a
                                   file, or stdin) with your recovery key
   polis did [--write] [--host H]  Show this site's did:web identifier and document
   polis site set author-name <name>
                                   Set the display name in .well-known/polis
+  polis site set language <tag>   The language the site is written in, as a
+                                  BCP 47 tag (fr, pt-BR)
   polis site set avatar [--bg C --fg C --border C --border-w N --pattern P --pattern-color C | --clear]
                                   Set the avatar in .well-known/polis
   polis site set theme <name>     Switch to another of the site's themes (one
                                   its shape can draw; reserved themes refused)
                                   and render the site with it
+  polis site set fonts <google|site|system>
+                                  Where the pages' fonts come from: Google
+                                  Fonts (default), the site itself, or none
+  polis site set widget <on|off>  Include polis.pub's comment and follow
+                                  widget (default on)
+  polis site set following-latest <on|off>
+                                  Let the following page ask each followed
+                                  site for its latest post (default on)
   polis site rewrite-unsigned <path>
                                   Rewrite a signed file a newer polis wrote,
                                   dropping what this version cannot read and
@@ -465,8 +559,7 @@ Examples:
   polis preview https://example.com/posts/hello.md
   polis blessing requests
   polis discover
-`)
-}
+`
 
 // getSite returns the handle for the site this invocation operates on.
 //
@@ -505,28 +598,128 @@ func getDataDir() string {
 	return cwd
 }
 
-// exitError prints an error message and exits
+// ⭐⭐ EVERY --json ANSWER IS ONE ENVELOPE, ON STDOUT.
+//
+//	{"status": "success", "command": "<command>", "data": {…}}
+//	{"status": "error", "command": "<command>", "error": {"code": "<code>", "message": "<for a person>"}}
+//
+// The error is /v1's error envelope, with the command beside it. `command` is
+// the command as typed, with its subcommand where it has one ("post",
+// "tag apply", "site set theme"), and the same in a command's success and its
+// error: outputJSON writes the invocation's, whatever a handler put there.
+// TestEveryJSONAnswerIsTheEnvelope runs every command, and
+// TestEveryJSONWriteIsTheEnvelope fails on a handler writing any other shape.
+
+// The --json error codes: a small set of stable strings, documented in
+// docs/cli/user/json-mode.md. A script branches on code, never on message.
+const (
+	// codeInvalidRequest: the command line is wrong (a missing or unexpected
+	// argument, an unknown flag, subcommand or value). Nothing was done.
+	codeInvalidRequest = "invalid_request"
+	// codeNotFound: something the command was pointed at does not exist (a
+	// file, a post, a comment, a draft, a conversation, a record).
+	codeNotFound = "not_found"
+	// codeNotReady: this site lacks what the command needs first (it is not a
+	// polis site, has no key or POLIS_BASE_URL, is not registered or deployed,
+	// or the discovery service is off).
+	codeNotReady = "not_ready"
+	// codeRefused: the command could run but will not, to protect something
+	// (it would drop what it cannot keep, it needs -y under --json, a key
+	// rotation is unfinished). The message says how to proceed.
+	codeRefused = "refused"
+	// codeFailed: the command tried and failed (a read, a write, a signature,
+	// the network, the discovery service).
+	codeFailed = "failed"
+)
+
+// ErrorCodes is every code a --json error may carry.
+var ErrorCodes = []string{codeInvalidRequest, codeNotFound, codeNotReady, codeRefused, codeFailed}
+
+// currentCommand is the command this run answers as (set in Execute).
+var currentCommand string
+
+// commandName is the command as typed with its subcommand: the longest run of
+// its leading words, before the first flag, that the command list names
+// ("tag apply", "site set theme"), else the command alone.
+func commandName(command string, args []string) string {
+	words := commandWords(command, args)
+	for n := len(words); n > 1; n-- {
+		if name := strings.Join(words[:n], " "); usageLinesExact(name) != "" {
+			return name
+		}
+	}
+	return command
+}
+
+// exitError prints an error message and exits, with the code failed. A
+// caller that knows better names the code with exitErrorCode.
 func exitError(format string, args ...interface{}) {
+	exitErrorCode(codeFailed, format, args...)
+}
+
+// exitErrorCode prints an error and exits 1: under --json, the error envelope
+// on stdout; otherwise "Error: <message>" on stderr.
+func exitErrorCode(code, format string, args ...interface{}) {
 	msg := fmt.Sprintf(format, args...)
 	if jsonOutput {
-		output := map[string]interface{}{
-			"success": false,
-			"error":   msg,
-		}
-		_ = json.NewEncoder(os.Stdout).Encode(output) // stdout gone: nobody left to tell, and the exit status still says it failed
+		writeJSONError(code, msg)
 	} else {
 		fmt.Fprintf(os.Stderr, "Error: %s\n", msg)
 	}
 	os.Exit(1)
 }
 
-// outputJSON outputs a JSON response
-func outputJSON(data interface{}) {
-	// Inject request_id into map-type JSON output for cross-boundary tracing
-	if m, ok := data.(map[string]interface{}); ok && requestID != "" {
-		m["request_id"] = requestID
+// writeJSONError writes the error envelope on stdout, without exiting.
+func writeJSONError(code, msg string) {
+	outputJSON(map[string]interface{}{
+		"status":  "error",
+		"command": currentCommand,
+		"error":   map[string]interface{}{"code": code, "message": msg},
+	})
+}
+
+// exitUsage ends a run whose command line is wrong: under --json, the error
+// envelope (invalid_request) with msg; otherwise msg, when there is one, and
+// the usage page, on stderr.
+func exitUsage(msg string, usage func()) {
+	if jsonOutput {
+		if msg == "" {
+			msg = "missing subcommand; see polis " + currentCommand + " --help"
+		}
+		writeJSONError(codeInvalidRequest, msg)
+		os.Exit(1)
 	}
-	_ = json.NewEncoder(os.Stdout).Encode(data) // stdout gone: nobody left to tell
+	if msg != "" {
+		fmt.Fprintln(os.Stderr, msg)
+	}
+	if usage != nil {
+		usage()
+	}
+	os.Exit(1)
+}
+
+// outputSuccess writes the success envelope, data as the command's answer.
+func outputSuccess(data interface{}) {
+	outputJSON(map[string]interface{}{
+		"status":  "success",
+		"command": currentCommand,
+		"data":    data,
+	})
+}
+
+// outputJSON writes an envelope on stdout. ⛔ Only an envelope: a success
+// ({status, command, data}) or an error ({status, command, error}).
+func outputJSON(data interface{}) {
+	if m, ok := data.(map[string]interface{}); ok {
+		if currentCommand != "" {
+			m["command"] = currentCommand
+		}
+		// request_id, for cross-boundary tracing.
+		if requestID != "" {
+			m["request_id"] = requestID
+		}
+	}
+	_ = json.NewEncoder(os.Stdout).Encode(data) // stdout gone: nobody left to tell, and the exit status still says it failed
 }
 
 // loadEnv loads a .env file into the process environment.

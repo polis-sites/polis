@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -9,10 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // handleProjection dispatches `polis projection`: the other websites that
@@ -23,8 +26,7 @@ import (
 // the owner's own machine fetching what the owner typed (netguard's rule).
 func handleProjection(args []string) {
 	if len(args) < 1 {
-		printProjectionUsage()
-		os.Exit(1)
+		exitUsage("", printProjectionUsage)
 	}
 	sub, rest := args[0], args[1:]
 	switch sub {
@@ -33,20 +35,19 @@ func handleProjection(args []string) {
 	case "add":
 		handleProjectionAdd(rest)
 	case "list":
+		plainArgs("projection list", rest, noArgs, "")
 		handleProjectionList()
 	case "remove":
 		handleProjectionRemove(rest)
 	case "help", "--help", "-h":
 		printProjectionUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown projection subcommand: %s\n\n", sub)
-		printProjectionUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown projection subcommand: %s", sub), printProjectionUsage)
 	}
 }
 
 func printProjectionUsage() {
-	fmt.Print(`Polis Projection - Other websites that display this site's content
+	fmt.Print(`polis Projection - Other websites that display this site's content
 
 A website you build may read this site's published files and show them its own
 way. Authorising it makes that display provably yours: the website serves a
@@ -68,12 +69,12 @@ you publish.
 
 func projectionSigner() (projection.Signer, func()) {
 	if strings.TrimSpace(baseURL) == "" {
-		exitError("POLIS_BASE_URL is not set — a projection must name the site it displays")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL is not set — a projection must name the site it displays")
 	}
 	dataDir := getDataDir()
 	privKey, err := loadPrivateKey(dataDir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	s := projection.Signer{Site: storage.At(dataDir), BaseURL: strings.TrimRight(baseURL, "/"), PrivateKey: privKey}
 	if discoveryURL != "" {
@@ -89,19 +90,19 @@ type projectionCheckAnswer struct {
 	SiteCheck *projection.OverlapCheck `json:"site_check,omitempty"`
 }
 
-func projectionClient() *http.Client { return &http.Client{Timeout: 15 * time.Second} }
+func projectionClient() *http.Client {
+	// MaybeWrapTransport is a no-op unless POLIS_ORIGIN_OVERRIDES is set.
+	return &http.Client{Timeout: 15 * time.Second, Transport: remote.MaybeWrapTransport(http.DefaultTransport)}
+}
 
 func oneDomain(args []string, sub string) string {
-	if len(args) != 1 {
-		exitError("Usage: polis projection %s <domain>", sub)
-	}
-	return args[0]
+	return plainArgs("projection "+sub, args, exactly(1), "<domain>")[0]
 }
 
 func handleProjectionCheck(args []string) {
 	origin, err := projection.NormalizeDomain(oneDomain(args, "check"))
 	if err != nil {
-		exitError("%v", err)
+		exitErrorCode(codeInvalidRequest, "%v", err)
 	}
 	res := projection.Check(context.Background(), projectionClient(), origin, strings.TrimRight(baseURL, "/"))
 	// The same ask add makes, so the owner hears about a duplicate listing
@@ -128,7 +129,7 @@ func handleProjectionAdd(args []string) {
 	out, check, err := projection.Add(context.Background(), s, projectionClient(), domain)
 	if err != nil {
 		if errors.Is(err, projection.ErrNotConfirmed) {
-			exitError("%s has not confirmed (%s). Serve this at %s, then run this again:\n%s", check.Domain, check.Problem, check.File, check.Expected)
+			exitErrorCode(codeNotReady, "%s has not confirmed (%s). Serve this at %s, then run this again:\n%s", check.Domain, check.Problem, check.File, check.Expected)
 		}
 		exitError("Failed to authorise: %v", err)
 	}
@@ -136,6 +137,9 @@ func handleProjectionAdd(args []string) {
 		fmt.Fprintf(os.Stderr, "[!] Discovery registration skipped: %s\n", out.RegisterErr)
 	}
 	if jsonOutput {
+		if out.Created {
+			rerenderForProjection()
+		}
 		outputJSON(map[string]interface{}{"status": "success", "command": "projection", "data": out})
 		return
 	}
@@ -169,7 +173,7 @@ func handleProjectionList() {
 		exitError("Failed to list projections: %v", err)
 	}
 	if jsonOutput {
-		outputJSON(map[string]interface{}{"status": "success", "command": "projection", "data": map[string]interface{}{"projections": list}})
+		outputJSON(map[string]interface{}{"status": "success", "command": "projection", "data": map[string]interface{}{"projections": append([]projection.Projection{}, list...)}})
 		return
 	}
 	if len(list) == 0 {
@@ -193,6 +197,7 @@ func handleProjectionRemove(args []string) {
 		fmt.Fprintf(os.Stderr, "[!] Discovery registration skipped: %s\n", out.RegisterErr)
 	}
 	if jsonOutput {
+		rerenderForProjection()
 		outputJSON(map[string]interface{}{"status": "success", "command": "projection", "data": out})
 		return
 	}

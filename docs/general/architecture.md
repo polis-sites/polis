@@ -1,0 +1,5 @@
+# Architecture overview
+
+This page moved. Read **[the architecture overview](concepts/architecture.md)**.
+
+The old address stays because signed posts link to it, and a signed post can't be edited.

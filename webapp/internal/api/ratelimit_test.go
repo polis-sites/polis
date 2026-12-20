@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -75,6 +77,20 @@ func TestEdgeLimitsTokenlessCallsPerAddress(t *testing.T) {
 	}
 	if c := call("198.51.100.2", nil); c != http.StatusOK {
 		t.Errorf("another address shared the budget: %d", c)
+	}
+
+	// IPv6 counts by /64: a new address in the same block buys nothing, and
+	// the logged address is the one that called.
+	call("[2001:db8:1:2::1]", nil)
+	call("[2001:db8:1:2::2]", nil)
+	if c := call("[2001:db8:1:2::3]", nil); c != http.StatusTooManyRequests {
+		t.Errorf("a new address in the same /64 got a fresh budget: %d", c)
+	}
+	if got := events[len(events)-1]["ip"]; got != "2001:db8:1:2::3" {
+		t.Errorf("logged address = %v", got)
+	}
+	if c := call("[2001:db8:1:3::1]", nil); c != http.StatusOK {
+		t.Errorf("another /64 shared the budget: %d", c)
 	}
 
 	// Behind a proxy the host names the client.

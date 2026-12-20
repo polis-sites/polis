@@ -78,7 +78,13 @@ token. The tenant's `/.well-known/oauth-protected-resource/mcp` names `https://p
 server; the owner signs in there and approves a consent page, which shows the client's name as a claim, lets the
 owner name the connection and untick any requested scope (`policy:write` is never pre-ticked), and says the
 connection's name is public. The grant is written, on the owner's site with the owner's key, only when the agent
-exchanges its one-time code. The token's audience is exactly that one site's `/mcp`. The flow's properties
+exchanges its one-time code. The token's audience is exactly that one site's `/mcp`, and the token response names
+it as `resource`. A client that cannot know the site in advance (an app whose user may not have a polis site
+yet) leaves `resource` out of its authorize request and hands that request to a polis.pub page that signs the
+person in or up first (today only an event page, `https://polis.pub/for/rga?continue=<the authorize URL>`); once
+they are signed in, polis.pub fills in their own site's `/mcp`, and the token response tells the client which it is.
+A `resource` the client named is never changed, and an authorize request that reaches the consent page without
+one is still refused. The flow's properties
 (PKCE, registration, token lifetimes, what is refused) are in the
 [security model, 8.13](../../general/security/security-model.md#813-agent-access-and-mcp).
 
@@ -112,7 +118,10 @@ On every `/v1` request with a token:
    [API reference](reference.md#personal-tokens-and-grants).
 
 Withdrawing a connection (the owner's *Disconnect*, or revoking a personal token) withdraws the grant **first**,
-then revokes the tokens, so the connection is ended on the record before anything else.
+then revokes the tokens, so the connection is ended on the record before anything else. On `polis.pub`, an app that
+revokes its own token at the sign-in server's revocation endpoint (RFC 7009) ends the connection the same way: the
+revocation ends every token of that sign-in, and when the connection has no live token left its grant is withdrawn
+on the owner's site, whatever the app.
 
 ## What keeps this honest
 

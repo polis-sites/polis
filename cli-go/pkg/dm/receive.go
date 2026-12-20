@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 const (

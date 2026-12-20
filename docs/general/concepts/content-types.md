@@ -229,16 +229,9 @@ DMs skip the DS roundtrip entirely. The complete event catalog (every event, eve
 
 ## Custom content types
 
-Custom types live in third-party bundles. Once a bundle declares a new type — say `pub.alice.gardening.plot` — the polis dispatch engine routes its actions through the bundle's handler (executable or HTTP). The new type:
-
-- gets the same REST routes as core types (`/v1/content/pub.alice.gardening.plot`, `/v1/content/pub.alice.gardening.plot/actions/<action>`),
-- can declare the events it emits in `bundle.json`,
-- is governed by the same [policy grammar](../reference/policy-grammar.md) — operators and individual sites can allow/deny custom types just like core ones,
-- can ship its own shape templates (rendering) and theme overrides if it wants per-bundle UI.
-
-What polis *doesn't* try to enforce: the custom type's data shape, validation, or business logic. That's the bundle author's responsibility; the dispatch engine is content-agnostic.
-
-See [`api/developer/dispatch-engine.md` § Handler Types](../../api/developer/dispatch-engine.md#handler-types).
+Not available yet. A content type comes from a bundle, and polis loads only its own, `pub.polis.core`
+([bundles](bundles.md#how-a-third-party-bundle-gets-used)). What the specifications say about a type polis doesn't know,
+and why such content is unsigned, is in [the specification index](../../spec/README.md#custom-content-types-are-unsigned).
 
 ---
 

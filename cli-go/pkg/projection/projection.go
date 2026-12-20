@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package projection is a site's remote projections: other origins that
 // display the site's content, each authorised by the site and confirmed by the
 // origin.
@@ -32,9 +34,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ConfirmationPath is where a display origin serves its half.
@@ -404,6 +407,7 @@ func Add(ctx context.Context, s Signer, client *http.Client, domain string) (*Ou
 		AttestationURL: attestation.RecordURL(s.BaseURL, id), Asserted: rec.Asserted,
 	}}
 	out.Registered, out.RegisterErr = s.register(rec, id)
+	s.republishDID()
 	// Warn, never refuse: the record is issued either way (see overlap.go).
 	out.noteSiteCheck(s.CheckRegisteredSite(ctx, origin))
 	return out, check, nil
@@ -430,11 +434,26 @@ func Remove(s Signer, domain string) (*Outcome, error) {
 	if err != nil {
 		return nil, err
 	}
+	s.republishDID()
 	out := &Outcome{Projection: p, WithdrawalURL: attestation.RecordURL(s.BaseURL, wid)}
 	if w, err := attestation.Load(s.Site, wid); err == nil {
 		out.Registered, out.RegisterErr = s.register(w, wid)
 	}
 	return out, nil
+}
+
+// republishDID rewrites the site's did.json, where it publishes one, so its
+// alsoKnownAs names the display websites the site now authorises. Best effort:
+// the record is signed either way, and a stale document is what Medic heals
+// and polis validate reports.
+func (s Signer) republishDID() {
+	u, err := url.Parse(s.BaseURL)
+	if err != nil || u.Hostname() == "" {
+		return
+	}
+	if ok, _ := s.Site.Store().Exists(context.Background(), site.DIDDocumentKey); ok {
+		_ = site.PublishDIDDocument(s.Site, u.Hostname())
+	}
 }
 
 func (s Signer) register(r *attestation.Record, id string) (bool, string) {

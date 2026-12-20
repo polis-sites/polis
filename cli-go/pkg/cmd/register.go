@@ -1,21 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"bufio"
 	"context"
-	"flag"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"os"
 	"strings"
+	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // allowDisplayFlag registers a domain even though it is the display website of
@@ -23,45 +27,52 @@ import (
 // question register asks a person.
 const allowDisplayFlag = "allow-display-website"
 
+// displayCheckWait is the longest register waits for that check, which is a
+// warning only: with announceWait for the registration itself, a discovery
+// service that never answers holds the command for seconds.
+const displayCheckWait = 4 * time.Second
+
 func handleRegister(args []string) {
-	fs := flag.NewFlagSet("register", flag.ExitOnError)
+	fs := newFlagSet("register")
 	allowDisplay := fs.Bool(allowDisplayFlag, false, "Register even if the domain is the display website of another polis site")
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	parseArgs(fs, args, noArgs, "[--allow-display-website]")
 
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("registering")
 	}
 
 	// Get domain from POLIS_BASE_URL
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
 
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// A display website is not a polis site: registering one lists the person
 	// twice. Ask before going on (warn, never refuse).
-	display := projection.DisplayedBy(context.Background(), nil, discoveryURL, domain)
+	checkCtx, cancel := context.WithTimeout(context.Background(), displayCheckWait)
+	display := projection.DisplayedBy(checkCtx, nil, discoveryURL, domain)
+	cancel()
 	proceed, err := confirmRegisterDespiteDisplay(domain, display, *allowDisplay, isInteractive(), os.Stdin, os.Stderr)
 	if err != nil {
-		exitError("%v", err)
+		exitErrorCode(codeRefused, "%v", err)
 	}
 	if !proceed {
 		fmt.Println("[i] Registration cancelled. Nothing was registered.")
@@ -101,6 +112,10 @@ func confirmRegisterDespiteDisplay(domain string, c projection.OverlapCheck, all
 	return strings.TrimSpace(line) == "yes", nil
 }
 
+// owedLimit bounds each pass over what the site still owes the discovery
+// service.
+const owedLimit = time.Minute
+
 func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []byte, display *projection.OverlapCheck) {
 	// Get author_name from .well-known/polis (email is private, not sent to DS)
 	var authorName string
@@ -108,7 +123,7 @@ func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []
 		authorName = wk.AuthorName
 	}
 
-	result, err := client.RegisterSite(domain, privKey, "", authorName)
+	result, err := client.Until(time.Now().Add(announceWait)).RegisterSite(domain, privKey, "", authorName)
 	if err != nil {
 		if strings.Contains(err.Error(), "WELLKNOWN_FETCH_FAILED") {
 			if jsonOutput {
@@ -126,6 +141,16 @@ func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []
 		fmt.Fprintf(os.Stderr, "[!] Warning: could not write registration marker: %v\n", err)
 	}
 
+	// The comments, follows and unpublishes made while the discovery service
+	// was not answering: before the guard below, which sees them done.
+	owed, oerr := ops.SendOwed(ops.OwedSite{Site: storage.At(dir), PrivateKey: privKey, BaseURL: "https://" + domain, DiscoveryURL: client.BaseURL}, owedLimit)
+	if oerr != nil {
+		fmt.Fprintf(os.Stderr, "[!] Not announced: %v\n", oerr)
+		if owed.Left > 0 {
+			fmt.Fprintf(os.Stderr, "[i] %d comment(s), follow(s) or unpublish(es) are still to be announced. To try again, run: polis register\n", owed.Left)
+		}
+	}
+
 	// Upstream follow-drift guard. A follow made while this site was
 	// unregistered had its announce suppressed (writes require registration),
 	// leaving the DS short of following.json. Now that we're registered,
@@ -137,16 +162,26 @@ func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []
 		DiscoveryURL: client.BaseURL,
 		BaseURL:      "https://" + domain,
 		DataDir:      dir,
+		Deadline:     time.Now().Add(owedLimit),
 	}
-	if reannounced, rerr := following.ReconcileFollowsToDS(storage.At(dir), domain, client, privKey, dsCfg); rerr != nil {
+	if reannounced, rerr := following.ReconcileFollowsToDS(storage.At(dir), domain, client.Until(dsCfg.Deadline), privKey, dsCfg); rerr != nil {
 		fmt.Fprintf(os.Stderr, "[!] Warning: follow reconcile skipped: %v\n", rerr)
 	} else {
 		reconciledFollows = len(reannounced)
 	}
 
+	// Posts published while the discovery service was not answering.
+	announcedPosts, owedPosts, perr := publish.RegisterOwedPosts(storage.At(dir), privKey,
+		&publish.Config{DiscoveryURL: client.BaseURL, BaseURL: "https://" + domain}, owedLimit)
+	if perr != nil {
+		fmt.Fprintf(os.Stderr, "[!] %d post(s) still not announced: %v\n[i] To try again, run: polis register\n", owedPosts, perr)
+	}
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"success":            result.Success,
+		outputSuccess(map[string]interface{}{
+			"announced_posts":    announcedPosts,
+			"owed_posts":         owedPosts,
+			"announced":          map[string]int{"comments": owed.Comments, "follows": owed.Follows, "unpublished": owed.Unpublished},
+			"owed":               owed.Left,
 			"domain":             domain,
 			"created_at":         result.CreatedAt,
 			"registry_url":       result.RegistryURL,
@@ -159,41 +194,48 @@ func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []
 		if reconciledFollows > 0 {
 			fmt.Printf("[i] Reconciled %d follow(s) to the discovery service\n", reconciledFollows)
 		}
+		if announcedPosts > 0 {
+			fmt.Printf("[i] Announced %d post(s) the discovery service had not been told of\n", announcedPosts)
+		}
+		if n := owed.Comments + owed.Follows + owed.Unpublished; n > 0 {
+			fmt.Printf("[i] Told the discovery service of %d comment(s), %d follow(s) or unfollow(s) and %d unpublish(es) it had not been told of\n",
+				owed.Comments, owed.Follows, owed.Unpublished)
+		}
 	}
 }
 
 func handleUnregister(args []string) {
-	fs := flag.NewFlagSet("unregister", flag.ExitOnError)
+	fs := newFlagSet("unregister")
 	var force bool
 	fs.BoolVar(&force, "force", false, "Skip the confirmation prompt (same as -f)")
 	fs.BoolVar(&force, "f", false, "Skip the confirmation prompt (same as --force)")
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	parseArgs(fs, args, noArgs, "[--force]")
 
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("unregistering")
 	}
 
 	// Get domain from POLIS_BASE_URL
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
 
 	proceed, err := confirmUnregister(domain, force, os.Stdin)
 	if err != nil {
-		exitError("%v", err)
+		exitErrorCode(codeRefused, "%v", err)
 	}
 	if !proceed {
 		fmt.Println("[i] Unregistration cancelled.")
@@ -203,13 +245,13 @@ func handleUnregister(args []string) {
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	client := discovery.NewClient(discoveryURL)
 
 	// Unregister the site
-	result, err := client.UnregisterSite(domain, privKey)
+	result, err := client.Until(time.Now().Add(announceWait)).UnregisterSite(domain, privKey)
 	if err != nil {
 		exitError("Failed to unregister site: %v", err)
 	}
@@ -220,8 +262,7 @@ func handleUnregister(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"success": result.Success,
+		outputSuccess(map[string]interface{}{
 			"domain":  domain,
 			"message": result.Message,
 		})

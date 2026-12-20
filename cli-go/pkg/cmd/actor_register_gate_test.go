@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/actor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/actor"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // registerGateSite is a site with a .well-known/polis and no actor registry —

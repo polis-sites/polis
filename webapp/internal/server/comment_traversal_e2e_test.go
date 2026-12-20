@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -9,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
 )
 
 // ⛔⛔ END TO END: A CRAFTED COMMENT URL IN THE FEED CANNOT READ A PRIVATE FILE.

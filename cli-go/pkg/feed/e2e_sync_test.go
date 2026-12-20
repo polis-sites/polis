@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // End-to-end test for the DS-to-stream sync path.
 //
 // Exercises the full pipeline across packages:
@@ -17,14 +19,14 @@ package feed
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // fakeDSStream mints an httptest server that responds to /v1/stream

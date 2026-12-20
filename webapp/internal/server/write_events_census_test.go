@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,9 +8,9 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // ⛔⛔ EVERY WRITE THE API DESCRIBES NAMES THE EVENT IT IS LOGGED UNDER.
@@ -48,6 +50,7 @@ var hostWriteEvents = map[string]string{
 	"pub.polis.agent.change":           "pub.polis.connection.changed",
 	"pub.polis.agent.set_rosie":        "pub.polis.agent.grant_issued",
 	"pub.polis.dm.send_sealed":         "dm.send_sealed.delivered",
+	"pub.polis.dm.accept_key":          "pub.polis.dm.key_accepted",
 	"pub.polis.dm.set_password":        "pub.polis.dm.password_set",
 	"pub.polis.dm.change_password":     "pub.polis.dm.password_change",
 	"pub.polis.dm.new_key":             "pub.polis.dm.new_key",

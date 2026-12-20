@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/connection"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/connection"
 	"net/http"
 	"strings"
 	"sync"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
 )
 
 // The owner's API keys: list, mint and revoke. Owner-only, as every /api/

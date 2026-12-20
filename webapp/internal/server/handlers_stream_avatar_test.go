@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
 )
 
 // A page containing only own-author entries yields no avatar map and performs

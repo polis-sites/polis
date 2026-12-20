@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
 )
 
 const (

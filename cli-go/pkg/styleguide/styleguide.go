@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package styleguide carries the v5 style guide, the rules every v5 page
 // follows, so the binaries can give it to agents: over MCP (the
 // polis://style-guide resource) and over HTTP at Path.
@@ -19,7 +21,7 @@ import (
 var text string
 
 // PageURL is where the guide is published; its relative links are relative to it.
-const PageURL = "https://github.com/vdibart/polis-cli/blob/main/docs/webapp/designer/style-guide.md"
+const PageURL = "https://github.com/polis-sites/polis/blob/main/docs/webapp/designer/style-guide.md"
 
 var relativeLink = regexp.MustCompile(`\]\(([^)#:][^):]*)\)`)
 

@@ -1,20 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
 	"io"
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // The site's settings and facts over the API (enhance's rows that aren't
@@ -220,8 +222,10 @@ func (s *Server) messageRoutes() []api.HostRoute {
 			Type: "pub.polis.dm", Action: "recipient_key", Method: "GET", Path: base + "/recipient-key",
 			Summary: "Fetch a recipient's published messages key, to seal a message to it",
 			Description: "The recipient site's current messages key and epoch, read from its own identity " +
-				"document, given recipient_url in the query. The owner's app seals the message itself. Needs " +
-				"the owner's own token.",
+				"document, given recipient_url in the query, with the key's fingerprint, whether it is the key " +
+				"this site pinned for them (pin: new, same or changed), and the owner's own fingerprint, for two " +
+				"people to compare by another route. The owner's app seals the message itself. Reads only: a key " +
+				"is pinned when a message is first sent to it. Needs the owner's own token.",
 			QueryParams: map[string]string{"recipient_url": "The recipient site's address, e.g. https://alice.polis.pub."}, RequiredQuery: []string{"recipient_url"},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull,
 		}, Serve: forward(s.handleDMRecipientKey, http.MethodGet, "/api/dm/recipient-key")},
@@ -242,9 +246,29 @@ func (s *Server) messageRoutes() []api.HostRoute {
 				"itself; dm.send seals it on the site from the text. A message saved but not delivered answers 202 " +
 				"with a warning, as dm.send does.",
 			Input: map[string]any{"type": "object", "description": "The sealed envelope, as the owner's app builds it: " +
-				"recipient_url, sender_epoch, recipient_epoch, box_pub, and the sealed boxes (ciphertext, nonce)."},
+				"recipient_url, sender_epoch, recipient_epoch, box_pub, recipient_key (the recipient messages key the " +
+				"delivery box was sealed to), and the sealed boxes (ciphertext, nonce). A recipient_key that is not the " +
+				"key this site pinned for the recipient is refused with 409 messages_key_changed, naming both " +
+				"fingerprints, until the owner accepts the new key (dm.accept_key)."},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, Write: true, Signs: true,
+			Conflict: "recipient_key is not the key this site pinned for the recipient (messages_key_changed, naming both fingerprints); nothing was sent. Compare them by another route, then accept the new key (dm.accept_key).",
 		}, Serve: forward(s.handleDMSendSealed, http.MethodPost, "/api/dm/send-sealed")},
+		{Op: apidesc.Operation{
+			Type: "pub.polis.dm", Action: "accept_key", Method: "POST", Path: base + "/accept-key",
+			Summary: "Accept a recipient's new messages key, after comparing its fingerprint",
+			Description: "This site pins the messages key it first sends a recipient a message to, and refuses a send " +
+				"to a different one (409 messages_key_changed). A new key is often ordinary (the recipient set or " +
+				"reset a messages password), but it could be someone else's. After comparing the fingerprint with the " +
+				"recipient by another route, the owner accepts it here: recipient_url and the fingerprint compared. " +
+				"Only the key with that fingerprint is accepted; if the recipient publishes another by then, 409. " +
+				"Needs the owner's own token.",
+			Input: apidesc.Object(map[string]any{
+				"recipient_url": apidesc.String("The recipient site's address, e.g. https://alice.polis.pub."),
+				"fingerprint":   apidesc.String("The fingerprint of the key being accepted, as dm.recipient_key states it."),
+			}, "recipient_url", "fingerprint"),
+			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, Write: true,
+			Conflict: "The recipient now publishes a key whose fingerprint is not the one given; compare again before accepting.",
+		}, Serve: forward(s.handleDMAcceptKey, http.MethodPost, "/api/dm/accept-key")},
 	}
 }
 

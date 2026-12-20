@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package license
 
 import (
@@ -5,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// SIGNET epic 47 — tolerant verifiers, over a signed licence.
+// Tolerant verifiers, over a signed licence.
 //
 // ⭐ THE TYPE MOST LIKELY TO GROW A FIELD. `terms` carries AIPREF and RSL
 // vocabulary, and both are live standards with their own release cycles: a
@@ -16,9 +18,9 @@ import (
 // exotic one. A verifier that called those licences forged would make polis the
 // thing that broke when a standard moved.
 //
-// ⛔ This package's verifier had NO status vocabulary before this epic — Verify
+// ⛔ This package's verifier had NO status vocabulary before tolerance — Verify
 // returned a bare bool, so the package could not say "I could not check this"
-// at all. SignatureStatus and VerifyStatus are epic 47's; see Q1 in the plan.
+// at all. Hence SignatureStatus and VerifyStatus.
 
 func licenceSignedOverWiderBytes(t *testing.T, canonical string, doc map[string]any, priv []byte) []byte {
 	t.Helper()
@@ -104,7 +106,7 @@ func TestToleranceRowValidButTheExtraFieldsAreNotCovered(t *testing.T) {
 
 func TestToleranceRowUnknownWhenSignedOverAWiderFieldSet(t *testing.T) {
 	// A future AIPREF or RSL key inside `terms`, signed by a newer writer. The
-	// member is two levels down, which is the D1 case for this type.
+	// member is two levels down, which is the nested case for this type.
 	priv, pub := testKeys(t)
 	canonical := `{"type":"pub.polis.license","terms":{"v":"pub.polis.license.v1","profile":"pub.polis.license.reserved/1","train-ai":"n","search":"y","ai-input":"n","attribution":"required","terms":"https://alice.example/license","contact":"https://alice.example/license","asserted":"2026-08-27T14:02:00Z","train-genai":"n"},"created":"2026-08-27T14:02:00Z","updated":"2026-08-27T14:02:00Z","generator":"polis-cli-go/newer"}`
 	raw := licenceSignedOverWiderBytes(t, canonical, map[string]any{
@@ -164,7 +166,7 @@ func TestToleranceRowInvalidWhenNothingIsUnrecognised(t *testing.T) {
 }
 
 func TestVerifyStatusReportsTheOtherTwoFactsToo(t *testing.T) {
-	// The vocabulary is four values, and the two this epic did not add still
+	// The vocabulary is four values, and the two that are not about tolerance still
 	// have to be reachable — otherwise `unknown` quietly absorbs them.
 	priv, pub := testKeys(t)
 

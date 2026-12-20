@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package notification
 
 // Rule defines how a stream event type maps to a notification.

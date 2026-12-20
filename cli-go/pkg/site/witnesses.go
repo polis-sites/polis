@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -10,25 +12,25 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// The site's published witness set — SIGNET epic 32.
+// The site's published witness set.
 //
 // A discovery service countersigns each content registration it verifies; the
 // site publishes those countersignatures so a stranger's verifier can read
-// them. One served file, keyed by artifact URL, a LIST per artifact (D2),
+// them. One served file, keyed by artifact URL, a LIST per artifact,
 // discovered only through the `witnesses` pointer in .well-known/polis.
 //
 // ⛔ WHAT THIS FILE IS NOT.
 //   - Not a declared bundle content type. A witness is a third party's
 //     testimony, not the site's speech; declaring it would make it enumerable
 //     as the site's own content and invite someone to SIGN it, which is the
-//     circularity epic 32's D3 forbids. It joins did.json and index.jsonl as a
+//     circularity that must not happen. It joins did.json and index.jsonl as a
 //     published file that is not a content type.
 //   - Not signed. Every record inside carries its own DS signature; a site
 //     signature over the collection would add nothing and claim authorship of
@@ -91,7 +93,7 @@ func (f *WitnessFile) For(url string) []discovery.Witness {
 }
 
 // WitnessesPointer returns the site's `witnesses` pointer, or "" when it
-// publishes none. Absent is a defined state — every site before epic 32, and
+// publishes none. Absent is a defined state — every older site, and
 // any site never witnessed — and not an error.
 func WitnessesPointer(site storage.Site) string {
 	raw, err := LoadWellKnownRaw(site)
@@ -176,6 +178,17 @@ func RecordWitness(site storage.Site, artifactURL string, witnesses ...discovery
 	if len(witnesses) == 0 {
 		return false, nil
 	}
+	// One at a time: a post registered in the background and a comment sent
+	// meanwhile both rewrite this file.
+	var changed bool
+	err := storage.WithKeyLock(site.Store(), DefaultWitnessesPointer, func() (err error) {
+		changed, err = recordWitness(site, artifactURL, witnesses...)
+		return err
+	})
+	return changed, err
+}
+
+func recordWitness(site storage.Site, artifactURL string, witnesses ...discovery.Witness) (bool, error) {
 
 	pointer := WitnessesPointer(site)
 	setPointer := pointer == ""

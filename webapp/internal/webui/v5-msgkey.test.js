@@ -152,3 +152,20 @@ test('the flows, with the real cryptography: set, lock, a wrong password, unlock
     await Vault.unlock(phrase3, 'phrase');
     S.lockAll();
 });
+
+test('a sealed send names the recipient key it sealed to, for the site to check against the pinned one', async () => {
+    const own = globalThis.nacl.box.keyPair(), peer = globalThis.nacl.box.keyPair();
+    const kr = { current: 7, revision: 1, epochs: [{ id: 7, kind: 'password', public_key_messages: C.b64encode(own.publicKey) }] };
+    let posted = null;
+    Vault.init({
+        get: async (p) => p === '/v1/messages/keyring' ? { ok: true, status: 200, data: kr }
+            : { ok: true, status: 200, data: { public_key_messages: C.b64encode(peer.publicKey), recipient_epoch: 3, pin: 'same' } },
+        post: async (p, b) => { posted = { p, b }; return { ok: true, status: 200, data: { message_id: 'x', status: 'sent' } }; },
+    });
+    await Vault.keyring(true);
+    S.unlock(7, own.secretKey);
+    await Vault.send('https://ana.example', 'hello');
+    assert.strictEqual(posted.p, '/v1/messages/send-sealed');
+    assert.strictEqual(posted.b.recipient_key, C.b64encode(peer.publicKey));
+    assert.strictEqual(posted.b.recipient_epoch, 3);
+});

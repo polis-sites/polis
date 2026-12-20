@@ -1,13 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
-	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // licenseSettings describes the site's current terms for the settings screen.
@@ -56,44 +59,25 @@ func (s *Server) handleSiteLicense(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Withdrawal must be named. ParseProfileName reads "" as "none" — right at
-	// the CLI prompt, wrong here, where `{}` or a client bug would otherwise
-	// withdraw the user's signed terms without their having chosen anything.
-	if strings.TrimSpace(req.Profile) == "" {
-		http.Error(w, `Missing 'profile' (want: reserved, open, none)`, http.StatusBadRequest)
-		return
-	}
-
-	profile, stated, err := license.ParseProfileName(req.Profile)
-	if err != nil {
+	// One implementation, the CLI's too: it refuses an empty or unknown profile
+	// (withdrawal must be named), signs or withdraws, and renders the site so
+	// every page that states its terms states these.
+	_, err := ops.SetTerms(r.Context(), ops.TermsSite{
+		Site:        s.Site(),
+		BaseURL:     s.GetBaseURL(),
+		PrivateKey:  s.PrivateKey,
+		NewRenderer: func() (ops.SiteRenderer, error) { return s.newPageRenderer() },
+		Emit:        s.LogEvent,
+		Warn:        s.LogError,
+	}, req.Profile)
+	if errors.Is(err, ops.ErrTermsRefused) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	if !stated {
-		if err := site.WithdrawLicense(s.Site()); err != nil {
-			s.LogError("Failed to withdraw licence: %v", err)
-			http.Error(w, "Failed to withdraw licence", http.StatusInternalServerError)
-			return
-		}
-		s.LogEvent("pub.polis.license.withdrawn", map[string]interface{}{})
-	} else {
-		if _, err := site.StateLicense(s.Site(), req.Profile, s.GetBaseURL(), s.PrivateKey); err != nil {
-			s.LogError("Failed to state licence: %v", err)
-			http.Error(w, "Failed to state licence", http.StatusInternalServerError)
-			return
-		}
-		s.LogEvent("pub.polis.license.stated", map[string]interface{}{"profile": profile})
-	}
-
-	// Regenerate the projections so robots.txt, rsl.xml, and the terms page
-	// stop disagreeing with the signed source the moment it changes.
-	if renderer, rerr := render.NewPageRenderer(render.PageConfig{
-		Site:    s.Site(),
-		BaseURL: s.GetBaseURL(),
-	}); rerr == nil {
-		if lerr := renderer.RenderLicenseSurfaces(); lerr != nil {
-			s.LogError("Failed to regenerate licence surfaces: %v", lerr)
-		}
+	if err != nil {
+		s.LogError("set terms: %v", err)
+		http.Error(w, "Failed to change the terms of use", http.StatusInternalServerError)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")

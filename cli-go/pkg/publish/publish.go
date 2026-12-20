@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package publish provides post publishing logic compatible with the polis CLI.
 package publish
 
@@ -9,20 +11,22 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"os"
 	"path"
 	"regexp"
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/version"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/version"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 var (
@@ -53,12 +57,19 @@ type PublishResult struct {
 	Title     string `json:"title"`
 	Version   string `json:"version"`
 	Signature string `json:"signature"`
-	URL       string `json:"url,omitempty"`
+	// URL is the post's signed markdown source, <base URL>/<Path>: the
+	// canonical address (the rendered page is a projection of it). Empty only
+	// when no base URL is configured.
+	URL string `json:"url,omitempty"`
 	// PostPath is the post's custom path ("" for the system default).
 	PostPath string `json:"page_path,omitempty"`
 	// PreviousPath is the source the post moved from, when a republish changed
 	// its path ("" otherwise).
 	PreviousPath string `json:"previous_path,omitempty"`
+	// Discovery is what became of the registration with the discovery service:
+	// one of the Discovery* values below, or "failed: <why>". The post is
+	// published whichever it is.
+	Discovery string `json:"discovery,omitempty"`
 }
 
 // ErrPathTaken is a path another post holds, or held.
@@ -147,7 +158,13 @@ func Slugify(title string) string {
 
 	// Limit length
 	if len(slug) > 50 {
-		slug = slug[:50]
+		// Cut between letters: a name cut inside one is not valid text, and the
+		// index, the page and the file would each spell it differently.
+		cut := 50
+		for !utf8.RuneStart(slug[cut]) {
+			cut--
+		}
+		slug = slug[:cut]
 		// Don't end with a hyphen
 		slug = strings.TrimRight(slug, "-")
 	}
@@ -239,7 +256,7 @@ signature: %s
 // necessary.
 //
 // ⛔ It does NOT match the bash CLI, whatever this comment said before the
-// Signet close-out. Bash interpolates `title: $title` raw and has no escaper at
+// Bash interpolates `title: $title` raw and has no escaper at
 // all, which is the whole reason UnquoteYAMLString below carries a warning about
 // foreign content.
 func escapeYAMLString(s string) string {
@@ -291,8 +308,7 @@ func escapeYAMLString(s string) string {
 // every `Re: <slug>` and every `Foo: Bar` is stored quoted. Prepending the raw
 // value to a draft body re-publishes it as the title, and the quoting then
 // compounds on every cycle — `Foo: Bar` → `"Foo: Bar"` → `"\"Foo: Bar\""` —
-// while the leading-heading strip stops matching and stacks a heading each time
-// (close-out R3-1).
+// while the leading-heading strip stops matching and stacks a heading each time.
 //
 // ⛔ IT UNDOES THIS PACKAGE'S WRITER, AND NOTHING ELSE. Only the double-quoted
 // wrapper and the `\"` escape, because those are the only things
@@ -300,8 +316,8 @@ func escapeYAMLString(s string) string {
 // wrong fit here: the first version of this function also unwrapped `'…'` and
 // collapsed `\\`, and since the escaper leaves apostrophes bare and never
 // escapes a backslash, it silently rewrote the author's own characters —
-// `'Foo'` → `Foo` — which renamed the post on the next publish (close-out
-// R4-1). `TestUnquoteIsTheExactInverseOfEscape` holds the pairing as a
+// `'Foo'` → `Foo` — which renamed the post on the next publish.
+// `TestUnquoteIsTheExactInverseOfEscape` holds the pairing as a
 // property; a comment could not.
 //
 // ⭐ `render.yamlUnquote` is the tolerant reader, and IDENTICAL to that first
@@ -467,7 +483,7 @@ version-history:
 	// Initialize version history side-car. Pass content WITHOUT frontmatter.
 	if err := version.InitializeHistoryAt(site, version.VersionsKey(relativePath, ".versions"), relativePath, canonicalBody, hash, timestamp, postPath); err != nil {
 		// Log but don't fail - version history is nice to have
-		fmt.Printf("[warning] Failed to initialize version history: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to initialize version history: %v\n", err)
 	}
 	meta := &metadata.IndexEntry{
 		Type:           "post",
@@ -477,12 +493,12 @@ version-history:
 		CurrentVersion: "sha256:" + hash,
 	}
 	if err := AppendToIndex(site, meta); err != nil {
-		fmt.Printf("[warning] Failed to update index: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to update index: %v\n", err)
 	}
 
 	// Update manifest
 	if err := UpdateManifest(site); err != nil {
-		fmt.Printf("[warning] Failed to update manifest: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to update manifest: %v\n", err)
 	}
 
 	result := &PublishResult{
@@ -492,6 +508,7 @@ version-history:
 		Version:   "sha256:" + hash,
 		Signature: signature,
 		PostPath:  postPath,
+		URL:       SourceURL(baseURLForLicense, relativePath),
 	}
 
 	// Register with discovery service (non-fatal)
@@ -501,10 +518,7 @@ version-history:
 	}
 	// The registration request carries the same marker the post's frontmatter
 	// does: the agent's act reaches the discovery service marked (delegation §7).
-	if err := registerPost(site, result, privateKey, cfg, marker); err != nil {
-		fmt.Printf("[!] Discovery registration skipped: %v\n", err)
-		fmt.Println("[i] If your site is newly deployed, run: polis register")
-	}
+	result.Discovery = announcePost(site, result, privateKey, cfg, marker)
 
 	return result, nil
 }
@@ -562,7 +576,7 @@ func extractSignatureBase64(sig string) string {
 // one. A struct that models a SUBSET of an index line is a struct that will
 // eventually be used to rewrite one, and rewriting through a subset drops
 // every field it does not know about — which is exactly what UpdateIndexEntry
-// was doing to `license` and `in_reply_to` before Signet epic 25.
+// once did to `license` and `in_reply_to`.
 func AppendToIndex(site storage.Site, meta *metadata.IndexEntry) error {
 	// ⚠️ storage.At at the boundary: this package has not converted yet, so it
 	// still holds a path. ⭐ When publish takes a Site, this becomes passing
@@ -849,7 +863,7 @@ signature: %s
 		// Its history moves with it; the old source goes (the old address
 		// redirects to the new one, from the index entry's earlier paths).
 		if err := version.MoveHistory(site, version.VersionsKey(postPath, ".versions"), version.VersionsKey(targetKey, ".versions"), targetKey); err != nil {
-			fmt.Printf("[warning] Failed to move version history: %v\n", err)
+			fmt.Fprintf(os.Stderr, "[warning] Failed to move version history: %v\n", err)
 		}
 		if err := site.Store().Delete(context.Background(), postPath, storage.IgnoreMissing()); err != nil {
 			return nil, fmt.Errorf("failed to remove the post's old source: %w", err)
@@ -858,7 +872,7 @@ signature: %s
 		// address answers a redirect, never a stale copy.
 		if page := postpath.PageFileFor(postPath); page != "" {
 			if err := site.Store().Delete(context.Background(), page, storage.IgnoreMissing()); err != nil {
-				fmt.Printf("[warning] Failed to remove the post's old page: %v\n", err)
+				fmt.Fprintf(os.Stderr, "[warning] Failed to remove the post's old page: %v\n", err)
 			}
 		}
 	}
@@ -870,17 +884,17 @@ signature: %s
 		movedFrom = postPath
 	}
 	if err := version.AppendHistoryAt(site, version.VersionsKey(targetKey, ".versions"), targetKey, oldHash, hash, updateTimestamp, oldContentWithoutFrontmatter, canonicalBody, targetPath, movedFrom); err != nil {
-		fmt.Printf("[warning] Failed to update version history: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to update version history: %v\n", err)
 	}
 
 	// Update index entry
 	if err := UpdateIndexEntryMoved(site, postPath, targetKey, title, "sha256:"+hash); err != nil {
-		fmt.Printf("[warning] Failed to update index: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to update index: %v\n", err)
 	}
 
 	// Update manifest
 	if err := UpdateManifest(site); err != nil {
-		fmt.Printf("[warning] Failed to update manifest: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to update manifest: %v\n", err)
 	}
 
 	result := &PublishResult{
@@ -890,6 +904,7 @@ signature: %s
 		Version:   "sha256:" + hash,
 		Signature: signature,
 		PostPath:  targetPath,
+		URL:       SourceURL(baseURLForLicense, targetKey),
 	}
 	if moved {
 		result.PreviousPath = postPath
@@ -902,10 +917,7 @@ signature: %s
 	}
 	// The registration request carries the same marker the post's frontmatter
 	// does: the agent's act reaches the discovery service marked (delegation §7).
-	if err := registerPost(site, result, privateKey, cfg, marker); err != nil {
-		fmt.Printf("[!] Discovery registration skipped: %v\n", err)
-		fmt.Println("[i] If your site is newly deployed, run: polis register")
-	}
+	result.Discovery = announcePost(site, result, privateKey, cfg, marker)
 
 	return result, nil
 }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -7,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	secretpkg "github.com/vdibart/polis-cli/cli-go/pkg/secret"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	secretpkg "github.com/polis-sites/polis/cli-go/pkg/secret"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // storesOf lists the ids of the fake's stores connected to a project.

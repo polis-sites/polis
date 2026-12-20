@@ -1,7 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -9,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // ⭐ Every owner-only action the v5 interface draws (spec part 5) is a /v1
@@ -49,13 +52,14 @@ func TestTheOwnerOnlyActionsAreOwnerOnlyOperations(t *testing.T) {
 }
 
 // ⛔ A sign-in-only operation refuses every token, the owner's full-access one
-// included; the owner signed in (loopback, on a laptop) is served.
+// included; the owner signed in (the launch secret, on a laptop) is served.
 func TestSignInOnlyOperationsRefuseEveryToken(t *testing.T) {
 	s, h := queryRoutes(t)
 	s.BoundToLoopback = true
+	s.launch = testLaunch()
 	full := mint(t, s)
 	agent := mint(t, s, "publish", "read")
-	signedIn := map[string]string{"Sec-Fetch-Site": "same-origin"}
+	signedIn := map[string]string{"Sec-Fetch-Site": "same-origin", owner.LaunchSecretHeader: testLaunchSecret}
 
 	for _, c := range []struct{ method, path, body string }{
 		{"GET", "/v1/site/download", ""},

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package clone provides functionality to clone remote polis sites.
 package clone
 
@@ -12,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Content type names this clone knows how to fetch. Names, not paths: WHERE
@@ -45,7 +47,7 @@ type CloneResult struct {
 
 	// TagsDownloaded and AttestationsDownloaded count the signed records this
 	// clone collected because the source ENUMERATED them in index.jsonl.
-	// Before Signet epic 25 no polis site published such an enumeration, and
+	// An older polis site publishes no such enumeration, and
 	// both were permanently unreachable — see NotEnumerable.
 	TagsDownloaded         int `json:"tags_downloaded"`
 	AttestationsDownloaded int `json:"attestations_downloaded"`
@@ -70,7 +72,7 @@ type CloneResult struct {
 	//
 	// ⚠️ An empty slice of a type is INDISTINGUISHABLE from a site that
 	// publishes no enumeration for it — a site with no tags and a site running
-	// a CLI older than Signet epic 25 look identical over HTTP. So the wording
+	// a CLI older than that look identical over HTTP. So the wording
 	// stays "the site publishes no index entries for these" rather than
 	// claiming the site has none.
 	NotEnumerable []string `json:"not_enumerable,omitempty"`
@@ -312,8 +314,8 @@ func Clone(serverURL, targetDir string, opts CloneOptions) (*CloneResult, error)
 	}
 
 	// pub.polis.tag and pub.polis.attestation are CONTENT, fetched by the loop
-	// above like any other indexed line — since Signet epic 25 gave each
-	// content type a contributor to index.jsonl.
+	// above like any other indexed line — since each
+	// content type has a contributor to index.jsonl.
 	//
 	// ⛔ Before that they were unreachable, and not because the fetch was
 	// missing: a polis site published NO INDEX of either one. index.jsonl

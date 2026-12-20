@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // =============================================================================
 // HANDBOOK TRAIL MARKER — DS-to-stream thread (webapp stream surface)
 // =============================================================================
@@ -14,7 +16,7 @@
 //
 // Comments further down that say "the SPA" or "the owner SPA" mean the v4
 // owner app this file also served, deleted after release 0.70.0, where it can
-// still be read: https://github.com/vdibart/polis-cli/tree/v0.70.0/webapp/internal/webui/www
+// still be read: https://github.com/polis-sites/polis/tree/v0.70.0/webapp/internal/webui/www
 //
 // Trail across files (DS-to-stream, aggregation):
 //   webapp surface — this file (populateCrossTenantCommentCounts)
@@ -25,9 +27,9 @@
 //   producer       — webapp/internal/server/sync.go: runUnifiedSync()
 //
 // Pull the thread:
-//   https://github.com/vdibart/polis-cli/blob/main/docs/handbook/ds-to-stream.md      (tour)
-//   https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/api-reference.md
-//   https://github.com/vdibart/polis-cli/blob/main/AGENTS.md                          (map)
+//   https://github.com/polis-sites/polis/blob/main/docs/handbook/ds-to-stream.md      (tour)
+//   https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md
+//   https://github.com/polis-sites/polis/blob/main/AGENTS.md                          (map)
 // =============================================================================
 
 package server
@@ -46,20 +48,20 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/blessing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pagecursor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	"github.com/vdibart/polis-cli/cli-go/pkg/template"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/pagecursor"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/template"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // Comment-count stamping constants. The whole page's uncached counts are
@@ -2580,7 +2582,7 @@ func (s *Server) buildPostBodies(items []feed.CachedFeedItem, ownDomain string, 
 	// Pass 2 (cross-tenant body fetch) intentionally removed. The SPA's
 	// fetchBody() lazy-fetch path (stream.js fetchBody) handles cross-origin
 	// reads directly because tenant origins ship Access-Control-Allow-Origin: *
-	// via publicContentMiddleware. Doing the fetch server-side, eagerly, for
+	// by the owner gate. Doing the fetch server-side, eagerly, for
 	// every list render was the source of a 2.5s regression — N items × HTTP
 	// round trips, throttled at 5-parallel, plus a racy on-disk cache.
 	// Click→read-focus now does one direct browser fetch to the origin for
@@ -3536,7 +3538,9 @@ func pendingAsFeedItems(pending []blessing.IncomingRequest, cached []feed.Cached
 // title matches term (GET /v1/content?type=pub.polis.post&search=), one item
 // per post, each carrying the id its published event would.
 func (s *Server) withDSPostSearch(r *http.Request, items []feed.CachedFeedItem, term string) []feed.CachedFeedItem {
-	res, err := s.NewReadDSClient(r).QueryContent("pub.polis.post", map[string]string{"search": term, "limit": "100"})
+	// Only the sites the discovery service's operator lists, as all of polis's
+	// latest reads are.
+	res, err := s.NewReadDSClient(r).QueryContent("pub.polis.post", map[string]string{"search": term, "limit": "100", "listing": "listed"})
 	if err != nil {
 		s.LogWarn("stream items: discovery post search failed, answering from the caches: %v", err)
 		return items

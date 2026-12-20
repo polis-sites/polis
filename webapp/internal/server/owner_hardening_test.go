@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -9,9 +11,9 @@ import (
 
 	"github.com/go-webauthn/webauthn/protocol"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 )
 
 // ⛔ (1) A spoofed X-Forwarded-For per request from ONE connection is limited,
@@ -24,7 +26,7 @@ func TestSpoofedForwardedForCannotExhaustRecovery(t *testing.T) {
 		r.RemoteAddr = "203.0.113.50:4000"
 		r.Header.Set("X-Forwarded-For", fmt.Sprintf("198.51.100.%d", i))
 		w := httptest.NewRecorder()
-		s.handleRecoveryChallenge(w, r)
+		s.ownerGateMiddleware(http.HandlerFunc(s.handleRecoveryChallenge)).ServeHTTP(w, r)
 		if w.Code == http.StatusTooManyRequests {
 			limited++
 		}
@@ -35,7 +37,7 @@ func TestSpoofedForwardedForCannotExhaustRecovery(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, RecoveryChallengePath, nil)
 	r.RemoteAddr = "192.0.2.7:5000"
 	w := httptest.NewRecorder()
-	s.handleRecoveryChallenge(w, r)
+	s.ownerGateMiddleware(http.HandlerFunc(s.handleRecoveryChallenge)).ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
 		t.Errorf("the owner could not obtain a challenge after the flood: %d %s", w.Code, w.Body.String())
 	}

@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/blessing"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // waitingByPost is the post author's own pending list, grouped by the post

@@ -1,17 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 const branchAnnounceUsage = `Usage: polis branch announce
@@ -48,28 +49,25 @@ with the discovery service yet.
 // history holds a handover from another domain) is left for when the branch
 // work resumes. Don't mistake this command for that.
 func handleBranchAnnounce(args []string) {
-	fs := flag.NewFlagSet("branch announce", flag.ExitOnError)
+	fs := newFlagSet("branch announce")
 	fs.Usage = func() { fmt.Fprint(fs.Output(), branchAnnounceUsage) }
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
-	if fs.NArg() != 0 {
-		exitError("Usage: polis branch announce (polis branch announce --help for details)")
-	}
+	parseArgs(fs, args, noArgs, "(polis branch announce --help for details)")
 
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
-	dsURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	dsURL := resolvedDiscoveryURL()
 	if dsURL == "" {
-		dsURL = DefaultDiscoveryServiceURL
+		exitDSOff("announcing a branch")
 	}
 
 	s := storage.At(dir)
@@ -79,14 +77,14 @@ func handleBranchAnnounce(args []string) {
 	}
 	source, handover, ok := branchHandover(chain, domain)
 	if !ok {
-		exitError("This site's key history holds no handover from another domain, so it was not made by polis branch; there is nothing to announce")
+		exitErrorCode(codeNotReady, "This site's key history holds no handover from another domain, so it was not made by polis branch; there is nothing to announce")
 	}
 	if !discovery.IsRegisteredLocally(s, dsURL) {
-		exitError("Not registered with %s yet, so it could not check the announcement. Register first: polis register", dsURL)
+		exitErrorCode(codeNotReady, "Not registered with %s yet, so it could not check the announcement. Register first: polis register", dsURL)
 	}
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	witness, err := discovery.NewClient(dsURL).AnnounceBranch(domain, source, handover, privKey)
@@ -110,8 +108,7 @@ func handleBranchAnnounce(args []string) {
 		}
 	}
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"success":       true,
+		outputSuccess(map[string]interface{}{
 			"domain":        domain,
 			"source_domain": source,
 			"witnessed":     witness != nil,

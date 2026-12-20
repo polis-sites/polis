@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -11,11 +13,11 @@ import (
 // and polis-full serve) in its middleware: security headers (outermost) →
 // request logging → the localhost guard → mux.
 //
-// Localhost mode trusts its caller by construction: many handlers serve
-// without auth, and hooks run scripts as the user. The bind is loopback-only,
-// but a browser on the same machine is also on loopback, and it will carry out
-// requests for any page the owner visits. localhostGuard is what stops that
-// page acting as the owner.
+// Localhost mode's owner is a loopback request carrying the per-launch secret
+// (launch.go); hooks run scripts as the user. The owner's browser holds that
+// secret as a cookie, and it will carry out requests for any page the owner
+// visits. localhostGuard (with the owner gate's cross-site refusal) is what
+// stops that page acting as the owner.
 func localhostModeHandler(logger *Logger, mux http.Handler) http.Handler {
 	return securityHeadersMiddleware(requestLoggingMiddleware(logger, localhostGuard(mux)))
 }

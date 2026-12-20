@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -13,17 +15,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 )
 
-// Signet epic 45 — what Rosie does now that the discovery service decides
-// nothing: `thread-blessed` resolved from the owner's own records (D4), and the
-// comment fetched and verified before any rule is applied (D5). Both live in
+// What Rosie does now that the discovery service decides
+// nothing: `thread-blessed` resolved from the owner's own records, and the
+// comment fetched and verified before any rule is applied. Both live in
 // rosieEvaluate, so each is asserted on the stream path AND the catch-up path.
 
 // writeRules replaces the site's public rules.
@@ -139,7 +141,7 @@ func assertParity(t *testing.T, c parityCase, ds *fakeDS, events []map[string]in
 	}
 }
 
-// D4 — the fixture that blessed under the DS's evaluation blesses under Rosie's.
+// The fixture that blessed under the DS's evaluation blesses under Rosie's.
 func TestThreadBlessedParityOnTheStreamPath(t *testing.T) {
 	f := loadThreadParity(t)
 	for _, c := range f.Cases {
@@ -203,7 +205,7 @@ func TestACommentRosieBlessedMakesItsAuthorThreadBlessed(t *testing.T) {
 }
 
 // ============================================================================
-// D5 — fetch and verify before deciding; the version comes from the bytes
+// Fetch and verify before deciding; the version comes from the bytes
 // ============================================================================
 
 func TestAFetchOrVerifyFailureLeavesTheRequestPending(t *testing.T) {
@@ -310,7 +312,7 @@ func TestTheBlessedVersionIsTheVerifiedBytesNeverTheRequested(t *testing.T) {
 	})
 }
 
-// Review of E2, case 3: a withdrawn blessing leaves the owner's list even when
+// A withdrawn blessing leaves the owner's list even when
 // the comment was never cached, so its author stops being thread-blessed. The
 // un-granting reaches the owner's own sync; no discovery service is asked.
 func TestAWithdrawnBlessingOfAnUncachedCommentEndsThreadBlessed(t *testing.T) {

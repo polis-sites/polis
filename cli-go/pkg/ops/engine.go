@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package ops provides a content-type dispatch engine for polis.
 //
 // The Engine routes ActionRequests to the appropriate Handler based on
@@ -9,15 +11,16 @@ package ops
 import (
 	"context"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"net/http"
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
 )
 
 // Engine dispatches content-type operations to the appropriate handler.
@@ -51,6 +54,10 @@ type Engine struct {
 	// this host (dm_send.go, the outbound address rule).
 	DMHTTPClient             *http.Client
 	AllowPrivateDMRecipients bool
+
+	// Announcer is how this host registers a post it has just published
+	// (publish.Announcer). nil registers it before the operation answers.
+	Announcer *publish.Announcer
 
 	// Capabilities is what the site can do, derived from its mode by the
 	// host. The API's description lists only what these allow.
@@ -148,6 +155,7 @@ func NewEngine(cfg EngineConfig) (*Engine, error) {
 
 		DMHTTPClient:             cfg.DMHTTPClient,
 		AllowPrivateDMRecipients: cfg.AllowPrivateDMRecipients,
+		Announcer:                cfg.Announcer,
 		handlers:                 make(map[string]Handler),
 	}
 
@@ -181,6 +189,7 @@ type EngineConfig struct {
 	// AllowPrivateDMRecipients is true only in local mode (dm_send.go).
 	DMHTTPClient             *http.Client
 	AllowPrivateDMRecipients bool
+	Announcer                *publish.Announcer
 }
 
 // Dispatch routes an ActionRequest to the appropriate handler.
@@ -215,7 +224,7 @@ func (e *Engine) Dispatch(ctx context.Context, req ActionRequest) (*ActionResult
 	}
 
 	// ⭐ Name the operation on the request, and stamp every event the write
-	// emits (the DM package's lifecycle events included) with D8's fields.
+	// emits (the DM package's lifecycle events included) with the shared fields.
 	op := fullType + "." + req.Action
 	NoteOp(ctx, op)
 	marker := MarkerOf(GrantFrom(ctx))
@@ -241,6 +250,7 @@ func (e *Engine) Dispatch(ctx context.Context, req ActionRequest) (*ActionResult
 
 		DMHTTPClient:             e.DMHTTPClient,
 		AllowPrivateDMRecipients: e.AllowPrivateDMRecipients,
+		Announcer:                e.Announcer,
 	}
 
 	// Dispatch to handler

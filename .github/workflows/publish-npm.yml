@@ -1,0 +1,46 @@
+# Publishes one of the JS packages (sdk/packages/) to npm. Started by hand, never by a push.
+#
+# npm trusted publishing: npm accepts GitHub's short-lived identity token from this workflow in this
+# repository, so no npm token is stored here, and each version carries a signed statement of the commit it was
+# built from. npm refuses a version that already exists. The actions are pinned to commits because this job can publish.
+name: publish-npm
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: The package to publish (publish sdk before next)
+        type: choice
+        required: true
+        options: [sdk, next]
+
+permissions: {}
+
+concurrency:
+  group: publish-npm
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: test
+        run: sh sdk/test.sh
+      - name: publish
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          set -eu
+          cd "sdk/packages/$PACKAGE"
+          npm publish --provenance --access public

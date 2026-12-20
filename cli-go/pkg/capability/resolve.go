@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package capability
 
 import (
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // Resolving which mode a self-hosted instance is running in.

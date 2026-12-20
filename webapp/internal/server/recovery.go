@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,9 +8,9 @@ import (
 	"log"
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 )
 
 // The recovery HTTP surface: two public routes and a cookie.
@@ -60,10 +62,6 @@ func (s *Server) handleRecoveryChallenge(w http.ResponseWriter, r *http.Request)
 			"set "+owner.RecoveryKeyEnv+" to your recovery public key and redeploy")
 		return
 	}
-	if !s.recoveryLimiter().allow(s.clientKey(r)) {
-		writeRecoveryError(w, http.StatusTooManyRequests, "too many recovery attempts", "wait a minute and try again")
-		return
-	}
 
 	// ⭐ Issuing writes nothing: the challenge is sealed under the site's key.
 	challenge, err := s.Recovery.Issue(s.instance())
@@ -89,10 +87,6 @@ func (s *Server) handleRecoveryVerify(w http.ResponseWriter, r *http.Request) {
 	if s.Recovery == nil || !s.Recovery.Configured() {
 		writeRecoveryError(w, http.StatusNotFound, "this instance has no recovery key configured",
 			"set "+owner.RecoveryKeyEnv+" to your recovery public key and redeploy")
-		return
-	}
-	if !s.recoveryLimiter().allow(s.clientKey(r)) {
-		writeRecoveryError(w, http.StatusTooManyRequests, "too many recovery attempts", "wait a minute and try again")
 		return
 	}
 
@@ -177,19 +171,6 @@ func (s *Server) clientKey(r *http.Request) string {
 	return remoteIP(r, s.Proxy)
 }
 
-// recoveryLimiter returns the recovery routes' limiter.
-func (s *Server) recoveryLimiter() *attemptLimiter {
-	s.ownerAuth()
-	return s.recoveryLimit
-}
-
-// signInLimiter returns the sign-in routes' limiter. ⭐ Separate from
-// recovery's, so a flood at one door does not close the other.
-func (s *Server) signInLimiter() *attemptLimiter {
-	s.ownerAuth()
-	return s.signInLimit
-}
-
 // ownerCache is this server's cache of owner-auth store reads.
 func (s *Server) ownerCache() *owner.Cache {
 	s.ownerAuth()
@@ -203,6 +184,8 @@ func (s *Server) ownerAuth() {
 		s.ownerCacheV = owner.NewCache()
 		s.signInLimit = newAttemptLimiter()
 		s.recoveryLimit = newAttemptLimiter()
+		s.enrolLimit = newAttemptLimiter()
+		s.descriptorLimit = newPublicContentLimiter(descriptorRateLimit, descriptorRateWindow)
 	})
 }
 

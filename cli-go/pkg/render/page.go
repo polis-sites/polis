@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -6,7 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 	"html"
 	"io"
 	"io/fs"
@@ -21,18 +23,19 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/template"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/template"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // replyCacheMu serializes read-modify-write access to the on-disk
@@ -211,12 +214,28 @@ var BlessedCacheFiller func(site storage.Site, commentURL string) bool
 // This constant is what every rendered tenant page references in its
 // <script src="…/widget-{{widget_version}}.js"> tag (the v5 shape's
 // frame.html, and the v3 and v4 shapes' templates).
-// Bump this when the widget (polis.pub's widget.js) changes; polis.pub
-// 302-redirects old version URLs to the current one for old HTML.
-// Tour: https://github.com/vdibart/polis-cli/blob/main/docs/handbook/foreign-site-widget.md
-// Map:  https://github.com/vdibart/polis-cli/blob/main/AGENTS.md
+// Bump this when the widget (polis.pub's widget.js) changes, with
+// WidgetIntegrity, and keep the old version's bytes (polis.pub serves every
+// version a page names with an integrity hash exactly; the hosted package's
+// widget_embed.go says how).
+// Tour: https://github.com/polis-sites/polis/blob/main/docs/handbook/foreign-site-widget.md
+// Map:  https://github.com/polis-sites/polis/blob/main/AGENTS.md
 // ───────────────────────────────────────────────────────────────────────
 const WidgetVersion = "1.8.0"
+
+// WidgetIntegrity is the Subresource Integrity hash (sha384, base64) of the
+// file polis.pub serves at /widget-<WidgetVersion>.js. A v5 page carries it on
+// its widget tag, so a reader's browser runs the widget only when the bytes are
+// exactly the ones this build names: polis.pub cannot serve a self-hosted
+// site's readers anything else. ⛔ It moves with WidgetVersion and only with
+// it; the hosted package's tests fail when it does not match the widget it
+// embeds.
+const WidgetIntegrity = "sha384-rkt6GedbZMTDoxkuT9MtyDjRaKI73wWWWISpVsEHRt2ZgmH8SogVFTFN0OVehWXo"
+
+// WidgetScriptTag is the widget's tag, as a v5 page carries it.
+func WidgetScriptTag() string {
+	return `<script src="https://polis.pub/widget-` + WidgetVersion + `.js" integrity="` + WidgetIntegrity + `" crossorigin="anonymous" defer></script>`
+}
 
 // PageConfig holds configuration for page rendering.
 type PageConfig struct {
@@ -255,6 +274,7 @@ type PageRenderer struct {
 	replyCache replyContextCache // lazily loaded cache for reply context
 	v5theme    *theme.V5Theme    // the active theme's v5 definition (v5 shape only; nil: the polis default)
 	reads      *renderReads      // set for the length of one whole-site render (render_reads.go)
+	thirdParty *bundle.ThirdParty // the site's choices about third parties (v5 only; read once, v5_thirdparty.go)
 }
 
 // RenderStats holds statistics from a render operation.
@@ -1191,6 +1211,23 @@ func (r *PageRenderer) getSiteTitle() string {
 		return wk.SiteTitle
 	}
 	return wk.BaseURL
+}
+
+// getSiteLanguage is the language the site's pages are in, for <html lang>:
+// the language .well-known/polis states, or English when it states none or
+// one that is not a well-formed tag (site.PageLanguage).
+func (r *PageRenderer) getSiteLanguage() string {
+	data, err := r.config.Site.Store().Get(context.Background(), ".well-known/polis")
+	if err != nil {
+		return site.DefaultLanguage
+	}
+	var wk struct {
+		Language string `json:"language"`
+	}
+	if err := json.Unmarshal(data, &wk); err != nil {
+		return site.DefaultLanguage
+	}
+	return site.PageLanguage(wk.Language)
 }
 
 // getAuthorName returns the author name from .well-known/polis.

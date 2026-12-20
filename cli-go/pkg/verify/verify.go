@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package verify provides remote signature verification for polis content.
 package verify
 
@@ -7,12 +9,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // ContentType represents the type of content (post or comment).
@@ -38,7 +40,7 @@ type VerificationResult struct {
 	ValidationIssues []string        `json:"validation_issues,omitempty"`
 	Body             string          `json:"body"`
 
-	// Witness is the second axis beside Signature.Key (SIGNET epic 32): did a
+	// Witness is the second axis beside Signature.Key: did a
 	// discovery service countersign THESE bytes, and when. Read from the site's
 	// published witness set. ⛔ Never affects Signature or Hash — an unwitnessed
 	// artifact is a weaker claim, not an invalid one.
@@ -52,7 +54,7 @@ type SignatureResult struct {
 
 	// Key says WHICH of the site's keys verified a valid signature — the one the
 	// site publishes now, or a retired one its published key history resolves for
-	// the artifact's claimed signing time (SIGNET epic 31 D4). Nil unless valid.
+	// the artifact's claimed signing time. Nil unless valid.
 	//
 	// ⚠️ Status stays "valid" for a retired key. The distinction lives HERE, so
 	// a consumer applying policy reads Key.Source rather than a second status
@@ -79,19 +81,19 @@ type Frontmatter struct {
 
 // VerifyContent verifies the signature and hash of remote polis content.
 //
-// ⛔ It does NOT evaluate the witness axis, and that is deliberate (SIGNET epic
-// 32). Rosie's blessed-comment cache and the webapp's sync call this for every
+// ⛔ It does NOT evaluate the witness axis, and that is deliberate.
+// Rosie's blessed-comment cache and the webapp's sync call this for every
 // comment they ingest; witness evaluation costs a witness-file fetch per site
 // and a discovery-service key fetch, which on the hosted fleet would be an actor
-// behaviour change no epic scoped — and would run into the DS public-key rate
+// behaviour change nobody asked for — and would run into the DS public-key rate
 // limit. Result.Witness is nil here. A caller that wants the axis — `polis
 // preview` — calls VerifyContentWitnessed.
 func VerifyContent(contentURL string) (*VerificationResult, error) {
 	return verifyContent(contentURL, false, "")
 }
 
-// VerifyContentWitnessed is VerifyContent plus the witness axis (SIGNET epic 32
-// D8): whether a discovery service countersigned these bytes, read from the
+// VerifyContentWitnessed is VerifyContent plus the witness axis:
+// whether a discovery service countersigned these bytes, read from the
 // site's published witness set. It never changes Signature or Hash.
 //
 // requestID is sent as X-Request-Id on the discovery-service key fetch the
@@ -121,7 +123,7 @@ func verifyContent(contentURL string, withWitness bool, requestID ...string) (*V
 	}
 
 	if !strings.HasPrefix(strings.TrimSpace(content), "---") {
-		return nil, fmt.Errorf("content has no frontmatter (not a valid Polis post/comment)")
+		return nil, fmt.Errorf("content has no frontmatter (not a valid polis post/comment)")
 	}
 
 	// Parse frontmatter
@@ -152,12 +154,12 @@ func verifyContent(contentURL string, withWitness bool, requestID ...string) (*V
 	}
 
 	// Verify signature
-	sigResult := verifySignatureWithHistory(content, publicKey, fm.Signature, signing.MarkdownObjectTypeFor(string(contentType), false), chain, chainNote, fm.Published)
+	sigResult := verifySignatureWithHistory(content, publicKey, fm.Signature, signing.MarkdownObjectTypeFor(string(contentType), false), chain, chainNote)
 
 	// Verify hash
 	hashResult := verifyHash(body, fm.CurrentVersion)
 
-	// Witness axis (SIGNET epic 32 D8). The artifact is already verified or not;
+	// Witness axis. The artifact is already verified or not;
 	// this only adds or withholds a claim. The set comes from the site; the DS
 	// key comes from the DS the witness names, and an unreachable DS leaves the
 	// witness "unverifiable" rather than failing anything.
@@ -253,7 +255,7 @@ func parseFrontmatter(content string) (*Frontmatter, string, error) {
 			// Parse key: value pairs. Keys are matched by STRUCTURAL POSITION:
 			// an indented line is a child of the key above it (the licence
 			// block, in-reply-to's url) and never a field of its own. Trimming
-			// first — as this did until epic 08 — is the same defect class as
+			// first — as this once did — is the same defect class as
 			// the signing base's old document-wide prefix scan.
 			if idx := strings.Index(line, ":"); idx > 0 && !strings.HasPrefix(line, " ") && !strings.HasPrefix(line, "\t") {
 				key := strings.TrimSpace(line[:idx])
@@ -304,15 +306,15 @@ func parseFrontmatter(content string) (*Frontmatter, string, error) {
 }
 
 // fetchIdentity reads the author's .well-known/polis ONCE, for both the key and
-// the key history (SIGNET epic 31): the history is inside the identity document,
+// the key history: the history is inside the identity document,
 // so resolving a retired key costs no second request.
 //
 // The domain the history's handovers are checked against is the host fetched
 // from, port stripped — the same derivation `polis validate <url>` uses and the
-// rotation paths sign. Nothing inside the content chooses it (epic 31: "the
-// verifier resolves the key from where the content was SERVED").
+// rotation paths sign. Nothing inside the content chooses it (the
+// verifier resolves the key from where the content was SERVED).
 //
-// It also returns the site's `witnesses` pointer (SIGNET epic 32), from the same
+// It also returns the site's `witnesses` pointer, from the same
 // document, so finding the witness set costs no extra identity fetch.
 func fetchIdentity(client *remote.Client, baseURL string) (*remote.WellKnown, *site.KeyHistoryBlock, string, string, error) {
 	body, err := client.FetchContent(strings.TrimSuffix(baseURL, "/") + "/.well-known/polis")
@@ -334,13 +336,14 @@ func fetchIdentity(client *remote.Client, baseURL string) (*remote.WellKnown, *s
 
 // verifySignature verifies the content signature against the public key alone.
 func verifySignature(content, publicKey, signature string, typ signing.ObjectType) SignatureResult {
-	return verifySignatureWithHistory(content, publicKey, signature, typ, nil, "", "")
+	return verifySignatureWithHistory(content, publicKey, signature, typ, nil, "")
 }
 
 // verifySignatureWithHistory verifies the content signature against the site's
 // current key and, only if that fails, against the key its published history
-// resolves for published — the one rule in sitecheck.VerifySignatureWithHistory.
-func verifySignatureWithHistory(content, publicKey, signature string, typ signing.ObjectType, chain *site.KeyHistoryBlock, chainNote, published string) SignatureResult {
+// resolves for the content's claimed signing times (sitecheck.MarkdownSigningClaims)
+// — the one rule in sitecheck.VerifySignatureWithHistory.
+func verifySignatureWithHistory(content, publicKey, signature string, typ signing.ObjectType, chain *site.KeyHistoryBlock, chainNote string) SignatureResult {
 	if publicKey == "" {
 		return SignatureResult{
 			Status:  "error",
@@ -367,7 +370,7 @@ func verifySignatureWithHistory(content, publicKey, signature string, typ signin
 	// Reconstruct the exact bytes that were signed and verify. typ selects the
 	// base: comments drop the after-signing-injected author line.
 	contentToVerify := signing.MarkdownSigningBase(content, typ)
-	status, used, err := sitecheck.VerifySignatureWithHistory([]byte(contentToVerify), sshSig, []byte(publicKey), chain, published)
+	status, used, err := sitecheck.VerifySignatureWithHistory([]byte(contentToVerify), sshSig, []byte(publicKey), chain, sitecheck.MarkdownSigningClaims(content))
 	if status != sitecheck.SigValid {
 		msg := "SIGNATURE DOES NOT MATCH - content may have been tampered with"
 		// Only when the key history had something to say. A plain current-key
@@ -411,8 +414,7 @@ func verifyHash(body, currentVersion string) HashResult {
 
 	// ⚠️ DELIBERATELY NOT sitecheck.VerifyHash. That predicate — the one Patrol
 	// and Judge run — also accepts a raw-byte hash; this one accepts only the
-	// canonical form (R20-C-F9, below). The divergence is real and unreconciled;
-	// see epic 20's Escalations.
+	// canonical form (R20-C-F9, below). The divergence is real and unreconciled.
 
 	// Canonicalize and hash the body. The non-canonical raw-byte fallback that
 	// once lived here was removed (R20-C-F9): dual-accepting both canonical and

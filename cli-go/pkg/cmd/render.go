@@ -1,18 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // keepDriftedPayload copies every installed shape/theme file whose bytes
@@ -50,17 +51,17 @@ func keepDriftedPayload(dir string, now time.Time) ([]string, string, error) {
 }
 
 func handleRender(args []string) {
-	fs := flag.NewFlagSet("render", flag.ExitOnError)
+	fs := newFlagSet("render")
 	force := fs.Bool("force", false, "Force re-render all files")
 	cliThemesDir := fs.String("cli-themes-dir", "", "CLI themes directory")
 	baseURL := fs.String("base-url", "", "Site base URL")
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	parseArgs(fs, args, noArgs, "[--force] [--base-url <url>] [--cli-themes-dir <dir>]")
 
 	dir := getDataDir()
 
 	// Verify it's a polis site
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory (no .well-known/polis found)")
+		exitErrorCode(codeNotReady, "Not a polis site directory (no .well-known/polis found)")
 	}
 
 	// Refresh the installed shape/theme reference payload from the embedded
@@ -75,7 +76,7 @@ func handleRender(args []string) {
 	// say where. A refresh that would destroy the only copy of an edit refuses.
 	kept, keptDir, err := keepDriftedPayload(dir, time.Now())
 	if err != nil {
-		exitError("Not refreshing the installed shapes and themes: could not keep a copy of the ones that differ: %v", err)
+		exitErrorCode(codeRefused, "Not refreshing the installed shapes and themes: could not keep a copy of the ones that differ: %v", err)
 	}
 	if err := bundle.EnsureReferencePayload(storage.At(dir), "pub.polis.core"); err != nil {
 		exitError("Failed to refresh reference payload: %v", err)
@@ -129,8 +130,7 @@ func handleRender(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"success":           true,
+		outputSuccess(map[string]interface{}{
 			"posts_rendered":    stats.PostsRendered,
 			"posts_skipped":     stats.PostsSkipped,
 			"comments_rendered": stats.CommentsRendered,

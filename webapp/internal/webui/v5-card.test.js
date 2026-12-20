@@ -42,7 +42,7 @@ function partsOf(html, kind) {
 function part(t) {
     if (t === 'div.stick') return 'pinned';
     if (t === 'div.hd') return 'first';
-    if (/^h[23]/.test(t) || t.endsWith('.on') || t === 'div.what') return 'lead';
+    if (/^h[23]/.test(t) || t.endsWith('.on') || t === 'div.what' || t === 'div.ttl') return 'lead';
     if (t === 'div.ex') return 'body';
     if (t === 'div.ifoot') return 'footer';
     if (t === 'div.thread') return 'thread';
@@ -75,6 +75,23 @@ test('the owner\'s own item: the date leads the first row, with edit; copy and t
     assert.strictEqual(p.out, 'https://me.example/posts/20260828/a.html');
     assert.deepStrictEqual(p.footer.map((f) => f.k), ['comments', 'waiting', 'sp', 'copy', 'out'], 'the footer\'s fixed order');
     assert.strictEqual(p.data.waiting, '2');
+});
+
+test('in gather the owner\'s own item carries the owner\'s handle, keeps edit, and no agent\'s mark', () => {
+    const grant = 'https://me.example/content/pub.polis.core/attestation/20261211T000000Z-e.json';
+    const g = Object.assign({ section: 'gather' }, ctx);
+    const p = card.parts({ type: 'post', title: 'Mine', url: '/posts/20261211/a.html', published: '2026-12-11T06:00:00Z', author_domain: 'me.example', agent: 'Claude Code', grant }, g);
+    assert.strictEqual(p.mine, true);
+    assert.strictEqual(p.first.handle, 'me.example', 'whose it is is a question in gather, so it is answered');
+    assert.strictEqual(p.who, 'https://me.example');
+    assert.strictEqual(p.first.timeLeads, undefined, 'the time sits where the network\'s does');
+    assert.deepStrictEqual(p.first.tools, ['edit']);
+    assert.strictEqual(p.first.agent, undefined);
+    const h = card.html(p);
+    assert.doesNotMatch(h, /by-agent|· by /, 'an agent\'s mark is write\'s alone');
+    assert.match(h, /<a class="hh" href="https:\/\/me\.example">me\.example<\/a>/);
+    // The same item in write keeps its mark.
+    assert.strictEqual(card.parts({ type: 'post', title: 'Mine', url: '/posts/20261211/a.html', published: '2026-12-11T06:00:00Z', author_domain: 'me.example', agent: 'Claude Code', grant }, ctx).first.agent, 'Claude Code');
 });
 
 test('items the sentence says are the owner\'s are drawn as the owner\'s, with or without an author', () => {

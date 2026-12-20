@@ -1,10 +1,10 @@
-# Polis Security Model
+# polis Security Model
 
 *For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [spec](../../signet/spec/signing-base.md) · [spec](../../signet/spec/key-history.md) · [recipe](../../signet/recipes/05-verify-a-site.md)
 
 > **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. The [DS API reference](../../ds/developer/api-reference.md) is the public contract for its behaviour.
 
-Polis takes a fundamentally different approach to security than traditional social platforms. Rather than relying on a central authority to authenticate users and protect content, polis uses cryptographic signatures to bind content to a site and to prove it has not been altered. Every post, comment, and interaction is signed with the site's Ed25519 private key, and anyone can verify it by checking the signature against the public key the site publishes.
+polis takes a fundamentally different approach to security than traditional social platforms. Rather than relying on a central authority to authenticate users and protect content, polis uses cryptographic signatures to bind content to a site and to prove it has not been altered. Every post, comment, and interaction is signed with the site's Ed25519 private key, and anyone can verify it by checking the signature against the public key the site publishes.
 
 **A valid signature proves that the site's key signed. It cannot show who was holding the key.** The protocol does not specify who holds a site's private key, and nothing in a signature records it. Where the author is the key's only holder, a signature is the author's. Where anyone else also holds the key — a hosting service, a shared machine, a team, a backup, a thief — that party's signatures are valid and indistinguishable from the author's own. See [Key Custody](#key-custody) and [What a Signature Does Not Tell You](#what-a-signature-does-not-tell-you).
 
@@ -31,7 +31,7 @@ This document describes the polis protocol and its reference implementation — 
 
 ### Ed25519 Digital Signatures
 
-Polis uses **Ed25519** (Edwards-curve Digital Signature Algorithm) for all cryptographic signing operations. Ed25519 was chosen for:
+polis uses **Ed25519** (Edwards-curve Digital Signature Algorithm) for all cryptographic signing operations. Ed25519 was chosen for:
 
 | Property | Detail |
 |----------|--------|
@@ -45,10 +45,10 @@ Polis uses **Ed25519** (Edwards-curve Digital Signature Algorithm) for all crypt
 
 ### SSH Signature Format
 
-Polis uses the **SSH signature format** (`ssh-keygen -Y sign/verify`) rather than raw Ed25519 signatures. This provides:
+polis uses the **SSH signature format** (`ssh-keygen -Y sign/verify`) rather than raw Ed25519 signatures. This provides:
 
 - **Standard format**: PEM-encoded signature blocks that are text-safe
-- **Namespace isolation**: Signatures include a "file" namespace preventing cross-protocol attacks
+- **Namespace isolation**: the namespace is inside the signed blob, so a signature made under one namespace never verifies under another. Every existing polis format shares the namespace `file`; why none of them can be read as another, and why each new type gets its own namespace, is in [One namespace, many formats](#one-namespace-many-formats)
 - **Hash-then-sign**: Content is SHA-512 hashed before signing (via the SSH signing blob)
 - **Tool compatibility**: Signatures can be independently verified using `ssh-keygen -Y verify`
 
@@ -116,10 +116,10 @@ Keys are stored in the site's private directory:
 | `id_ed25519` | `0600` | Never | Signing content |
 | `id_ed25519.pub` | `0644` | Via `.well-known/polis` | Signature verification |
 
-The `.polis/` directory is listed in `.gitignore` by default, so private keys are never committed to version control. The `.gitignore` created during `polis init` contains:
+`polis init` makes git ignore `.polis/`, so `git add` leaves the private key out. In a folder that already has a `.gitignore`, it adds the first two lines below if they are missing and keeps the rest. It cannot do so when `.gitignore` is a symbolic link, which git does not read; it then warns and says what to add. Before 0.73.0 it left an existing `.gitignore` alone, so a site started in such a folder could commit its key: check with `git ls-files .polis`, which should print nothing. The `.gitignore` that `polis init` creates contains:
 
 ```gitignore
-# Polis internals and secrets
+# polis internals and secrets
 .polis/
 .env*
 ```
@@ -216,22 +216,22 @@ Full profile: [`../../signet/spec/did-web.md`](../../signet/spec/did-web.md).
 
 Both CLI implementations check for existing keys before generation and refuse to overwrite them. The Go CLI checks for the existence of `id_ed25519`, `id_ed25519.pub`, and `.well-known/polis` before proceeding, returning an error if any already exist. This prevents accidental key loss.
 
-### Key Audit Summary (Bash CLI)
+### Key handling at a glance (Bash CLI)
 
 | Check | Status |
 |-------|--------|
-| Private key never published | Enforced by `.gitignore` and directory convention |
+| Private key never published | `polis init` makes `.gitignore` cover `.polis/`, and warns when it cannot; a key folder chosen with `--keys-dir` is the owner's to ignore |
 | Private key permissions | `0600` set at creation |
 | Key generated with strong RNG | `ssh-keygen` uses system CSPRNG |
 | No key escrow or backup | User responsibility |
 | Key never transmitted | Only public key published |
 | No password protection | Keys are unencrypted (cipher: `none`) |
 
-### Key Audit Summary (Go CLI)
+### Key handling at a glance (Go CLI)
 
 | Check | Status |
 |-------|--------|
-| Private key never published | Enforced by `.gitignore`; refused by the reference server in any path segment; checked from outside by `polis validate <url>` (see *What is never served*) |
+| Private key never published | `polis init` makes `.gitignore` cover `.polis/`, and warns when it cannot; refused by the reference server in any path segment; checked from outside by `polis validate <url>` (see *What is never served*) |
 | Private key permissions | `0600` set at `os.WriteFile` |
 | Key generated with strong RNG | `crypto/rand.Reader` (system CSPRNG) |
 | No key escrow or backup | User responsibility |
@@ -249,7 +249,7 @@ These audit tables describe what the reference CLIs do when they **create** a ke
 
 ### Location
 
-The document is served over HTTPS at `https://<domain>/.well-known/polis`, as JSON, and lives at `.well-known/polis` in the site root. Its integrity rests on TLS and control of the domain; see [What Polis Trusts](#what-polis-trusts).
+The document is served over HTTPS at `https://<domain>/.well-known/polis`, as JSON, and lives at `.well-known/polis` in the site root. Its integrity rests on TLS and control of the domain; see [What polis Trusts](#what-polis-trusts).
 
 ### JSON Schema
 
@@ -323,6 +323,48 @@ A signature that verifies proves the site's key signed those bytes; a body hash 
 
 "Valid" is a statement about the key. Whether the site's author made the signature depends on who held the key when it was made, which verification cannot see — see [What a Signature Does Not Tell You](#what-a-signature-does-not-tell-you).
 
+### One namespace, many formats
+
+A site's key signs many different things: posts and comments, the licence, the follow list, tags, the
+blessing list, attestations and grants, the actor registry, key-rotation handovers, the messages-key binding,
+DM delivery requests, and every request a site makes to a discovery service. All of them use the SSHSIG
+namespace `file`, as do the discovery service's own signatures; the two that do not are named at the end of this section. The namespace
+cannot be changed for any of them: every signature already made under it would stop verifying, and most of
+the keys that made them are on other people's machines. So the question a reviewer asks is fair: **could a
+signature over one of these be presented as another?**
+
+**Why not.** No polis verifier checks a signature over bytes it was handed. It parses a document of one fixed
+type and **rebuilds** that type's signed bytes from it (the signing base, or the canonical JSON the receiving
+endpoint builds from the request's fields), then checks the signature over what it rebuilt. So a signature
+over format X verifies as format Y only if some Y document rebuilds to exactly X's bytes. The formats are built
+so that cannot happen:
+
+| What tells the formats apart | Where |
+|---|---|
+| **The family, from the first byte.** A markdown signing base begins `---` and always ends with a newline; canonical JSON begins `{` and has no trailing newline; the two line-oriented messages begin with their own label (`pub.polis.public_key_messages`, `pub.polis.dm.protection_status`) | every format |
+| **The member sequence, inside the JSON family.** Each format serialises a fixed list of members in a fixed order, and no two lists agree: those that begin with `type` differ at the second member (`terms` for the licence, `issuer` for an attestation, `url` for a content registration, `source_url` for a relationship, `payload` for a stream event); those that begin with `version` differ at the second (`following` for the follow list, `comments` for the blessing list) and the DS registration's `version` is a number where theirs is a string; those that begin with `action` carry a different `action` value (`query`, `key-rotation`, `site-branched`, `deliver`, `register`, `unregister`); the actor registry and an actor's countersignature differ at the third member (`actors`, `domain`). A content registration's rows share one member list and differ by their `type` value, which is signed | the JSON family ([signing base](../../signet/spec/signing-base.md), [DS API](../../ds/developer/api-reference.md)) |
+| **Values cannot forge structure.** Every value is a JSON string or number, escaped by the serialiser, so no value can supply the `"`, `,` or `:` that another format's member list would need | the JSON family |
+| **Type is inside the signature.** A post and a comment are both markdown, but `type:` is in the signed frontmatter, so a post's signature verifies as a comment only if its signed bytes already said it was one | markdown |
+
+**The exceptions, stated.**
+
+- ⚠️ **A DS content unregister and a content unpublish sign identical bytes** (`{"type","url","timestamp"}`, with
+  the agent marker when present). Within the five-minute freshness window, someone holding a captured request
+  of one could present it as the other. Both are the owner's own request to take that item down, and the
+  request travels only between the site and the discovery service over TLS, so the exposure is small; the two
+  differ in what they cascade to (an unpublish also releases the post's blessings). Telling them apart means a
+  new request format, accepted beside the old one.
+- **A signed query** (`{"action":"query","domain","timestamp"}`) is not bound to the path it was sent with: for
+  its five minutes it reads anything that domain may read. That is replay within a request type, not confusion
+  between types (Section 7.5).
+- **`file` is `ssh-keygen`'s default namespace.** Anything else signed with a polis site's key under
+  `ssh-keygen -Y sign -n file` could in principle be offered as polis content. Use the key for polis only.
+
+**New types get their own namespace.** ⛔ A newly introduced signed format never uses `file`: it takes a
+namespace of its own, so it is separated from every existing format by the signature itself and needs no
+argument like the one above. The site's recovery proof uses `polis-recovery`, and the discovery service's key
+handover ([witness §2](../../signet/spec/witness.md#the-dss-own-key-history)) uses `pub.polis.ds.key-handover`.
+
 ### Instance-to-Instance Signed Requests
 
 One site authenticates to another (for DM delivery) with signed request headers, verified against the sender's `.well-known/polis` key and bounded by a timestamp window, so no API keys are shared between sites. The headers and the signed canonical JSON are specified in the [API reference](../../api/developer/reference.md#authentication).
@@ -331,9 +373,9 @@ One site authenticates to another (for DM delivery) with signed request headers,
 
 ## 5. Trust Model
 
-Polis trusts domains, the keys those domains publish, and signatures checked against those keys — nothing else. The discovery service is a coordination layer whose output is checked, not an authority.
+polis trusts domains, the keys those domains publish, and signatures checked against those keys — nothing else. The discovery service is a coordination layer whose output is checked, not an authority.
 
-### What Polis Trusts
+### What polis Trusts
 
 Control of a domain (bound by DNS and TLS), the public key that domain publishes at `.well-known/polis`, and signatures that verify against that key or an earlier key in its [key history](../../signet/spec/key-history.md). A signature shows that **a holder of the key** signed — not necessarily the author.
 
@@ -343,13 +385,30 @@ Control of a domain (bound by DNS and TLS), the public key that domain publishes
 
 This is a limit of what a signature can say, not a flaw in how polis checks one, and no verifier can work around it. A reader who needs to know that a *person* stands behind content, and not merely a key, has to learn how that site's key is held from outside the protocol — from the author, or from whoever hosts the site. An operator's custody declaration, which `polis actor verify --custody <domain>` shows, is what the operator *said* about how it holds the key, not proof of it. See [Key Custody](#key-custody) and the [custody spec](../../signet/spec/custody.md).
 
-### What Polis Does NOT Trust
+### What polis Does NOT Trust
 
 Self-reported fields (email, display names, timestamps), who holds a key, the discovery service, and other sites' content, which is always fetched and verified independently.
 
 ### Discovery Service Trust
 
-The discovery service signs its responses, and the events it relays carry the original author's signature, so a client can detect a tampered response or a fabricated event. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
+The discovery service signs its responses, and the events it relays carry the original author's signature, so a client can detect a tampered response, or an event whose signature is wrong. ⚠️ By default it still accepts an event that carries **no** author signature, logging a warning, because events from before signing existed have none. So a compromised service can invent an unsigned event today; `require_author_signatures` in the site's verification settings refuses them. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
+
+**Why `ds_key_id` sits outside the service's signature.** A signed response carries `ds_signature` and
+`ds_key_id`, and the signature covers the response minus both, so the key id is not signed. That is
+deliberate: the key id is a **lookup hint**, like a JWS `kid`. It tells a verifier which of the service's keys
+to fetch; it asserts nothing. Swapping it points the verifier at a different key, and a signature verifies only
+under the key that made it, so a swapped id **fails closed**: the response is rejected, never accepted under the
+wrong key. Binding it would have meant a second signed format for every response, accepted alongside the first
+for as long as old responses exist, for almost no gain. The live service names its key `ds-2026-02`.
+
+**The service's own key history.** A witness or signed response names the key that made it, and the service
+serves any key it has held by that id, so an old signature can be checked after the service rotates. What a
+fetch by id cannot show is that the key was ever the service's: that is the service's word over TLS. So the
+service also publishes a history of its own keys in its `.well-known/polis`, each handover signed by the key
+before it, the same record a site keeps about itself; verifiers take a key the chain names from the chain, and
+fall back to the fetch by id for a key it does not name ([witness §2](../../signet/spec/witness.md#the-dss-own-key-history)).
+The operator holds every key in the chain, so the chain proves a consistent succession, not the operator's
+honesty.
 
 ### following.json Trust
 
@@ -442,9 +501,9 @@ The reference implementation is `cli-go/pkg/policy`.
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | Attacker compromises the DS and injects false follow/content/blessing events |
-| **Mitigation** | Two-layer verification: (1) DS envelope signature on all query responses verified against DS public key at `/.well-known/polis`, (2) author signature on each stream event verified against author's public key. Clients reject responses with invalid DS signatures and skip events with invalid author signatures. Key rotation recovery: on DS verification failure, client re-fetches the DS key and retries once. |
+| **Mitigation** | Two-layer verification: (1) DS envelope signature on all query responses verified against DS public key at `/.well-known/polis`, (2) author signature on each stream event verified against author's public key. Clients reject responses with invalid DS signatures and skip events with invalid author signatures. Events with no author signature are accepted by default, with a logged warning (see residual risk). Key rotation recovery: on DS verification failure, client re-fetches the DS key and retries once. |
 | **Detection** | Verification failures logged with actor domain, event type, and failure reason. Per-domain failure counters persisted across sync cycles. 3+ consecutive DS envelope failures suspend sync with warning. 5+ author failures from same domain in 24h trigger blocking recommendation. |
-| **Residual risk** | DS can suppress events (censorship/denial of service) or leak metadata (who follows whom). A compromised DS serving unsigned events from the pre-signing era could bypass author verification if `require_author_signatures` is false (transitional). The DS no longer decides blessings, so a compromised DS cannot grant one: a blessing needs the post author's signature. It could still withhold or delay a blessing request. |
+| **Residual risk** | DS can suppress events (censorship/denial of service) or leak metadata (who follows whom). A compromised DS can also send invented events with no author signature, and a client accepts them while `require_author_signatures` is false, which is the default. The DS no longer decides blessings, so a compromised DS cannot grant one: a blessing needs the post author's signature. It could still withhold or delay a blessing request. |
 
 ### 7.5 Replay Attacks
 
@@ -676,6 +735,14 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 | **Mitigation** | polis.pub cannot see a click on another site, and a navigation to `?follow=` looks the same whoever caused it, so the follow is bound to a click on polis.pub instead: the signup step names the site that will be followed, with a way to drop it, and the follow travels only with that page's own signup. The signup and sign-in endpoints take a follow target only from a JSON `POST` whose `Origin` is polis.pub exactly; a cross-origin page cannot send JSON there (no CORS answer), and a form, another site's page or a request with no `Origin` signs up or signs in and follows nothing it named. The return address must pass the widget's return rule, so a signup is not an open redirect. The follow is an ordinary one: the owner sees it in their app and can undo it |
 | **Residual risk** | ⚠️ **The binding constrains browsers.** A client outside a browser can set `Origin`, but it can then only sign up an address it controls (its own site following what it likes) or one it does not, whose owner must confirm, from their own email, an account they never asked for. A page that sends someone to `?follow=` still gets the site named in front of them; they must sign up under that line for the follow to happen |
 
+### 7.29 Another Local Program Acting as the Owner of `polis serve`
+
+| Aspect | Detail |
+|--------|--------|
+| **Attack** | On the owner's machine, something other than the owner reaches `polis serve`'s localhost port (another account on a shared machine, a dev container, a forwarded port, a page in the owner's browser) and publishes, reads drafts or messages, or downloads the site as the owner |
+| **Mitigation** | Loopback is not an authentication boundary, so it is not the owner's sign-in on its own. Each start makes a random secret, writes it to `.polis/serve/launch-secret` (mode `600`, in a `700` directory, replacing anything planted at that address) and prints a one-time link; opening it sets the secret as an HttpOnly, `SameSite=Strict` cookie and drops the code from the address. A request is the owner only with that cookie or the `X-Polis-Launch-Secret` header, compared in constant time; without it the API answers 401 and the app's pages say how to get in. The public pages stay readable, as on the web. A page from another site is still refused as the owner even with the cookie (`Origin`, `Sec-Fetch-Site`), and a `Host` that is not a loopback name is refused outright (DNS rebinding) |
+| **Residual risk** | ⚠️ **A program running as the owner's own account is out of scope**: it can read the secret file, and the site's private key beside it. ⚠️ Browsers send `localhost` cookies to every port, so a page another local account serves on a different port, opened in the owner's browser, receives the cookie for as long as this start runs. The link works once and each start makes a new secret |
+
 ---
 
 ## 8. Feature Security Analysis
@@ -734,8 +801,8 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 
 | Aspect | Security Property |
 |--------|-------------------|
-| **Local binding** | Webapp binds to `127.0.0.1` by default (localhost only) |
-| **Authentication** | No auth for local webapp (trusts local user); API keys for v1 REST API |
+| **Local binding** | Webapp binds to `localhost` only (hardcoded), and answers only a request addressed to `localhost`, `127.0.0.1` or `[::1]` (DNS rebinding) |
+| **Authentication** | On a laptop, the owner is a request over loopback that presents the secret `polis serve` made at its start: the HttpOnly, `SameSite=Strict` cookie its one-time link sets, or a script's `X-Polis-Launch-Secret` header holding `.polis/serve/launch-secret` (mode `600`). Loopback alone is not the owner (7.29). API keys for the v1 REST API |
 | **API key storage** | Hashed with SHA-256 in `.polis/api-keys.json`, mode `600`. The owner mints keys with the sign-in-only `POST /v1/agents/tokens`, which returns the plaintext once (a `polis_`-prefixed random token) and stores only its hash; a scoped key also records the URL of the grant it presents. A key made by hand has whatever format and permissions its maker chose (see [Section 1](#sha-256-api-key-hashing)) |
 | **CORS** | The v1 API sends no CORS headers, so browsers enforce same-origin, except on the three reader operations (comment, follow, unfollow), which answer the caller's origin without credentials for a reader's origin-bound widget token (7.27). Public content endpoints allow any origin for `GET` |
 | **Body limits** | API enforces request body size limits |
@@ -758,6 +825,18 @@ metadata stays visible, and the absence of forward secrecy within an epoch) are 
 [Direct-message encryption](dm-encryption.md); sender authentication and integrity are in 7.15, 7.17 and 7.20 above, and the byte-level
 detail is in [`FORMAT.md`](../../../cli-go/pkg/dm/FORMAT.md) and [`PROTOCOL.md`](../../../cli-go/pkg/dm/PROTOCOL.md). The threats they answer are 7.14–7.20 above; which senders a site accepts is a
 Layer 1 rule on `pub.polis.dm` in the [policy grammar](../reference/policy-grammar.md#layer-1--tenant-inbound).
+
+⚠️ **A sender pins a recipient's messages key on first use, and only a self-hosted sender is fully protected by it.** It
+seals to the key the recipient's `.well-known/polis` publishes, signed by the identity key published beside it, so whoever
+holds the recipient's identity key (on `polis.pub`, the operator, for every tenant) or controls what the recipient's site
+serves can publish a substitute. The sender's site keeps the first key it sealed a message to and refuses a different one
+until the owner accepts it, ideally after comparing fingerprints out of band
+([Comparing messages keys](dm-encryption.md#comparing-keys)). The pin is checked by the sender's own instance, and a
+sender with a messages password seals in the browser on code that instance serves: so a self-hosted sender is protected
+against any later swap, while on a hosted instance the host itself could still defeat the check (by changing the pin, the
+code, or the fingerprints shown). There it raises the bar and makes a swap visible to anyone who compares fingerprints
+with tools the host does not control. A first message sent without comparing is not protected (trust on first use)
+([A host can substitute the messages key](dm-encryption.md#key-substitution)).
 
 ### 8.9 Hooks
 
@@ -793,18 +872,20 @@ Layer 1 rule on `pub.polis.dm` in the [policy grammar](../reference/policy-gramm
 
 ### 8.11 Rate Limiting and Abuse Prevention
 
-Rate limiting is enforced at every network boundary, returning `429` with a `Retry-After` header when a bucket is exhausted. Client IPs are resolved from the platform's trusted client-IP header rather than the spoofable left-most `X-Forwarded-For`, so limits cannot be evaded by forging forwarding headers.
+Rate limiting is enforced at every network boundary, returning `429` with a `Retry-After` header when a bucket is exhausted. Client IPs are resolved from the platform's trusted client-IP header rather than the spoofable left-most `X-Forwarded-For`, so limits cannot be evaded by forging forwarding headers. A site's server applies its limits in the owner gate, where a route is declared public, so a route cannot be public and unlimited; it keeps the counts in memory only and logs no client address when it refuses. It counts an IPv6 client by its /64, and `polis.pub` counts readers of its public pages the same way.
 
 | Boundary | Scope | Limits |
 |----------|-------|-----------------------|
 | **DS — per IP** | All query + write endpoints, and a pre-auth budget in front of every write | per endpoint, in the [DS API reference](../../ds/developer/api-reference.md#ip-based-limits) |
 | **DS — per domain** | Authenticated writes, plus a quota on new content records | per endpoint, in the [DS API reference](../../ds/developer/api-reference.md#per-domain-limits), with the [quota](../../ds/developer/api-reference.md#per-domain-quotas) |
-| **Webapp — per IP** | Public content + structured-query endpoints | 1000/hr |
+| **Webapp — per IP** | Public content + structured-query endpoints (`/pql/`, `/v1/query`, the stream shape's two routes) | 1000/hr, one count for all of them |
+| **Webapp — per IP** | The capability descriptor (`/api/capabilities`) | 3000/hr per site |
+| **Webapp — per IP** | Getting signed in: sign-in, recovery and enrolment, each counted apart | 10/min, and 200/min for each across all addresses |
 | **Hosted — per IP** | Public site pages | 3000/hr |
 | **Hosted — per IP** | Signup / login / recover | 3/hr, plus per-email caps (recover 1/hr/email; export & email-change 1/10min) |
-| **Hosted — per code** | The 6-digit code in a login email, where agent sign-in is on | 5 tries, 10 minutes, one live code per email (a new email retires the old code); stored as an HMAC under a server secret, so a database reader cannot try the codes offline |
+| **Hosted — per code** | The 6-digit code in a login email, where agent sign-in is on | 5 tries, 10 minutes, one live code per email (a new email retires the old code); stored as an HMAC under a server secret, so a database reader cannot try the codes offline. **Single-use, except to the page that used it:** the sign-in page sends a random retry value with the code (made in the page, never shown or emailed), and for 2 minutes after the code signs someone in, a request carrying that same value is signed in again, so a phone that lost the answer (a dropped or changed network) is not left holding a spent code. To anyone else, including someone who saw the code, it is spent: without the value, or with another, nothing re-opens. A re-use counts against the same 5 tries, only opens a new session (it never repeats a signup), and is logged (`account.code_again`); the value is stored only as a hash, and a code whose emailed **link** was used instead is never re-opened. Sign-in pages that send no value keep codes strictly single-use |
 | **Site API (`/v1`) — per token** | Writes by a personal token or an agent's sign-in token; the owner's full-access token is not limited | an hourly write budget, with a smaller one for deletes ([API reference](../../api/developer/reference.md#personal-tokens-and-grants)) |
-| **Site API (`/v1`) — per IP** | Calls carrying neither a token nor a site's signature | an hourly budget per address, shared across the sites one process serves ([API reference](../../api/developer/reference.md#personal-tokens-and-grants)) |
+| **Site API (`/v1`) — per IP** | Calls carrying neither a token nor a site's signature | an hourly budget per address (IPv6 by /64), shared across the sites one process serves ([API reference](../../api/developer/reference.md#personal-tokens-and-grants)) |
 | **Hosted — agent sign-in registration** | Anonymous client registration on `polis.pub`, where agent sign-in is on | 10 per caller an hour; past 300 in an hour, only a caller's first; past 3,000, none. IPv6 callers count by /64. Clients using a metadata document do not register |
 | **DM — per sender + global** | Inbound DM delivery, per recipient site, checked by the recipient after verification | 10/sender/hr, 100/hr global (configurable via `POLIS_DM_RATE_*`) |
 | **Hosted — per claimed sender + per tenant** | Inbound DM delivery at the hosting edge, **before** the recipient verifies anything | the same 10/sender/hr and 100/hr budgets (`POLIS_DM_RATE_*`) |
@@ -855,7 +936,7 @@ An owner can connect an AI agent to their site. The agent uses the site's `/v1` 
 | **Two ways to connect** | A **personal token** is minted by the owner in their settings, which writes the grant first ([API reference](../../api/developer/reference.md#personal-tokens-and-grants)). On `polis.pub`, an agent can instead **sign in**: `polis.pub` is an OAuth authorization server, the owner signs in there (magic link or the 6-digit email code), approves on a consent page, and the grant is written when the agent exchanges the one-time code that approval gives it (an approval whose code is never used writes nothing). Both kinds of token are checked the same way |
 | **What a grant can hold** | Any scope in the vocabulary ([scopes](../../api/developer/reference.md#scopes)) except these. Never `full`. Never `tag`: tagging stays with the owner. No scope reaches direct messages. `follow` was added after the first grants were written; a grant names its scopes, so no earlier connection gained it, and an older key renewed into a grant drops it |
 | **Owner-only operations** | Minting and revoking keys; key rotation; downloading the site with its keys; stating licence terms; connecting, switching off or changing agents; reading messages and setting their password; adding or removing a way to sign in; signing out everywhere; changing the sign-in email. These sit outside every scope, and sending a message needs the owner's full token. A generated tool never offers them; the `how_do_i` tool gives the owner the steps instead. ⛔ Some are served on the owner's sign-in alone and to no token, the owner's full-access one included: downloading the site (the archive holds the private key), making a token (it would outlive the revocation of a leaked one that made it), rotating the key, and every change to the messages key (a leaked token could otherwise overwrite its wraps, locking the owner out of their messages, or swap in a key it knows and read what arrives after). On `polis.pub` the site serves no download at all: it is the operator's verified export |
-| **The owner's interface needs no token** | The site's own interface calls the same `/v1` on the owner's sign-in (the session, or loopback on a laptop), which counts as the owner's full access ([API reference](../../api/developer/reference.md#authentication)). Because a sign-in is a cookie the browser sends with any page's request, and on `polis.pub` every tenant is same-site with every other, a request from any other page (`Origin` another site's, or `Sec-Fetch-Site` other than `same-origin`/`none`) is refused as the owner, reads included. A request carrying a token is judged by the token alone |
+| **The owner's interface needs no token** | The site's own interface calls the same `/v1` on the owner's sign-in (the session, or on a laptop the launch secret over loopback), which counts as the owner's full access ([API reference](../../api/developer/reference.md#authentication)). Because a sign-in is a cookie the browser sends with any page's request, and on `polis.pub` every tenant is same-site with every other, a request from any other page (`Origin` another site's, or `Sec-Fetch-Site` other than `same-origin`/`none`) is refused as the owner, reads included. A request carrying a token is judged by the token alone |
 | **`policy:write` only tightens** | It may add `deny` rules at the top of the owner's private rules, and remove only rules the same grant added. It can never add `allow`, `bless` or `review` rules (`review` would turn a denial into a waiting comment), and never touches the owner's own rules. It is never granted by default, and the consent page warns about it |
 | **`notify` reveals no content** | It shows that something happened (a message from someone, a new follower, a comment waiting), with who and when, never what it said |
 | **Every act is marked** | A post or comment an agent writes carries `agent:` and `grant:` inside its signature; a blessing decision carries the marker in its signed request; a site an agent follows gets an entry in the signed follow list that carries the marker, and each blessing the follow causes is a marked request (an unfollow removes an entry and is recorded in the act log; the denials it causes are marked requests); a policy rule records the grant in `added_by`. Every write, signed or not, is recorded in the site's private act log. A write that cannot find its grant is refused rather than made unmarked |
@@ -863,7 +944,7 @@ An owner can connect an AI agent to their site. The agent uses the site's `/v1` 
 | **One connection, one site** | A sign-in token's audience is exactly one site's `/mcp` (RFC 8707); it is refused at any other site, including sites on the same server |
 | **The agent's name is a label** | The connection's name and the client's claimed name are shown, never trusted, and are public on the grant. The consent page says the client "says it is" what it claims |
 | **Checked after the fact** | On `polis.pub`, Judge checks every marked act each hour: a real grant, live when signed, within its scopes, and in the act log (Section 8.10). `polis validate` runs the same check on any site |
-| **Switching off** | The owner's settings list every connection, however it was made, with its scopes and when it last acted. Switching one off withdraws its grant first, so the connection is ended on the record, then revokes its tokens. The next request is refused |
+| **Switching off** | The owner's settings list every connection, however it was made, with its scopes and when it last acted. Switching one off withdraws its grant first, so the connection is ended on the record, then revokes its tokens. The next request is refused. On `polis.pub` an app that revokes its last live token at the revocation endpoint withdraws its grant too, so a connection the app ended is never still listed as live |
 
 **The sign-in server on `polis.pub`.** It is built on [`authelia/oauth2-provider`](https://github.com/authelia/oauth2-provider) (pinned at v0.4.3) with our own sign-in, consent and storage, and supports only what MCP clients need:
 - the authorization-code flow with PKCE (S256 only; `plain` and requests without PKCE are refused);
@@ -884,6 +965,91 @@ It refuses request objects (`request`, `request_uri`), the implicit and client-c
 | `zitadel/oidc` | Ruled out for now: centred on OpenID Connect, with the MCP parts present only as metadata fields |
 | **`authelia/oauth2-provider`** | **Chosen.** Maintained, and covers every MCP requirement in its code. A prototype passed the official MCP SDK client's full flow, per-site audiences (including sites created later), every refusal tested, refresh rotation, immediate revocation and `iss`. Its costs: it is large and pre-1.0 (its API can change between releases, so it is pinned and upgraded deliberately) and it requires Go 1.27 |
 
+### 8.14 Browser Security Headers on polis.pub
+
+Every answer `polis.pub` serves, its own pages and every tenant's, carries these headers:
+
+| Header | Value | Why |
+|--------|-------|-----|
+| `Strict-Transport-Security` | `max-age=63072000; includeSubDomains; preload` | Two years, every subdomain, so a browser that has seen `polis.pub` once never speaks plain HTTP to any tenant. `preload` makes the domain eligible for the browsers' built-in list, which protects even the first visit; being on the list takes a separate submission by the operator, and is effectively permanent for every subdomain |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` | A site a reader follows a link to learns which polis site sent them, never the page. `no-referrer` was rejected: under it a browser sends `Origin: null` on a same-origin `POST`, and a signup's follow is taken only from a `POST` whose `Origin` is `polis.pub` (7.28). A page with nothing to send sets its own `no-referrer` |
+| `Permissions-Policy` | `accelerometer=(), browsing-topics=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=()` | No polis page uses these, so no page, and nothing a page frames, may ask for them; `browsing-topics=()` also keeps tenants out of the browser's ad-interest topics |
+| `Content-Security-Policy` | the tenant policy, or the owner app's nonce-bearing one | No inline or third-party script on a tenant page (8.15) |
+| `X-Content-Type-Options` | `nosniff` | A file is served as what its extension says |
+
+**Images in other people's comments.** A tenant page's policy allows `img-src https:`, because posts embed
+images. An image inside a comment, though, is chosen by the commenter, and loading it would tell the
+commenter's server each reader's address and when they read. So on v5 pages an image inside a comment is shown
+as a link the reader clicks to load (`image: example.com/photo.jpg`); images in the owner's own posts are shown
+as before, and the unsupported v3 and v4 shapes render as they always have. Two alternatives were rejected:
+proxying comment images through `polis.pub` (bandwidth, abuse and legal exposure, and hosted-only) and leaving
+them in place with a disclosure.
+
+### 8.15 Tenants Share polis.pub's Domain
+
+Every hosted site is a subdomain of `polis.pub` (`alice.polis.pub`), and `polis.pub` is **not** on the Public
+Suffix List. So, to a browser, every tenant is the same *site* as every other and as `polis.pub` itself. This
+is a deliberate design, and its single control is stated here with what enforces it, what it does not cover,
+and what would make us change it.
+
+**Why the session cookie spans every tenant.** `polis_session` is set for `Domain=.polis.pub` (`HttpOnly`,
+`Secure`, `SameSite=Lax`). An owner signs in once, on `polis.pub`, and works in their own site's owner app at
+`<handle>.polis.pub/_/`, a different host. A host-only cookie would need a separate session per site, which
+was considered and declined.
+
+**The single control: no tenant can publish script.** With one cookie domain and one site for every tenant,
+what keeps one tenant out of another's visitors, and out of the session, is that **no tenant can get a file a
+browser would run as script onto `polis.pub`**: no `.js`, no `.svg` and no `.xml` (`ScriptCapableExtensions`) but polis's own, and no
+inline script, which the tenant content policy forbids. Without script a tenant page cannot read the session
+(it is `HttpOnly` in any case), cannot make credentialed reads of another tenant, and cannot set cookies. This
+is enforced and watched in three places:
+
+- **At write time, by a census test.** `TestNoTenantWritePathProducesAScriptFile` walks every path through
+  which a tenant's site is written and fails the build on any that can produce a script-capable file.
+- **Every sweep, by Patrol.** Patrol reports any script-capable file in a tenant's directory that polis did
+  not ship (`patrol.ownScript`); polis's own shape controllers and an inert favicon are recognised as polis's.
+  Nothing is moved or refused on that report; the inventory has found none.
+- **On every page, by the content policy.** The tenant policy allows no inline script and script only from
+  the page's own origin and `polis.pub` (`script-src 'self' https://polis.pub`), so the absence of tenant
+  `.js` files is what leaves a tenant page with no script of its own to run.
+
+**How `.xml` is handled.** A browser runs script in an XML document through an XHTML or SVG element, or through
+a stylesheet the document names, so `.xml` counts as script-capable like `.js` and `.svg`. polis writes three,
+all at a site's root: `sitemap.xml`, `feed.xml` and `rsl.xml` (the licence terms). They are served as
+`application/xml` like any other file, and hold no live markup: a post's HTML in the feed is text. No write a
+tenant can make produces any other `.xml` (the same census test). Patrol recognises the three by what they hold,
+not only by name: every element must belong to the file's own vocabulary, with no stylesheet instruction and no
+DOCTYPE. So a file an older version rendered is not reported, and one of the three carrying live markup is. Any
+other `.xml` a reader could fetch is reported. As with the others, nothing is moved or refused on that report.
+
+**What it does not cover.** Being same-site still matters without script:
+
+- A tenant page can still **link** to another tenant, and the browser sends the `SameSite=Lax` session on
+  that top-level navigation. The content policy stops the rest: a tenant page frames nothing
+  (`frame-src 'none'`) and submits forms only to itself (`form-action 'self'`). And the owner's interface
+  checks more than the cookie: a `/v1` call is refused as the owner when its `Origin` is another site's or its
+  `Sec-Fetch-Site` is not `same-origin` (8.13), and the owner app refuses to be framed (`X-Frame-Options:
+  SAMEORIGIN`).
+- A tenant page **may be framed by another tenant** (`frame-ancestors` admits `*.polis.pub`, for the comment
+  widget's embed), so clickjacking of a tenant's public page by a sibling is possible in principle; the
+  owner app is not frameable.
+- **CSS** an owner writes is checked so it cannot fetch anything from elsewhere, and a visitor's identity is
+  never an attribute of a page they read, so selectors cannot leak who is reading.
+- **Reputation is shared.** One tenant publishing phishing or malware could get `polis.pub` as a whole flagged
+  by Google Safe Browsing, which would warn every visitor of every tenant. The mitigations are that
+  a scan reports sites that look like commercial spam to `polis.pub`'s operator every sweep, and that the
+  operator can unlist a site (it leaves the directory and its pages carry `noindex`). A new site is listed from
+  the start and nothing is unlisted automatically, so a bad site is promoted until the operator acts.
+
+**What would force a move.** The alternative is to put user sites on a separate registrable domain, submitted
+to the Public Suffix List, with accounts staying on `polis.pub`. A site's address is its identity: it is in
+every signature's site address, its key history and its projections, so that move is a protocol migration of
+the whole fleet, and it was not done for launch. It becomes necessary, and will be done, if either of these
+happens:
+
+1. **Any tenant-authored script is allowed on `polis.pub`**, by any feature, for any reason; or
+2. **A Safe Browsing incident**: `polis.pub` or a tenant is flagged.
+
 ---
 
 ## 9. Known Limitations
@@ -892,7 +1058,7 @@ It refuses request objects (`request`, `request_uri`), the implicit and client-c
 |------------|--------|---------------------|
 | **A key is not bound to a person** | A valid signature proves the site's key signed. It cannot show that the author did, or tell the author apart from anyone else who holds the key (Section 5, [Key Custody](#key-custody)) | None within a signature. The author generating the key and never letting a copy out is the only arrangement in which key holder and author coincide — and it cannot be proven to anyone else |
 | **No key revocation** | Key rotation (`polis rotate-key`) lets a key holder *replace* a key, but there is no mechanism to actively *revoke* one. A compromised key stays valid until someone rotates — and a thief holding the same key can rotate first (Section 7.2) | Revocation list or certificate-transparency-style log; pre-rotation to close the first-rotation race |
-| **No key pinning** | Clients fetch the key fresh on every verification, so a substituted `public_key` is trusted on first contact | TOFU (Trust On First Use) key pinning, possibly anchored on the DS's first-seen key history. JUDGE's key-continuity monitoring (Section 8.10) is a partial mitigation today, alerting on unexpected key changes for hosted tenants. Self-signing the identity file does *not* help — its proof verifies against the same key the file declares |
+| **No identity-key pinning** | Clients fetch the key fresh on every verification, so a substituted `public_key` is trusted on first contact. A DM recipient's *messages* key is pinned on first use by the sender's site, with fingerprints to compare out of band (Section 8.8); on a hosted sender that check runs on the host's code, so a swap by the sender's own host is made harder and visible, not impossible ([dm-encryption.md](dm-encryption.md#key-substitution)) | TOFU (Trust On First Use) identity-key pinning, possibly anchored on the DS's first-seen key history. JUDGE's key-continuity monitoring (Section 8.10) is a partial mitigation today, alerting on unexpected key changes for hosted tenants. Self-signing the identity file does *not* help — its proof verifies against the same key the file declares |
 | **No forward secrecy** | Key compromise exposes all past signatures (though content is public anyway) | N/A for public content system |
 | **Unencrypted private keys** | Keys stored without password protection, so anything that can read the file — including every backup of it — can sign as the site | Optional passphrase encryption |
 | **No trusted timestamps** | Self-reported timestamps could be backdated or future-dated. A discovery service's witness countersignature records when that service saw a registration or key rotation ([witness spec](../../signet/spec/witness.md)), but only for what was registered with it, and nothing requires one | Timestamping authority or blockchain anchoring |
@@ -936,7 +1102,7 @@ A revocation mechanism could use:
 The discovery service now signs all query responses with its Ed25519 private key, and clients verify both the DS envelope signature and author signatures on stream events. See Section 5 (Discovery Service Trust) and Section 7.4 for details.
 
 Remaining future work:
-- **Certificate transparency for DS keys**: publish DS key rotations to a verifiable log
+- **Certificate transparency for DS keys**: partly done. The service publishes its own key history, each handover signed by the key before it (Section 5); an append-only log others witness is not built
 - **Event-level DS co-signatures**: Partially implemented — the DS witnesses content registrations, key rotations and blessing decisions. Remaining: co-signatures on all individual stream events for offline verification of event batches
 - **Full DS attestation audit**: JUDGE currently counts blessed comments. Historical autobless attestations could still be verified against the DS public key via `discovery.VerifyAutoblessAttestation()`; no new ones are produced
 
@@ -969,6 +1135,9 @@ Integration with hardware security modules (HSMs) or hardware keys:
 
 | Date | Change |
 |------|--------|
+| 2026-12-19 | Section 8.11: every public route of a site's server has a per-client limit, the capability descriptor and enrolment included; sign-in and recovery refusals now carry `Retry-After` |
+| 2026-12-18 | Section 4: why the signed formats sharing the namespace `file` cannot be read as one another, the two exceptions (a content unregister and unpublish sign the same bytes; a signed query is not bound to its path), and that a new signed type takes its own namespace. Section 5: why the discovery service's key id sits outside its signature (a lookup hint that fails closed), and the service's own signed key history. Added 8.14 (browser security headers: HSTS preload, `Referrer-Policy`, `Permissions-Policy`; comment images shown as links) and 8.15 (tenants share `polis.pub`'s domain: why, the single control and what enforces it, what it does not cover, and what would force a separate user-site domain) |
+| 2026-12-12 | Section 8.11: a login email's 6-digit code can be re-used, for 2 minutes after it signs someone in and within its 5 tries, but only by the page that used it: the page sends a random retry value with the code, and only a request carrying the same value is signed in again. A lost answer on a flaky network no longer strands the person, and to anyone else (someone who saw the code) it stays single-use; the emailed link stays single-use |
 | 2026-12-05 | The widget no longer makes an account: its inline signups are retired, so no site, key, discovery registration or follow exists before its email is confirmed, and a stranger signs up on polis.pub's front page (7.28) |
 | 2026-12-03 | Added 7.28 (a follow planted at signup): a follow at signup or sign-in is taken only from polis.pub's own page |
 | 2026-11-27 | Added 7.25 (server-side request forgery through a webhook or a check of a display website), 7.26 (forged or replayed webhooks) and 7.27 (a display website misusing its readers' tokens) |

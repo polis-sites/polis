@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -7,13 +9,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
-// SIGNET epic 42 V1 — index.consistency examined one entry type of four.
+// index.consistency examined one entry type of four.
 //
 // ⛔ Every test here reported OK on the unmodified tree: the check skipped any
 // entry whose type was not "post", so a stale tag, a missing comment or a
@@ -197,7 +199,7 @@ func TestIndexConsistencyReportsARecordThatDoesNotParse(t *testing.T) {
 	}
 }
 
-// D8 applied to the fifth type: an entry type the table does not know is
+// An entry type the table does not know is
 // COUNTED and NAMED, never skipped as though it had been looked at.
 func TestIndexConsistencyDisclosesTypesItHasNoRuleFor(t *testing.T) {
 	b, _ := fourTypeSite(t)
@@ -212,7 +214,7 @@ func TestIndexConsistencyDisclosesTypesItHasNoRuleFor(t *testing.T) {
 	}
 }
 
-// ⛔ The guard D2 exists for: index.Contributors is where a new content type
+// ⛔ The guard the rule table exists for: index.Contributors is where a new content type
 // starts contributing entries, and this is where its consistency rule must be
 // declared. Adding one without the other fails here, not silently in the field.
 func TestEveryIndexContributorHasARule(t *testing.T) {
@@ -254,7 +256,7 @@ func TestIndexConsistencyAllMalformedIsNotEmpty(t *testing.T) {
 	}
 }
 
-// Epic 44 C2: attestation.List and tag.ListTags skip a
+// attestation.List and tag.ListTags skip a
 // file that does not parse, so `polis validate` counted a directory holding one
 // good record and one garbage file as one good record. The garbage is a
 // finding, named.

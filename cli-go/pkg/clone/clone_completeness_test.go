@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package clone
 
 import (
@@ -14,7 +16,7 @@ import (
 // fullSite is a mock polis site that serves everything a modern site publishes:
 // a .well-known/polis carrying pointers, a bundle.json declaring where content
 // lives, an index with BOTH posts and comments, and the optional signed
-// artifacts later epics added.
+// artifacts added later.
 type fullSite struct {
 	wellKnown string
 	bundle    string
@@ -294,8 +296,8 @@ func TestClone_ReportsTypesItCannotEnumerate(t *testing.T) {
 
 // R24-6's remaining half. Three signed content types were published with no way
 // for a third party to discover they exist — index.jsonl carried posts and
-// comments, and nothing enumerated tag or attestation. Signet epic 25 D4 made
-// them contributors to the same file, so a clone collects them like any other
+// comments, and nothing enumerated tag or attestation. Both are now
+// contributors to the same file, so a clone collects them like any other
 // indexed line.
 func TestClone_CollectsTagsAndAttestationsWhenTheIndexEnumeratesThem(t *testing.T) {
 	site := &fullSite{

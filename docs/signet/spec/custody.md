@@ -30,7 +30,7 @@ revocable, and nothing here is enforced.**
 
 ## 1 The problem it solves
 
-An operator runs software that acts on the network. Polis calls these **actors**: Judge verifies
+An operator runs software that acts on the network. polis calls these **actors**: Judge verifies
 sites, Patrol and Medic sweep for damage and Medic maintains caches. Some of them sign things.
 
 **Without a published record, anyone can stand up a lookalike.** Register `judge.example`, sign an
@@ -617,3 +617,8 @@ verify. **Absence, a withdrawn grant and an unreachable service are notes, never
 - [`attestation.md`](attestation.md) — `agent-disclosure` and `withdrawal`
 - [`../concepts/identity.md`](../concepts/identity.md) — why an actor has an identity at all
 - [`../../general/concepts/actors.md`](../../general/concepts/actors.md) — the actors, and what each does
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

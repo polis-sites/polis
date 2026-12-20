@@ -1,20 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// R24-2 / SIGNET epic 14. blessed.json is AUTHORED. `polis rebuild` used to
+// blessed.json is AUTHORED. `polis rebuild` used to
 // regenerate it from DS relationship records, which do not carry a blessed
 // comment's version pin — so a rebuild silently erased the canonical
 // "edited since blessing" signal for every blessed comment on the site.

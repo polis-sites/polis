@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -177,7 +179,7 @@ func TestClosedSourceScopeNoteCheckCatchesBreaks(t *testing.T) {
 	if got := missingFromNote("# Page\n\nSee pkg/medic/heal.go.\n", closed); len(got) != 1 || got[0] != "cli-go/pkg/medic/" {
 		t.Errorf("a bare pkg/ path: missing = %v", got)
 	}
-	if got := missingFromNote("# Page\n\nSee cli-go/pkg/pql/ and https://github.com/vdibart/polis-cli/blob/main/webapp/internal/server/server.go.\n", closed); len(got) != 0 {
+	if got := missingFromNote("# Page\n\nSee cli-go/pkg/pql/ and https://github.com/polis-sites/polis/blob/main/webapp/internal/server/server.go.\n", closed); len(got) != 0 {
 		t.Errorf("a page naming only public source: missing = %v", got)
 	}
 }

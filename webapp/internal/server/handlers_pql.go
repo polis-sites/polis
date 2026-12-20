@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -13,15 +15,15 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/blessing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/notification"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // handleStreamPQL implements GET /pql/<sentence> — the unified, PQL-native
@@ -485,7 +487,8 @@ var aboutMeRules = map[string]bool{
 }
 
 // activityAboutMe pages through the site's notifications that are about the
-// owner, newest first, as stream items. The cursor is an offset.
+// owner, newest first, as stream items. The cursor is an offset. The sync
+// writes them (activitySyncHandler, sync.go), capped at notification.MaxEntries.
 func (s *Server) activityAboutMe(transport url.Values) (pqlPage, int, []byte, http.Header) {
 	mgr := notification.NewManager(s.Site(), s.GetDiscoveryDomain())
 	all, err := mgr.List()

@@ -1,15 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"regexp"
 	"strconv"
 	"strings"
 )
 
-// The grant — a user's record of what an agent is to her (Signet epic 11,
-// designed in epic 46 R3, R12, R15).
+// The grant — a user's record of what an agent is to her.
 //
 // ⭐ ISSUED BY THE USER, ABOUT HER OWN SITE, SIGNED WITH HER OWN KEY. It is not
 // the operator's permission and not a registry entry: it says "this is what
@@ -18,7 +19,7 @@ import (
 // marker), which is what makes "exactly what did it do for me?" answerable.
 //
 // ⛔ NOT A CUSTODY GRANT. Custody is the operator holding a key, with nothing
-// revocable and nothing enumerated (epic 17 D3). A grant is revocable — by the
+// revocable and nothing enumerated. A grant is revocable — by the
 // existing withdrawal — and names what it covers.
 //
 // ⚠️ `basis: hosting-terms` records that the user did not make the record
@@ -28,7 +29,7 @@ import (
 // PredicateGrant — the issuer grants an agent the behaviours it names.
 const PredicateGrant = "pub.polis.attestation.grant"
 
-// The grant's payload keys. `basis` and `terms` reuse epic 17's keys and values
+// The grant's payload keys. `basis` and `terms` reuse the custody keys and values
 // (CustodyKeyBasis, CustodyBasisHostingTerms, CustodyBasisUserSigned,
 // CustodyKeyTerms) — one vocabulary for "how was this obtained".
 const (

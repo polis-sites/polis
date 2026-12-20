@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -8,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/draft"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/draft"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // fakeRenderer records what the module asked of it.
@@ -308,7 +310,7 @@ func TestAHostsExtraRunsAfterTheSharedEffects(t *testing.T) {
 }
 
 // ⭐ Every write is logged once, under the browser app's name where it has
-// one, with D8's field set: the request id, the operation, the surface, the
+// one, with the shared field set: the request id, the operation, the surface, the
 // agent marker when an agent wrote, and the result. ⛔ Never a body.
 func TestAWriteIsLoggedOnceUnderItsNameWithTheFieldSet(t *testing.T) {
 	a, _, events, _ := moduleOn(t, "v5", false)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 )
 
 // The owner-auth screens render from the registry, never per provider.

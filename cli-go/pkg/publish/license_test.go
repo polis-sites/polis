@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package publish
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // licensedSite builds a site whose terms are stated, and returns its dir and key.
@@ -103,7 +105,7 @@ func TestPublishedPostCarriesTermsInsideTheSignature(t *testing.T) {
 }
 
 func TestLicenceKeysAreSignedNotStripped(t *testing.T) {
-	// Nothing this epic adds may be removed from the signing base. If a licence
+	// Nothing the licence adds may be removed from the signing base. If a licence
 	// key were stripped, the terms would be beside the signature rather than
 	// inside it — which is the entire property being claimed.
 	dir, priv, _ := licensedSite(t, "reserved")

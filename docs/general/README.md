@@ -13,13 +13,15 @@ orders them by kind: concepts, specs, guides and recipes.
 |---|---|
 | [concepts/architecture.md](concepts/architecture.md) | the four surfaces (CLI, webapp, hosted service, discovery service), how they relate, and where to go for what |
 | [concepts/snap-off-architecture.md](concepts/snap-off-architecture.md) | every layer's default, why you would replace it, how, and what you keep |
-| [How polis thinks about identity and trust](../signet/overview.md) | the identity layer on one page, including what it has not solved |
+| [concepts/without-a-discovery-service.md](concepts/without-a-discovery-service.md) | what works with no discovery service, what needs one, and how many exist |
+| [How polis thinks about identity and trust](../signet/overview.md) | Signet, the identity and trust layer, on one page, including what it has not solved |
 | [Assertions](../signet/concepts/assertions.md) · [Projection](../signet/concepts/projection.md) · [Verification](../signet/concepts/verification.md) | what a person can say, what is signed versus computed, and what a verifier may conclude |
 | [concepts/actors.md](concepts/actors.md) | the background actors on a hosted service, and what each may and may not do |
 | [security/security-model.md](security/security-model.md) | cryptographic foundations, key management, attack vectors and threat analysis |
 | [security/known-issues.md](security/known-issues.md) | known integrity issues, in plain language |
 | [reference/glossary.md](reference/glossary.md) | polis's words |
 | [vision.md](vision.md) | why polis exists |
+| [accessibility.md](accessibility.md) | what polis checks for accessibility, and the known gaps |
 | [mcp-preferred.md](mcp-preferred.md) | why some of polis is reachable only through an AI you connect, and what never will be |
 | [contributing.md](contributing.md) · [security/SECURITY.md](security/SECURITY.md) | changing polis, and reporting a vulnerability |
 
@@ -47,7 +49,7 @@ orders them by kind: concepts, specs, guides and recipes.
 | [guides/buttons-in-posts.md](guides/buttons-in-posts.md) | a link drawn as a button (`class="action"`), and its colours |
 | [concepts/infinity-stream.md](concepts/infinity-stream.md) | the single-screen, sentence-filtered view |
 | [concepts/content-system.md](concepts/content-system.md) | the deep reference: filesystem layout, `bundle.json`, event catalog |
-| [reference/pql.md](reference/pql.md) | the Polis Query Language |
+| [reference/pql.md](reference/pql.md) | the polis Query Language |
 | [Signing base](../signet/spec/signing-base.md) | the exact bytes every signature covers |
 | [Licence](../signet/spec/license.md) | an author's signed, outbound terms |
 

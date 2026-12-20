@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -20,7 +22,7 @@ func TestEveryFoldedV5CardCarriesV5FoldedOpening(t *testing.T) {
 		writeStreamPost(t, dir, "20260324", "delta", "Delta", long)
 	})
 
-	card := regexp.MustCompile(`(?s)<article class="item (post|comment)([^"]*)" data-path="([^"]+)"[^>]*>.*?<div class="ex">(.*?)</div>\s*<div class="ifoot">`)
+	card := regexp.MustCompile(`(?s)<article class="item (post|comment)([^"]*)" data-path="([^"]+)"[^>]*>.*?<div class="ex[^"]*">(.*?)</div>\s*<div class="ifoot">`)
 	checked := map[string]bool{}
 	for _, page := range []string{"index.html", "posts/20260325/charlie.html", "comments/20260327/still-waiting.html"} {
 		html := mustReadFile(t, filepath.Join(dir, page))

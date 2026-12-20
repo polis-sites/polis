@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package policycheck
 
 import (
@@ -7,8 +9,8 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
 )
 
 func TestScanRequired_FollowingSource(t *testing.T) {

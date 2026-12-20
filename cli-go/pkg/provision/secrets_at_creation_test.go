@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/secret"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/secret"
 )
 
 // ⭐⭐⭐ A7's CONSTRAINT, PINNED — "and if it holds, say so, because it is the

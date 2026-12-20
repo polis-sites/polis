@@ -1,7 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"testing"
 )
 
@@ -137,6 +139,10 @@ func TestMatchesPostPath(t *testing.T) {
 		{"posts/20260101/hello.md", "content/pub.polis.core/post/20260101/hello.md", true},
 		{"content/pub.polis.core/post/20260101/hello.md", "posts/20260101/hello.md", true},
 		{"posts/20260101/hello.md", "content/pub.polis.core/post/20260101/hello.html", true},
+		// A name in any script, written out or as a browser copies it
+		{"https://alice.polis.pub/content/pub.polis.core/post/20260101/caf%C3%A9.md", "content/pub.polis.core/post/20260101/café.md", true},
+		{"posts/20260101/café.md", "content/pub.polis.core/post/20260101/café.md", true},
+		{"posts/20260101/café.md", "content/pub.polis.core/post/20260101/cafe.md", false},
 		// Negative cases
 		{"posts/20260101/hello.md", "posts/20260101/world.md", false},
 		{"posts/20260101/hello.md", "posts/20260102/hello.md", false},

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mcpgen"
+	"github.com/polis-sites/polis/cli-go/pkg/mcpgen"
 )
 
 // ⭐ End to end: tools generated from a running site's own description, and

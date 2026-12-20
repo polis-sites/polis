@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 type kp struct {
@@ -227,7 +229,7 @@ func TestDomainComesFromTheSitesOwnDIDDocument(t *testing.T) {
 // ---------- the report ----------
 
 func TestValidateReportsThatDSParityDidNotRun(t *testing.T) {
-	// ⛔ D8. A published chain proves it is internally consistent and proves
+	// ⛔ A published chain proves it is internally consistent and proves
 	// nothing about whether it is COMPLETE. Silence here would let a clean
 	// report be read as "my history was checked against the record".
 	k0 := genKey(t)

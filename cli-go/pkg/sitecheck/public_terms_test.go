@@ -1,15 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // ⚠️ The Cloudflare block as it is actually served on vdibart.polis.pub, cut to
@@ -116,7 +118,7 @@ func TestPublicRobots_RestrictiveInjectionAgainstReservedTermsIsANoteNotAWarning
 		t.Fatalf("outcome = %s, want %s — an edge that tightens a reserved site's terms is aligned with them: %s", c.Outcome, OutcomePassed, findingsText(c))
 	}
 	if len(c.Findings) == 0 {
-		t.Fatal("a note must still SAY what was injected; a silent pass is the gap this epic exists to close")
+		t.Fatal("a note must still SAY what was injected; a silent pass is the gap this check exists to close")
 	}
 	if !strings.Contains(c.Detail, "NOT a problem to fix") {
 		t.Errorf("detail must tell the reader this needs no action: %q", c.Detail)
@@ -250,7 +252,7 @@ func TestPublicRobots_AGroupAppendedInsideOurSectionIsAWarning(t *testing.T) {
 	}
 }
 
-// ⛔ D8. A fetch that failed is NOT CHECKED — never fine. This is the only check
+// ⛔ A fetch that failed is NOT CHECKED — never fine. This is the only check
 // in the suite that reads the public wire; a silent skip would leave the hole it
 // exists to close looking closed.
 func TestPublicRobots_AFetchFailureIsNotCheckedNotOK(t *testing.T) {

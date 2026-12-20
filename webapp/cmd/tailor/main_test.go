@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -7,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/tailor"
+	"github.com/polis-sites/polis/cli-go/pkg/tailor"
 )
 
 // runMain re-executes the test binary into main() with the given arguments,

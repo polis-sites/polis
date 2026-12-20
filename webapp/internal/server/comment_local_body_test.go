@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // ⭐ The fix must not stop a site showing its OWN comment's local body.

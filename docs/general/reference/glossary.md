@@ -1,4 +1,4 @@
-# Polis Glossary
+# polis Glossary
 
 *For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page)
 
@@ -164,7 +164,7 @@ The Ed25519 public key used to verify signatures on your posts and comments. Pub
 
 ### index.jsonl
 
-Line-delimited JSON index (`content/pub.polis.core/index.jsonl`) listing a site's published posts, comments, tags and attestations — how a reader finds records whose names HTTP cannot list. Each line is a JSON object with type, source path, title, published date and version; the format is specified in [content-system.md](../concepts/content-system.md#the-content-index--indexjsonl). It is only as fresh as the site's last write or heal. Used to generate `index.html`.
+Line-delimited JSON index (`content/pub.polis.core/index.jsonl`) listing a site's published posts, comments, tags and attestations — how a reader finds records whose names HTTP cannot list. Each line is a JSON object with type, source path, title, published date and version; the format is specified in [index.jsonl](../../spec/index-jsonl.md). It is only as fresh as the site's last write or heal. Used to generate `index.html`.
 
 **Related**: post, comment, bundle
 

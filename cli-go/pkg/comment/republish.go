@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
@@ -9,14 +11,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	verhist "github.com/vdibart/polis-cli/cli-go/pkg/version"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	verhist "github.com/polis-sites/polis/cli-go/pkg/version"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // RepublishResult describes the outcome of a comment republish.
@@ -29,6 +32,7 @@ type RepublishResult struct {
 	Rebeseeched   bool   `json:"rebeseeched"`    // pending comment was re-sent for blessing
 	Deferred      bool   `json:"deferred"`       // DS contact skipped (site not registered)
 	RegisterError string `json:"register_error,omitempty"`
+	Discovery     string `json:"discovery"` // registered, pending, skipped or "failed: <why>"
 }
 
 // RepublishComment produces a new signed version of an already-published comment,
@@ -224,6 +228,7 @@ signature: %s
 
 	// Re-register with the DS (non-fatal). This emits pub.polis.comment.republished
 	// and lets the DS preserve granted/denied state.
+	result.Discovery = announce.Skipped
 	dsURL, base := resolveDiscovery(cfg)
 	if dsURL == "" || base == "" {
 		return result, nil // DS not configured — local-only republish
@@ -243,9 +248,21 @@ signature: %s
 	}
 	// Republish always re-registers + re-evaluates blessing (beseech=true),
 	// preserving the historical behavior.
-	resp, err := registerCommentContent(site, meta, commentID, privateKey, dsURL, base, true, marker)
+	var how *announce.Announcer
+	if cfg != nil {
+		how = cfg.Announcer
+	}
+	blessed := false
+	pending, err := announceComment(site, meta, privateKey, dsURL, base, true, marker, how,
+		func(_ *discovery.ContentRegisterResponse, granted bool) { blessed = granted })
+	if errors.Is(err, errMoveBlessed) {
+		err = nil // it was sent; comment sync moves it
+	}
+	result.Discovery = announce.Outcome(pending, err, announce.Registered)
 	if err != nil {
 		result.RegisterError = err.Error()
+	}
+	if pending || err != nil {
 		return result, nil // non-fatal, mirroring RepublishPost
 	}
 
@@ -253,10 +270,8 @@ signature: %s
 	// new version is what gets blessed). Blessed/denied comments are left as-is.
 	if state == StatusPending {
 		result.Rebeseeched = true
-		if resp.RelationshipStatus == "granted" {
-			if err := MoveComment(site, commentID, StatusPending, StatusBlessed, privateKey); err == nil {
-				result.BlessingState = StatusBlessed
-			}
+		if blessed {
+			result.BlessingState = StatusBlessed
 		}
 	}
 

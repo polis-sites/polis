@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -15,15 +17,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 )
 
-// Signet epic 11 — Rosie in the user's own server sync.
+// Rosie in the user's own server sync.
 
 // fakeDS records every relationship write and answers pending queries.
 type fakeDS struct {
@@ -133,11 +135,11 @@ func rosieServer(t *testing.T, rule string) (*Server, *fakeDS) {
 }
 
 // rosieVerifiedVersion is the version of the bytes Rosie fetches and verifies —
-// deliberately NOT any version a request names (epic 45 D5).
+// deliberately NOT any version a request names.
 const rosieVerifiedVersion = "sha256:9999999999999999999999999999999999999999999999999999999999999999"
 
 // serveVerifiedComments makes every comment Rosie fetches answer as validly
-// signed at version, without the network (epic 45 D5).
+// signed at version, without the network.
 func serveVerifiedComments(t *testing.T, version string) {
 	t.Helper()
 	serveComments(t, func(url string) (*verify.VerificationResult, error) {
@@ -337,7 +339,7 @@ func TestReachingTheSigningCallWithoutAGrantSignsNothing(t *testing.T) {
 	}
 }
 
-// D12: with the operator switch off, a live grant still sends no marked request.
+// With the operator switch off, a live grant still sends no marked request.
 func TestRosiePausedSendsNoMarkedRequest(t *testing.T) {
 	s, ds := rosieServer(t, "bless pub.polis.comment from all")
 	switchRosieOnByDefault(t, s)
@@ -365,7 +367,7 @@ func postRosie(t *testing.T, s *Server, on bool) map[string]interface{} {
 	return resp["rosie"].(map[string]interface{})
 }
 
-// D12: the owner's Rosie switch still saves the user's choice while she is paused.
+// The owner's Rosie switch still saves the user's choice while she is paused.
 func TestSettingsSavesTheChoiceWhileRosieIsPaused(t *testing.T) {
 	s, _ := rosieServer(t, "bless pub.polis.comment from all")
 	s.RosiePaused = true

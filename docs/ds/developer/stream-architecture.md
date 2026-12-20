@@ -2,7 +2,7 @@
 
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md) — *See also* [reference](api-reference.md) · [tour](../../handbook/ds-to-stream.md)
 
-Polis solved content ownership: files, signatures, static hosting. Your posts live on
+polis solved content ownership: files, signatures, static hosting. Your posts live on
 your domain. Nobody can take them down or alter them.
 
 But content ownership doesn't give you social. Social requires knowing what happened
@@ -17,7 +17,7 @@ signals across the network—without building a social platform.
 
 ## Two Services, Two Questions
 
-Polis discovery is split into two complementary services:
+polis discovery is split into two complementary services:
 
 | Service | Question it answers | Data shape | Access pattern |
 |---------|-------------------|------------|----------------|
@@ -140,8 +140,8 @@ The projection pattern is always the same:
 load cursor → query stream → process events → save state → advance cursor
 ```
 
-Different clients can project the same events differently. Privacy follows naturally:
-the server doesn't know what you're tracking.
+Different clients can project the same events differently. The server doesn't hold your projection, but it does see
+your queries: the event types, sites and authors you filter by, and your address.
 
 ### 7. Namespace extensibility
 
@@ -252,7 +252,7 @@ Conventional: the server maintains a followers table, an activity feed, notifica
 counts. When you ask "how many followers do I have?" you're asking the server to look
 up a number it maintains. You trust the server's answer because you have no alternative.
 
-Polis: the server maintains an ordered event log. When you ask "how many followers do I
+polis: the server maintains an ordered event log. When you ask "how many followers do I
 have?" your client reads follow events from the stream, filters for your domain, deduplicates,
 and counts. The answer comes from your computation over independently verifiable data.
 
@@ -263,9 +263,9 @@ This matters because:
 - **Different clients project differently.** A mobile app might show a simple follower count.
   A desktop app might show a timeline. An analytics tool might track trends. Same events,
   different views—no API changes needed.
-- **Privacy.** The server doesn't know what you're projecting. It just serves events
-  sequentially. Whether you're tracking followers, building an activity feed, or computing
-  custom metrics—the server can't tell.
+- **What the service learns.** It sees each query's filters (event types, sites, authors) and the address it came
+  from, so it can tell a good deal about what you follow. What you compute from the answers stays with you. See
+  [registration and privacy](../../general/security/registration-and-privacy.md).
 - **Resilience.** Projections survive server changes. If the operator restructures their
   backend, your projection keeps working as long as the event format is stable.
 - **The replay guarantee.** Reset your cursor to 0, replay all events, arrive at the same
@@ -364,7 +364,10 @@ data outside the unified sync boundary (posts from unfollowed domains).
 
 ### Why namespaced by discovery service domain?
 
-Because a polis site might connect to multiple discovery services in the future. Each
+Today a site uses exactly one discovery service (`DISCOVERY_SERVICE_URL`), but the
+layout leaves room for more than one, should a site ever connect to several. That is an
+aspiration with no design yet: it needs people wanting it, and the discovery service's
+source being open. Each
 service has its own event sequence with its own cursor space. Namespacing by domain
 prevents cursor collisions. No hashing—the domain name is the directory name, readable
 and debuggable.
@@ -448,9 +451,9 @@ for their community. The architecture enforces whatever they decide.
 ### Follow someone → their posts appear in your feed
 
 Alice follows Bob. Her client publishes a `pub.polis.follow.announced` event to the stream.
-Alice's feed aggregator already checks Bob's site directly (via RSS-like polling). But
-now the stream also carries Bob's `pub.polis.post.published` events, giving Alice real-time
-awareness of new content across the network.
+The stream carries Bob's `pub.polis.post.published` events, giving Alice prompt awareness of
+his new posts. With no discovery service, her client reads Bob's own post index instead, a few
+minutes behind ([the following feed without one](../../general/concepts/without-a-discovery-service.md#the-following-feed-without-one)).
 
 No algorithm. No platform intermediary. Just events flowing through a stream and a client
 projecting them locally.
@@ -475,14 +478,19 @@ the operator, no protocol changes.
 
 ### Different operators, different policies
 
+⚠️ **This one is an aspiration, not a design.** One discovery service runs today,
+`ds.polis.pub`, and a site uses exactly one. Nothing is designed for several. Two things come
+first: people wanting it, and the discovery service's source being open.
+
 Community A runs a permissive discovery service: any registered site can publish any
 event type. Community B runs a strict service: its policy allows approved event types and
 denies everything else.
 Both use the same protocol, the same client software, the same event format. The operator
 policy is the only difference.
 
-Users choose which discovery service to connect to. Or they connect to multiple. The
-stream store namespaces by domain, so there's no collision.
+A site would choose which discovery service to connect to. Sites on different ones would not
+see each other's comments or follows; connecting to several at once is not designed. The
+stream store already namespaces by domain, so two would not collide on disk.
 
 ### An AI agent consumes the stream
 

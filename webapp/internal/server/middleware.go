@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -11,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/csp"
+	"github.com/polis-sites/polis/cli-go/pkg/csp"
 )
 
 // publicContentLimiter is a per-IP fixed-window rate limiter for public
@@ -23,7 +25,12 @@ type publicContentLimiter struct {
 	limiters map[string]*publicContentLimiterEntry
 	rate     int
 	window   time.Duration
+	// sweepAt is the size at which Allow drops expired entries itself.
+	sweepAt int
 }
+
+// limiterSweepFloor is the smallest map worth sweeping.
+const limiterSweepFloor = 1024
 
 type publicContentLimiterEntry struct {
 	count    int
@@ -35,6 +42,7 @@ func newPublicContentLimiter(rate int, window time.Duration) *publicContentLimit
 		limiters: make(map[string]*publicContentLimiterEntry),
 		rate:     rate,
 		window:   window,
+		sweepAt:  limiterSweepFloor,
 	}
 }
 
@@ -47,6 +55,12 @@ func (l *publicContentLimiter) Allow(ip string) (bool, int) {
 	now := time.Now()
 	entry, ok := l.limiters[ip]
 	if !ok || now.Sub(entry.windowAt) > l.window {
+		// Only hosted has a Reaper to call Cleanup. Doubling the threshold
+		// keeps the cost flat however many clients there are.
+		if !ok && len(l.limiters) >= l.sweepAt {
+			l.sweep(now)
+			l.sweepAt = max(limiterSweepFloor, 2*len(l.limiters))
+		}
 		l.limiters[ip] = &publicContentLimiterEntry{count: 1, windowAt: now}
 		return true, 0
 	}
@@ -76,7 +90,11 @@ func (l *publicContentLimiter) Allow(ip string) (bool, int) {
 func (l *publicContentLimiter) Cleanup() int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	now := time.Now()
+	return l.sweep(time.Now())
+}
+
+// sweep is Cleanup with l.mu held.
+func (l *publicContentLimiter) sweep(now time.Time) int {
 	removed := 0
 	for ip, entry := range l.limiters {
 		if now.Sub(entry.windowAt) > l.window {
@@ -178,13 +196,11 @@ func peerIP(r *http.Request, proxy ProxyKind) string {
 	return addr
 }
 
-// publicContentMiddleware applies CORS + per-IP rate limiting suitable
-// for public content routes (per D-PROXY) and the structured-query
-// endpoint. CORS is `*` because public content is meant to be readable
+// publicReadMiddleware adds the CORS a public read carries and answers its
+// preflight. CORS is `*` because public content is meant to be readable
 // cross-origin (the v4 lazy-fetch path in the controller relies on this).
-// Rate limiting protects against bursty/abusive clients while leaving
-// generous headroom for legitimate scroll sessions.
-func publicContentMiddleware(limiter *publicContentLimiter, proxy ProxyKind, next http.HandlerFunc) http.HandlerFunc {
+// The limit on a public route is the owner gate's (publiclimit.go).
+func publicReadMiddleware(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		// ⛔ Never a wildcard origin on owner-private content: it would let any
 		// page read the response. Public scopes keep their CORS.
@@ -197,12 +213,6 @@ func publicContentMiddleware(limiter *publicContentLimiter, proxy ProxyKind, nex
 			w.WriteHeader(http.StatusNoContent)
 			return
 		}
-		ip := remoteIP(r, proxy)
-		if allowed, retry := limiter.Allow(ip); !allowed {
-			w.Header().Set("Retry-After", fmt.Sprintf("%d", retry))
-			http.Error(w, "rate limit exceeded", http.StatusTooManyRequests)
-			return
-		}
 		next(w, r)
 	}
 }
@@ -213,14 +223,6 @@ type contextKey int
 const (
 	requestIDKey contextKey = iota
 )
-
-// publicContentRateLimit caps requests per remote IP per hour against
-// public content + structured-query endpoints. Generous default per plan
-// §4.d task 3 (~1000 req/hr/IP); legitimate scroll sessions (~5 req/s)
-// don't approach the limit, but burst-y crawlers / abusive clients hit
-// it. On cap, return 429 + Retry-After.
-const publicContentRateLimit = 1000
-const publicContentRateWindow = time.Hour
 
 // sharedPublicContentLimiter is a process-wide singleton. All public-
 // content routes share it so a single client can't bypass the limit by
@@ -356,11 +358,11 @@ func CSPAdminSPA(nonce string) string {
 		"script-src " + scriptSrc,
 		"script-src-elem " + scriptElem,
 		"script-src-attr 'none'",
-		// SPA loads Google Fonts (Inter + Newsreader) via <link
-		// rel="stylesheet"> at the top of index.html.
-		"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+		// ⛔ No font origin: the app's fonts (Inter + Newsreader) are the
+		// instance's own copy, under /_/v5/fonts/ (V5OwnerFontsPrefix).
+		"style-src 'self' 'unsafe-inline'",
 		"img-src 'self' data: https:",
-		"font-src 'self' data: https://fonts.gstatic.com",
+		"font-src 'self' data:",
 		"connect-src 'self'",
 		"frame-src 'none'",
 		"object-src 'none'",

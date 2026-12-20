@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,16 +7,16 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
-// Signet epic 11 D13 — the catch-up pass decides requests left pending before
+// The catch-up pass decides requests left pending before
 // Rosie became live, within its bound, once per grant.
 //
-// Epic 45: every request names a real comment path, because Rosie now fetches
-// and verifies the comment before deciding (D5), and carries its root_post, as
-// the DS's pending rows do (D4).
+// Every request names a real comment path, because Rosie now fetches
+// and verifies the comment before deciding, and carries its root_post, as
+// the DS's pending rows do.
 
 // catchUpComment is a comment URL on bob's (or another author's) site.
 func catchUpComment(author, id string) string {

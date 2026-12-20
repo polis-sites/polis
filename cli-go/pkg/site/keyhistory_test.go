@@ -1,15 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // ---------- helpers ----------
@@ -352,7 +354,7 @@ func TestVerifyChainRejectsRotationsWhenTheDomainIsUnknown(t *testing.T) {
 	}
 }
 
-// ---------- the point of the whole epic ----------
+// ---------- the point of the whole chain ----------
 
 func TestKeyAtResolvesToTheKeyThatWasCurrentWhenSomethingWasSigned(t *testing.T) {
 	k0, k1, k2 := newKeypair(t), newKeypair(t), newKeypair(t)
@@ -515,7 +517,7 @@ func TestDIDDocumentCarriesTheHistoryAfterARotation(t *testing.T) {
 	}
 
 	// The retired key STAYS — a signature it made is still checkable through
-	// the DID, which is the hole this epic exists to close.
+	// the DID, which is the hole the chain exists to close.
 	if len(doc.VerificationMethod) != 2 {
 		t.Fatalf("the retired key must remain in verificationMethod, got %d", len(doc.VerificationMethod))
 	}
@@ -574,9 +576,9 @@ func TestDIDDocumentIgnoresAChainItsOwnPublicKeyContradicts(t *testing.T) {
 	}
 }
 
-// ---------- the epic's whole point, end to end ----------
+// ---------- the chain's whole point, end to end ----------
 
-// ⭐ THIS IS WHAT THE EPIC IS FOR. Something signed before a rotation is still
+// ⭐ THIS IS WHAT THE CHAIN IS FOR. Something signed before a rotation is still
 // verifiable afterwards, FROM THE SITE ALONE, with no discovery service in the
 // loop — which is the sentence "verify this yourself, from my site, forever"
 // depends on. Before this, rotating a key made every artifact signed under the
@@ -610,7 +612,7 @@ func TestAnArtifactSignedBeforeARotationStillVerifiesFromTheSiteAlone(t *testing
 	rotate(t, dir, "alice.polis.pub", k1, k2, "2026-10-01T08:00:00Z")
 
 	// …the key the site PUBLISHES no longer verifies it. This is the failure
-	// the epic exists to fix, and it must still be true — otherwise the test
+	// the chain exists to fix, and it must still be true — otherwise the test
 	// below proves nothing.
 	wk, err := LoadWellKnown(storage.At(dir))
 	if err != nil {
@@ -658,7 +660,7 @@ func TestAnArtifactSignedBeforeARotationStillVerifiesFromTheSiteAlone(t *testing
 }
 
 // EntryAt carries KeyAt's walk and adds the epoch — which a verifier reporting
-// WHICH key verified something needs (SIGNET epic 31 D4). ⚠️ The epoch cannot be
+// WHICH key verified something needs. ⚠️ The epoch cannot be
 // recovered by looking the key up afterwards: nothing forbids rotating A → B → A.
 func TestEntryAtNamesTheEpochEvenWhenAKeyComesBack(t *testing.T) {
 	k0, k1 := newKeypair(t), newKeypair(t)

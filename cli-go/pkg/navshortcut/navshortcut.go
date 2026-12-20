@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package navshortcut holds the owner's nav shortcuts: buttons in the
 // webapp's nav bar that each open one PQL sentence, for example "all posts
 // from discover.polis.pub with comments".
@@ -21,8 +23,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Key is where the shortcuts live: private, never a public file.

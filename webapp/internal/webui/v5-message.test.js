@@ -69,3 +69,14 @@ test('someone you follow each other with who takes no messages from you says why
     const g = m.picker(['maren.polis.pub'], [], {}, '', { 'maren.polis.pub': 'Does not accept DMs from you' });
     assert.deepStrictEqual(g.mutual, [{ site: 'maren.polis.pub', note: 'Does not accept DMs from you', action: '' }]);
 });
+
+test('a changed messages key asks, never accuses: it may be a password change, compare by another route', () => {
+    const w = m.keyChange('ana.example');
+    assert.match(w, /ana\.example/);
+    assert.match(w, /password/);
+    assert.match(w, /another route/);
+    assert.match(m.COMPARE, /another route/);
+    assert.ok(m.keyChanged({ ok: false, status: 409, data: { error: { code: 'messages_key_changed' } } }));
+    assert.ok(!m.keyChanged({ ok: false, status: 409, data: { error: { code: 'conflict' } } }));
+    assert.ok(!m.keyChanged({ ok: true, status: 200, data: {} }));
+});

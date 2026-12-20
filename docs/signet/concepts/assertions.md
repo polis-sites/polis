@@ -4,7 +4,7 @@
 
 *For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Developers](../../README.md#building-on-polis) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [spec](../spec/attestation.md) · [spec](../spec/license.md) · [guide](../guides/attest.md)
 
-An assertion is a claim one identity makes, signed with its key. Polis has a small number of them, and
+An assertion is a claim one identity makes, signed with its key. polis has a small number of them, and
 they are deliberately the same shape: **someone says something, and the saying is provable.**
 
 | Assertion | The claim | Status |
@@ -73,7 +73,7 @@ works in this area:
 - **RSL is licensing** — a grant, on conditions.
 - **Creative Commons ships legal code.**
 
-Polis marks every field with the layer it belongs to. A file carrying mostly AIPREF values states
+polis marks every field with the layer it belongs to. A file carrying mostly AIPREF values states
 *preferences*, and calling that a licence overclaims.
 
 ### What it is not

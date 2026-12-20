@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle
 
 import (
@@ -10,9 +12,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // BundleRegistry is the per-tenant private bundle config. It records which
@@ -48,6 +51,13 @@ type BundleRegistry struct {
 	// rules (e.g. someone who deliberately cleared them) — without it
 	// SaveRegistry would always emit `"notifications": null`.
 	Notifications []NotificationRule `json:"notifications,omitempty"`
+	// Fonts, Widget and FollowingLatest are the site's choices about what its
+	// public pages ask of anyone else (thirdparty.go). Absent is the default
+	// (Google Fonts, the polis.pub widget, followed sites asked for their
+	// latest post), so a registry that never chose saves byte-identically.
+	Fonts           string `json:"fonts,omitempty"`
+	Widget          string `json:"widget,omitempty"`
+	FollowingLatest string `json:"following_latest,omitempty"`
 	// Extra: members this build does not model, kept on save (extra.go).
 	Extra map[string]json.RawMessage `json:"-"`
 }
@@ -292,6 +302,22 @@ func (r *BundleRegistry) AllNotificationRules() []NotificationRule {
 		}
 	}
 	return out
+}
+
+// ActivityRules are the rules a site's sync records its activity with: the
+// registry's, as notification.Rule. A registry that has never had the field
+// (written before the rules moved here, and not yet migrated) records with the
+// shipped set, because absence there means "not set yet", never "none wanted".
+func (r *BundleRegistry) ActivityRules() []notification.Rule {
+	decl := r.Notifications
+	if decl == nil {
+		decl = defaultNotificationRules()
+	}
+	rules := make([]notification.Rule, 0, len(decl))
+	for _, nr := range decl {
+		rules = append(rules, nr.toRule())
+	}
+	return rules
 }
 
 // FindInstalledBundle returns a pointer to the registry entry for the given

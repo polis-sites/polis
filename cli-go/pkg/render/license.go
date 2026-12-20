@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -5,7 +7,7 @@ import (
 	"html"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
 )
 
 // The three human-readable surfaces, and why there are three rather than one.

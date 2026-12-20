@@ -1,11 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import "testing"
 
-// Signet epic 37 D4. Remote form used to say "a polis site publishes no index of
+// Remote form used to say "a polis site publishes no index of
 // these" about tags and attestations — false for any site whose index lists
 // them. It now reports the count the site publishes, stays NOT CHECKED because
-// nothing verifies the entries yet (epic 05), and always carries the freshness
+// nothing verifies the entries yet, and always carries the freshness
 // limit so zero is never read as "none exist".
 func TestRunSite_ReportsIndexedRecordCountsWithTheirFreshnessLimit(t *testing.T) {
 	site, _ := signedRemoteSite(t, 1)

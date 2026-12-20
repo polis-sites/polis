@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package render provides markdown to HTML rendering using goldmark.
 package render
 

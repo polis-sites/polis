@@ -1,8 +1,8 @@
 #!/bin/bash
 # test_framework.sh - Core test framework utilities for Polis CLI tests
 #
-# Tests run inside an isolated test-data/ subdirectory within the existing
-# git repo. Each test gets a fresh test-data/ directory; polis commands
+# Tests run inside an isolated test-data/ subdirectory of the directory the
+# suite was started from (a git repository is not needed). Each test gets a fresh test-data/ directory; polis commands
 # execute with CWD=test-data/ so all paths are relative to it.
 #
 # Provides:
@@ -23,7 +23,6 @@ TEST_SKIP_REASON=""
 # Configuration (set by run_tests.sh or environment)
 : "${JSON_OUTPUT:=false}"
 : "${SKIP_NETWORK:=false}"
-: "${AUTO_PUSH:=false}"
 TEST_DATA_DIR="test-data"
 ORIGINAL_TEST_DIR=""
 
@@ -94,12 +93,6 @@ setup_test_env() {
     # Ensure we start from repo root
     if [[ -n "$ORIGINAL_TEST_DIR" ]]; then
         cd "$ORIGINAL_TEST_DIR"
-    fi
-
-    # Verify we're in a git repo
-    if ! git rev-parse --git-dir > /dev/null 2>&1; then
-        log_error "Not in a git repository. Tests require an existing git repo."
-        exit 1
     fi
 
     ORIGINAL_TEST_DIR="$(pwd)"

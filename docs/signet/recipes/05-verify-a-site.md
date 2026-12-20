@@ -30,7 +30,7 @@ unset POLIS_BASE_URL
 ## 1 · Run it
 
 ```bash
-polis --json validate https://alice.example | tee report.json | jq '{target, form, scope, totals}'
+polis --json validate https://alice.example | tee report.json | jq '.data | {target, form, scope, totals}'
 ```
 
 ```json output
@@ -45,7 +45,7 @@ polis --json validate https://alice.example | tee report.json | jq '{target, for
 ## 2 · Read what was checked
 
 ```bash
-jq -c '.checks[] | select(.id == "content.posts") | {outcome, detail}' report.json
+jq -c '.data.checks[] | select(.id == "content.posts") | {outcome, detail}' report.json
 ```
 
 ```json output
@@ -58,7 +58,7 @@ jq -c '.checks[] | select(.id == "content.posts") | {outcome, detail}' report.js
 treats `failed == 0` as "the site is fine" is wrong whenever this list is not empty.
 
 ```bash
-jq -r '.checks[] | select(.outcome == "not_applicable") | "\(.id): \(.reason)"' report.json
+jq -r '.data.checks[] | select(.outcome == "not_applicable") | "\(.id): \(.reason)"' report.json
 ```
 
 ```text output
@@ -77,7 +77,7 @@ printf '\nA line added by hand, outside polis.\n' >> "$POST_FILE"
 ```
 
 ```bash exit=1
-polis --json validate https://alice.example | jq -c '.checks[] | select(.id == "content.posts") | {outcome, findings}'
+polis --json validate https://alice.example | jq -c '.data.checks[] | select(.id == "content.posts") | {outcome, findings}'
 ```
 
 ```json output

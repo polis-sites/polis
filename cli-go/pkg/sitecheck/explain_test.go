@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -87,5 +89,24 @@ func TestEveryNotCheckedResultHasAnExplainedCause(t *testing.T) {
 		if c.ID == "index.consistency" && CauseOf(c) != CauseItemLevel {
 			t.Errorf("site-only index.consistency: cause %q", CauseOf(c))
 		}
+	}
+}
+
+// A site-level run names one post it did not check, the newest, so a reader of
+// the result can check an item in one step; a full run names none.
+func TestASiteOnlyRunNamesAPostToCheck(t *testing.T) {
+	site, _ := signedRemoteSite(t, 3)
+	ts := site.serve(t)
+	rr := NewRemote()
+	rr.SiteOnly = true
+	rep := rr.RunSite(ts.URL)
+	if !strings.HasPrefix(rep.PostToCheck, ts.URL+"/") || !strings.HasSuffix(rep.PostToCheck, ".md") {
+		t.Fatalf("post_to_check = %q, want a post on %s", rep.PostToCheck, ts.URL)
+	}
+	if _, ok := site.files[strings.TrimPrefix(rep.PostToCheck, ts.URL)]; !ok {
+		t.Errorf("post_to_check %q is not a file the site serves", rep.PostToCheck)
+	}
+	if full := NewRemote().RunSite(ts.URL); full.PostToCheck != "" {
+		t.Errorf("a full run named %q", full.PostToCheck)
 	}
 }

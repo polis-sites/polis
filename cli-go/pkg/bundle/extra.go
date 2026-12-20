@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle
 
-import "github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+import "github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
 // Lossless JSON for bundle.json and registry.json, at every nesting level.
 //

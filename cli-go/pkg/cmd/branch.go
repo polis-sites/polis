@@ -1,13 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"flag"
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/branch"
-	"github.com/vdibart/polis-cli/cli-go/pkg/clone"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/branch"
+	"github.com/polis-sites/polis/cli-go/pkg/clone"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 const branchUsage = `Usage: polis branch <export.zip | export-dir> --to <url> [--out <dir> | --archive <file>]
@@ -66,7 +67,7 @@ func handleBranch(args []string) {
 		handleBranchAnnounce(args[1:])
 		return
 	}
-	fs := flag.NewFlagSet("branch", flag.ExitOnError)
+	fs := newFlagSet("branch")
 	to := fs.String("to", "", "The address the branched site will be served at (https://…)")
 	out := fs.String("out", "", "Directory to write the new site to (default: a directory named after the new address)")
 	archive := fs.String("archive", "", "Write the new site as a zip archive at this path instead of a directory")
@@ -80,15 +81,9 @@ func handleBranch(args []string) {
 	}
 	// Flags on either side of the export: `polis branch export.zip --to …`
 	// reads the same as `polis branch --to … export.zip`.
-	rest, err := parseFlagsInterspersed(fs, args)
-	if err != nil {
-		exitError("%v", err)
-	}
-	if len(rest) != 1 {
-		exitError("Usage: polis branch <export.zip | export-dir> --to <url> [--out <dir> | --archive <file>]")
-	}
+	rest := parseArgs(fs, args, exactly(1), "<export.zip | export-dir> --to <url> [--out <dir> | --archive <file>]")
 	if *out != "" && *archive != "" {
-		exitError("Name one output: --out or --archive, not both")
+		exitErrorCode(codeInvalidRequest, "Name one output: --out or --archive, not both")
 	}
 	outDir := *out
 	if outDir == "" && *archive == "" && *to != "" {

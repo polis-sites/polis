@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package verify
 
 import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,10 +14,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 func TestParseFrontmatter_Valid(t *testing.T) {
@@ -424,9 +426,9 @@ func TestVerifySignature_CommentRoundTrip(t *testing.T) {
 	}
 }
 
-// SIGNET epic 31 — `polis preview` and the blessed-comment cache verify through
+// `polis preview` and the blessed-comment cache verify through
 // pkg/verify, so a post signed before a rotation must verify here too, and the
-// result must say a RETIRED key did it (D4).
+// result must say a RETIRED key did it.
 func TestVerifyContent_APostSignedBeforeARotationVerifiesAfterIt(t *testing.T) {
 	gen := func() ([]byte, string) {
 		priv, pub, err := signing.GenerateKeypair()

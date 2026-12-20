@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -5,11 +7,12 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ FOLLOWING AND UNFOLLOWING HAVE ONE IMPLEMENTATION.
@@ -40,13 +43,19 @@ type FollowSite struct {
 	Remote       *remote.Client
 	// Emit logs the write's event; nil logs nothing.
 	Emit func(action string, fields map[string]any)
+	// Announcer is how the host tells the discovery service; nil waits for it
+	// however long. What it could not be told, SendOwed tells it later.
+	Announcer *publish.Announcer
 }
 
-func (c FollowSite) config() *following.FollowConfig {
+// config is the follow's configuration, its announcing logged on the write it
+// belongs to.
+func (c FollowSite) config(ctx context.Context, op, url string) *following.FollowConfig {
 	if c.DiscoveryURL == "" || c.BaseURL == "" {
 		return nil
 	}
-	return &following.FollowConfig{DiscoveryURL: c.DiscoveryURL, BaseURL: c.BaseURL}
+	return &following.FollowConfig{DiscoveryURL: c.DiscoveryURL, BaseURL: c.BaseURL, Announcer: Announcing(c.Announcer, c.Emit,
+		"pub.polis.follow.announce", EventFields(ctx, op, MarkerOf(GrantFrom(ctx)), map[string]any{"url": url}))}
 }
 
 func (c FollowSite) emit(ctx context.Context, action, op string, fields map[string]any) {
@@ -73,12 +82,12 @@ func Follow(ctx context.Context, c FollowSite, url string) (*following.FollowRes
 		return nil, followRefused("Cannot follow your own site")
 	}
 	policies, _ := policy.LoadPolicies(c.Site)
-	result, err := following.FollowWithBlessingMarked(c.Site, url, c.DS, c.Remote, c.PrivateKey, policies, MarkerOf(GrantFrom(ctx)), c.config())
+	result, err := following.FollowWithBlessingMarked(c.Site, url, c.DS, c.Remote, c.PrivateKey, policies, MarkerOf(GrantFrom(ctx)), c.config(ctx, "pub.polis.follow.create", url))
 	if err != nil {
 		return nil, err
 	}
 	c.emit(ctx, "pub.polis.follow.add", "pub.polis.follow.create", map[string]any{
-		"url": url, "comments_blessed": result.CommentsBlessed,
+		"url": url, "comments_blessed": result.CommentsBlessed, "discovery": result.Discovery,
 	})
 	return result, nil
 }
@@ -94,12 +103,12 @@ func Unfollow(ctx context.Context, c FollowSite, url string) (*following.Unfollo
 		return nil, followRefused("Author URL must use HTTPS")
 	}
 	policies, _ := policy.LoadPolicies(c.Site)
-	result, err := following.UnfollowWithDenialMarked(c.Site, url, c.DS, c.Remote, c.PrivateKey, policies, MarkerOf(GrantFrom(ctx)), c.config())
+	result, err := following.UnfollowWithDenialMarked(c.Site, url, c.DS, c.Remote, c.PrivateKey, policies, MarkerOf(GrantFrom(ctx)), c.config(ctx, "pub.polis.follow.delete", url))
 	if err != nil {
 		return nil, err
 	}
 	c.emit(ctx, "pub.polis.follow.remove", "pub.polis.follow.delete", map[string]any{
-		"url": url, "comments_denied": result.CommentsDenied,
+		"url": url, "comments_denied": result.CommentsDenied, "discovery": result.Discovery,
 	})
 	return result, nil
 }

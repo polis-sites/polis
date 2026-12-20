@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package deploy queues and coalesces the deploys that publish a remote
 // instance's site, where publishing means making a new deployment rather than
 // writing files somewhere that serves them.
@@ -55,7 +57,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const (

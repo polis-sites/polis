@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -11,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/releasekey"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/releasekey"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // signRelease publishes a signed checksums.txt beside a test release's assets,

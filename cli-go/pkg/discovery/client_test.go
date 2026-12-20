@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package discovery provides tests for the discovery service client.
 package discovery
 
@@ -9,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 func TestCheckSiteRegistration_Registered(t *testing.T) {
@@ -942,7 +944,7 @@ func TestRotateKey_Success(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Expected no error, got: %v", err)
 	}
-	// A DS that does not witness still rotates successfully (epic 32 D1).
+	// A DS that does not witness still rotates successfully.
 	if witness != nil {
 		t.Fatalf("Expected no witness from a DS that issued none, got %+v", witness)
 	}

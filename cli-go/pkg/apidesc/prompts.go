@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package apidesc
 
 // Prompts are ready-made requests an agent app can show the owner as

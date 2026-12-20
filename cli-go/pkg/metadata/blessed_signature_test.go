@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// Modeled on pkg/following/signature_test.go (SIGNET epic 02). The follow file
+// Modeled on pkg/following/signature_test.go. The follow file
 // is the proven shape; these are the same questions asked of the blessing list.
 
 func newTestKeys(t *testing.T) ([]byte, []byte) {
@@ -362,7 +364,7 @@ func TestRemoveSignedKeepsTheFileVerifying(t *testing.T) {
 	}
 }
 
-// TestUnsignedWriteClearsAStaleSignature is epic 02's rule, which caught a real
+// TestUnsignedWriteClearsAStaleSignature is a rule that caught a real
 // bash bug: keeping a signature over changed content manufactures an INVALID
 // finding (a HIGH alert a human has to chase) where degrading to UNSIGNED is
 // honest and costs nobody anything.
@@ -473,10 +475,10 @@ func TestSignedWriteStampsGeneratorBeforeSigning(t *testing.T) {
 	}
 }
 
-// TestGeneratorIsRestampedOnEveryWrite: before this epic the generator was
+// TestGeneratorIsRestampedOnEveryWrite: the generator used to be
 // written only when the file was CREATED, so a long-lived blessing list claimed
 // whichever CLI first blessed anything — and once it went inside a signature,
-// the site began signing that stale claim (epic 02's E4, exactly).
+// the site began signing that stale claim.
 func TestGeneratorIsRestampedOnEveryWrite(t *testing.T) {
 	siteDir := t.TempDir()
 

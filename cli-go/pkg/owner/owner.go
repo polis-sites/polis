@@ -1,10 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package owner answers one question: did this request come from the person
 // whose site this is?
 //
 // ⭐⭐⭐ WHY IT EXISTS, AND IT IS NOT "ADD LOGIN TO THE WEBAPP". `polis serve` is
-// OWNER-TRUST BY CONSTRUCTION: it hardcodes a loopback bind and serves every
-// privileged endpoint with no auth, because reaching loopback on a single-user
-// machine means the owner. The bind site says so, and warns:
+// a loopback-bound server. It used to be OWNER-TRUST BY CONSTRUCTION, serving
+// every privileged endpoint with no auth because reaching loopback on a
+// single-user machine meant the owner; it now also asks for a per-launch secret
+// (LoopbackProvider). The bind site warns:
 //
 //	"Do NOT add a --host / --bind option without also gating sensitive
 //	 endpoints behind auth. The handlers themselves trust loopback
@@ -32,8 +35,8 @@ import (
 	"sort"
 	"sync"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Instance is what a provider needs to know about where it is running, to
@@ -80,6 +83,13 @@ type Instance struct {
 	// bound to cannot. Deriving this per request is the one mistake that turns
 	// the loopback provider from a safety property into a bypass.
 	Loopback bool
+
+	// LaunchSecret is the per-launch secret of a laptop's `polis serve`, and
+	// LaunchCookie the name of the cookie a browser carries it in. ⭐ Made by
+	// the listener's process at startup and never by a request; empty
+	// everywhere else, where the loopback provider then admits no one.
+	LaunchSecret string
+	LaunchCookie string
 
 	// Dev reports a developer server (`polis serve --dev`). ⭐ It lets loopback
 	// trust hold on a dev server, which runs as remote-client-signed so its

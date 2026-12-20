@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package following manages the following.json file for tracking followed authors.
 package following
 
@@ -10,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // normalizeFollowURL ensures consistent URL comparison by lowercasing and trimming trailing slashes.
@@ -49,7 +51,7 @@ func stampGenerator(f *FollowingFile) {
 
 // FollowingFile represents the following.json structure.
 //
-// SIGNET epic 02 — the follow list is signed. `following.json` is AUTHORED by
+// The follow list is signed. `following.json` is AUTHORED by
 // the user (their action adds and removes entries) and is the source of truth
 // the DS mirrors; it is not a projection of DS state. So the signature is the
 // user asserting "these are my follows", and it is the foundation under every
@@ -59,13 +61,12 @@ func stampGenerator(f *FollowingFile) {
 // ("polis-cli-go/0.67.0") — what pub.polis.tag calls `generator`. The name is
 // wrong and is deliberately left alone: the field is published and ten packages
 // read this file, so renaming it breaks old readers for no functional gain.
-// See Signet epic 02, D2b.
 //
 // It is re-stamped by stampGenerator on every write, BEFORE signing. Until
 // 2026-08-28 it was never written at all — the package-level Version had two
 // assigners and no reader, so every file's generator string was frozen at
-// whichever CLI first created it, and once epic 02 put the field first in the
-// signing base the site began SIGNING that stale claim. See E4.
+// whichever CLI first created it, and once the field went first in the
+// signing base the site began SIGNING that stale claim.
 type FollowingFile struct {
 	Version   string           `json:"version"`
 	Following []FollowingEntry `json:"following"`
@@ -73,13 +74,12 @@ type FollowingFile struct {
 	// Signature is an SSH signature (ssh-keygen -Y compatible) over
 	// canonicalJSON(f) — the {version, following} pair, with Signature itself
 	// excluded. Empty means UNSIGNED, which is a FACT, not a defect: files
-	// written before epic 02, or by a path with no key, legitimately have none.
+	// written before signing, or by a path with no key, legitimately have none.
 	// Never treat absence as invalid (Signet Law 2).
 	Signature string `json:"signature,omitempty"`
 
 	// unrecognised are the JSON members of the parsed document that this build
-	// does not declare — captured by Parse, consulted by Verify (SIGNET epic
-	// 47, tolerant verifiers).
+	// does not declare — captured by Parse, consulted by Verify.
 	//
 	// ⚠️ Nil for a file this process built in memory, and that is correct
 	// rather than a gap: there were no foreign bytes to meet. It is populated
@@ -92,7 +92,7 @@ type FollowingFile struct {
 //
 // A caller that reports a `valid` status MUST also report this when it is
 // non-empty: the signature verified over the fields this build knows, and these
-// are NOT covered by it (SIGNET epic 47, row 2 of the table).
+// are NOT covered by it.
 func (f *FollowingFile) UnrecognisedFields() []string {
 	if f == nil {
 		return nil
@@ -138,11 +138,11 @@ type FollowingEntry struct {
 // FOUR values, and the distinctions are load-bearing — a consumer that collapses
 // them makes a judgment the protocol is not allowed to make for it (Law 2):
 //
-//   - StatusUnsigned — no signature. A fact. Most sites until the epic-11
-//     backfill runs. Reporting this as a failure turns the fleet red.
+//   - StatusUnsigned — no signature. A fact. Most sites until their
+//     owner next follows someone. Reporting this as a failure turns the fleet red.
 //   - StatusValid    — signature present and verifies.
 //   - StatusInvalid  — signature present and does NOT verify. Report it; the
-//     file is still loaded and still used (D4). A wrong signature is evidence,
+//     file is still loaded and still used. A wrong signature is evidence,
 //     not a verdict — refusing to load would disconnect someone from their
 //     whole network as a "security response", and the likeliest cause is a bug.
 //   - StatusUnknown  — could not check (no public key available). Not a finding.
@@ -154,6 +154,13 @@ const (
 	StatusInvalid  SignatureStatus = "invalid"
 	StatusUnknown  SignatureStatus = "unknown"
 )
+
+// CanonicalJSON is canonicalJSON for a caller outside this package that must
+// show the follow file's signing base: the published test vectors, which are
+// generated from this function so they cannot drift from what Sign signs.
+func CanonicalJSON(f *FollowingFile) ([]byte, error) {
+	return canonicalJSON(f)
+}
 
 // canonicalJSON produces the deterministic byte sequence that the signature
 // covers. THIS FUNCTION IS THE SPEC — a second implementation must reproduce
@@ -173,7 +180,7 @@ const (
 // tag's field list does not transfer. There is no `current_version` here and
 // there must not be — it exists in tag to let the DS identify a changed content
 // row, and the follow file is not registered with the DS as content, so the
-// field would be unconsumed, unsigned and derivable. See D2.
+// field would be unconsumed, unsigned and derivable.
 func canonicalJSON(f *FollowingFile) ([]byte, error) {
 	signable := struct {
 		Version   string           `json:"version"`
@@ -226,7 +233,7 @@ func Verify(f *FollowingFile, publicKeySSH []byte) (SignatureStatus, error) {
 
 	ok, err := signing.VerifySignature(canonical, publicKeySSH, f.Signature)
 
-	// SIGNET epic 47 — the tolerance rule. A rebuild that FAILS while the
+	// The tolerance rule. A rebuild that FAILS while the
 	// document carries members this build does not declare is "I could not
 	// check this", never "this is forged": the signature covers a wider field
 	// set than the one reconstructed above, so the bytes were never going to
@@ -343,9 +350,9 @@ func Load(path string) (*FollowingFile, error) {
 // SaveSigned signs the follow file with privateKeyPEM and writes it.
 //
 // This is the write path every user-initiated follow/unfollow takes, which is
-// why epic 02 needs no migration: anything the user touches after this ships is
+// why signing needs no migration: anything the user touches after this ships is
 // signed BECAUSE THE USER ACTED. Files nobody touches stay unsigned (fine —
-// unsigned is a fact) until the epic-11 backfill.
+// unsigned is a fact).
 //
 // A nil/empty key falls through to Save, i.e. writes UNSIGNED. That is the safe
 // direction: an unsigned file reports OK, whereas keeping a now-stale signature

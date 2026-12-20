@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Command vercel-function builds the remote instance's Vercel function for a
 // release, without the Vercel CLI, and writes the two release assets an
 // instance and `polis branch deploy` read by version:
@@ -34,8 +36,8 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/csp"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/csp"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
 )
 
 // builderConfig is the config.json Vercel's builder makes from vercel.json for
@@ -87,7 +89,7 @@ func build(version, out string) error {
 		return err
 	}
 	cmd := exec.Command("go", "build", "-trimpath", //nolint:gosec // G204: the build tool's own fixed go build invocation
-		"-ldflags", "-s -w -X github.com/vdibart/polis-cli/webapp/vercelentry.Version="+version,
+		"-ldflags", "-s -w -X github.com/polis-sites/polis/webapp/vercelentry.Version="+version,
 		"-o", filepath.Join(fn, "bootstrap"), "./cmd/vercel-bootstrap")
 	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0")
 	cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr

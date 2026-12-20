@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package notification manages the notification state layer.
 //
 // Notifications are stored as JSONL in .polis/ds/<domain>/<bundle>/state/pub.polis.notification.jsonl.
@@ -18,9 +20,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // StateEntry represents a single notification in state.jsonl.
@@ -141,6 +143,68 @@ func (m *Manager) List() ([]StateEntry, error) {
 	return entries, nil
 }
 
+// MaxEntries is the most entries the state file keeps. Appending past it drops
+// the oldest, so every reader of the file (the owner app's "all activity about
+// me", polis notifications) reads at most this many lines.
+const MaxEntries = 500
+
+// followerRules are the two rules a follow event records under. A follower's
+// entries alternate between them: an announcement for someone already
+// recorded as following (a re-announce, which the network repeats) is not new.
+var followerRules = map[string]bool{"new-follower": true, "lost-follower": true}
+
+// Append adds entries, oldest first, to the end of the state file and returns
+// how many it wrote. It is the file's one writer of new entries.
+//
+// ⭐ EACH THING ONCE. An entry whose ID is already in the file (or earlier in
+// the batch) is skipped, so an event delivered twice records once. A follower
+// entry is skipped when that actor's latest follower entry is the same rule:
+// "started following you" twice in a row says nothing the first did not.
+//
+// ⭐ BOUNDED. After appending, only the newest MaxEntries are kept.
+func (m *Manager) Append(entries []StateEntry) (int, error) {
+	if len(entries) == 0 {
+		return 0, nil
+	}
+	all, err := m.List()
+	if err != nil {
+		return 0, err
+	}
+	seen := make(map[string]bool, len(all))
+	lastFollow := map[string]string{} // actor -> latest follower rule
+	note := func(e StateEntry) {
+		seen[e.ID] = true
+		if followerRules[e.RuleID] {
+			lastFollow[strings.ToLower(e.Actor)] = e.RuleID
+		}
+	}
+	for _, e := range all {
+		note(e)
+	}
+	added := 0
+	for _, e := range entries {
+		if e.ID == "" || seen[e.ID] {
+			continue
+		}
+		if followerRules[e.RuleID] && lastFollow[strings.ToLower(e.Actor)] == e.RuleID {
+			continue
+		}
+		all = append(all, e)
+		note(e)
+		added++
+	}
+	if added == 0 {
+		return 0, nil
+	}
+	if len(all) > MaxEntries {
+		all = all[len(all)-MaxEntries:]
+	}
+	if err := m.writeAll(all); err != nil {
+		return 0, err
+	}
+	return added, nil
+}
+
 // CountUnread returns the number of unread notifications.
 func (m *Manager) CountUnread() (int, error) {
 	entries, err := m.List()
@@ -226,7 +290,6 @@ func (m *Manager) ListPaginated(offset, limit int, includeRead bool) ([]StateEnt
 	return filtered, total, nil
 }
 
-// PruneConfig controls how aggressively to prune old notifications.
 // writeAll rewrites the entire state file atomically. Marshals all entries
 // in memory first; if any entry fails to marshal we surface the error rather
 // than silently dropping it (the prior implementation discarded write/marshal
@@ -253,8 +316,8 @@ func (m *Manager) writeAll(entries []StateEntry) error {
 //
 // ⚠️ This is a DELETE, not a rebuild. It lived under `polis rebuild
 // --notifications` for historical reasons and reconstructs nothing — nothing
-// anywhere can put those entries back. Signet epic 25 D5 moved the verb to
-// `polis notifications clear` and left the old flag accepted as a deprecated
+// anywhere can put those entries back. The verb moved to
+// `polis notifications clear`, which left the old flag accepted as a deprecated
 // alias.
 //
 // Mode stays 0600: this is `.polis/` state, not served content.

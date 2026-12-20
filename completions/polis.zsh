@@ -1,5 +1,5 @@
 #compdef polis
-# Zsh completion for polis CLI
+# Zsh completion for polis CLI: the Go CLI's commands and flags
 # Add to your fpath or source in ~/.zshrc:
 #   fpath=(/path/to/polis/completions $fpath)
 #   autoload -Uz compinit && compinit
@@ -18,29 +18,29 @@ _polis() {
         'blessing:Manage comment blessings'
         'branch:Turn an export of your site into a new site at a new address'
         'clone:Clone a remote polis site (--full, --diff)'
-        'comment:Create a comment on a post (--filename, --title for stdin)'
+        'comment:Create a comment on a post'
         'did:Show or write the site'"'"'s DID document (.well-known/did.json)'
-        'discover:Check followed authors for new content (--author, --since)'
-        'dm:Direct messages (list, read, send, retry, config, decrypt, publish-key)'
+        'discover:Check followed authors for new content (--author)'
+        'dm:Direct messages (list, read, send, retry, key, accept-key, config, decrypt, publish-key)'
         'extract:Reconstruct a specific version of a file'
-        'follow:Follow an author (--announce to broadcast)'
+        'follow:Follow an author'
         'index:View content index'
-        'init:Initialize Polis directory structure'
+        'init:Initialize polis directory structure'
         'license:Show or state the terms your work may be used under'
         'notifications:View and manage notifications'
-        'post:Create a new post (--filename, --title for stdin)'
+        'post:Create a new post (--filename, --license, --path)'
         'preview:Preview a post or comment with signature verification'
         'rebuild:Rebuild the content index (--posts, --comments, --tags, --attestations, --all)'
         'recover:Sign a sign-in recovery challenge with your recovery key'
         'register:Register site with discovery service'
-        'render:Render markdown to HTML (--force, --init-templates)'
-        'republish:Update an already-published file'
+        'render:Render markdown to HTML (--force)'
+        'republish:Update an already-published file (--path)'
         'rotate-key:Generate a new keypair and record the handover in the key history'
         'mcp:Serve MCP over stdio for an agent on this machine (token in POLIS_TOKEN)'
         'serve:Start local web server (bundled binary only, -d/--data-dir)'
         'site:Set the author name or avatar, or rewrite a signed file unsigned'
         'tag:Manage content tags (list, show, apply, remove, delete)'
-        'unfollow:Unfollow an author (--announce to broadcast)'
+        'unfollow:Unfollow an author'
         'unpublish:Remove a published post and notify discovery service'
         'unregister:Unregister site from discovery service (--force to skip confirmation)'
         'validate:Validate site structure (--json)'
@@ -59,14 +59,16 @@ _polis() {
         'list:List DM conversations'
         'read:Read messages in a conversation'
         'send:Send a DM to a recipient'
-        'retry:Retry delivering unsent messages'
+        'retry:List messages that were not delivered'
+        'key:Show a recipient messages-key fingerprint beside yours'
+        'accept-key:Accept a changed recipient messages key by its fingerprint'
         'config:Show DM acceptance policy'
         'decrypt:Decrypt messages with your messages key'
         'publish-key:Publish (or create) your messages key'
     )
 
     notifications_subcommands=(
-        'list:List notifications (--type to filter)'
+        'list:List notifications (--all for read ones too)'
         'clear:Delete local notification state'
     )
 
@@ -150,7 +152,8 @@ _polis() {
                             list)
                                 _arguments \
                                     '--json[Output in JSON format]' \
-                                    '--type[Filter by notification type]:type:(version_available version_pending new_follower new_post blessing_changed)'
+                                    '--all[Show read notifications too]' \
+                                    '-a[Show read notifications too]'
                                 ;;
                         esac
                     fi
@@ -158,20 +161,17 @@ _polis() {
                 follow)
                     _arguments \
                         '--json[Output in JSON format]' \
-                        '--announce[Broadcast follow to discovery service]' \
                         ':url:'
                     ;;
                 unfollow)
                     _arguments \
                         '--json[Output in JSON format]' \
-                        '--announce[Broadcast unfollow to discovery service]' \
                         ':url:'
                     ;;
                 render)
                     _arguments \
                         '--json[Output in JSON format]' \
-                        '--force[Force re-render all files]' \
-                        '--init-templates[Create default templates in .polis/templates]'
+                        '--force[Force re-render all files]'
                     ;;
                 rebuild)
                     _arguments \
@@ -191,13 +191,10 @@ _polis() {
                     _arguments \
                         '--json[Output in JSON format]' \
                         '--site-title[Set custom site title]:title:' \
-                        '--register[Auto-register with discovery service]' \
-                        '--posts-dir[Custom posts directory]:directory:_files -/' \
-                        '--comments-dir[Custom comments directory]:directory:_files -/' \
-                        '--keys-dir[Custom keys directory]:directory:_files -/' \
-                        '--snippets-dir[Custom snippets directory]:directory:_files -/' \
-                        '--versions-dir[Custom versions directory]:directory:_files -/' \
-                        '--themes-dir[Custom themes directory]:directory:_files -/'
+                        '--author[Your name, as readers see it]:name:' \
+                        '--email[Email address (private by default)]:email:' \
+                        '--theme[Initial theme]:theme:' \
+                        '--license[Terms for your posts]:terms:(reserved open none)'
                     ;;
                 clone)
                     _arguments \
@@ -209,8 +206,7 @@ _polis() {
                 discover)
                     _arguments \
                         '--json[Output in JSON format]' \
-                        '--author[Check a specific author]:url:' \
-                        '--since[Show items since date]:date:'
+                        '--author[Check a specific author]:url:'
                     ;;
                 rotate-key)
                     _arguments '--json[Output in JSON format]'
@@ -314,21 +310,21 @@ _polis() {
                 post)
                     _arguments \
                         '--json[Output in JSON format]' \
-                        '--filename[Output filename for stdin mode]:filename:' \
-                        '--title[Override title extraction]:title:' \
+                        '--filename[Published filename]:filename:' \
+                        '--license[Terms for this post]:terms:(reserved open none)' \
+                        '--path[The address of the post, e.g. /writing/my-post]:path:' \
                         ':file:_files'
                     ;;
                 comment)
                     _arguments \
                         '--json[Output in JSON format]' \
-                        '--filename[Output filename for stdin mode]:filename:' \
-                        '--title[Override title extraction]:title:' \
                         ':url:' \
                         ':file:_files'
                     ;;
                 republish)
                     _arguments \
                         '--json[Output in JSON format]' \
+                        '--path[A new address, or default]:path:' \
                         ':file:_files'
                     ;;
                 preview)
@@ -349,8 +345,8 @@ _polis() {
                     ;;
                 serve)
                     _arguments \
-                        '-d[Polis site directory]:directory:_files -/' \
-                        '--data-dir[Polis site directory]:directory:_files -/'
+                        '-d[polis site directory]:directory:_files -/' \
+                        '--data-dir[polis site directory]:directory:_files -/'
                     ;;
                 validate)
                     _arguments '--json[Output in JSON format]'

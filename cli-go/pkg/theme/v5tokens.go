@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package theme
 
 // ⭐ THE v5 TOKEN CONTRACT: every value a theme (and, later, the owner's
@@ -352,6 +354,47 @@ func (t *V5Theme) asText(colour string) string {
 	return c.hex()
 }
 
+// pageRing is the focus ring's colour where it is drawn on the page rather
+// than on a card or the bar (around a card): accent-2 itself where that reaches 3:1 against the page, else
+// accent-2 moved toward black or white, whichever gets there in fewer steps,
+// until it does. ⭐ accent-2 is chosen for the cards it is drawn on, and a
+// theme may set dark cards on a light page: no one colour need reach 3:1 on
+// both. A page that fades to another colour is met at both ends.
+func (t *V5Theme) pageRing() string {
+	ring := t.colour("accent-2")
+	start, ok := parseHex(ring)
+	if !ok {
+		return ring
+	}
+	var pages []rgb
+	for _, n := range []string{"bg", "bg-gradient"} {
+		if c, ok := parseHex(t.Get(n)); ok {
+			pages = append(pages, c)
+		}
+	}
+	lowest := func(c rgb) float64 {
+		r := math.Inf(1)
+		for _, p := range pages {
+			r = math.Min(r, contrast(c, p))
+		}
+		return r
+	}
+	best, reached := start, lowest(start)
+	for i := 1; i <= 50 && reached < 3; i++ {
+		for _, toward := range []rgb{{0, 0, 0}, {1, 1, 1}} {
+			// Rounded to the hex it is written as, so what is measured is what is drawn.
+			c, _ := parseHex(mix(start, toward, float64(i)/50).hex())
+			if r := lowest(c); r > reached {
+				best, reached = c, r
+			}
+		}
+	}
+	if best == start {
+		return ring
+	}
+	return best.hex()
+}
+
 // V5ContrastProblem is one pair that fails its ratio.
 type V5ContrastProblem struct {
 	Pair         string
@@ -449,6 +492,9 @@ func V5ThemeCSS(name string, t *V5Theme) string {
 	if set("accent-2") {
 		add("accent-2", t.colour("accent-2"))
 		add("accent-2-text", t.asText(t.colour("accent-2")))
+	}
+	if ring := t.pageRing(); ring != t.colour("accent-2") {
+		add("ring-page", ring)
 	}
 	if set("heading-color") {
 		add("title", t.colour("heading-color"))

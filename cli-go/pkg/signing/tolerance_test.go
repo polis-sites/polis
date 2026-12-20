@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing_test
 
 import (
 	"reflect"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// The shared helper behind SIGNET epic 47. Six packages call it and none
+// The shared helper behind tolerant verification. Six packages call it and none
 // re-derives the rule, so everything the rule promises is asserted once, here.
 
 type innerShape struct {
@@ -31,9 +33,9 @@ type outerShape struct {
 }
 
 func TestUnrecognisedFieldsFindsAMemberAtEveryNestingLevel(t *testing.T) {
-	// ⭐ D1: "recognised" is per nesting level, INCLUDING list entries. A rule
+	// ⭐ "recognised" is per nesting level, INCLUDING list entries. A rule
 	// that only looked at the top-level object would miss exactly the field
-	// this epic was raised for — epic 11's agent marker sits on a per-post
+	// the rule was written for — the agent marker sits on a per-post
 	// `blessed` entry, two levels down.
 	raw := []byte(`{
 	  "version": "polis-cli-go/test",
@@ -126,7 +128,7 @@ func TestUnrecognisedFieldsIsSilentOnInputItCannotRead(t *testing.T) {
 }
 
 func TestResolveIsTheWholeTable(t *testing.T) {
-	// ⭐ The four rows of epic 47's table, in one place, because this is the one
+	// ⭐ The four rows of the tolerance table, in one place, because this is the one
 	// place they are decided.
 	extra := []string{"endorsements"}
 
@@ -167,7 +169,7 @@ func TestResolveNeverReportsATamperedArtifactAsValid(t *testing.T) {
 }
 
 func TestExplainSaysWhichFieldsAndWhy(t *testing.T) {
-	// D3: the status vocabulary does not grow; the REASON lives in the
+	// The status vocabulary does not grow; the REASON lives in the
 	// explanation. So the explanation has to actually carry it.
 	unknown := signing.Resolve(false, []string{"endorsements", "comments[0].sealed"}).Explain()
 	for _, want := range []string{"does not understand", "endorsements", "comments[0].sealed"} {

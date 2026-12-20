@@ -1,25 +1,26 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// TestRegisterIsTheConsumerOfCurrentVersion is the assertion D2 rests on.
+// TestRegisterIsTheConsumerOfCurrentVersion is the assertion registering rests on.
 //
 // The follow file dropped its version hash because nothing read it. This one
 // keeps it because the DS does — so the test that matters is not "the field
 // exists" but "the field arrives at the DS, in the payload, as the version of
 // the exact bytes that were signed". A future refactor that quietly stopped
-// sending it would leave `current_version` in the same unconsumed state epic 02
-// deleted.
+// sending it would leave `current_version` unconsumed.
 func TestRegisterIsTheConsumerOfCurrentVersion(t *testing.T) {
 	priv, pub := newTestKeys(t)
 	site := t.TempDir()

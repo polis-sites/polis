@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dispatch
 
 import (
@@ -5,7 +7,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
 )
 
 // ⭐ A SUBSCRIPTION'S SENTENCE COMPILES TO A SINGLE-EVENT MATCHER. The

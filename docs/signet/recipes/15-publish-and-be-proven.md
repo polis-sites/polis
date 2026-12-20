@@ -59,7 +59,7 @@ Somewhere else entirely — a different machine, a reader who knows only your do
 cd "$(mktemp -d)"
 unset POLIS_BASE_URL
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.posts") | {outcome, detail}'
+  | jq -c '.data.checks[] | select(.id == "content.posts") | {outcome, detail}'
 ```
 
 ```json output

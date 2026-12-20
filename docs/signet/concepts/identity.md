@@ -30,7 +30,7 @@ Which yields the properties that matter:
 | Property | Because |
 |---|---|
 | **No issuer** | Nobody grants you an identity. You register a domain and generate a key. |
-| **No revoker** | Nobody can take it away. There is no account to suspend. |
+| **No polis-wide revoker** | No polis authority can cancel an identity. Whoever controls the domain name controls it: on your own domain that is you and your registrar; at `name.polis.pub` it is polis.pub, which can suspend a site or take back a name. |
 | **Portable** | The key is a file. You can move it, back it up, or walk away with it. |
 | **Verifiable by anyone** | The public key is public. Verification needs no permission and no API. |
 
@@ -65,10 +65,10 @@ encoding of a key that was always there.
 
 ### What it does not buy
 
-- **It does not make polis-signed content verifiable by VC tooling.** Polis signs content with the SSH
+- **It does not make polis-signed content verifiable by VC tooling.** polis signs content with the SSH
   signature format; a VC verifier expects a JWS or a Data Integrity proof. Being *resolvable* and being
   *verifiable inside credential tooling* are different capabilities, and only the first is built.
-- **It does not add a login.** Polis is not an identity provider and is not trying to become one.
+- **It does not add a login.** polis is not an identity provider and is not trying to become one.
 - **It does not make the identity durable against losing the domain.** `did:web` itself has no key
   history. polis's document does carry one — every retired key stays in `verificationMethod`, projected
   from the site's own signed chain ([`did-web.md` §3.5](../spec/did-web.md#35-key-history)), so a key

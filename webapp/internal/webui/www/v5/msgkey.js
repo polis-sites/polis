@@ -115,6 +115,9 @@
     if (!rk.ok) throw new Error(rk.error);
     return api.post('/v1/messages/send-sealed', {
       recipient_url: recipientURL, sender_epoch: cur.id, recipient_epoch: rk.data.recipient_epoch, box_pub: cur.public_key_messages,
+      // The key it was sealed to: the site checks it against the one pinned
+      // for this person, and refuses a changed one until the owner accepts it.
+      recipient_key: rk.data.public_key_messages,
       delivery: C().sealBox(text, rk.data.public_key_messages, dek), sent: C().sealBox(text, cur.public_key_messages, dek),
     });
   }

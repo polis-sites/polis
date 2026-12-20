@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,7 +10,7 @@ import (
 	"io/fs"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
 	"golang.org/x/crypto/nacl/box"
 )
 

@@ -1,20 +1,22 @@
-// SIGNET epic 32 — a post registration binds the WHOLE signed artifact, and the
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// A post registration binds the WHOLE signed artifact, and the
 // DS's witness is published by the site.
 
 package publish
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 const witnessTestPost = `---
@@ -107,7 +109,7 @@ func TestRegisterPost_ADSThatDoesNotWitnessChangesNothingOnTheSite(t *testing.T)
 	cfg := &Config{DiscoveryURL: server.URL, BaseURL: "https://alice.example"}
 
 	if err := RegisterPost(storage.At(dataDir), result, privKey, cfg); err != nil {
-		t.Fatalf("registration must succeed without a witness (D1): %v", err)
+		t.Fatalf("registration must succeed without a witness: %v", err)
 	}
 	if site.WitnessesPointer(storage.At(dataDir)) != "" {
 		t.Fatal("no witness returned, so the site must publish no witnesses pointer")

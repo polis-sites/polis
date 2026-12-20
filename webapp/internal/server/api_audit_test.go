@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,7 +8,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // ⭐ Every write a token makes is attributed in the operator's log: the key's

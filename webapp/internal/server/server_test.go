@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -15,14 +17,14 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // ============================================================================
@@ -721,7 +723,7 @@ func newTestFS() fs.FS {
 	}
 }
 
-// The instance's root is the owner's app: it redirects to /_/.
+// A site with no front page yet sends the root to the owner's app.
 func TestSPAHandler_RootServesIndex(t *testing.T) {
 	handler := spaHandler(newTestFS(), storage.At(t.TempDir()))
 	for _, path := range []string{"/", "/index.html"} {
@@ -1735,7 +1737,7 @@ func TestBlessedCommentLifecycle_E2E(t *testing.T) {
 
 // polis-server --editor answers every unknown path with the SPA shell, so
 // /robots.txt, /rsl.xml and the licence pages came back as the SPA's HTML with
-// a 200 (epic 29 E2): a generated file read as present-and-wrong, and a missing
+// a 200: a generated file read as present-and-wrong, and a missing
 // one read as present. They are the site's files and are served from the site
 // folder before the fallback; absent means 404, never the shell.
 func TestSPAHandler_SiteFilesAreNotTheSPA(t *testing.T) {
@@ -1811,6 +1813,57 @@ func TestSPAHandler_SiteFilesAreNotTheSPA(t *testing.T) {
 // handler does not have is a 404, as on hosted: a 200 shell made a mistyped
 // page, a retired URL and a private name look served. On a remote instance
 // every path the deployment's static files do not answer reaches this handler.
+// The default local server (the editor surface) serves the post its owner just
+// published at the post's own address, and the site's other published pages,
+// its front page at the root as on polis.pub; the owner app is at /_/.
+func TestSPAHandlerServesThePublishedSite(t *testing.T) {
+	dataDir := t.TempDir()
+	files := map[string]string{
+		"posts/20261218/hello.html": "<html>hello post</html>",
+		"about.html":                "<html>about</html>",
+		"index.html":                "<html>public home</html>",
+	}
+	for rel, body := range files {
+		p := filepath.Join(dataDir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	handler := spaHandler(newTestFS(), storage.At(dataDir))
+	for path, want := range map[string]string{
+		"/posts/20261218/hello.html": files["posts/20261218/hello.html"],
+		"/about.html":                files["about.html"],
+	} {
+		w := httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+		if w.Code != http.StatusOK || w.Body.String() != want {
+			t.Errorf("GET %s = %d %q, want 200 %q", path, w.Code, w.Body.String(), want)
+		}
+	}
+	w := httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/", nil))
+	if w.Code != http.StatusOK || w.Body.String() != files["index.html"] {
+		t.Errorf("GET / = %d %q, want the site's front page", w.Code, w.Body.String())
+	}
+	// One page, one address, as on polis.pub.
+	w = httptest.NewRecorder()
+	handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "/index.html", nil))
+	if w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/" {
+		t.Errorf("GET /index.html = %d → %q, want 301 → /", w.Code, w.Header().Get("Location"))
+	}
+	// And the owner app is still at /_/, its deep links included.
+	for _, p := range []string{"/_/", "/_/write"} {
+		w = httptest.NewRecorder()
+		handler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, p, nil))
+		if w.Code == http.StatusNotFound || w.Body.String() == files["index.html"] {
+			t.Errorf("GET %s = %d, want the owner app", p, w.Code)
+		}
+	}
+}
+
 func TestSPAHandler_UnknownPathIsNotFound(t *testing.T) {
 	site := storage.At(t.TempDir())
 	handler := spaHandler(newTestFS(), site)

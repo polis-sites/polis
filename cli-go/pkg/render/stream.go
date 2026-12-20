@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -9,14 +11,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitemap"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/template"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/sitemap"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/template"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 // maxStreamSiblings caps the per-page sibling list — D-SIBLINGS (step-02/2.b.3).
@@ -879,7 +881,7 @@ func (r *PageRenderer) renderStreamEmptyIndex() error {
 	body := fmt.Sprintf(`<!DOCTYPE html>
 <!--! POLIS · stream shape (empty/getting-started state). Dev trail:
      render/stream.go (this Go-built page) → stream.css; populated pages use the
-     stream.html template hydrated by stream.js. Docs: github.com/vdibart/polis-cli
+     stream.html template hydrated by stream.js. Docs: github.com/polis-sites/polis
      — docs/general/concepts/infinity-stream.md, docs/handbook/url-as-filter.md,
      AGENTS.md (map). -->
 <html lang="en"><head>

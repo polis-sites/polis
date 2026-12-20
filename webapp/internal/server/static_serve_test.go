@@ -1,7 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -9,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/webapp/internal/serve"
+	"github.com/polis-sites/polis/webapp/internal/serve"
 )
 
 // newStaticServeTestDir builds a minimal data dir resembling a rendered

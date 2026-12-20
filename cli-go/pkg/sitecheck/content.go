@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package sitecheck holds the predicates that answer "is this artifact
 // internally consistent?" — once, for every caller that asks.
 //
@@ -25,9 +27,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // SignatureStatus reports what was learned about a signature. It is a FACT and
@@ -69,13 +71,13 @@ type ContentResult struct {
 	Body       string
 	ParseError error
 
-	// Key says WHICH key verified the signature (epic 31 D4). Nil unless
+	// Key says WHICH key verified the signature. Nil unless
 	// Signature is SigValid.
 	Key *KeyUsed
 
 	// CurrentVersion is the artifact's own `current-version`, and ArtifactHash
 	// the hash of its signing base (discovery.ArtifactHash) — the two values a
-	// discovery-service witness can bind to (SIGNET epic 32).
+	// discovery-service witness can bind to.
 	CurrentVersion string
 	ArtifactHash   string
 }
@@ -107,8 +109,8 @@ func VerifyContent(content string, pubKey []byte, typ signing.ObjectType) Conten
 // See VerifySignatureWithHistory for the rule, and ResolvingChain for where
 // chain must come from. A nil chain is exactly VerifyContent.
 //
-// ⭐ Judge's served-content check calls this with the tenant's chain since
-// SIGNET epic 42 V4 (epic 31 D6 had deferred the actors); Patrol and Judge's
+// ⭐ Judge's served-content check calls this with the tenant's chain;
+// Patrol and Judge's
 // cross-site check call VerifySignatureWithHistory directly.
 func VerifyContentWithHistory(content string, pubKey []byte, chain *site.KeyHistoryBlock, typ signing.ObjectType) ContentResult {
 	fm, body, err := ParseFrontmatter(content)
@@ -133,7 +135,7 @@ func VerifyContentWithHistory(content string, pubKey []byte, chain *site.KeyHist
 	// before any content is walked.
 	if fm.Signature != "" {
 		sshSig := ReconstructSSHSignature(fm.Signature)
-		res.Signature, res.Key, res.SigError = VerifySignatureWithHistory([]byte(contentToSign), sshSig, pubKey, chain, fm.Published)
+		res.Signature, res.Key, res.SigError = VerifySignatureWithHistory([]byte(contentToSign), sshSig, pubKey, chain, fm.SigningClaims())
 	}
 
 	if fm.CurrentVersion != "" {
@@ -154,9 +156,10 @@ type Frontmatter struct {
 	Signature      string
 	CurrentVersion string
 
-	// Published is the artifact's claimed signing time. It is INSIDE the
-	// signature for both posts and comments, and it is what a verifier asks the
-	// key history about — self-reported, so it selects a key and proves nothing.
+	// Published is the artifact's first claimed signing time. It is INSIDE the
+	// signature for both posts and comments, and it is the last of the claims a
+	// verifier asks the key history about (SigningClaims) — self-reported, so it
+	// selects a key and proves nothing.
 	Published string
 
 	// Type and InReplyTo select the SIGNING BASE, not the display. Comments are
@@ -173,6 +176,57 @@ type Frontmatter struct {
 	// on an act nobody delegated.
 	Agent string
 	Grant string
+
+	// LastVersionTime is the timestamp of the LAST `version-history` entry
+	// (`- sha256:<hash> (<ts>)`), inside the signature. It is the only record of
+	// a re-signing time on a file republished by a writer that writes no
+	// `updated:` (the bash CLI); empty when there is no such entry.
+	LastVersionTime string
+}
+
+// SigningClaims are the times this artifact claims to have been signed at, in
+// the order the key history is asked about them: `updated:`, else the last
+// version-history entry, then `published:`. A republished artifact keeps its
+// `published:` but is re-signed later, by whichever key was current THEN, so
+// the most recent claim comes first.
+//
+// ⛔ THIS IS THE ONE PLACE a markdown artifact's claims are derived. Every
+// markdown verifier passes these to VerifySignatureWithHistory; none builds
+// its own list. Duplicates and empty values are left for the walk to skip.
+func (f *Frontmatter) SigningClaims() []site.SigningClaim {
+	if f == nil {
+		return []site.SigningClaim{{Field: "published:"}}
+	}
+	var claims []site.SigningClaim
+	if f.Updated != "" {
+		claims = append(claims, site.SigningClaim{Time: f.Updated, Field: "updated:"})
+	} else if f.LastVersionTime != "" {
+		claims = append(claims, site.SigningClaim{Time: f.LastVersionTime, Field: "version-history:"})
+	}
+	return append(claims, site.SigningClaim{Time: f.Published, Field: "published:"})
+}
+
+// MarkdownSigningClaims is SigningClaims for a verifier holding only the file.
+// An unparseable file claims nothing.
+func MarkdownSigningClaims(content string) []site.SigningClaim {
+	fm, _, err := ParseFrontmatter(content)
+	if err != nil {
+		return []site.SigningClaim{{Field: "published:"}}
+	}
+	return fm.SigningClaims()
+}
+
+// versionEntryTime is the `(<ts>)` of a version-history entry line, or "".
+func versionEntryTime(line string) string {
+	entry := strings.TrimSpace(line)
+	if !strings.HasPrefix(entry, "- ") {
+		return ""
+	}
+	open, close := strings.LastIndex(entry, "("), strings.LastIndex(entry, ")")
+	if open < 0 || close != len(entry)-1 || close < open {
+		return ""
+	}
+	return strings.TrimSpace(entry[open+1 : close])
 }
 
 // ObjectType reports which signing base this artifact was signed under. The
@@ -190,7 +244,7 @@ func (f *Frontmatter) ObjectType() signing.ObjectType {
 // frontmatter, returning the fields and the body.
 //
 // ⚠️ It matches keys by STRUCTURAL POSITION: a line whose key is indented is a
-// child of the key above it and is skipped. Until epic 08 it trimmed first, so
+// child of the key above it and is skipped. It once trimmed first, so
 // a nested `signature` or `current-version` — inside the licence block, say —
 // read as a top-level one. That is the same defect class as the signing base's
 // old document-wide prefix scan: matching a key by its shape instead of by
@@ -203,6 +257,7 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 
 	fm := &Frontmatter{}
 	var bodyStart int
+	parent := "" // the top-level key the indented lines below belong to
 
 	for i := 1; i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) == "---" {
@@ -210,11 +265,19 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 			break
 		}
 		if isIndented(lines[i]) {
-			continue // a child of the key above, not a field of its own
+			// A child of the key above, not a field of its own.
+			if parent == "version-history" {
+				if ts := versionEntryTime(lines[i]); ts != "" {
+					fm.LastVersionTime = ts
+				}
+			}
+			continue
 		}
+		parent = ""
 		if idx := strings.Index(lines[i], ":"); idx > 0 {
 			key := strings.TrimSpace(lines[i][:idx])
 			value := strings.TrimSpace(lines[i][idx+1:])
+			parent = key
 			switch key {
 			case "signature":
 				fm.Signature = value
@@ -302,7 +365,7 @@ func WrapBase64(s string, width int) string {
 // raw-byte fallback widened the collision surface for no live need). The two
 // have not been reconciled, and this one is the ACTORS' behaviour — Patrol and
 // Judge both accept the fallback today, so tightening it here would change what
-// the fleet reports. See epic 20's Escalations.
+// the fleet reports.
 func VerifyHash(body, expectedHash string) bool {
 	canonical := signing.CanonicalizeContent(body)
 	if SHA256Hex([]byte(canonical)) == expectedHash {

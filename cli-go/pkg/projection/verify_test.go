@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package projection
 
 import (
@@ -11,7 +13,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 )
 
 // network serves the source site from its own files and the display website

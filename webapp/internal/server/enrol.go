@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 )
 
 // The enrolment surface: begin, complete, list, remove.
@@ -83,7 +85,7 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		_ = json.NewEncoder(w).Encode(map[string]interface{}{
 			"providers": statuses,
-			// ⚠️ Surfaced so the UI can show D6's acknowledgement BEFORE the
+			// ⚠️ Surfaced so the UI can show the acknowledgement BEFORE the
 			// owner removes their last way in, rather than discovering it
 			// after.
 			"enrolled_count":      countEnrolled(statuses),
@@ -127,7 +129,7 @@ func (s *Server) handleProviders(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 
-		// ⛔ D6: REMOVING THE LAST PROVIDER IS PERMITTED, because on a host the
+		// ⛔ REMOVING THE LAST PROVIDER IS PERMITTED, because on a host the
 		// owner controls lockout cannot happen — whoever holds the account can
 		// set an env var and redeploy. ⚠️ But correct-and-surprising is still
 		// bad, so it requires an explicit acknowledgement that names the

@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package publish
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
 	// ⚠️ ALIASED: `site` is the parameter name in the site-handle migration.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // licenseFrontmatter resolves the terms for a work being published and returns

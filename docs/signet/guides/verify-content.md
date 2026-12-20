@@ -2,7 +2,7 @@
 
 *For* [Writers](../../README.md#writing-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Guide](../../README.md#kinds-of-page) — *Component* [CLI](../../cli/README.md) — *See also* [concept](../concepts/verification.md) · [recipe](../recipes/05-verify-a-site.md)
 
-Polis signs things. This is how you find out whether the signatures hold — on your own site, on a
+polis signs things. This is how you find out whether the signatures hold — on your own site, on a
 copy of someone else's, or on a single post you are looking at right now.
 
 One command, two forms, and **neither one writes anything**:

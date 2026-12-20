@@ -1,17 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
+	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // The renderer is one of TWO writers of robots.txt and rsl.xml; Medic is the
@@ -257,5 +260,45 @@ func TestWithdrawalOnAnUnstatedSiteIsHarmless(t *testing.T) {
 
 	if err := site.WithdrawLicense(storage.At(dir)); err != nil {
 		t.Fatalf("WithdrawLicense on an unstated site: %v", err)
+	}
+}
+
+// A v5 site with no title is named by its address on its terms pages, as on
+// its other pages: the name is the only link home there.
+func TestAV5TermsPageOfAnUntitledSiteShowsItsAddress(t *testing.T) {
+	dir, r := incrementalSite(t, 1)
+	wk := filepath.Join(dir, ".well-known", "polis")
+	data, err := os.ReadFile(wk)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	delete(doc, "site_title")
+	delete(doc, "base_url") // an old member, read as the title when there is one
+	if data, err = json.Marshal(doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(wk, data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	priv, _, err := signing.GenerateKeypair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := site.StateLicense(storage.At(dir), "reserved", "https://example.com", priv); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.RenderLicenseSurfaces(); err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join(dir, "license", "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := `<div class="site-name">` + r.getAuthorDomain() + `</div>`; r.getAuthorDomain() == "" || !strings.Contains(string(page), want) {
+		t.Errorf("the terms page does not say %s", want)
 	}
 }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package blessing provides blessing workflow management for polis.
 // This handles incoming blessing requests (others' comments on my posts).
 package blessing
@@ -6,7 +8,7 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // IncomingRequest represents a blessing request from another user
@@ -45,7 +47,7 @@ func FetchPendingRequests(client *discovery.Client, domain string) ([]IncomingRe
 		}
 
 		commentVersion, _ := r.Metadata["comment_version"].(string)
-		// Signet epic 45 D4: the thread a request belongs to, which Rosie needs to
+		// The thread a request belongs to, which Rosie needs to
 		// resolve `thread-blessed` on the catch-up path. The field was declared
 		// and never filled.
 		rootPost, _ := r.Metadata["root_post"].(string)

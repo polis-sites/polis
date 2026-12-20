@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -14,12 +16,12 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agentguide"
-	"github.com/vdibart/polis-cli/cli-go/pkg/connection"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mcpgen"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/agentguide"
+	"github.com/polis-sites/polis/cli-go/pkg/connection"
+	"github.com/polis-sites/polis/cli-go/pkg/mcpgen"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // bearerTransport adds a bearer token, as v0 does.

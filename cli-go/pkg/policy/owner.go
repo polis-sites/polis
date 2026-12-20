@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package policy
 
 import (
@@ -6,7 +8,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // The owner's own changes to their rules (v5 spec 1.2, 2.4): the owner may

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -5,12 +7,12 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // Key-history checks, shared by Judge and `polis validate`.
 //
-// ⭐ ONE PREDICATE, THREE ENVELOPES — epic 20's D9 applied again. Judge sweeps a
+// ⭐ ONE PREDICATE, THREE ENVELOPES. Judge sweeps a
 // fleet from disk, `polis validate <dir>` inspects one directory, and
 // `polis validate <url>` fetches over public HTTP. All three ask the same two
 // questions and must get the same answers, so the questions live here and the
@@ -49,9 +51,50 @@ func ChainValidity(block *site.KeyHistoryBlock, domain string) CheckStatus {
 	if len(block.History) == 0 {
 		return CheckStatus{OK: true, Message: "genesis only — the site has never rotated, so there is no handover to verify"}
 	}
-	return CheckStatus{OK: true, Message: fmt.Sprintf(
+	msg := fmt.Sprintf(
 		"%d key(s) checked; every handover is signed by the key that held authority, back to genesis",
-		len(block.History)+1)}
+		len(block.History)+1)
+	if note := ZeroWidthNote(block); note != "" {
+		msg += " — " + note
+	}
+	return CheckStatus{OK: true, Message: msg}
+}
+
+// ZeroWidthNote is the sentence a reader is shown when a valid chain holds a
+// retired key whose window is empty (valid_from == valid_until): a rotation in
+// the same second as the one before it, which current rotations no longer make.
+// "" when there is none.
+//
+// ⛔ REPORT, NEVER HEAL. The chain stays valid and is never rebuilt: the
+// handover signatures cover these exact strings. Only the boundary rule (a
+// claim equal to a window's end also tries that key) lets anything signed under
+// such a key verify, and a verifier that predates the rule cannot reach it.
+func ZeroWidthNote(block *site.KeyHistoryBlock) string {
+	empty := site.ZeroWidthWindows(block)
+	if len(empty) == 0 {
+		return ""
+	}
+	var parts []string
+	for _, e := range empty {
+		parts = append(parts, fmt.Sprintf("epoch %d (%s)", e.Epoch, e.ValidFrom))
+	}
+	return fmt.Sprintf("warning: %s has a zero-width window, valid_from equal to valid_until, because the rotation after it was made in the same second. "+
+		"The chain is valid and is never rebuilt; something that key signed verifies only by the boundary rule, and a verifier older than that rule calls it invalid",
+		strings.Join(parts, ", "))
+}
+
+// reportChainValidity records ChainValidity under id, as a WARNING rather than
+// a pass when the valid chain holds a zero-width window (ZeroWidthNote): the
+// owner cannot change a published chain, and the run does not fail for it.
+func reportChainValidity(r *Report, id string, block *site.KeyHistoryBlock, domain string) {
+	st := ChainValidity(block, domain)
+	if st.OK {
+		if note := ZeroWidthNote(block); note != "" {
+			r.warn(id, FamilyIdentity, st.Message, 1, note)
+			return
+		}
+	}
+	r.fromStatus(id, FamilyIdentity, st)
 }
 
 // ChainErasure answers the one question absence alone cannot: was a chain that
@@ -128,7 +171,7 @@ func ChainHead(block *site.KeyHistoryBlock, publicKey string, didDoc []byte) Che
 // at.
 //
 // ⚠️ It follows the POINTER rather than taking the first verificationMethod.
-// Since SIGNET epic 16 a document carries retired keys too, so "the first one"
+// A document carries retired keys too, so "the first one"
 // and "the authoritative one" are no longer the same thing, and a check that
 // conflated them would pass a document whose assertionMethod named a retired
 // key.

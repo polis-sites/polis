@@ -1,15 +1,15 @@
-# Polis Webapp User Manual
+# polis Webapp User Manual
 
 *For* [Writers](../../README.md#writing-on-polis) — *Kind* [Guide](../../README.md#kinds-of-page) — *Component* [Webapp](../README.md) — *See also* [concept](../../general/concepts/infinity-stream.md) · [guide](../../signet/guides/set-your-terms.md)
 
 ⚠️ **This page describes the v4 owner app and the stream shape, both replaced.** Since 2026-11-22 every site's owner app is the **v5 app** (at `/_/`, on `/v1` only), and every site on polis.pub is on the **v5 shape**; the v4 app (its screens and settings panel) is deleted, and the stream shape is no longer supported though a site that records it still renders as before. What follows is kept as the record of how v4 worked. For the current model see [shapes](../../general/concepts/shapes.md) and [architecture](../../general/concepts/architecture.md). To connect an AI assistant to your site, see [Connect your AI to your site](connect-your-ai.md).
 
-This guide covers the Polis webapp — a local web interface for managing your Polis site. If you use the command-line tool instead, see [CLI Command Reference](../../cli/user/command-reference.md).
+This guide covers the polis webapp — a local web interface for managing your polis site. If you use the command-line tool instead, see [CLI Command Reference](../../cli/user/command-reference.md).
 
-There are two ways to run Polis:
+There are two ways to run polis:
 
 - **Self-hosted (this guide's main focus).** The webapp runs on *your* computer, modifies files on your disk, and opens in your browser. There are no accounts, no passwords, and no database — your files are the source of truth.
-- **Hosted (e.g. `you.polis.pub`).** A managed Polis site you sign into from any browser. Here there *is* an account, tied to your email and accessed with magic links (no passwords). If you arrived from a "Sign in to polis" or "Welcome to polis" email, see [Hosted Accounts & Signing In](#hosted-accounts--signing-in).
+- **Hosted (e.g. `you.polis.pub`).** A managed polis site you sign into from any browser. Here there *is* an account, tied to your email and accessed with magic links (no passwords). If you arrived from a "Sign in to polis" or "Welcome to polis" email, see [Hosted Accounts & Signing In](#hosted-accounts--signing-in).
 
 **Core Features** and **Social Features** work the same in both modes. **Settings** differs a little: a hosted site has an **Account** section and no hooks or discovery-service configuration, because the host runs those for you.
 
@@ -59,7 +59,7 @@ polis serve -d /path                # Short form
 polis serve -p 8080                 # Bind a fixed port instead of a free one
 ```
 
-The bundled binary includes all CLI commands plus the `serve` command. The standalone binary only runs the server. Run either with `--help` for the remaining flags.
+The bundled binary includes all CLI commands plus the `serve` command. The standalone binary only runs the server. Run either with `--help` for the remaining flags. An option either does not know, or an argument it does not take, is an error and nothing starts.
 
 If you run `polis serve` with the CLI-only binary (not the bundled one), you'll see an error directing you to use the bundled binary instead.
 
@@ -72,8 +72,11 @@ When you start the webapp:
 3. Any old-format draft directories are automatically migrated to the new layout
 4. Background sync with the discovery service starts: one sync runs straight away, then one every 30 seconds while at least one browser tab is connected
 5. The server picks a free port on `localhost` (or uses `--port`)
-6. The server prints its URL and data directory to the terminal
-7. Your default browser opens after a brief delay
+6. The server makes a new secret for this start and writes it to `.polis/serve/launch-secret`, readable by your account only
+7. The server prints your site's address, a one-time link to your app, and its data directory
+8. Your default browser opens the one-time link after a brief delay
+
+Your site's public front page is at the root (`http://localhost:<port>/`), and your app at `/_/`, as on polis.pub. The one-time link opens `/_/` and leaves a cookie in that browser that lets it in for as long as this server runs. The link works once; to open the app in another browser, stop the server and start it again for a new link. See [Security](#security) for what the server trusts.
 
 The server binds to `localhost` only. It is never accessible from other machines on your network.
 
@@ -81,7 +84,7 @@ The server binds to `localhost` only. It is never accessible from other machines
 
 If the data directory has no site configured, the webapp shows a **Welcome screen** offering to initialize one. To use an existing site, start the webapp in that site's directory, or pass `--data-dir`.
 
-**Initialize New Site** — Creates a fresh Polis site with:
+**Initialize New Site** — Creates a fresh polis site with:
 - A new Ed25519 keypair for signing your content
 - A `.well-known/polis` identity file
 - The directory structure for posts, comments, and snippets
@@ -93,7 +96,7 @@ You can optionally provide a site title, base URL, and discovery service URL. Th
 
 After creating a site, and on later launches until your site is registered, the webapp opens a setup wizard with two steps:
 
-1. **Deploy** — Make your site publicly accessible (e.g., push to GitHub Pages or Vercel). The wizard checks your domain every 5 seconds until your `.well-known/polis` file is reachable.
+1. **Deploy** — Make your site publicly accessible (e.g., push to GitHub Pages or Vercel), leaving `.polis/` and `.env*` out (see [Deploying Your Site](#deploying-your-site)). The wizard checks your domain every 5 seconds until your `.well-known/polis` file is reachable.
 2. **Register** — Register your domain with the discovery service so other authors can find you.
 
 Click **Do this later** to dismiss it; it stays dismissed. You can register at any time from **Settings → Discovery Service**.
@@ -115,9 +118,9 @@ made with `polis branch` and `polis branch deploy`. A laptop needs no sign-in, a
 
 ## Hosted Accounts & Signing In
 
-This section applies to the **hosted** Polis service (a site at an address like `you.polis.pub`). If you run the webapp on your own computer, skip it — self-hosting has no accounts or sign-in.
+This section applies to the **hosted** polis service (a site at an address like `you.polis.pub`). If you run the webapp on your own computer, skip it — self-hosting has no accounts or sign-in.
 
-Polis uses **magic links**, not passwords. You prove who you are by clicking a one-time link sent to your email. Every link **expires 15 minutes** after it's sent and works **once**.
+polis uses **magic links**, not passwords. You prove who you are by clicking a one-time link sent to your email. Every link **expires 15 minutes** after it's sent and works **once**.
 
 ### Creating an account
 
@@ -155,7 +158,7 @@ If you didn't request a sign-in link, you can safely ignore the email; your site
 - Your data isn't lost. On the recover page (`/recover` on the hosted service), enter the same email. The **Recover your polis site** email lets you download an archive of everything or reinstate the live site.
 
 **Still stuck.**
-- Use the **Help** link in any Polis email (it points here).
+- Use the **Help** link in any polis email (it points here).
 
 ---
 
@@ -347,13 +350,13 @@ The avatar menu shows your follower and following counts. In the profiles view, 
 
 ## How the Webapp Differs from a Hosted Web App
 
-The Polis webapp is not like a typical web application:
+The polis webapp is not like a typical web application:
 
 - **It modifies local files.** Every action (publishing, commenting, blessing) writes files to your disk. The webapp is a graphical interface for managing a directory of files.
 - **It binds to localhost only.** The server is never accessible from other machines.
-- **There are no user accounts or login.** If you can reach `localhost`, you have full access. This is intentional — see [Security](#security).
+- **There are no user accounts or login.** The one-time link `polis serve` prints is your way in; reaching `localhost` is not enough. See [Security](#security).
 - **There is no database.** Files and directories are the source of truth. JSON files store configuration, JSONL files store event history.
-- **You still need to deploy separately.** Publishing a post writes files locally. To make them available on the internet, you need a deployment step (git push, rsync, etc.). The [Hooks](#hooks--automations) system can automate this.
+- **You still need to deploy separately.** Publishing a post writes files locally. To make them available on the internet, you need a deployment step (git push, rsync, etc.) that leaves your private key behind: see [Deploying Your Site](#deploying-your-site). The [Hooks](#hooks--automations) system can automate this.
 
 ---
 
@@ -363,18 +366,48 @@ Publishing a post in the webapp writes files to your local disk. To make them pu
 
 ### Why Deployment Is Needed
 
-Polis sites are static files. The webapp is a local authoring tool, not a web host. After you publish or update content, those changes exist only on your machine until you deploy them.
+polis sites are static files. The webapp is a local authoring tool, not a web host. After you publish or update content, those changes exist only on your machine until you deploy them.
+
+### Never upload `.polis/` or `.env`
+
+⛔ **Your site directory holds your private key.** `.polis/keys/id_ed25519` is the key every post,
+comment and blessing is signed with, and `.polis/` also holds your private rules, drafts and logs;
+`.env` holds your settings. A static host serves whatever it is given, so if either reaches the host,
+anyone can download them, and with the key they can publish as you. **Every deploy leaves `.polis/`
+and `.env*` out.** Git does this for you: the `.gitignore` that creating a site writes lists both.
+With any other method you must exclude them yourself, as below.
+
+After every deploy method, check what your host actually serves:
+
+```bash
+polis validate https://example.com
+```
+
+It asks the site for `.polis/keys/id_ed25519`, `.env` and every other name a site must never serve,
+and fails `identity.private_files_served` if any comes back. If a key was served, fix the deploy
+first, then replace the key with `polis rotate-key`: anyone could have copied it. See
+[`polis validate`](../../cli/user/command-reference.md#does-the-site-serve-anything-private).
 
 ### Common Deployment Patterns
 
 **Git push to a hosting provider** (most common):
-Your site directory is a git repository connected to GitHub Pages, Vercel, or Netlify. After publishing, commit and push — the hosting provider builds and deploys automatically. The webapp's [deployment wizard](#configuring-hooks-via-the-webapp) can set this up for you.
+Your site directory is a git repository connected to GitHub Pages, Vercel, or Netlify. After publishing, commit and push — the hosting provider builds and deploys automatically. The generated `.gitignore` keeps `.polis/` and `.env*` out of the repository; don't remove those lines, and never `git add -f` either. The webapp's [deployment wizard](#configuring-hooks-via-the-webapp) can set this up for you.
+
+On **GitHub Pages**, keep the `.nojekyll` file creating a site writes: without it Pages runs Jekyll, which drops every path beginning with a dot, including `.well-known/polis`, your site's identity. A site created before polis wrote it has none: add an empty one (`touch .nojekyll`) and commit it.
 
 **rsync to a server**:
-Use `rsync` to copy your site directory to a web server. Useful if you manage your own hosting.
+Use `rsync` to copy your site directory to a web server, leaving the private files behind. Useful if you manage your own hosting.
+
+```bash
+rsync -av --delete --exclude '.polis/' --exclude '.env*' --exclude '.git/' ./ you@example.com:/var/www/example.com/
+```
 
 **Manual upload**:
-Copy your site files to any static file host (S3, a shared hosting control panel, etc.). Simplest approach for infrequent publishers.
+Copy your site files to any static file host (S3, a shared hosting control panel, etc.), **except `.polis/` and any `.env` file**. Upload tools often skip hidden files, but don't rely on it, and don't skip `.well-known/`: it is your site's identity and must be served. For example, with the AWS CLI:
+
+```bash
+aws s3 sync . s3://your-bucket --exclude '.polis/*' --exclude '.env*' --exclude '.git/*'
+```
 
 ### Automating Deployment with Hooks
 
@@ -384,7 +417,16 @@ The recommended approach is to configure a [hook](#hooks--automations) that runs
 
 ## Security
 
-The webapp binds to `localhost` only (hardcoded — `--port` changes the port, and no flag changes the address) and has no login system — if you can reach the port, you have full access. This is by design: it runs locally for your use only.
+The webapp binds to `localhost` only (hardcoded — `--port` changes the port, and no flag changes the address) and has no login system.
+
+**What the local server trusts.** A request is you, the owner, when it reaches the localhost listener AND presents this start's secret: the cookie the one-time link set in your browser, or, from a script, the header `X-Polis-Launch-Secret` holding the contents of `.polis/serve/launch-secret`. Each start makes a new secret, so a link or secret from an earlier start no longer works. Anything else that reaches the port is not you: another account on the same machine, a dev container, a forwarded port, or a program that cannot read your files gets your public pages and nothing more. A page from another site open in your browser is refused as you even if your cookie rides along, and so is a request addressed to any name but `localhost`, `127.0.0.1` or `[::1]`.
+
+```bash
+# A script acting as you on the running server (port as printed):
+curl -H "X-Polis-Launch-Secret: $(cat .polis/serve/launch-secret)" http://localhost:8765/v1/site/status
+```
+
+⚠️ **What it does not protect against.** A program running under your own account can read the secret file, and it can read your private key in `.polis/keys/`, which is worth more than any session: that is out of scope, here as for any local tool. And browsers send `localhost` cookies to every port on `localhost`, so a page another account on the machine serves on a different port, if you open it in the same browser, would receive your cookie; on a shared machine, don't open other people's local servers in the browser you use for polis.
 
 Your Ed25519 private key is read by the server process for signing but is never transmitted — only signatures are sent. All file paths are validated to prevent directory traversal.
 
@@ -483,12 +525,13 @@ values so you can see exactly what is being published.
 does not choose for you: a new polis.pub site publishes no terms until you set some here. The card
 invites you to choose, once, and does not nag.
 
-**What gets published.** Changing your terms immediately regenerates your public `robots.txt`,
-`rsl.xml`, and terms page from the signed licence. Those are always generated — never edited by hand,
+**What gets published.** Changing your terms immediately regenerates every public page that states them
+from the signed licence: `robots.txt`, `rsl.xml`, the terms page, your home page, your about page and your
+feed. Those are always generated — never edited by hand,
 or they would drift from what you actually signed.
 
-**Publish no terms takes them all down.** Withdrawing removes the signed licence *and* the three
-public surfaces it generated, so your site goes back to looking exactly like one that never stated
+**Publish no terms takes them all down.** Withdrawing removes the signed licence, `robots.txt`, `rsl.xml`
+and the terms page, and your home page, about page and feed stop stating terms, so your site goes back to looking exactly like one that never stated
 anything. It has to work that way: leaving a terms page up would keep asserting terms you just
 withdrew.
 
@@ -592,7 +635,9 @@ Pick a theme and click **Change Theme**. This updates `active_theme` in `.polis/
 
 If your site is not registered, a **Register with discovery service** link registers it. If it is, **Unregister from discovery service** removes it from the discovery network.
 
-The discovery service uses sensible defaults — if you don't set `DISCOVERY_SERVICE_URL` in your `.env`, the public Polis discovery service (`ds.polis.pub`) is used automatically.
+The discovery service uses sensible defaults — if you don't set `DISCOVERY_SERVICE_URL` in your `.env`, the public polis discovery service (`ds.polis.pub`) is used automatically.
+
+A discovery service is optional: `DISCOVERY_SERVICE_URL=none` switches it off, and the web app then talks to none. Your site still publishes, renders and serves, and following, tags and the licence are still yours; registration, blessing requests and the network's activity are what you give up. The full list is in the CLI reference, [Running with no discovery service](../../cli/user/command-reference.md#running-with-no-discovery-service).
 
 ### Troubleshooting Section
 
@@ -732,7 +777,7 @@ The Settings page shows an **Active Automations** section listing all configured
 
 ## Notifications
 
-Polis tells you something new has happened with the **dots** on the icons in the top bar, not with a separate notifications list.
+polis tells you something new has happened with the **dots** on the icons in the top bar, not with a separate notifications list.
 
 ### The Three Dots
 
@@ -768,7 +813,7 @@ A new site gets eight rules: `new-post`, `updated-post`, `new-comment`, `blessin
 
 ## File Structure
 
-Your Polis site is a directory of files. Understanding the structure helps with troubleshooting and manual operations.
+Your polis site is a directory of files. Understanding the structure helps with troubleshooting and manual operations.
 
 ### Overview
 
@@ -860,7 +905,7 @@ LOG_RETENTION_DAYS=7
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `POLIS_BASE_URL` | — | Your site's public URL (required for registration and key rotation) |
-| `DISCOVERY_SERVICE_URL` | `https://ds.polis.pub` | Discovery service endpoint |
+| `DISCOVERY_SERVICE_URL` | `https://ds.polis.pub` | Discovery service endpoint; `none` switches it off |
 | `LOG_LEVEL` | `1` | `0` = off, `1` = basic, `2` = verbose |
 | `LOG_RETENTION_DAYS` | `7` | How many days of logs to keep |
 
@@ -986,7 +1031,7 @@ Common causes:
 
 Publishing writes files locally. If your site doesn't update publicly:
 
-1. You need a deployment step (git push, file sync, etc.)
+1. You need a deployment step (git push, file sync, etc.), one that leaves `.polis/` and `.env*` out (see [Deploying Your Site](#deploying-your-site))
 2. Set up a [hook](#hooks--automations) to automate deployment
 3. Check your hosting provider's build status
 

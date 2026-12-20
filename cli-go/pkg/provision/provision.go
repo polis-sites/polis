@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package provision is the deploy seam: one interface for standing up a polis
 // instance on a platform, with Vercel as one implementation.
 //
@@ -8,7 +10,7 @@
 // ⭐⭐ IT EXISTS BECAUSE THE ORGANIZING RULE NAMED THIS SEAM AND NOTHING WAS
 // BUILT FOR IT. The README protects the alternate-VPS deferral with "the
 // storage seam with a filesystem backend, plus a DEPLOY SEAM with Vercel as one
-// implementation" — and six of the seven seams had epics while this one did
+// implementation" — and six of the seven seams were planned while this one was
 // not, so the deploy button sat where the interface should be: an
 // implementation standing in for the thing above it.
 //
@@ -33,7 +35,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Provisioner stands up and tears down one instance on one platform.
@@ -300,9 +302,9 @@ type DomainStatus struct {
 
 // DNSRecord is one record an operator must create.
 type DNSRecord struct {
-	Type  string // "CNAME", "A", "TXT"
-	Name  string
-	Value string
+	Type  string `json:"type"` // "CNAME", "A", "TXT"
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // Status is what the platform believes about an instance.

@@ -65,7 +65,7 @@ checks the record's signature, its hash, and its witness:
 ```bash
 cd "$(mktemp -d)"
 unset POLIS_BASE_URL
-polis --json validate "$URL" | jq -c '.checks[] | {id, outcome}'
+polis --json validate "$URL" | jq -c '.data.checks[] | {id, outcome}'
 ```
 
 ```json output
@@ -75,7 +75,7 @@ polis --json validate "$URL" | jq -c '.checks[] | {id, outcome}'
 ```
 
 ```bash
-polis --json validate "$URL" | jq -r '.checks[] | select(.id == "content.witness") | .detail'
+polis --json validate "$URL" | jq -r '.data.checks[] | select(.id == "content.witness") | .detail'
 ```
 
 ```text output
@@ -127,7 +127,7 @@ not verify fails the check, because the site is claiming testimony it does not h
 
 ```bash exit=1
 polis --json validate "$URL" \
-  | jq -c '.checks[] | select(.id == "content.artifact" or .id == "content.witness") | {id, outcome}'
+  | jq -c '.data.checks[] | select(.id == "content.artifact" or .id == "content.witness") | {id, outcome}'
 ```
 
 ```json output
@@ -141,7 +141,7 @@ attestations beside posts, comments and tags:
 
 ```bash exit=1
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.witnesses") | {outcome}'
+  | jq -c '.data.checks[] | select(.id == "content.witnesses") | {outcome}'
 ```
 
 ```json output

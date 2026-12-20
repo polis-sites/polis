@@ -2,7 +2,7 @@
 # test_rebuild.sh - Unit tests for 'polis rebuild'
 #
 # Tests covered:
-#   - Rebuild preserves tag and attestation index lines (Signet epic 37 D3)
+#   - Rebuild preserves tag and attestation index lines
 #   - A second rebuild does not duplicate preserved lines
 
 REBUILD_TAG_LINE='{"type":"tag","path":"content/pub.polis.core/tag/reading.json","title":"reading","published":"2026-01-03T00:00:00Z","current_version":"sha256:cccc"}'

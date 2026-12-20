@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
 )
 
 // noMessagesKey is the reason both forms give for a site that publishes no DM

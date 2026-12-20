@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package template provides a Mustache-like template engine for polis themes.
 package template
 
@@ -7,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 var variableRe = regexp.MustCompile(`\{\{(\w+)\}\}`)

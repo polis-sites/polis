@@ -294,7 +294,16 @@
     return (names || []).map(function (n) { return SCOPE_SHORT[n] || n; }).filter(function (w) { if (seen[w]) return false; seen[w] = true; return true; });
   }
 
+  // siteSummary is the site group's first words, escaped: its address (or
+  // that it has none yet) and its theme, named as a theme.
+  function siteSummary(host, theme) {
+    var t = String(theme || '').replace(/^pub\.polis\.themes\./, '').replace(/-/g, ' ');
+    var e = function (x) { return String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); };
+    return (host ? e(host) : 'no address yet') + (t ? ' · the ' + e(t) + ' theme' : '');
+  }
+
   var model = {
+    siteSummary: siteSummary,
     togglesGroup: togglesGroup,
     SHOWING: SHOWING, showing: showing, showingRules: showingRules,
     GROUPS: GROUPS, instance: instance, rows: rows, everywhere: everywhere, agentAddress: agentAddress, mcpNote: mcpNote, MCP_STEPS: MCP_STEPS,
@@ -437,7 +446,7 @@
       var now = showing(f.policy);
       h += sub('COMMENTS ON YOUR POSTS');
       h += row('show-straight-away', 'Show straight away', now === 'custom' ? 'your own rules' : '',
-        (f.rosie && f.rosie.on === false ? 'Rosie is off, so nothing is shown straight away; every comment waits for you in write. '
+        (f.rosie && f.rosie.on === false ? 'Rosie, your helper who approves or turns away comments by these rules, is off, so nothing is shown straight away; every comment waits for you in write. '
           : ({ anyone: 'Every comment shows under your post at once; none waits for you. ',
             following: 'Comments from people you follow, and from anyone you have blessed in that thread, show at once; the rest wait for you in write. ',
             'no-one': 'Every comment but your own waits for you in write. ' })[now] || 'Your rules for comments are your own, so the choices here would overwrite them. '),
@@ -496,8 +505,8 @@
 
   function summary(g) {
     var f = st.f, s = f.site;
-    if (g === 'you') return esc(s.author_name || '') + (f.account && f.account.email ? ' · signs in with an email code' : '');
-    if (g === 'site') return esc(Card.hostOf(s.base_url)) + ' · ' + esc(String(s.theme || '').replace(/^pub\.polis\.themes\./, '').replace(/-/g, ' ')) + ' · your terms: ' + esc(termsLine(f.license).split(':')[0].toLowerCase()) +
+    if (g === 'you') return (s.author_name ? esc(s.author_name) : 'no name yet') + (f.account && f.account.email ? ' · signs in with an email code' : '');
+    if (g === 'site') return siteSummary(Card.hostOf(s.base_url), s.theme) + ' · your terms: ' + esc(termsLine(f.license).split(':')[0].toLowerCase()) +
       ((f.projections || []).length ? ' · shown on ' + esc(String(f.projections[0].domain).replace(/^https:\/\//, '')) : '');
     if (g === 'people') {
       var s0 = showing(f.policy);
@@ -507,7 +516,7 @@
     }
     if (g === 'agents') {
       var n = f.connections.filter(function (c) { return c.live; }).length;
-      return 'Rosie is ' + (f.rosie.on ? 'on' : 'off') + ' · ' + (n ? n + ' of your agents connected' : 'no agent of yours connected yet');
+      return 'Rosie, who approves or turns away comments on your posts by your own rules, is ' + (f.rosie.on ? 'on' : 'off') + ' · ' + (n ? n + ' of your agents connected' : 'no agent of yours connected yet');
     }
     if (g === 'data') {
       var dir = f.status.directory || {};

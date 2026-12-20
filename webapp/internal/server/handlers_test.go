@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,10 +9,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -20,12 +22,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
 )
 
 // Helper to create a test server with temp directory
@@ -3078,18 +3080,14 @@ func TestHandleSiteRegistrationStatus_MethodNotAllowed(t *testing.T) {
 // and stores the browser's pre-sealed box-to-self copy VERBATIM (it seals
 // nothing — the sender's password-epoch DEK never reaches it).
 func TestHandleDMSendSealed_StoresBoxAndDelivers(t *testing.T) {
-	var delivered int
-	recipient := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/v1/content/dm/actions/deliver") {
-			delivered++
-			w.WriteHeader(http.StatusOK)
-			return
-		}
-		w.WriteHeader(http.StatusNotFound)
-	}))
-	defer recipient.Close()
+	rcpt := newPinRecipient(t)
+	recipient := rcpt.srv
 
 	s := newConfiguredServer(t)
+	rk, err := dm.NewSender(s.PrivateKey, s.PublicKey, "test-site.polis.pub", s.Site()).RecipientKeyStatus(recipient.URL)
+	if err != nil {
+		t.Fatalf("recipient key: %v", err)
+	}
 
 	pub, dek, err := dm.NewEpochKeypair()
 	if err != nil {
@@ -3105,7 +3103,8 @@ func TestHandleDMSendSealed_StoresBoxAndDelivers(t *testing.T) {
 	body := jsonBody(t, map[string]interface{}{
 		"recipient_url":   recipient.URL,
 		"sender_epoch":    1,
-		"recipient_epoch": 1,
+		"recipient_epoch": rk.Epoch,
+		"recipient_key":   rk.Key,
 		"box_pub":         boxPub,
 		"delivery": map[string]string{
 			"ciphertext": base64.StdEncoding.EncodeToString(dCt),
@@ -3123,8 +3122,8 @@ func TestHandleDMSendSealed_StoresBoxAndDelivers(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Fatalf("status %d: %s", w.Code, w.Body.String())
 	}
-	if delivered != 1 {
-		t.Errorf("recipient should have received exactly 1 delivery, got %d", delivered)
+	if rcpt.delivered != 1 {
+		t.Errorf("recipient should have received exactly 1 delivery, got %d", rcpt.delivered)
 	}
 
 	peer := dm.ExtractDomainFromURL(recipient.URL)
@@ -3327,8 +3326,9 @@ func TestHookRoutesGatedByEnableHooks(t *testing.T) {
 	s := newConfiguredServer(t)
 	s.EnableHooks = false
 	s.BoundToLoopback = true
+	s.launch = testLaunch()
 	w := httptest.NewRecorder()
-	s.Handler().ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/api/automations", body()))
+	s.Handler().ServeHTTP(w, asLaunchOwner(httptest.NewRequest(http.MethodPost, "/api/automations", body())))
 	if w.Code != http.StatusNotFound {
 		t.Errorf("hooks disabled: expected 404 (route absent), got %d", w.Code)
 	}
@@ -3416,5 +3416,32 @@ func TestAnExcerptCarriesNoMarkup(t *testing.T) {
 	// Plain words, a less-than sign in them included, are left as they are.
 	if got := excerptText("a < b and 3 > 2"); got != "a < b and 3 > 2" {
 		t.Errorf("excerptText changed plain words: %q", got)
+	}
+}
+
+// A post's signed source, the index and the bundle declaration are served at
+// their /content/ addresses, as on hosted; an absent one is still a 404.
+func TestContentServesThePublishedSource(t *testing.T) {
+	s := newTestServer(t)
+	files := map[string]string{
+		"content/pub.polis.core/post/20260302/slug.md": "---\ntitle: Slug\n---\nbody\n",
+		"content/pub.polis.core/index.jsonl":           "{}\n",
+		"content/pub.polis.core/bundle.json":           "{}\n",
+	}
+	for rel, body := range files {
+		p := filepath.Join(s.DataDir, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for rel, body := range files {
+		w := httptest.NewRecorder()
+		s.handleContentRedirect(w, httptest.NewRequest(http.MethodGet, "/"+rel, nil))
+		if w.Code != http.StatusOK || w.Body.String() != body {
+			t.Errorf("GET /%s = %d %q, want 200 %q", rel, w.Code, w.Body.String(), body)
+		}
 	}
 }

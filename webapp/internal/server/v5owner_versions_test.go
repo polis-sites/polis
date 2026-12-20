@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,7 +9,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // TestTheV5ShellVersionsEverySameOriginFile: every script and stylesheet the
@@ -43,6 +45,12 @@ func TestTheV5ShellVersionsEverySameOriginFile(t *testing.T) {
 		path, v, ok := strings.Cut(ref, "?v=")
 		if !ok || v == "" {
 			t.Errorf("%s carries no version", ref)
+			continue
+		}
+		if path == V5OwnerFontsPrefix+"fonts.css" {
+			if v != v5FontsVersion() {
+				t.Errorf("%s: version %q, want the hash of the app's fonts.css %q", ref, v, v5FontsVersion())
+			}
 			continue
 		}
 		file := strings.TrimPrefix(path, "/")

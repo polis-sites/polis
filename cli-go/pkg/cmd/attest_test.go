@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -6,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 )
 
 func captureAttestUsage(t *testing.T) string {

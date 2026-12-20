@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
 )
 
 // Blessing is how the host serves blessing decisions to the API: the host's

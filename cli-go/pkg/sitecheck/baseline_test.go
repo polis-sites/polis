@@ -1,7 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
@@ -81,9 +83,9 @@ func TestExtractedPredicates_MessagesArePinnedForTheFleet(t *testing.T) {
 			t.Errorf("no entries: %+v", got)
 		}
 
-		// ⚠️ CHANGED DELIBERATELY — Signet epic 42 V1. A clean result used to be
+		// ⚠️ CHANGED DELIBERATELY. A clean result used to be
 		// silent, and it was silent for three entry types it never examined. It now
-		// NAMES what it checked (epic 20 D8). Rollout: an OK status raises no alert
+		// NAMES what it checked. Rollout: an OK status raises no alert
 		// (judge.fail.index fires on !OK only), so this reaches Judge's stored
 		// result and `polis validate`'s detail and nothing else. Every failure
 		// message below is unchanged.

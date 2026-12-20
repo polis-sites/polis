@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
@@ -7,7 +9,7 @@ import (
 )
 
 // Status codes the v1 content API answers for requests that are the caller's
-// to get right (Signet epic 41's findings). None of them is a server fault.
+// to get right. None of them is a server fault.
 func TestContentAPIAnswersCallerMistakesAsClientErrors(t *testing.T) {
 	mux, _, _ := testSetup(t)
 	cases := []struct {

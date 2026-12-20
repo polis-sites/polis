@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -11,9 +13,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // Settings → "Publish no terms" must leave nothing behind.
@@ -84,6 +86,37 @@ func TestSettingsWithdrawalRemovesEveryProjection(t *testing.T) {
 		_, neverErr := os.Stat(filepath.Join(fresh.DataDir, rel))
 		if errors.Is(withdrawnErr, fs.ErrNotExist) != errors.Is(neverErr, fs.ErrNotExist) {
 			t.Errorf("%s: withdrawn site and never-stated site disagree (%v vs %v)", rel, withdrawnErr, neverErr)
+		}
+	}
+}
+
+// Through the owner's endpoint, a change of terms reaches the v5 pages and the
+// feed as well as the licence's own files, with no other render.
+func TestSettingsTermsReachTheV5PagesAndTheFeed(t *testing.T) {
+	s := newConfiguredServer(t)
+	if err := bundle.EnsureReferencePayload(s.Site(), "pub.polis.core"); err != nil {
+		t.Fatalf("install reference payload: %v", err)
+	}
+	if err := bundle.SetActiveShapeName(s.Site(), "v5"); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		profile string
+		states  bool
+	}{{"reserved", true}, {"none", false}} {
+		w := httptest.NewRecorder()
+		s.handleSiteLicense(w, httptest.NewRequest(http.MethodPost, "/api/site/license", jsonBody(t, map[string]string{"profile": step.profile})))
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s = %d: %s", step.profile, w.Code, w.Body.String())
+		}
+		for _, name := range []string{"index.html", "about.html", "feed.xml"} {
+			b, err := os.ReadFile(filepath.Join(s.DataDir, name))
+			if err != nil {
+				t.Fatalf("%s: %v", step.profile, err)
+			}
+			if got := strings.Contains(string(b), `rel="license"`); got != step.states {
+				t.Errorf("%s: %s states terms: %v, want %v", step.profile, name, got, step.states)
+			}
 		}
 	}
 }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -16,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	secretpkg "github.com/vdibart/polis-cli/cli-go/pkg/secret"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	secretpkg "github.com/polis-sites/polis/cli-go/pkg/secret"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // fakeVercelAPI is Vercel's provisioning surface, as this package uses it.

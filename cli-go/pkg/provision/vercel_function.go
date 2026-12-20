@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -16,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/releasekey"
+	"github.com/polis-sites/polis/cli-go/pkg/releasekey"
 )
 
 // ⭐⭐ THE FUNCTION'S FILE LIST IS A MANIFEST OF THE PROGRAM, NOT OF THE
@@ -159,7 +161,7 @@ func (m FunctionManifest) check() error {
 // contract between the release and every instance: an instance fetches them
 // by its own version.
 const (
-	ReleaseRepo           = "vdibart/polis-cli"
+	ReleaseRepo           = "polis-sites/polis"
 	FunctionManifestAsset = "vercel-function.json"
 	FunctionBuildAsset    = "vercel-function.tar.gz"
 )

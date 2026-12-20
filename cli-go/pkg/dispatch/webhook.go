@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dispatch
 
 import (
@@ -17,7 +19,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/netguard"
+	"github.com/polis-sites/polis/cli-go/pkg/netguard"
 )
 
 // A webhook is a signed POST of an event to the owner's URL (a Vercel deploy

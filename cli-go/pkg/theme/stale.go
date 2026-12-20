@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package theme
 
 import (
@@ -7,7 +9,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // baseTemplateFiles are the template files that _base provides.

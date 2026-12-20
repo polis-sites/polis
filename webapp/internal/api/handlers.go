@@ -1,16 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"context"
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"net/http"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
 )
 
 // writeActionTimeout caps every mutating v1 API dispatch so a stuck
@@ -264,7 +267,15 @@ func (h *handlers) handleDispatchError(w http.ResponseWriter, r *http.Request, e
 	var status int
 	var code, publicMessage string
 	var recipient *ops.RecipientError
+	var keyChanged *dm.KeyChangedError
 	switch {
+	case errors.As(err, &keyChanged):
+		// The recipient's messages key is not the one this site pinned: a
+		// question for the owner (compare fingerprints, then accept), in
+		// words naming both fingerprints.
+		status = http.StatusConflict
+		code = "messages_key_changed"
+		publicMessage = keyChanged.Error()
 	case errors.As(err, &recipient):
 		// A reason about the recipient: its plain words, naming the site,
 		// never the transport's (logged below).

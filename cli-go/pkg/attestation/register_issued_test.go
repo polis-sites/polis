@@ -1,18 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
-// Close-out P8: a record that was written without touching the DS (`polis
+// A record that was written without touching the DS (`polis
 // actor register`'s disclosures) had no way to be announced — Register is only
 // reached at issue time. RegisterIssued announces it, and refuses loudly where
 // Register is silent.

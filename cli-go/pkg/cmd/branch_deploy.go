@@ -1,10 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"bufio"
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"io/fs"
@@ -15,14 +16,14 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/branch"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
-	"github.com/vdibart/polis-cli/cli-go/pkg/secret"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/branch"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/secret"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // ⛔ NOTHING IN THIS FILE NAMES A PLATFORM. The platform is a word the user
@@ -153,7 +154,7 @@ type branchDeployResult struct {
 }
 
 func handleBranchDeploy(args []string) {
-	fs := flag.NewFlagSet("branch deploy", flag.ExitOnError)
+	fs := newFlagSet("branch deploy")
 	config := fs.String("config", "", "A file of the deploy settings below (key = value lines); a flag wins over it")
 	var flags deploySettings
 	fs.StringVar(&flags.Platform, "platform", "", "Where to deploy: "+strings.Join(provision.PlatformNames(), ", "))
@@ -167,13 +168,7 @@ func handleBranchDeploy(args []string) {
 		fmt.Fprint(fs.Output(), branchDeployUsage)
 		fs.PrintDefaults()
 	}
-	rest, err := parseFlagsInterspersed(fs, args)
-	if err != nil {
-		exitError("%v", err)
-	}
-	if len(rest) != 1 {
-		exitError("Usage: polis branch deploy <branch-output> [--config <file>] (polis branch deploy --help for every flag)")
-	}
+	rest := parseArgs(fs, args, exactly(1), "<branch-output> [--config <file>] (polis branch deploy --help for every flag)")
 	interactive := isInteractive() && !jsonOutput
 	res, err := runBranchDeploy(context.Background(), branchDeployOptions{
 		Dir: rest[0], ConfigFile: *config, Flags: flags, BuildDir: *build, Wait: *wait,
@@ -188,7 +183,7 @@ func handleBranchDeploy(args []string) {
 		now:         time.Now,
 	})
 	if err != nil {
-		exitError("Not deployed: %v", err)
+		exitErrorCode(codeNotReady, "Not deployed: %v", err)
 	}
 	logCLIAction("branch deploy", map[string]interface{}{
 		"address":  res.Address,

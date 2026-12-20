@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -10,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	secretpkg "github.com/vdibart/polis-cli/cli-go/pkg/secret"
+	secretpkg "github.com/polis-sites/polis/cli-go/pkg/secret"
 )
 
 const mintedBearer = "minted-bearer-0123456789"

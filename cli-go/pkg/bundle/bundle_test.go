@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package bundle
 
 import (
@@ -872,8 +874,8 @@ func TestAllEmittedEvents(t *testing.T) {
 
 	// pub.polis.core emits: 3 (post) + 6 (comment) + 2 (follow) + 2 (tag) +
 	// 2 (attestation) + 3 (actor) = 18. Licence and theme declare none, and
-	// post no longer declares `.removed` — close-out E1 dropped the five names
-	// nothing emitted, and E1-R2 declared the two `.unpublished` events the DS
+	// post no longer declares `.removed` — an audit dropped the five names
+	// nothing emitted, and then declared the two `.unpublished` events the DS
 	// does emit.
 	if len(events) != 18 {
 		t.Errorf("got %d events, want 18", len(events))

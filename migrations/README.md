@@ -1,6 +1,6 @@
-# Polis Migration Scripts
+# polis Migration Scripts
 
-Migration scripts handle data/file structure changes between Polis versions. They are executed by `polis-upgrade` and fetched from GitHub via CURL (tag-pinned).
+Migration scripts handle data/file structure changes between polis versions. They are executed by `polis-upgrade` and fetched from GitHub via CURL (tag-pinned).
 
 ## Directory Structure
 

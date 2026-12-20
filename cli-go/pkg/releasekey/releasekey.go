@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package releasekey pins the key that signs each polis release, and checks a
 // release's checksums.txt against it.
 //
@@ -27,7 +29,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // Namespace is the SSHSIG namespace release signatures are made under, so a

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
@@ -5,15 +7,15 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// SIGNET epic 47 — tolerant verifiers, over an attestation record.
+// Tolerant verifiers, over an attestation record.
 //
 // ⭐ M1: this package ALREADY took the tolerant posture when READING — Load's
 // doc says an unrecognised predicate, an unrecognised subject type and an
 // unknown top-level key all load, because a reader that rejected them would
-// make the format unextendable by anyone but us. What this epic adds is the
+// make the format unextendable by anyone but us. What tolerance adds is the
 // same posture when CHECKING, which is where the rejection had moved to.
 
 func recSignedOverWiderBytes(t *testing.T, canonical string, doc map[string]any, priv []byte) []byte {

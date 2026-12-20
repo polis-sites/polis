@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -11,11 +13,11 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/netguard"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/netguard"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
 )
 
 // ⭐ "Latest from all polis": what was published and what happened across the
@@ -119,7 +121,9 @@ func (s *Server) allPolisLatest(r *http.Request, f *pql.Filter, transport url.Va
 	if perSite {
 		ask, offset = perSiteWindow, 0
 	}
-	res, err := client.QueryContent(contentType, map[string]string{"limit": strconv.Itoa(ask), "offset": strconv.Itoa(offset)})
+	// ⭐ listing=listed: all of polis is what the discovery service's operator
+	// lists, never a new or unreviewed site (it is still on its own site).
+	res, err := client.QueryContent(contentType, map[string]string{"limit": strconv.Itoa(ask), "offset": strconv.Itoa(offset), "listing": "listed"})
 	if err != nil {
 		s.LogWarn("all polis: the discovery service's %s could not be read: %v", contentType, err)
 		return pqlPage{}, http.StatusBadGateway, []byte(`{"error":"the discovery service could not be reached"}`), http.Header{"Content-Type": {"application/json"}}
@@ -369,7 +373,7 @@ func (s *Server) allPolisEvents(client *discovery.Client, before string, limit i
 	if read < limit {
 		read = limit
 	}
-	res, err := client.StreamQueryNewest(types, before, read)
+	res, err := client.StreamQueryNewest(types, before, read, true)
 	if err != nil {
 		s.LogWarn("all polis: the discovery service's events could not be read: %v", err)
 		return []map[string]interface{}{}, ""

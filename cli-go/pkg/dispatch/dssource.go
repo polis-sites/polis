@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dispatch
 
 import (
@@ -6,9 +8,9 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // StreamPage is one page of a discovery service's stream.

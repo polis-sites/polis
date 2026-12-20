@@ -1,12 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 )
 
 // ownerReq sends a /v1 request as a browser on the site's own page would,
@@ -80,16 +83,21 @@ func TestTheOwnersSignInReachesTheAPIOnPolisPub(t *testing.T) {
 	}
 }
 
-// ⭐ On the owner's laptop, loopback is the owner's sign-in, as it is for the
-// app's own routes; another local page is refused.
+// ⭐ On the owner's laptop, the launch secret on loopback is the owner's
+// sign-in, as it is for the app's own routes; without it, and from another
+// local page even with it, the request is refused.
 func TestTheOwnersSignInReachesTheAPIOnALaptop(t *testing.T) {
 	s, h := queryRoutes(t)
 	s.BoundToLoopback = true
+	s.launch = testLaunch()
 	const read = "/v1/query?pql=all+drafts+from+me"
-	if code := ownerReq(t, h, "GET", read, "", map[string]string{"Sec-Fetch-Site": "same-origin"}); code != http.StatusOK {
+	if code := ownerReq(t, h, "GET", read, "", map[string]string{"Sec-Fetch-Site": "same-origin", owner.LaunchSecretHeader: testLaunchSecret}); code != http.StatusOK {
 		t.Errorf("owner on loopback = %d, want 200", code)
 	}
-	if code := ownerReq(t, h, "POST", "/v1/content/post/actions/save_draft", `{"markdown":"x"}`, map[string]string{"Origin": "http://localhost:9999"}); code != http.StatusUnauthorized {
+	if code := ownerReq(t, h, "GET", read, "", map[string]string{"Sec-Fetch-Site": "same-origin"}); code != http.StatusUnauthorized {
+		t.Errorf("loopback without the launch secret = %d, want 401", code)
+	}
+	if code := ownerReq(t, h, "POST", "/v1/content/post/actions/save_draft", `{"markdown":"x"}`, map[string]string{"Origin": "http://localhost:9999", owner.LaunchSecretHeader: testLaunchSecret}); code != http.StatusUnauthorized {
 		t.Errorf("another local page saves a draft = %d, want 401", code)
 	}
 }

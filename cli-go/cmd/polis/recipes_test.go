@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
-// The recipe book's harness — Signet epic 33 D3.
+// The recipe book's harness.
 //
 // ⛔ EVERY RECIPE IS EXECUTABLE AND CI-CHECKED, OR IT DOES NOT SHIP. A recipe
 // that silently drifts teaches developers the wrong thing, which is worse than
@@ -57,9 +59,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/privatepath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/privatepath"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 const recipesDir = "../../../docs/signet/recipes"

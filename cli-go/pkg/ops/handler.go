@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -5,14 +7,15 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"io"
 	"net/http"
 	"os/exec"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
 )
 
 // Handler processes content-type operations.
@@ -44,6 +47,9 @@ type HandlerEnv struct {
 	// from this host (dm_send.go: the outbound address rule).
 	DMHTTPClient             *http.Client
 	AllowPrivateDMRecipients bool
+	// Announcer is how this host registers a post it has just published, or
+	// nil to register it before the operation answers.
+	Announcer *publish.Announcer
 }
 
 // ExecutableHandler dispatches to an external binary via JSON stdin/stdout.

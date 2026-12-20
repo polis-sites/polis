@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package tag manages tag files for the pub.polis.tag content type.
 //
 // Tags are organizational metadata that let authors tag their own content
@@ -19,16 +21,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	// ⚠️ ALIASED: `site` is the parameter name throughout the site-handle
 	// migration, and an unaliased import of this package shadows it. Aliasing
 	// the import keeps one convention across 154 signatures instead of
 	// renaming the parameter in the few files that import pkg/site.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.
@@ -51,7 +53,7 @@ type TagFile struct {
 
 	// unrecognised are the JSON members of the parsed document that this build
 	// does not declare — captured by Parse, consulted by Verify and
-	// VerifyWithHistory (SIGNET epic 47, tolerant verifiers).
+	// VerifyWithHistory.
 	//
 	// ⚠️ Nil for a tag file this process built in memory, and that is correct
 	// rather than a gap: there were no foreign bytes to meet.
@@ -63,7 +65,7 @@ type TagFile struct {
 //
 // A caller that reports a `valid` status MUST also report this when it is
 // non-empty: the signature verified over the fields this build knows, and these
-// are NOT covered by it (SIGNET epic 47, row 2 of the table).
+// are NOT covered by it.
 func (tf *TagFile) UnrecognisedFields() []string {
 	if tf == nil {
 		return nil
@@ -207,7 +209,7 @@ func ListTags(site storage.Site) ([]TagFile, error) {
 }
 
 // MalformedTag names a tag file that does not parse. ⛔ Parse failure only: a
-// tag file with an unrecognised field parses (SIGNET epic 47), and so does one
+// tag file with an unrecognised field parses, and so does one
 // whose signature fails.
 type MalformedTag struct {
 	Name  string `json:"name"`  // file name within the tag directory
@@ -215,7 +217,7 @@ type MalformedTag struct {
 }
 
 // ScanTags is ListTags that also returns the files it skipped because they do
-// not parse, in directory order (Signet epic 44 C2 — a reporter must be able to
+// not parse, in directory order (a reporter must be able to
 // say what it could not read).
 func ScanTags(site storage.Site) ([]TagFile, []MalformedTag, error) {
 	// ⭐ Store.List, not storage.ListDir, and the absence branch below is
@@ -277,7 +279,7 @@ func ApplyTag(site storage.Site, tagName, targetURI string, privateKey []byte, g
 	// Load existing or create new. ⚠️ Absence is the only "create" case: any
 	// other read failure refuses, as it did when this read by path.
 	if data, err := site.Store().Get(context.Background(), tagKey(name)); err == nil {
-		// Through Parse, never a bare json.Unmarshal (Signet epic 47).
+		// Through Parse, never a bare json.Unmarshal.
 		if tf, err = Parse(data); err != nil {
 			return nil, fmt.Errorf("parse existing tag file: %w", err)
 		}
@@ -387,7 +389,7 @@ func DeleteTag(site storage.Site, tagName string) error {
 // refreshIndex brings the site's tag entries in index.jsonl up to date, AT
 // WRITE TIME — the way publish does for a post.
 //
-// ⛔ Signet epic 37 D1: tags used to reach the index only on `polis rebuild`.
+// ⛔ Tags used to reach the index only on `polis rebuild`.
 // It is the SAME partial rebuild `polis rebuild --tags` runs rather than an
 // append, so every write — apply, remove, delete — leaves the file exactly as a
 // rebuild would, and a tag whose `current_version` changed is replaced rather
@@ -523,7 +525,7 @@ func writeTagFile(site storage.Site, key string, tf *TagFile) error {
 // Excludes the signature and current_version fields.
 // CanonicalJSON is canonicalJSON for a verifier outside this package that must
 // recompute a tag file's current_version from its bytes — `polis validate`'s
-// index-consistency check and its per-URL record check (Signet epic 42). One
+// index-consistency check and its per-URL record check. One
 // function, so the version a verifier recomputes is the one signAndWrite wrote.
 func CanonicalJSON(tf *TagFile) ([]byte, error) {
 	return canonicalJSON(tf)
@@ -596,7 +598,7 @@ func Verify(tf *TagFile, publicKeySSH []byte) (SignatureStatus, error) {
 
 	ok, err := signing.VerifySignature(canonical, publicKeySSH, tf.Signature)
 
-	// SIGNET epic 47 — the tolerance rule. A rebuild that FAILS while the
+	// The tolerance rule. A rebuild that FAILS while the
 	// document carries members this build does not declare is "I could not
 	// check this", never "this is forged". ⚠️ The `valid` row is silent on
 	// purpose — see UnrecognisedFields.
@@ -615,7 +617,7 @@ func Verify(tf *TagFile, publicKeySSH []byte) (SignatureStatus, error) {
 // VerifyWithHistory is Verify for a site that may have rotated its key: the
 // current key first, then the key the site's published history resolves for the
 // tag file's CLAIMED signing time — `updated`, which every write stamps before
-// signing (SIGNET epic 44, E5-wide).
+// signing.
 //
 // chain must already be trusted (sitecheck.ResolvingChain); nil means current key
 // only, which is exactly Verify. retired is the history entry that verified it,
@@ -635,7 +637,7 @@ func VerifyWithHistory(tf *TagFile, publicKeySSH []byte, chain *sitepkg.KeyHisto
 		return signing.VerifySignature(canonical, key, tf.Signature)
 	}, publicKeySSH, chain, tf.Updated, "updated")
 
-	// SIGNET epic 47 — the tolerance rule, applied AFTER the history walk. A
+	// The tolerance rule, applied AFTER the history walk. A
 	// file that no key in the chain verifies, carrying members this build does
 	// not declare, is still "I could not check this": the reason the bytes
 	// never matched may be the field set rather than the key.

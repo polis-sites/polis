@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package storage
 
 import (
@@ -583,6 +585,8 @@ func blobContentType(key string) string {
 		return "image/svg+xml"
 	case ".xml":
 		return "application/xml; charset=utf-8"
+	case ".woff2":
+		return "font/woff2"
 	}
 	return "application/octet-stream"
 }

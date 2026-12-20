@@ -1,16 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"bufio"
-	"flag"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
 
 	"golang.org/x/term"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // licensePromptText is the choice shown at `polis init` and by `polis license`.
@@ -21,7 +24,7 @@ import (
 //     never the answer pressing enter gives. A default nobody chose is not a
 //     choice, and it is the same imposition whether it arrives silently or
 //     behind a prompt someone dismissed. Pressing enter states NOTHING.
-//     (This reverses epic 01's Decision 2, which pre-selected `reserved`.)
+//     (An earlier version pre-selected `reserved`.)
 //   - The machine values are SHOWN. Nobody should agree to something opaque,
 //     and it teaches the vocabulary in passing.
 //   - NON-RETROACTIVITY IS STATED AT THE MOMENT OF CHOOSING. It is the property
@@ -121,15 +124,12 @@ func describeLicenseChoice(choice string, terms *license.Terms) {
 }
 
 func handleLicense(args []string) {
-	fs := flag.NewFlagSet("license", flag.ExitOnError)
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	remaining := plainArgs("license", args, between(0, 1), "[reserved|open|none]")
 
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory (no .well-known/polis found)")
+		exitErrorCode(codeNotReady, "Not a polis site directory (no .well-known/polis found)")
 	}
-
-	remaining := fs.Args()
 
 	// No argument: report the current state rather than changing anything.
 	if len(remaining) == 0 {
@@ -162,55 +162,57 @@ func handleLicense(args []string) {
 
 	choice := remaining[0]
 	if _, _, err := license.ParseProfileName(choice); err != nil {
-		exitError("%v", err)
+		exitErrorCode(codeInvalidRequest, "%v", err)
 	}
 
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
-	if strings.EqualFold(choice, "none") || strings.EqualFold(choice, "unstated") {
-		if err := site.WithdrawLicense(getSite()); err != nil {
-			exitError("Failed to withdraw licence: %v", err)
-		}
-		if jsonOutput {
-			// terms: null is the withdrawn state, and it is the same shape a
-			// bare `polis license` returns for a site that never stated any —
-			// so a script gets one answer to "what does this site say" rather
-			// than two. Without this branch the command printed human text in
-			// --json mode and broke every caller piping to a parser.
-			outputJSON(map[string]interface{}{
-				"status":  "success",
-				"command": "license",
-				"data":    map[string]interface{}{"terms": nil, "pointer": site.LicensePointer(getSite())},
-			})
-			return
-		}
-		fmt.Println("[✓] Licence withdrawn. This site now states no terms.")
-		fmt.Println("    Posts already published are unchanged — they keep the terms")
-		fmt.Println("    they were signed with.")
-		return
+	// The action layer's one implementation, the one /v1/site/license runs, in
+	// process: it signs or withdraws, and renders the site so every page that
+	// states its terms states these.
+	set, err := ops.SetTerms(cliContext(), ops.TermsSite{
+		Site:        getSite(),
+		BaseURL:     baseURL,
+		PrivateKey:  privKey,
+		NewRenderer: func() (ops.SiteRenderer, error) { return newCascadeRenderer(dir) },
+		Emit:        func(action string, fields map[string]any) { logCLIAction(action, fields) },
+		Warn: func(format string, args ...any) {
+			fmt.Fprintf(os.Stderr, "[!] "+format+"\n", args...)
+		},
+	}, choice)
+	if errors.Is(err, ops.ErrTermsRefused) {
+		exitErrorCode(codeInvalidRequest, "%v", err)
 	}
-
-	if _, err := site.StateLicense(getSite(), choice, baseURL, privKey); err != nil {
-		exitError("Failed to state licence: %v", err)
-	}
-	terms, err := site.SiteTerms(getSite())
 	if err != nil {
-		exitError("Failed to read back licence: %v", err)
+		exitError("Failed to change the terms: %v", err)
 	}
 
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"status":  "success",
-			"command": "license",
-			"data":    map[string]interface{}{"terms": terms},
-		})
+		data := map[string]interface{}{"terms": set.Terms, "rendered": set.Rendered}
+		if set.Terms == nil {
+			// terms: null is the withdrawn state, the same shape a bare
+			// `polis license` returns for a site that never stated any, so a
+			// script gets one answer to "what does this site say".
+			data["terms"] = nil
+			data["pointer"] = site.LicensePointer(getSite())
+		}
+		outputJSON(map[string]interface{}{"status": "success", "command": "license", "data": data})
 		return
 	}
-	describeLicenseChoice(choice, terms)
+	if set.Terms == nil {
+		fmt.Println("[✓] Licence withdrawn. This site now states no terms.")
+		fmt.Println("    Posts already published are unchanged — they keep the terms")
+		fmt.Println("    they were signed with.")
+	} else {
+		describeLicenseChoice(choice, set.Terms)
+	}
 	fmt.Println()
-	fmt.Println("    Run `polis render` to regenerate robots.txt, rsl.xml, and your")
-	fmt.Println("    terms page from the signed licence.")
+	if set.Rendered {
+		fmt.Println("[✓] site rendered: every page that states your terms says so now")
+	} else {
+		fmt.Println("[i] run 'polis render' to bring every page in line with this")
+	}
 }

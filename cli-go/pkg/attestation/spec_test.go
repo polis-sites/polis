@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
@@ -57,7 +59,7 @@ func TestSpecWorkedExampleInputMatchesTheFixture(t *testing.T) {
 }
 
 // TestSpecNamesEveryReservedPredicateExactlyOnce guards the vocabulary against
-// the failure that produced D10 in the first place: two lists in two files,
+// the failure that produced this test in the first place: two lists in two files,
 // drifting apart.
 //
 // The spec's table is the single source of truth, so every constant must appear

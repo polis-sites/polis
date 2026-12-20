@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package dispatch is a site's event dispatcher: it records what happened on
 // the site, matches it against the site's subscriptions, and delivers it to
 // their sinks, at least once, retrying with backoff.

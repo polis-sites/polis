@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -5,11 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/jsonextra"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // The site's own key history, published inside .well-known/polis as
@@ -80,7 +82,7 @@ type KeyHistoryEntry struct {
 	TransitionSig *string `json:"transition_sig"`
 
 	// Witnesses are discovery-service countersignatures over the rotation that
-	// began this epoch (SIGNET epic 32) — the independent date the chain cannot
+	// began this epoch — the independent date the chain cannot
 	// supply for itself, carried beside the entry it witnesses.
 	//
 	// ⛔ NOT PART OF ANY SIGNATURE. transition_sig covers the fixed five-field
@@ -362,7 +364,7 @@ func WriteGenesisKeyHistory(site storage.Site) (bool, error) {
 // other is a site whose history has holes, and a published key that disagrees
 // with its own chain. So neither path is allowed to touch either field
 // directly: they both call this, and the two facts cannot drift apart because
-// they are one function call. (Same move epic 28 made with
+// they are one function call. (Same move as
 // site.WithdrawLicense.)
 //
 // ⚠️ validFrom MUST BE THE EXACT STRING that went into the canonical rotation
@@ -383,7 +385,7 @@ func WriteGenesisKeyHistory(site storage.Site) (bool, error) {
 // reads as the domain the chain is published at (KeyHistoryEntry.SigningDomain).
 //
 // witnesses are the discovery service's countersignatures over this rotation,
-// when it returned any (SIGNET epic 32). They ride inside the new entry. None is
+// when it returned any. They ride inside the new entry. None is
 // fine: an unwitnessed rotation is a weaker claim, not an invalid one.
 func RecordKeyRotation(site storage.Site, newPublicKey, transitionSig, validFrom, signingDomain string, witnesses ...discovery.Witness) error {
 	if newPublicKey == "" {
@@ -528,9 +530,9 @@ func VerifyChain(block *KeyHistoryBlock, domain string) error {
 // code read the same.
 //
 // ⚠️ THE VERIFIERS CALL EntryAt, NOT THIS. KeyAt is a convenience
-// projection that drops the epoch and the window, and epic 31's D4 needs both
+// projection that drops the epoch and the window, and saying which key verified needs both
 // — so if you are here because a grep showed KeyAt with no callers, that is
-// EXPECTED and not epic 31 all over again. The reader is
+// EXPECTED and not a missing reader. The reader is
 // sitecheck.VerifySignatureWithHistory, via EntryAt below.
 //
 // Comparison is lexicographic over the published strings rather than parsed

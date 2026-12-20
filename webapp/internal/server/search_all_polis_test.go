@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // ⭐ A search for writing on all of polis asks the discovery service, which
@@ -72,6 +74,9 @@ func postSearchDS(t *testing.T, records string) *httptest.Server {
 		case r.URL.Path == "/v1/content" && r.URL.Query().Get("type") == "pub.polis.post":
 			if r.URL.Query().Get("search") != "winter" {
 				t.Errorf("the DS was asked %q, want search=winter", r.URL.RawQuery)
+			}
+			if r.URL.Query().Get("listing") != "listed" {
+				t.Errorf("the DS was asked %q, want listing=listed (only the sites its operator lists)", r.URL.RawQuery)
 			}
 			if records == "" {
 				w.WriteHeader(http.StatusInternalServerError)

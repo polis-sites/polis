@@ -14,7 +14,7 @@ webapp/
 ├── internal/api/      # v1 REST API (content type operations)
 ├── internal/serve/    # Shared public-content serving
 ├── internal/webui/    # Embedded owner app (www/v5/: index.html, frame.js, api.js, the four sections) and the messages key's scripts
-└── internal/hosted/   # Multi-tenant hosted service (polis.pub)
+└── internal/hosted/   # Multi-tenant hosted service (polis.pub); not in the public repository
 ```
 
 **Critical dependency rule:** The webapp imports core logic from `cli-go/pkg/`. It never shells out to any CLI binary, and shared logic never lives in `internal/`.

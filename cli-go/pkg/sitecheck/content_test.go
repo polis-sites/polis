@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -5,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // signedPost builds a post exactly the way the publish path does: canonicalize
@@ -82,7 +84,7 @@ func TestVerifyContent_SignedPostAndCommentVerify(t *testing.T) {
 	}
 }
 
-// Unsigned is a FACT, not a failure (D5). Most artifacts on most sites carry no
+// Unsigned is a FACT, not a failure. Most artifacts on most sites carry no
 // signature, and a validator that reads absent-as-broken tells nearly every
 // self-hoster their site is broken.
 func TestVerifyContent_UnsignedIsNotAFailure(t *testing.T) {

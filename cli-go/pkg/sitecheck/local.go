@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -9,17 +11,17 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // noPrivateState is the reason every owner-only check gives when there is no
@@ -32,8 +34,8 @@ import (
 // private tree.
 const noPrivateState = "no .polis/ directory — this is a published copy rather than a working site, so owner-only state (keys, permissions, private policies, bundle registry) is not present to check"
 
-// onlyOnTheWire is why a directory cannot check the public licence surfaces
-// (SIGNET epic 44 D6): an intermediary can add to what the edge serves, and a
+// onlyOnTheWire is why a directory cannot check the public licence surfaces:
+// an intermediary can add to what the edge serves, and a
 // directory never contains it.
 // onlyAServerCanAnswer is why the private-file probe runs only on the wire.
 const onlyAServerCanAnswer = "whether a private file is SERVED is a question about the server in front of the directory, which only a request over the wire can answer; run `polis validate <url>`"
@@ -65,7 +67,7 @@ type LocalOptions struct {
 }
 
 // RunLocalWith is RunLocal with the source of discovery-service keys that
-// witness signatures are checked against (SIGNET epic 32 D8). RunLocal fetches
+// witness signatures are checked against. RunLocal fetches
 // them over HTTPS from the DS each witness names; a caller holding pinned keys,
 // or a test, passes StaticDSKeys. A nil lookup leaves every witness unchecked —
 // reported as such, never as a failure.
@@ -220,7 +222,7 @@ func checkKeyHistoryLocal(r *Report, siteDir string, wk *site.WellKnown) {
 		r.na("identity.key_history", FamilyIdentity,
 			"the chain records a rotation, and the transition signature is made over this site's domain — which nothing here states. .well-known/polis has no host field, and there is no .well-known/did.json to read the site's own `id` from, so the handover could not be rebuilt and checked.")
 	} else {
-		r.fromStatus("identity.key_history", FamilyIdentity, ChainValidity(block, domain))
+		reportChainValidity(r, "identity.key_history", block, domain)
 	}
 
 	pubKey := ""
@@ -229,13 +231,13 @@ func checkKeyHistoryLocal(r *Report, siteDir string, wk *site.WellKnown) {
 	}
 	r.fromStatus("identity.key_history_head", FamilyIdentity, ChainHead(block, pubKey, didDoc))
 	// The chain against the record of the discovery service the site's witness
-	// set names, and the rotation witnesses the chain carries (SIGNET epic 32).
+	// set names, and the rotation witnesses the chain carries.
 	set, setNote := localWitnesses(siteDir)
 	reportKeyHistoryWitness(r, block, domain, set, setNote, r.dsKeys, r.dsRecords)
 }
 
 // localResolvingChain is the key history a local run may resolve retired keys
-// from (SIGNET epic 31).
+// from.
 //
 // The domain comes from the site's own did.json, exactly as
 // checkKeyHistoryLocal gets it. ⚠️ So a site that has rotated and publishes no
@@ -252,7 +254,7 @@ func localResolvingChain(siteDir string, wk *site.WellKnown) (*site.KeyHistoryBl
 
 // SiteResolvingChain is the key history a verifier holding a site's DIRECTORY
 // may resolve retired keys from — the one loader for `polis validate <dir>`,
-// Judge and Patrol (SIGNET epic 42 V4, reusing epic 31's seam).
+// Judge and Patrol.
 //
 // domain is the host the site's transition signatures were made over. An actor
 // knows it the way nothing on disk does — handle + base domain — and passes it;
@@ -503,7 +505,7 @@ func checkContentLocal(r *Report, siteDir string, pubKey []byte, keyErr error, c
 	checkContentTree(r, "content.comments", siteDir, filepath.Join(siteDir, "content", "pub.polis.core", "comment"), pubKey, chain, chainNote, signing.TypeComment, "comment", census)
 	defer census.emit(r, "posts, comments, attestations and tags on disk")
 
-	// ⛔ SIGNET epic 44: a file that is not there has not been verified. Both
+	// ⛔ A file that is not there has not been verified. Both
 	// predicates report an absent file as UNSIGNED — correct for them, since a
 	// site that follows nobody is not broken — and this used to turn that into a
 	// PASS reading "unsigned — nothing to verify" about bytes it never read. The
@@ -515,7 +517,7 @@ func checkContentLocal(r *Report, siteDir string, pubKey []byte, keyErr error, c
 		followStatus, followErr := following.VerifySite(storage.At(siteDir))
 		// Re-read for the unrecognised-member list: VerifySite reports a status
 		// and nothing else, and the `valid` row owes the reader the fields the
-		// signature does NOT cover (SIGNET epic 47).
+		// signature does NOT cover.
 		var followExtra []string
 		if f, lerr := following.LoadSite(storage.At(siteDir)); lerr == nil {
 			followExtra = f.UnrecognisedFields()
@@ -542,7 +544,7 @@ func checkContentLocal(r *Report, siteDir string, pubKey []byte, keyErr error, c
 		// ⛔ NOT-APPLICABLE, never a pass. "Could not check" is exactly the
 		// thing that must never look like "checked and fine" — and the remote
 		// form reports it this way, so anything else makes the two disagree
-		// about one site (SIGNET epic 47).
+		// about one site.
 		r.na("content.license", FamilyContent, licenseStatus.Message)
 	default:
 		r.fromStatus("content.license", FamilyContent, licenseStatus)
@@ -550,9 +552,9 @@ func checkContentLocal(r *Report, siteDir string, pubKey []byte, keyErr error, c
 	r.na("content.license_robots", FamilyContent, onlyOnTheWire)
 	r.na("content.license_rsl", FamilyContent, onlyOnTheWire)
 
-	// SIGNET epic 44 E5: the records resolve retired keys through the same chain
+	// The records resolve retired keys through the same chain
 	// the markdown does, by each type's claimed signing time. Witness census for
-	// the JSON family (epic 32) rides the same read — a record's `version`
+	// the JSON family rides the same read — a record's `version`
 	// already hashes the whole signed record, so a witness binds all of it.
 	attestations := recordTally{statuses: map[string]string{}}
 	records, badRecords, attErr := attestation.Scan(storage.At(siteDir))
@@ -602,7 +604,7 @@ func censusTag(c *witnessCensus, tf *tag.TagFile) {
 // different facts and must not print the same.
 //
 // A signature the current key rejects is tried against the key the site's
-// history resolves for its claimed signing time (epic 31); a pass that needed
+// history resolves for its claimed signing time; a pass that needed
 // that is counted and named, never folded into the plain count.
 func checkContentTree(r *Report, id, siteDir, dir string, pubKey []byte, chain *site.KeyHistoryBlock, chainNote string, typ signing.ObjectType, noun string, census *witnessCensus) {
 	if !isDir(siteDir, dir) {
@@ -677,7 +679,7 @@ func checkContentTree(r *Report, id, siteDir, dir string, pubKey []byte, chain *
 
 // recordTally is what one pass over a set of signed JSON records found — the
 // same shape whether the records were read off disk or fetched over HTTP, so
-// both forms report them in the same words (SIGNET epic 44).
+// both forms report them in the same words.
 type recordTally struct {
 	// err is set when the set could not be read at all.
 	err error
@@ -689,7 +691,7 @@ type recordTally struct {
 	// ⛔ Never a failure and never folded into the count: it is said.
 	notChecked []string
 	// malformed names each file in the set's directory that does not parse.
-	// ⛔ A FINDING, and never silently skipped (Signet epic 44 C2): the file
+	// ⛔ A FINDING, and never silently skipped: the file
 	// is published, and no reader can use it.
 	malformed []string
 }

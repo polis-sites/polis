@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
@@ -5,17 +7,17 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
 )
 
 // TestTheTwoEscapersAgree pins the equivalence that lets a comment's title and a
-// post's title share ONE inverse (close-out R3-1, R4-1).
+// post's title share ONE inverse.
 //
 // escapeYAMLTitle here and publish.escapeYAMLString apply the same quoting rule,
 // and unquoteYAMLTitle reverses BOTH by delegating to publish.UnquoteYAMLString.
 // ⛔ Nothing else holds that: publish's own property test covers its escaper, and
 // this one would stay green while this package's escaper drifted away from it.
-// The close-out's own standard was "hold the claim with a property test, not a
+// The standard was "hold the claim with a property test, not a
 // comment" — this is that test for this half.
 func TestTheTwoEscapersAgree(t *testing.T) {
 	// Every family escapeYAMLString's rule reacts to, plus the two that a

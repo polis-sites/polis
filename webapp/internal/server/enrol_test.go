@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,12 +10,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// stubEnroller is the fake provider D7 requires, exercised through the REAL
+// stubEnroller is the fake provider the seam requires, exercised through the REAL
 // routes rather than against the package directly.
 //
 // ⭐⭐⭐ THAT IS THE WHOLE POINT. If enrolling, listing or removing a provider
@@ -65,7 +67,7 @@ func enrolServer(t *testing.T) *Server {
 	t.Helper()
 	dir := t.TempDir()
 	return &Server{
-		Mode: mode.Local, BoundToLoopback: true,
+		Mode: mode.Local, BoundToLoopback: true, launch: testLaunch(),
 		DataDir: dir, BaseURL: "https://alice.example.test",
 		ownerStoreV: storage.NewSite(dir),
 	}
@@ -75,6 +77,7 @@ func call(t *testing.T, s *Server, method, path string, h http.HandlerFunc, cook
 	t.Helper()
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(method, path, strings.NewReader("{}"))
+	asLaunchOwner(r) // the owner on a laptop; ignored where loopback does not apply
 	for _, c := range cookies {
 		r.AddCookie(c)
 	}
@@ -144,7 +147,7 @@ func TestAProviderWithNothingToEnrolSaysSo(t *testing.T) {
 	}
 }
 
-// ⛔ D6: removing the last way in is PERMITTED, but only after an explicit
+// ⛔ Removing the last way in is PERMITTED, but only after an explicit
 // acknowledgement that names the recovery path. Correct-and-surprising is
 // still bad.
 func TestRemovingTheLastProviderRequiresAcknowledgement(t *testing.T) {
@@ -230,7 +233,7 @@ func TestAnOwnerCanEnrolWithoutTheRecoveryKey(t *testing.T) {
 	stub := sharedStub
 	*stub = stubEnroller{}
 
-	s := enrolServer(t) // local + loopback: the owner, by construction
+	s := enrolServer(t) // local + loopback + the launch secret: the owner
 	if w := call(t, s, http.MethodPost, EnrolPathPrefix+"stub/begin", s.handleEnrol); w.Code != 200 {
 		t.Errorf("an owner was refused enrolment: %d %s", w.Code, w.Body.String())
 	}
@@ -295,7 +298,7 @@ func TestPasskeyCompleteNeedsABegin(t *testing.T) {
 	}
 }
 
-// ⭐⭐⭐ THE PROPERTY THE WHOLE EPIC IS FOR: a signed-in session on a remote
+// ⭐⭐⭐ THE PROPERTY ENROLMENT IS FOR: a signed-in session on a remote
 // instance opens the gate that was refusing everything.
 func TestASignedInSessionOpensTheGate(t *testing.T) {
 	s := enrolServer(t)

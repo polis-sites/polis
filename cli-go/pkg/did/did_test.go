@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package did
 
 import (
@@ -216,7 +218,7 @@ func TestTheDocumentIsValidJSON(t *testing.T) {
 	}
 }
 
-// ---------- key history projection (SIGNET epic 16) ----------
+// ---------- key history projection ----------
 
 func mustKey(t *testing.T, seed byte) ed25519.PublicKey {
 	t.Helper()

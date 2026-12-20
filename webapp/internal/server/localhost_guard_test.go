@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,7 +9,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-	"time"
 )
 
 // The localhost web app used to refuse no request from another website. A page
@@ -223,25 +224,5 @@ func TestRemoteIPIgnoresProxyHeadersWithoutATrustedProxy(t *testing.T) {
 	req.Header.Set("X-Forwarded-For", "198.51.100.7")
 	if got := remoteIP(req, ProxyNone); got != "192.0.2.50" {
 		t.Errorf("remoteIP without a trusted proxy = %q, want RemoteAddr 192.0.2.50", got)
-	}
-}
-
-func TestSelfHostedLimiterCountsTheConnectionNotTheHeader(t *testing.T) {
-	limiter := newPublicContentLimiter(1, time.Hour)
-	ok := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) })
-	for i, spoof := range []string{"203.0.113.1", "203.0.113.2"} {
-		req := httptest.NewRequest(http.MethodGet, "/pql/everything", nil)
-		req.RemoteAddr = "192.0.2.50:9999"
-		req.Header.Set("Fly-Client-IP", spoof)
-		req.Header.Set("X-Forwarded-For", spoof)
-		w := httptest.NewRecorder()
-		publicContentMiddleware(limiter, ProxyNone, ok)(w, req)
-		want := http.StatusOK
-		if i == 1 {
-			want = http.StatusTooManyRequests
-		}
-		if w.Code != want {
-			t.Errorf("request %d with spoofed IP %s: status %d, want %d", i+1, spoof, w.Code, want)
-		}
 	}
 }

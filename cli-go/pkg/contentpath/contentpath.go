@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package contentpath decides which site-relative paths an editing action may
 // name.
 //

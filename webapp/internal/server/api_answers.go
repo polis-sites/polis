@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // ⭐ WHAT EACH HOST OPERATION ANSWERS ON SUCCESS, stated in the API's
@@ -199,6 +201,14 @@ var hostAnswers = map[string]hostAnswer{
 	})},
 	"pub.polis.dm.recipient_key": {output: hOut(map[string]any{
 		"public_key_messages": hStr("The recipient's messages key."), "recipient_epoch": hNum("Its epoch."),
+		"fingerprint":        hStr("The key's fingerprint: six groups of five digits, to compare by another route."),
+		"pin":                hStr("new (no key pinned yet), same (the pinned key) or changed (a different key from the pinned one)."),
+		"pinned_fingerprint": hStr("The pinned key's fingerprint, when pin is changed."),
+		"own_fingerprint":    hStr("The fingerprint of this site's own current messages key, for the recipient to compare."),
+	})},
+	"pub.polis.dm.accept_key": {output: hOut(map[string]any{
+		"fingerprint": hStr("The fingerprint of the key now pinned."), "recipient_epoch": hNum("Its epoch."),
+		"pinned_at": hStr("When it was accepted."),
 	})},
 	"pub.polis.dm.recipient_protection": {output: hOut(map[string]any{
 		"status": hStr("ok, or unknown when it could not be read."), "protected": hBool("The recipient uses a messages password."), "domain": hStr("The recipient."),

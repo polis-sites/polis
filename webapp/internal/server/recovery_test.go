@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,10 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 var tlsMarker = tls.ConnectionState{}
@@ -166,7 +168,7 @@ func TestRecoveryIsRateLimited(t *testing.T) {
 		w := httptest.NewRecorder()
 		r := httptest.NewRequest(http.MethodGet, RecoveryChallengePath, nil)
 		r.RemoteAddr = "203.0.113.9:1234"
-		s.handleRecoveryChallenge(w, r)
+		s.ownerGateMiddleware(http.HandlerFunc(s.handleRecoveryChallenge)).ServeHTTP(w, r)
 		lastCode = w.Code
 	}
 	if lastCode != http.StatusTooManyRequests {
@@ -186,13 +188,13 @@ func TestOneClientCannotExhaustAnother(t *testing.T) {
 		r := httptest.NewRequest(http.MethodGet, RecoveryChallengePath, nil)
 		r.RemoteAddr = "10.0.0.1:1"
 		r.Header.Set("X-Forwarded-For", "203.0.113.9")
-		s.handleRecoveryChallenge(w, r)
+		s.ownerGateMiddleware(http.HandlerFunc(s.handleRecoveryChallenge)).ServeHTTP(w, r)
 	}
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(http.MethodGet, RecoveryChallengePath, nil)
 	r.RemoteAddr = "10.0.0.1:1" // same proxy
 	r.Header.Set("X-Forwarded-For", "198.51.100.4")
-	s.handleRecoveryChallenge(w, r)
+	s.ownerGateMiddleware(http.HandlerFunc(s.handleRecoveryChallenge)).ServeHTTP(w, r)
 	if w.Code != http.StatusOK {
 		t.Errorf("a second client behind the same proxy was rate-limited at %d", w.Code)
 	}

@@ -1,15 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/json"
-	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // handleDID prints the site's did:web identifier and DID Document, and
@@ -20,14 +21,14 @@ import (
 // the identity to work, but a user who cannot see their DID cannot hand it to
 // anyone, and "here is mine" is the entire point of being resolvable.
 func handleDID(args []string) {
-	fs := flag.NewFlagSet("did", flag.ExitOnError)
+	fs := newFlagSet("did")
 	write := fs.Bool("write", false, "(Re)generate .well-known/did.json")
 	hostFlag := fs.String("host", "", "Canonical host (default: from POLIS_BASE_URL)")
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	parseArgs(fs, args, noArgs, "[--write] [--host <host>]")
 
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	host := *hostFlag
@@ -35,7 +36,7 @@ func handleDID(args []string) {
 		host = polisurl.ExtractDomain(baseURL)
 	}
 	if host == "" {
-		exitError("No canonical host — set POLIS_BASE_URL or pass --host")
+		exitErrorCode(codeNotReady, "No canonical host — set POLIS_BASE_URL or pass --host")
 	}
 
 	document, err := site.BuildDIDDocument(getSite(), host)

@@ -1,20 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
 	"fmt"
-	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
 func handleTag(args []string) {
 	if len(args) < 1 {
-		printTagUsage()
-		os.Exit(1)
+		exitUsage("", printTagUsage)
 	}
 
 	subcommand := args[0]
@@ -22,36 +22,27 @@ func handleTag(args []string) {
 
 	switch subcommand {
 	case "list":
+		plainArgs("tag list", subArgs, noArgs, "")
 		handleTagList()
 	case "show":
-		if len(subArgs) < 1 {
-			exitError("Usage: polis tag show <name>")
-		}
+		subArgs = plainArgs("tag show", subArgs, exactly(1), "<name>")
 		handleTagShow(subArgs[0])
 	case "apply":
-		if len(subArgs) < 2 {
-			exitError("Usage: polis tag apply <name> <target-uri>")
-		}
+		subArgs = plainArgs("tag apply", subArgs, exactly(2), "<name> <target-uri>")
 		handleTagApply(subArgs[0], subArgs[1])
 	case "remove":
-		if len(subArgs) < 2 {
-			exitError("Usage: polis tag remove <name> <target-uri>")
-		}
+		subArgs = plainArgs("tag remove", subArgs, exactly(2), "<name> <target-uri>")
 		handleTagRemove(subArgs[0], subArgs[1])
 	case "delete":
-		if len(subArgs) < 1 {
-			exitError("Usage: polis tag delete <name>")
-		}
+		subArgs = plainArgs("tag delete", subArgs, exactly(1), "<name>")
 		handleTagDelete(subArgs[0])
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown tag subcommand: %s\n", subcommand)
-		printTagUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown tag subcommand: %s", subcommand), printTagUsage)
 	}
 }
 
 func printTagUsage() {
-	fmt.Print(`Polis Tag - Content Tagging
+	fmt.Print(`polis Tag - Content Tagging
 
 Usage:
   polis tag <subcommand> [options]
@@ -113,7 +104,7 @@ func handleTagShow(name string) {
 
 	normalized, err := tag.NormalizeTagName(name)
 	if err != nil {
-		exitError("Invalid tag name: %v", err)
+		exitErrorCode(codeInvalidRequest, "Invalid tag name: %v", err)
 	}
 
 	tf, err := tag.LoadTag(getSite(), normalized)
@@ -155,19 +146,37 @@ func handleTagApply(name, targetURI string) {
 	count := toInt(data["count"])
 
 	if jsonOutput {
+		out := map[string]interface{}{
+			"tag":        tagName,
+			"target_uri": targetURI,
+			"count":      count,
+		}
+		if tagName != name {
+			// The name as typed, beside the name stored, so a script sees the change.
+			out["requested"] = name
+		}
 		outputJSON(map[string]interface{}{
 			"status":  "success",
 			"command": "tag",
-			"data": map[string]interface{}{
-				"tag":        tagName,
-				"target_uri": targetURI,
-				"count":      count,
-			},
+			"data":    out,
 		})
 		return
 	}
 
 	fmt.Printf("[✓] Tagged %s with %q (%d targets)\n", targetURI, tagName, count)
+	if note := tagRenameNote(name, tagName); note != "" {
+		fmt.Println(note)
+	}
+}
+
+// tagRenameNote is the line tag apply prints when the name it stored is not
+// the name it was given (a tag name keeps only lowercase a-z, 0-9 and
+// hyphens), or "" when they are the same.
+func tagRenameNote(requested, stored string) string {
+	if requested == stored || stored == "" {
+		return ""
+	}
+	return fmt.Sprintf("[i] Stored the tag as %q, not %q: a tag name keeps only lowercase letters, digits and hyphens", stored, requested)
 }
 
 func handleTagRemove(name, targetURI string) {
@@ -195,7 +204,7 @@ func handleTagRemove(name, targetURI string) {
 func handleTagDelete(name string) {
 	normalized, err := tag.NormalizeTagName(name)
 	if err != nil {
-		exitError("Invalid tag name: %v", err)
+		exitErrorCode(codeInvalidRequest, "Invalid tag name: %v", err)
 	}
 
 	// ⭐ The operation /v1 serves (tag.delete), in process: it unregisters
@@ -223,7 +232,7 @@ func dispatchTag(action string, payload map[string]any) map[string]any {
 	dir := getDataDir()
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	defer signing.ZeroKey(privKey)
 	pubKey, _ := storage.NewPOSIX(dir).Get(context.Background(), ".polis/keys/id_ed25519.pub")
@@ -235,6 +244,9 @@ func dispatchTag(action string, payload map[string]any) map[string]any {
 	if err != nil {
 		verbs := map[string]string{"apply": "apply tag", "remove": "remove target", "delete": "delete tag"}
 		exitError("Failed to %s: %v", verbs[action], err)
+	}
+	if dsOff() {
+		noteDSSkipped("syncing the tag with the discovery service")
 	}
 	return res.Data
 }

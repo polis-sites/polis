@@ -92,7 +92,7 @@ The values below were the retired landing page's own tokens (`:root` in `webapp/
 
 ## Tone and Voice
 
-Polis communication is **confident, direct, and literary**. Not corporate, not startup-y, not whimsical.
+polis communication is **confident, direct, and literary**. Not corporate, not startup-y, not whimsical.
 
 **Do:**
 - Write in short declarative sentences

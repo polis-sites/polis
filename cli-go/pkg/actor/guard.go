@@ -1,12 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
 	pathpkg "path"
 	"path/filepath"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // A Guard is an actor's answer to "is this site one of ours?", built from the
@@ -14,7 +16,7 @@ import (
 //
 // # Why this exists at all
 //
-// D7's per-actor mapping — Rosie never on an actor site, Reaper never, Judge
+// The per-actor mapping — Rosie never on an actor site, Reaper never, Judge
 // never on itself — was, until this type, enforced by NOTHING. It was a table
 // in a document. This is what turns it from documentary into real, and it is
 // defence in depth rather than the primary control: the operator holds every

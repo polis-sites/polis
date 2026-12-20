@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package netguard is an HTTP client for fetching addresses someone else chose,
 // from a server that must not be turned against its own network.
 //

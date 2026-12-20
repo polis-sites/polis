@@ -1,6 +1,6 @@
-# Polis Documentation
+# polis Documentation
 
-Polis is a way to publish on your own domain, sign what you write, and follow, comment and vouch across sites, with nothing in
+polis is a way to publish on your own domain, sign what you write, and follow, comment and vouch across sites, with nothing in
 the middle that can quietly rewrite who said what. These pages explain how it works, how to use it, how to build on it, and where
 its design stops.
 
@@ -16,7 +16,7 @@ its design stops.
 
 | Page | What it is for |
 |---|---|
-| [User manual](webapp/user/user-manual.md) | **start here in a browser**: everything the web interface does |
+| [User manual](webapp/user/user-manual.md) | for the previous web interface; being rewritten for the current one. The parts on settings files, hooks and deploying still apply |
 | [Connect your AI](webapp/user/connect-your-ai.md) | let an AI assistant you use work on your site, under a permission you give and can withdraw |
 | [MCP preferred](general/mcp-preferred.md) | why polis would rather you used it through your AI, and why some settings live only there |
 | [Themes](general/guides/themes.md) | switch your site's theme, or write your own CSS-only one |
@@ -27,7 +27,7 @@ its design stops.
 | [Known issues](general/security/known-issues.md) | what is imperfect, in plain language |
 | [Direct-message encryption](general/security/dm-encryption.md) | what it protects, and what it does not |
 | [Registration and privacy](general/security/registration-and-privacy.md) | what the discovery service learns about you, and what leaving removes |
-| [Command reference](cli/user/command-reference.md) | **start here at the command line**: every CLI command |
+| [Command reference](cli/user/command-reference.md) | **start here**: install polis, make a site, and every CLI command |
 | [Policies](cli/user/policies.md) | who may comment on you, and what you accept |
 | [Upgrade a self-hosted site](cli/user/upgrade-a-site.md) | every upgrade step Tailor takes, and how to take each one yourself |
 | [Check a site](signet/guides/verify-content.md) · [Make a claim](signet/guides/attest.md) · [Who blessed this?](signet/guides/who-blessed-this.md) | the signed layer, used by hand |
@@ -50,7 +50,8 @@ its design stops.
 | [Direct-message format](../cli-go/pkg/dm/FORMAT.md) · [delivery protocol](../cli-go/pkg/dm/PROTOCOL.md) | the bytes of an encrypted direct message, at rest and between sites |
 | [Infinity stream](general/concepts/infinity-stream.md) | the stream shape's single-screen view, which polis.pub led with before v5; kept as the record, and still how a site on that shape renders |
 | [Snap-off architecture](general/concepts/snap-off-architecture.md) | replacing any layer |
-| **A second implementation:** [Signet specifications](signet/README.md) · [Signing base](signet/spec/signing-base.md) · [Policy grammar](general/reference/policy-grammar.md) · [Content system](general/concepts/content-system.md) | precise enough to implement |
+| [Without a discovery service](general/concepts/without-a-discovery-service.md) | what works with no DS and what needs one |
+| **A second implementation:** [The specification index](spec/README.md) (what is normative, and [what is stable](spec/stability.md)) · [Signet specifications](signet/README.md) · [Signing base](signet/spec/signing-base.md) · [Test vectors](signet/spec/test-vectors.json) · [Policy grammar](general/reference/policy-grammar.md) · [Content system](general/concepts/content-system.md) | precise enough to implement |
 
 ## Reviewing the security and identity design
 
@@ -95,6 +96,27 @@ and the discovery service's source is not public, so operational procedure is no
 | [CLI packages](cli/developer/packages.md) · [Webapp development](webapp/developer/development.md) · [Feed architecture](webapp/developer/feed-architecture.md) · [Dispatch engine](api/developer/dispatch-engine.md) | the codebase |
 | [v5 style guide](webapp/designer/style-guide.md) · [Brand](webapp/designer/brand.md) · [Navigation](webapp/designer/navigation.md) · [Pages](webapp/designer/pages.md) | the design system; the style guide holds the rules every v5 page follows |
 
+## Names you will meet
+
+The code and the docs use short names for the software that works around a site.
+
+| Name | What it is |
+|---|---|
+| **Signet** | polis's identity and trust layer: signed licences, attestations, key history and the rest ([its specifications](signet/README.md)) |
+| **Rosie** | the user's own agent: decides comment requests by the user's rules, under a permission the user gives and can withdraw |
+| **Patrol** | looks for trouble in a site's files, and reports it |
+| **Medic** | repairs what Patrol finds, and keeps the cached copies of comments faithful |
+| **Judge** | checks signatures, hashes and keys independently, and reports; never repairs |
+| **Clerk** | measures where a site and the discovery service disagree |
+| **Chaplain** | settles what Clerk finds |
+| **Reaper** | archives and removes abandoned accounts |
+| **Jester** | holds each site to the version a rollout gives it, and can move it back |
+| **Tailor** | the self-hoster's tool for bringing a site up to date, run by hand |
+
+All but Signet, Rosie and Tailor are background jobs of a hosted service, and a self-hosted site needs none of them.
+[The actors](general/concepts/actors.md) says what each one may and may not do. Other terms are in the
+[glossary](general/reference/glossary.md).
+
 ## Reading paths
 
 Some questions cut across the whole system. These pages string the relevant documents together, in order.
@@ -108,7 +130,7 @@ Some questions cut across the whole system. These pages string the relevant docu
 | Kind | Answers | Where |
 |---|---|---|
 | **Concept** | why it is this way | `signet/concepts/`, `general/concepts/`, indexed [by what it is about](general/README.md) |
-| **Spec** | exactly what, precisely enough to implement | `signet/spec/`, `general/reference/` |
+| **Spec** | exactly what, precisely enough to implement | `spec/` (the [index](spec/README.md)), `signet/spec/`, `general/reference/` |
 | **Guide** | how to do something, in prose | `signet/guides/`, `general/guides/`, each component's `user/` |
 | **Recipe** | how to do something, as commands a test runs | `signet/recipes/` |
 | **Reference** | look it up | each component: `cli/`, `webapp/`, `api/`, `ds/`, `ops/` |
@@ -130,7 +152,8 @@ matter.
 | Component | Description | README |
 |-----------|-------------|--------|
 | [general/](general/) | Concepts and reference that span every component, indexed by what they are about | [general/README.md](general/README.md) |
-| [signet/](signet/) | **Signet**: the identity-layer specification suite | [signet/README.md](signet/README.md) |
+| [spec/](spec/) | The specification index: what is normative and how stable it is, and the site-document specs | [spec/README.md](spec/README.md) |
+| [signet/](signet/) | **Signet**: the specifications of the identity and trust layer | [signet/README.md](signet/README.md) |
 | [handbook/](handbook/) | Guided tours of polis source code | [handbook/README.md](handbook/README.md) |
 | [cli/](cli/) | CLI tool (Go and bash implementations) | [cli/README.md](cli/README.md) |
 | [webapp/](webapp/) | Local web interface (Go SPA) | [webapp/README.md](webapp/README.md) |

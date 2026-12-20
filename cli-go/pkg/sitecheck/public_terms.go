@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 // Does the PUBLIC surface still say what the author said?
@@ -49,8 +51,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // direction is which way a third party moved the terms relative to what the
@@ -268,7 +270,7 @@ func groupMoves(g *robotsGroup, t *license.Terms) []move {
 	return moves
 }
 
-// checkRemotePublicTerms is the whole epic: fetch the PUBLIC licence surfaces
+// checkRemotePublicTerms is the whole check: fetch the PUBLIC licence surfaces
 // and ask whether they still say what the author signed.
 //
 // terms is the licence already fetched and SIGNATURE-VERIFIED by
@@ -291,7 +293,7 @@ func (rr *Remote) checkRemotePublicTerms(r *Report, base string, terms *license.
 func (rr *Remote) checkPublicRobots(r *Report, base string, terms *license.Terms) {
 	body, err := rr.client.FetchContent(base + "/robots.txt")
 	if err != nil {
-		// D8. A fetch that failed is NOT CHECKED, never fine — this is the one
+		// A fetch that failed is NOT CHECKED, never fine — this is the one
 		// check in the suite that reads the public wire, and a silent skip
 		// would leave the whole hole it exists to close looking closed.
 		r.na("content.license_robots", FamilyContent, fmt.Sprintf("the public robots.txt could not be fetched (%v) — what the world reads was NOT checked", err))
@@ -354,7 +356,7 @@ func (rr *Remote) checkPublicRobots(r *Report, base string, terms *license.Terms
 		}
 	}
 
-	detail := fmt.Sprintf("public robots.txt: %d byte(s), %d group(s), %d agent(s) governed by a group other than polis's",
+	detail := fmt.Sprintf("public robots.txt: %d bytes in %d sections; %d crawlers are given rules outside polis's own section",
 		len(body), len(merged), shadowed)
 
 	switch {

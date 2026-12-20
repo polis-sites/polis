@@ -1,4 +1,4 @@
-# Polis DM wire protocol (`pub.polis.core` direct messages)
+# polis DM wire protocol (`pub.polis.core` direct messages)
 
 This is the **cross-implementation contract** for sending a direct message from one
 polis site to another. Two implementations that both follow this document can DM each
@@ -14,14 +14,19 @@ this package. Where this doc and the code disagree, the code wins — file a fix
 - **Point-to-point.** A message goes from the sender's site directly to the recipient's
   site over HTTPS. **No discovery service and no central polis entity is in the message
   path or its metadata.** An operator hosting either endpoint is necessarily in the path,
-  but cannot read message contents (see threat model in the plan).
+  and cannot read the contents of a message sealed to a messages key it does not hold. It
+  can, though, substitute one: whoever holds the recipient's identity key, or controls what
+  the recipient's site serves, can publish a messages key of its own. A sender pins the key it
+  first sealed to (§1, *Pinning*), so a later substitute is refused until the sender accepts
+  it, but that check is only as trustworthy as the sender's own instance
+  (`docs/general/security/dm-encryption.md`, *A host can substitute the messages key*).
 - **End-to-end encrypted to a messages key, not the identity key.** Messages are sealed to
   the recipient's published *messages* X25519 key for an epoch. The identity (signing) key
   only ever *signs* the messages-key advertisement; it can never decrypt anything.
 - **Fail-closed.** A recipient that has not published a messages key is treated as
   un-encryptable: the sender refuses rather than downgrading. A messages-key advertisement
   that does not verify against the recipient's identity key is a key-swap attempt and is
-  also refused.
+  also refused. One that verifies is accepted, whoever signed it with that identity key.
 
 All binary fields are **base64 (standard encoding, with padding)**. Timestamps are
 **RFC 3339 in UTC**. JSON object key order is irrelevant *except* where a canonical
@@ -75,9 +80,43 @@ Before encrypting, a sender MUST:
    messages").
 3. Verify `current.sig` against the advertised `public_key` over the canonical form.
    **Invalid → refuse** (key-swap attempt). Never fall back to the identity-derived key.
-4. Encrypt to `current.key` (the verified messages X25519 key).
+4. Check `current.key` against the key it pinned for that recipient (below). **Pinned and
+   different → refuse**, and say so to the owner with both fingerprints.
+5. Encrypt to `current.key` (the verified messages X25519 key).
 
-(`fetchRecipientKey` in `send.go`; `VerifyMessagesKeyEntry` in `messageskey.go`.)
+(`fetchRecipientKey` in `send.go`; `VerifyMessagesKeyEntry` in `messageskey.go`; `usePin` in
+`pins.go`.)
+
+### Pinning (sender-side, private)
+
+A sender keeps, for each recipient domain, the messages key it first sealed a message to
+(`.polis/bundles/pub.polis.core/dm/pins.json`, under `.polis`, never served). A later send to
+the same key proceeds; a send to a different key is refused (the site's API answers `409`
+`messages_key_changed`) until the owner accepts the new key, naming its fingerprint
+(`dm.accept_key`, `polis dm accept-key`). Only the key with exactly that fingerprint is accepted.
+A browser-sealed send names the key it sealed to (`recipient_key`), which must be the key the
+recipient publishes at that moment and passes the same check. Pinning is a local policy of
+the sender's instance: nothing on the wire changes, and a recipient cannot tell whether a
+sender pins.
+
+A new key is often legitimate: a site gets one when its owner first sets a messages password
+(leaving the bootstrap epoch) or creates a fresh key. Changing a password re-wraps the same
+key and changes nothing a sender sees.
+
+### Messages-key fingerprint (display only)
+
+A messages key's fingerprint is what two people compare out of band. It is computed from the
+published key alone, never signed and never sent:
+
+```
+digest = SHA-256( "pub.polis.messages-key-fingerprint.v1\n" || raw 32-byte X25519 key )
+group_i = big-endian uint40 of digest[5i : 5i+5]  mod 100000,  for i = 0..5
+fingerprint = the six groups, each zero-padded to 5 digits, joined by single spaces
+```
+
+Test vector: the all-zero key (`AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=`) has the
+fingerprint `83010 54522 95357 99850 79452 46957` (`MessagesKeyFingerprint` in `pins.go`). When
+comparing, only the digits count; spacing and separators are ignored.
 
 ## 2. The message box
 

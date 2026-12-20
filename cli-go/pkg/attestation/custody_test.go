@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 )
 
-// Signet epic 17 — custody, declared. Two predicates, one concept, two
+// Custody, declared. Two predicates, one concept, two
 // directions; and a forward reference that must survive every Go writer.
 
 func custodyDeclaration() *Record {
@@ -57,7 +59,7 @@ func TestCustodyDeclarationIssuesAndVerifies(t *testing.T) {
 	}
 }
 
-// ⛔ D2: `as-tenant` is the honest value for an operator that signs as the
+// ⛔ `as-tenant` is the honest value for an operator that signs as the
 // tenant. If the writer refused it, that operator would not declare at all.
 func TestCustodyDeclarationAcceptsAsTenant(t *testing.T) {
 	dir := t.TempDir()
@@ -142,7 +144,7 @@ func TestAMalformedCustodyRecordStillLoadsAndVerifies(t *testing.T) {
 	}
 }
 
-// ---------- D7: the forward reference ----------
+// ---------- the forward reference ----------
 
 func TestWithdrawingAGrantWritesAForwardReference(t *testing.T) {
 	dir := t.TempDir()
@@ -193,7 +195,7 @@ func TestWithdrawingAGrantWritesAForwardReference(t *testing.T) {
 	}
 }
 
-// ⛔ D7's trap, asserted. Every Go writer round-trips through Record, so the
+// ⛔ The trap, asserted. Every Go writer round-trips through Record, so the
 // field survives only because it is DECLARED.
 func TestForwardReferenceSurvivesAGoRoundTrip(t *testing.T) {
 	dir := t.TempDir()
@@ -234,9 +236,9 @@ func TestForwardReferenceSurvivesAGoRoundTrip(t *testing.T) {
 	}
 }
 
-// D7's PREDICTION, checked rather than assumed: an UNDECLARED field does not
+// The PREDICTION, checked rather than assumed: an UNDECLARED field does not
 // survive Load — so a Go writer that rewrote the record would drop it. If the
-// first half ever passes without the drop, the model of Load that D7 is built on
+// first half ever passes without the drop, the model of Load that the forward reference is built on
 // is wrong, and that matters for every other record type.
 //
 // ⛔ The second half: because Load drops it, the writer REFUSES rather than
@@ -260,7 +262,7 @@ func TestAnUndeclaredFieldMakesTheGoWriterRefuse(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out, _ := json.Marshal(r); bytes.Contains(out, []byte("superseded_by")) {
-		t.Fatal("an undeclared field survived Load — D7's model of Load is wrong")
+		t.Fatal("an undeclared field survived Load — the model of Load is wrong")
 	}
 	if err := write(storage.At(dir), Key(id), r); err == nil {
 		t.Fatal("the writer rewrote a record carrying a field it could not read")

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -74,6 +76,12 @@ var allowedExposureSites = map[string]struct {
 			"the derived PUBLIC key is compared. ⭐ The result is one word (match / no match); " +
 			"the value is never printed, logged, stored or returned, and a validation failure " +
 			"names the problem, never the value.",
+	}},
+	"webapp/internal/admin/listing.go": {1, []string{
+		"polis-admin listing puts the DS operator token, read from the operator's own 0600 file, " +
+			"into the Authorization header of each admin API request it makes. ⭐ At the point of use: " +
+			"the string is never logged, returned, stored or printed, and every error names the file " +
+			"or the DS's answer, never the token.",
 	}},
 	"cli-go/pkg/provision/vercel_seed.go": {1, []string{
 		"openSeedStore hands a Blob store's read-write token, read back from the project's " +

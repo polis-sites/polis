@@ -1,11 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"flag"
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/clone"
+	"github.com/polis-sites/polis/cli-go/pkg/clone"
 )
 
 // presence renders an optional artifact's outcome. "not published" rather than
@@ -27,24 +28,17 @@ offline (for example with 'polis validate <dir>'). A clone is not a way to
 serve their content or settings as your own: it carries no keys and no
 policies, and it is not your site.
 
-Flags go before the URL.
-
 `
 
 func handleClone(args []string) {
-	fs := flag.NewFlagSet("clone", flag.ExitOnError)
+	fs := newFlagSet("clone")
 	fullClone := fs.Bool("full", false, "Re-download all content (ignore cached state)")
 	diffClone := fs.Bool("diff", false, "Only download new/changed content (default if previously cloned)")
 	fs.Usage = func() {
 		fmt.Fprint(fs.Output(), cloneUsage)
 		fs.PrintDefaults()
 	}
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
-
-	remaining := fs.Args()
-	if len(remaining) < 1 {
-		exitError("Usage: polis clone [--full|--diff] <url> [target-dir]")
-	}
+	remaining := parseArgs(fs, args, between(1, 2), "[--full|--diff] <url> [target-dir]")
 
 	serverURL := remaining[0]
 	targetDir := ""

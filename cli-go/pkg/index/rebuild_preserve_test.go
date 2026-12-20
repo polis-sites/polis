@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
@@ -100,7 +102,7 @@ func TestRebuildPosts_PreservesCommentEntriesByteIdentically(t *testing.T) {
 		commentLine, strings.Join(lines, "\n"))
 }
 
-// D1 — one entry schema, and it is metadata.PublicIndexEntry: path /
+// One entry schema, and it is metadata.PublicIndexEntry: path /
 // current_version. Tailor's F6 content-integrity check requires non-empty
 // type/path/published/current_version on every line, so an index written in the
 // url/hash shape fails the site's own integrity check on every line.
@@ -130,7 +132,7 @@ func TestRebuildPosts_WritesCanonicalEntrySchema(t *testing.T) {
 	}
 }
 
-// D8 — index.jsonl is public content served over HTTP. 0600 is right for
+// index.jsonl is public content served over HTTP. 0600 is right for
 // .polis/ state and wrong here: a self-hosted split-user nginx setup would 403
 // the site's own index.
 func TestRebuildPosts_IndexIsPubliclyReadable(t *testing.T) {

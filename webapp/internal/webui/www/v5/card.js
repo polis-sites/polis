@@ -139,7 +139,13 @@
     if (kind === 'person') return person(p, item, author, me);
 
     // The first row: where the time sits differs by card, on purpose (1.5, C1).
-    if (mine) {
+    // ⭐ In gather the owner's own item is drawn as the network's are: whose it
+    // is is a question there, so it carries the owner's handle (1.5, the
+    // handle), and an agent's mark is write's alone (2.1). Without this, an
+    // agent-made post read "· by <agent>" beside the owner's mark, as if the
+    // agent had written it under its own name (Vincent, 2026-12-11).
+    var asWrite = mine && ctx.section !== 'gather';
+    if (asWrite) {
       p.first.time = fullDate(item.published);
       p.first.timeLeads = true;
       // Republished: "· edited <date>" after the date (3.3).
@@ -159,6 +165,8 @@
       p.first.time = relativeTime(item.published, ctx.now);
       if (kind === 'cmt') p.first.verb = 'commented on';
       if (kind === 'event') p.first.verb = VERBS[item.event] || '';
+      // The owner's own item in gather keeps its edit (1.5, the tools).
+      if (mine && kind !== 'event') p.first.tools = ['edit'];
     }
     p.first.timeFull = item.published || '';
 
@@ -532,7 +540,18 @@
     });
   }
 
+  // empty fills an empty list with what to do next (spec, Empty and failed
+  // views): the words, and one button that does it. act runs on its click.
+  function empty(list, text, button, act) {
+    list.innerHTML = '<div class="cm-none empty"><p></p><button class="slim go" type="button"></button></div>';
+    list.querySelector('p').textContent = text;
+    var b = list.querySelector('button');
+    b.textContent = button;
+    b.addEventListener('click', function (e) { e.stopPropagation(); act(); });
+  }
+
   var card = {
+    empty: empty,
     parts: parts, html: html, wire: wire, fits: fits, bodyFits: bodyFits, tick: tick, open: open, fold: fold,
     // openThread opens a card's thread (and the card), loading it once.
     openThread: function (card, opts) { if (!card.classList.contains('talk')) toggleThread(card, opts || {}); },

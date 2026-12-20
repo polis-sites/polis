@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package agent
 
 import (
@@ -10,16 +12,16 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	// ⚠️ ALIASED: `site` is the parameter name in the site-handle migration.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// What an agent is to this site — the PROJECTION (epic 11 D8, epic 46 R12).
+// What an agent is to this site — the PROJECTION.
 //
 // ⛔ A PROJECTION OF THE GRANT RECORDS, NEVER A SOURCE. agents.json and the page
 // are regenerated from the records on every grant or withdrawal write, may be

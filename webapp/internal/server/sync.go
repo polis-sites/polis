@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // =============================================================================
 // HANDBOOK TRAIL MARKER — DS-to-stream thread (continuous sync, Path A)
 // =============================================================================
@@ -23,10 +25,10 @@
 // decoration (docs/ds/developer/api-reference.md).
 //
 // Pull the thread:
-//   https://github.com/vdibart/polis-cli/blob/main/docs/handbook/ds-to-stream.md      (tour)
-//   https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/stream-architecture.md
-//   https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/api-reference.md
-//   https://github.com/vdibart/polis-cli/blob/main/AGENTS.md                          (map)
+//   https://github.com/polis-sites/polis/blob/main/docs/handbook/ds-to-stream.md      (tour)
+//   https://github.com/polis-sites/polis/blob/main/docs/ds/developer/stream-architecture.md
+//   https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md
+//   https://github.com/polis-sites/polis/blob/main/AGENTS.md                          (map)
 // =============================================================================
 
 package server
@@ -38,14 +40,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
 )
 
 // networkStaleAfter is how old the last sync may be before an owner's read of
@@ -105,6 +109,9 @@ func (s *Server) runUnifiedSync() SyncResult {
 	s.ReloadKeysIfChanged() // the cycle may sign; never with a retired key
 
 	if s.DiscoveryURL == "" {
+		// No discovery service: the feed is filled from the followed sites
+		// themselves; nothing else in the cycle has a source.
+		result.NewFeedItems = s.syncFeedDirect()
 		return result
 	}
 	baseURL := s.GetBaseURL()
@@ -117,10 +124,13 @@ func (s *Server) runUnifiedSync() SyncResult {
 		return result
 	}
 
-	// SIGNET epic 11 D13: when Rosie has become live since her last pass, decide
+	// When Rosie has become live since her last pass, decide
 	// the requests the cursor already passed over. Before the stream query, in
 	// the same serialised cycle as every other decision this server makes.
 	s.rosieCatchUp()
+
+	// Last, so a discovery service that does not answer holds up nothing else.
+	defer s.sendOwed()
 
 	syncID := generateSyncID()
 	syncStart := time.Now()
@@ -320,6 +330,47 @@ func (s *Server) queryStreamEvents(myDomain, cursor, syncID string) ([]discovery
 	return allEvents, newCursor
 }
 
+// --- Activity Sync Handler ---
+
+// activitySyncHandler records the activity about the owner (comments on their
+// posts, blessings, followers) in the site's notification file, from the
+// events this cycle already fetched, using the rules in the site's registry.
+// "all activity about me" (gather's events) and polis notifications read it.
+type activitySyncHandler struct {
+	server *Server
+}
+
+func (h *activitySyncHandler) Name() string { return "notifications" }
+
+func (h *activitySyncHandler) rules() []notification.Rule {
+	reg, err := bundle.LoadRegistryOrInit(h.server.Site())
+	if err != nil {
+		return bundle.DefaultRegistry().ActivityRules()
+	}
+	return reg.ActivityRules()
+}
+
+func (h *activitySyncHandler) EventTypes() []string {
+	return stream.ActivityEventTypes(h.rules())
+}
+
+func (h *activitySyncHandler) Process(events []discovery.StreamEvent) stream.HandlerResult {
+	s := h.server
+	myDomain := extractDomainFromURL(s.GetBaseURL())
+	if myDomain == "" {
+		return stream.HandlerResult{}
+	}
+	entries := stream.ActivityAbout(myDomain, h.rules(), events)
+	if len(entries) == 0 {
+		return stream.HandlerResult{}
+	}
+	added, err := notification.NewManager(s.Site(), s.GetDiscoveryDomain()).Append(entries)
+	if err != nil {
+		return stream.HandlerResult{Error: err}
+	}
+	return stream.HandlerResult{NewItems: added}
+}
+
 // --- Feed Sync Handler ---
 
 type feedSyncHandler struct {
@@ -503,7 +554,7 @@ func (h *blessingSyncHandler) Process(events []discovery.StreamEvent) stream.Han
 	// Policy-driven auto-decisions for blessing requests
 	policies, _ := policy.LoadPolicies(s.Site())
 
-	// ⛔ SIGNET EPIC 11 D10: an auto-decision needs Rosie's live grant, on every
+	// ⛔ An auto-decision needs Rosie's live grant, on every
 	// server. No grant — or the hosted operator switch off — means no
 	// auto-decision: the request stays for the owner. There is no unmarked path.
 	live := s.rosieLiveGrant()
@@ -555,7 +606,7 @@ func (h *blessingSyncHandler) Process(events []discovery.StreamEvent) stream.Han
 		// stops rendering. This honors a signed revocation — a 404 / unreachable
 		// author alone never evicts (the cache exists precisely to survive that).
 		//
-		// ⚠️ The two halves are gated SEPARATELY (Signet epic 45, review of E2):
+		// ⚠️ The two halves are gated SEPARATELY:
 		// the cache evicts only what we cached, but the blessed.json entry goes
 		// whether or not the comment was ever cached. blessed.json is what Rosie
 		// reads for `thread-blessed`; an entry left behind by a failed fetch would
@@ -578,7 +629,7 @@ func (h *blessingSyncHandler) Process(events []discovery.StreamEvent) stream.Han
 			// cannot be updated, nothing is evicted — the pair stays consistent
 			// — and an alertable event says the withdrawal was not applied.
 			if listed {
-				// SIGNED (epic 21.2): this is the owner's instance, holding the
+				// SIGNED: this is the owner's instance, holding the
 				// owner's key. The unsigned remove cleared the list's signature,
 				// so the first withdrawal un-signed a list the author had signed.
 				if err := metadata.RemoveBlessedCommentSigned(s.Site(), cu, s.PrivateKey); err != nil {
@@ -631,7 +682,7 @@ func (h *blessingSyncHandler) Process(events []discovery.StreamEvent) stream.Han
 		}
 
 		// Update blessed-comments.json index — SIGNED with the owner's key, for
-		// the same reason as the eviction above (epic 21.2).
+		// the same reason as the eviction above.
 		postPath := extractPostPathFromURL(inReplyTo)
 		if err := metadata.AddBlessedCommentSigned(s.Site(), postPath, metadata.BlessedComment{URL: commentURL}, s.PrivateKey); err != nil {
 			s.LogWarn("blessing sync: failed to update blessed-comments for %s: %v", commentURL, err)

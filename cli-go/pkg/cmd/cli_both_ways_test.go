@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dispatch"
+	"github.com/polis-sites/polis/cli-go/pkg/dispatch"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -16,17 +18,17 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ EVERY CLI WRITE COMMAND LEAVES THE SITE /v1 LEAVES.
@@ -58,6 +60,8 @@ func TestCLIBothWaysHelper(t *testing.T) {
 	discoveryURL = os.Getenv("DISCOVERY_SERVICE_URL")
 	requestID = "req-both-ways"
 	jsonOutput = true
+	words := strings.Fields(strings.ReplaceAll(name, "-", " "))
+	currentCommand = commandName(words[0], append(words[1:], args...))
 	initCLILogger()
 	switch name {
 	case "republish":
@@ -412,19 +416,26 @@ func TestPolisCommentSignWritesAndSendsTheCommentTheAPIDoes(t *testing.T) {
 		t.Fatal(err)
 	}
 	cliOut := runCLI(t, "comment-sign", cliDir, bothWaysBase, []string{draft.ID}, "DISCOVERY_SERVICE_URL="+ds.URL)
-	var got struct {
-		ID      string `json:"id"`
-		Success bool   `json:"success"`
-		Sent    bool   `json:"sent"`
+	var env struct {
 		Status  string `json:"status"`
+		Command string `json:"command"`
+		Data    struct {
+			ID     string `json:"id"`
+			Sent   bool   `json:"sent"`
+			Status string `json:"status"`
+		} `json:"data"`
 	}
-	if err := json.Unmarshal(cliOut, &got); err != nil {
+	if err := json.Unmarshal(cliOut, &env); err != nil {
 		t.Fatalf("output is not JSON: %v\n%s", err, cliOut)
+	}
+	got := env.Data
+	if env.Status != "success" || env.Command != "comment sign" {
+		t.Errorf("want the success envelope of comment sign, got %s", cliOut)
 	}
 	if got.ID != draft.ID {
 		t.Errorf("polis comment sign signed %q, want the draft's id %q", got.ID, draft.ID)
 	}
-	if !got.Success || !got.Sent || got.Status != "created" {
+	if !got.Sent || got.Status != "created" {
 		t.Errorf("polis comment sign did not report the send: %s", cliOut)
 	}
 

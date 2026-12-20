@@ -1,6 +1,6 @@
 ---
 name: Bug Report
-about: Report a bug to help us improve Polis CLI
+about: Report a bug to help us improve polis CLI
 title: '[BUG] '
 labels: bug
 assignees: ''
@@ -28,7 +28,7 @@ Paste any error messages here
 ## Environment
 - **OS**: [e.g., Ubuntu 22.04, macOS 14.0]
 - **Shell**: [e.g., bash 5.1, zsh 5.9]
-- **Polis CLI Version**: [run `polis version`]
+- **polis CLI Version**: [run `polis version`]
 - **OpenSSH Version**: [run `ssh -V`]
 - **jq Version**: [run `jq --version`]
 
@@ -37,5 +37,5 @@ Add any other context about the problem here.
 
 ## Checklist
 - [ ] I have verified my download using `sha256sum -c polis.sha256`
-- [ ] I have checked the [command reference](https://github.com/vdibart/polis-cli/blob/main/docs/cli/user/command-reference.md)
+- [ ] I have checked the [command reference](https://github.com/polis-sites/polis/blob/main/docs/cli/user/command-reference.md)
 - [ ] I have searched existing issues to ensure this isn't a duplicate

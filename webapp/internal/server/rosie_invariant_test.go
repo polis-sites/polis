@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,7 +10,7 @@ import (
 	"testing"
 )
 
-// ⛔ THE INVARIANT (epic 11 Done when): no operator actor writes a marker, and no
+// ⛔ THE INVARIANT: no operator actor writes a marker, and no
 // Rosie act lacks one. Enforced over the source, because the property is about
 // every writer that exists and every one added later.
 func TestNoOperatorWritesAMarkerAndNoRosieActLacksOne(t *testing.T) {
@@ -33,8 +35,9 @@ func TestNoOperatorWritesAMarkerAndNoRosieActLacksOne(t *testing.T) {
 		// grant only the resolver can construct.
 		"webapp/internal/server/handlers.go": true,
 		// ⭐ A follow or unfollow an agent made: the marker is the one ops
-		// read from the request's slot (zero for the owner's own), passed in.
-		"cli-go/pkg/following/social.go": true,
+		// read from the request's slot (zero for the owner's own), passed in; a
+		// late one is of the same grant, resolved again and still live.
+		"cli-go/pkg/following/announce.go": true,
 	}
 
 	for _, root := range roots {

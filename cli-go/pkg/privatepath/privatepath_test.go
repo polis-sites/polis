@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package privatepath
 
 import (
@@ -123,7 +125,7 @@ func TestImportsNothingFromPolis(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, imp := range f.Imports {
-		if strings.Contains(imp.Path.Value, "polis-cli") {
+		if strings.Contains(imp.Path.Value, "github.com/polis-sites/polis/") {
 			t.Errorf("privatepath imports %s; it must stay a leaf", imp.Path.Value)
 		}
 	}

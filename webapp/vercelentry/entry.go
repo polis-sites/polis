@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package vercelentry is a polis instance served as a Vercel Go function.
 //
 // ⚠️ EXPERIMENTAL. Remote instances on Vercel are exploratory and not under
@@ -19,8 +21,9 @@ import (
 	"os"
 	"sync"
 
-	"github.com/vdibart/polis-cli/webapp/internal/server"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/webapp/internal/server"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // DataDir names the site in logs and owner records. ⛔ It is a label, not a
@@ -30,7 +33,7 @@ import (
 const DataDir = "/polis-site"
 
 // Version is the release this build is, stamped at build time with
-// -ldflags "-X github.com/vdibart/polis-cli/webapp/vercelentry.Version=X.Y.Z".
+// -ldflags "-X github.com/polis-sites/polis/webapp/vercelentry.Version=X.Y.Z".
 // ⭐ The instance fetches its own release's function manifest by it; an
 // unstamped build ("dev") deploys only with POLIS_FUNCTION_MANIFEST set.
 var Version = "dev"
@@ -48,7 +51,8 @@ var (
 // environment holds secrets.
 func Handler(w http.ResponseWriter, r *http.Request) {
 	once.Do(func() {
-		server.OneLinePerLogEntry() // one log entry, one line: a value cannot forge a second
+		server.OneLinePerLogEntry()                   // one log entry, one line: a value cannot forge a second
+		discovery.SetProduct("polis-vercel", Version) // every discovery-service request names this program
 		webFS, err := fs.Sub(webui.Assets, "www")
 		if err == nil {
 			handler, err = server.NewNetworkHandler(webFS, DataDir, Version, os.Getenv)

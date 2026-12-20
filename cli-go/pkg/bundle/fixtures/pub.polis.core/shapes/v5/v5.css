@@ -41,6 +41,8 @@
   --line: color-mix(in srgb, var(--site) 22%, transparent);
   --accent-2: var(--site);                               /* accent-2: secondary links, focus rings, selection */
   --accent-2-text: var(--site-text);                     /* accent-2 as text, darkened to 4.5:1 */
+  --ring-page: var(--accent-2);                          /* the focus ring where it is drawn on the page, not on a card or the bar: accent-2,
+                                                            moved until it reaches 3:1 there when accent-2 does not (pkg/theme, pageRing) */
   --edge: var(--site-line);                              /* card-edge: site */
   --card-texture: none;                                  /* card-texture */
   --roll: var(--site);                                   /* rollover-color: stroke */
@@ -161,11 +163,16 @@ body.js[data-sec="following"] .tbar[data-for="following"], .tbar.on { display: f
 .empty { color: var(--text-muted); font: 400 16px var(--font-content); text-align: center; padding: 28px 0; margin: 0; background: var(--surface); border-radius: calc(14px * var(--corner)); }   /* text never sits on the page */
 /* The terms pages: the same rule, so a theme's texture or gradient runs behind a card, never behind the text. */
 .license-page .license-body { background-color: var(--surface); background-image: var(--card-texture); border-radius: calc(14px * var(--corner)); box-shadow: 0 0 0 var(--stroke) var(--edge), var(--card-shadow); padding: 32px 40px 36px; margin: 40px auto 64px; max-width: calc(46rem + 80px); box-sizing: border-box; color: var(--text); }
-.license-page .content-col { max-width: calc(46rem + 128px); }
+.license-page .content-col { max-width: calc(46rem + 128px); padding-top: var(--bar-h); }
+/* The site's name, home, on the bar as on every other page: text never sits on the page. */
+.license-page .site-header { position: fixed; top: 0; left: 0; right: 0; z-index: 10; height: var(--bar-h); padding: 0 22px; display: flex; align-items: center; background: var(--bar-fill); -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); }
+.license-page .site-header a { display: block; min-width: 0; color: var(--text); text-decoration: none; }   /* a block: a browser paints no focus ring on an inline link that holds one */
+.license-page .site-header .site-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 16px var(--font-ui); }
+.license-page .site-header a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 .license-page .license-lede, .license-page .license-layers, .license-page .license-note, .license-page .license-table th { color: var(--text-muted); }
 .license-page .license-nonretro { background: var(--chip); border-left-color: var(--site); }
 .license-page .license-body a, .license-page .license-body a:visited { color: var(--site-text); }
-@media (max-width: 720px) { .license-page .content-col { padding: 0 16px; } .license-page .license-body { padding: 22px 20px 26px; margin: 16px 0 40px; } }
+@media (max-width: 720px) { .license-page .content-col { padding: var(--bar-h) 16px 0; } .license-page .license-body { padding: 22px 20px 26px; margin: 16px 0 40px; } }
 
 .foot { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; height: var(--foot); display: flex; align-items: center; gap: 18px; padding: 0 24px; background: var(--bar-fill); -webkit-backdrop-filter: var(--bar-blur); backdrop-filter: var(--bar-blur); font: 400 12px var(--font-mono); color: var(--text-muted); }
 .foot a { color: var(--text-muted); text-decoration: none; }
@@ -210,16 +217,18 @@ body.js[data-sec="following"] .tbar[data-for="following"], .tbar.on { display: f
   .hd > :not(.avatar-initial) { align-self: stretch; align-content: center; text-box: trim-both ex alphabetic; }
 }
 
-/* The lead. */
-.item :is(h1, h3) { margin: 12px 0 10px; font: var(--title-style) var(--title-weight) 22px/1.3 var(--font-title); font-variant-caps: var(--title-caps); color: var(--title); }
-.item.untitled :is(h1, h3) { display: none; }
+/* The lead. A card's title is an h2 (an h1 on its own page; words, .ttl, above the item on an item's page, so the
+   item's h1 is the page's first heading); h3 is what pages rendered before that carry.
+   The h2 is only the card's own (a child of the card), never a heading in the post's words. */
+.item :is(h1, h3), .item > h2, .item > .ttl { margin: 12px 0 10px; font: var(--title-style) var(--title-weight) 22px/1.3 var(--font-title); font-variant-caps: var(--title-caps); color: var(--title); }
+.item.untitled :is(h1, h3), .item.untitled > h2, .item.untitled > .ttl { display: none; }
 .item.untitled .ex { margin-top: 9px; }   /* an untitled post's words lead: 15px under the mark */
 /* A title starts 15px under the mark whatever its font: its first line is trimmed to the font's cap height. */
 @supports (text-box: trim-start cap alphabetic) {
-  .hd + :is(h1, h3):not(.on) { margin-top: 15px; text-box: trim-start cap alphabetic; }
+  .hd + :is(h1, h2, h3, .ttl):not(.on) { margin-top: 15px; text-box: trim-start cap alphabetic; }
 }
 .perma { color: inherit; text-decoration: none; }
-.item :is(h1, h3) .perma:hover { color: var(--site-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+.item :is(h1, h3) .perma:hover, .item > h2 .perma:hover, .item > .ttl .perma:hover { color: var(--site-text); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
 
 /* The body: four lines folded, the last fading; in full when open. The fade is a veil in the card's colour,
    not a mask image. A mask gives every body its own compositing layer, and Chromium left one card's masked
@@ -311,9 +320,15 @@ body:not(.js) .item.open .thread, .item.talk .thread { display: block; margin-to
 .cm-meta a.cm-d:hover { color: var(--site-text); text-decoration: underline; text-underline-offset: 3px; }
 .item.cmt .on .site a { color: inherit; text-decoration: none; }
 .item.cmt .on .site a:hover { color: var(--accent-2-text); text-decoration: underline; text-underline-offset: 3px; }
-/* A card opens from the keyboard too (spec 1.5): it takes focus, and shows the ring whatever the rollover. */
-.item:not(.still):focus-visible { outline: 2px solid var(--accent-2); outline-offset: 3px; }
+/* A card opens from the keyboard too (spec 1.5): it takes focus, and shows the ring whatever the rollover.
+   The ring stands clear of the card, so it is drawn on the page. */
+.item:not(.still):focus-visible { outline: 2px solid var(--ring-page); outline-offset: 3px; }
 .cm-x { margin-top: 4px; font: 400 16px/1.65 var(--font-content); color: var(--text-soft); }
+/* An image in a comment is a link to it: it loads only when the reader asks, so the commenter's server learns nothing
+   about who reads the post. */
+.img-link { font: 400 13.5px/1.5 var(--font-ui); color: var(--text-muted); overflow-wrap: anywhere; }
+a.img-link { color: var(--accent-2-text); text-decoration: underline; text-underline-offset: 3px; }
+.img-link .img-at { color: var(--text-muted); }
 .cm-none { padding: 12px 0; font-size: 13px; color: var(--text-muted); }
 
 /* ---------- 4. Each kind of card ---------- */

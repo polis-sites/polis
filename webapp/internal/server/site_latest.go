@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/netguard"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitelatest"
-	"github.com/vdibart/polis-cli/cli-go/pkg/template"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/netguard"
+	"github.com/polis-sites/polis/cli-go/pkg/sitelatest"
+	"github.com/polis-sites/polis/cli-go/pkg/template"
 )
 
 // ⭐ EACH SITE'S LATEST POST, AS THAT SITE SAYS, FROM A CACHE (sitelatest).

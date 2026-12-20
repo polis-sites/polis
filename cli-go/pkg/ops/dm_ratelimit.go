@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"sync"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
 )
 
 // DM delivery rate limiters, one per recipient site, kept for the life of the

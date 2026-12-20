@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -5,7 +7,7 @@ import (
 	"sort"
 )
 
-// The two forms of `polis validate` — SIGNET epic 44 D6.
+// The two forms of `polis validate`.
 //
 // `polis validate <dir>` and `polis validate <url>` are supposed to be the same
 // predicate reaching the same site two ways. They legitimately see different
@@ -18,7 +20,7 @@ import (
 //  2. a check only ONE form runs is declared here with its reason, and the
 //     other form reports NOT CHECKED — never PASS.
 //
-// ⭐ Epic 44's F1 was part 2's failure at the level of one check: remote
+// ⭐ There was once part 2's failure at the level of one check: remote
 // index.consistency returned a green tick over entry types it never fetched.
 //
 // ⚠️ A TABLE AND ONE COMPARISON, NOT A FRAMEWORK (M2). It says runs / does not

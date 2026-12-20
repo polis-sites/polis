@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package serve
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/snippet"
+	"github.com/polis-sites/polis/cli-go/pkg/snippet"
 )
 
 // ⛔ THE PROPERTY THIS FILE EXISTS FOR
@@ -18,7 +20,7 @@ import (
 // Why it matters, in one chain: tenant content is served under
 // `script-src 'self' https://polis.pub`, and `'self'` is the tenant's OWN
 // subdomain — so the CSP stops a tenant running script on its own pages only
-// while it cannot write a `.js` or `.svg` there. And that is the only thing
+// while it cannot write a `.js`, `.svg` or `.xml` there. And that is the only thing
 // keeping the `polis_widget_token` cookie unreadable, because the cookie is
 // deliberately JS-readable and scoped to `.polis.pub`, shared by every tenant.
 //
@@ -47,7 +49,7 @@ func TestScriptCapableExtensionsAreServed(t *testing.T) {
 	// execute must be declared script-capable, or the checks below skip it.
 	for ext := range ServedExtensions {
 		switch ext {
-		case ".js", ".svg":
+		case ".js", ".svg", ".xml":
 			if !ScriptCapableExtensions[ext] {
 				t.Errorf("%s is served and executable but not in ScriptCapableExtensions", ext)
 			}
@@ -72,6 +74,9 @@ func TestSnippetWritesCannotProduceAnExecutableFile(t *testing.T) {
 		"evil.cjs",
 		"evil.svg",
 		"evil.SVG",
+		"evil.xml",
+		"evil.XML",
+		"feed.xml",
 		"a/b/evil.js",
 		"deeply/nested/path/evil.svg",
 		"evil.html.js",

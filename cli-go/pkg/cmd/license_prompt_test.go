@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"bytes"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // promptWith runs PromptForLicense against `answer` as if it were typed, and
@@ -112,7 +114,7 @@ func TestExplicitLicenceChoicesStillWork(t *testing.T) {
 
 // The prompt must still ASK, and must still show the recommendation.
 //
-// This epic removes the pre-selection, not the question. A prompt that stopped
+// What was removed is the pre-selection, not the question. A prompt that stopped
 // offering `reserved` would be the opposite error — stating nothing is a
 // choice, and a choice needs the alternatives visible.
 func TestTheLicensePromptStillAsksAndStillRecommends(t *testing.T) {
@@ -174,7 +176,7 @@ func TestInitWithoutTermsSaysHowToStateThemLater(t *testing.T) {
 	}
 }
 
-// `polis init --license reserved` is untouched by this epic. A user who says
+// `polis init --license reserved` is untouched by that. A user who says
 // what they want gets exactly what they got before.
 func TestInitWithAnExplicitLicenceStillStatesIt(t *testing.T) {
 	dir := t.TempDir()

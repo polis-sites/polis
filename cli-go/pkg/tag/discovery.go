@@ -1,21 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tag
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"net/http"
+	"os"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // Discovery service configuration. Set by the calling application
@@ -46,7 +50,7 @@ type DiscoveryConfig struct {
 	// RequestID is sent as X-Request-Id so a tag sync can be joined to the
 	// caller's own log line.
 	//
-	// ⛔ THIS PATH SENT NO CORRELATION ID AT ALL until Signet epic 04. Every
+	// ⛔ THIS PATH SENT NO CORRELATION ID AT ALL for a long time. Every
 	// other cross-boundary call in polis carries one (an X-Request-Id header),
 	// and Chaplain's tag repair was the one that did
 	// not — so a DS row written by a repair could not be tied to the sweep that
@@ -85,7 +89,7 @@ func TagTargetMetadata(tagName, targetURI string) map[string]string {
 func SyncTag(site storage.Site, tf *TagFile, privateKey []byte, dsCfg *DiscoveryConfig) error {
 	dsURL, baseURL := resolveDiscoveryConfig(dsCfg)
 	if dsURL == "" || baseURL == "" {
-		stream.LogSuppressedEmit("pub.polis.tag.applied", "config_missing",
+		stream.LogSuppressedEmit("pub.polis.tag.applied", configReason(dsURL, baseURL),
 			discovery.ExtractDomainFromURL(baseURL),
 			map[string]interface{}{"tag": tf.Tag})
 		return nil
@@ -131,7 +135,7 @@ func SyncTag(site storage.Site, tf *TagFile, privateKey []byte, dsCfg *Discovery
 func UnregisterTarget(tagName, targetURI string, privateKey []byte, dsCfg *DiscoveryConfig) error {
 	dsURL, baseURL := resolveDiscoveryConfig(dsCfg)
 	if dsURL == "" || baseURL == "" {
-		stream.LogSuppressedEmit("pub.polis.tag.removed", "config_missing",
+		stream.LogSuppressedEmit("pub.polis.tag.removed", configReason(dsURL, baseURL),
 			discovery.ExtractDomainFromURL(baseURL),
 			map[string]interface{}{"tag": tagName, "target": targetURI})
 		return nil
@@ -205,7 +209,7 @@ func registerTagRow(site storage.Site, dsURL, contentURL, version, author string
 		return fmt.Errorf("marshal payload: %w", err)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, dsURL+"/v1/content", bytes.NewReader(body))
+	req, err := discovery.NewRequest(context.Background(), http.MethodPost, dsURL+"/v1/content", bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
@@ -227,7 +231,7 @@ func registerTagRow(site storage.Site, dsURL, contentURL, version, author string
 		return fmt.Errorf("DS returned HTTP %d", resp.StatusCode)
 	}
 
-	// SIGNET epic 32: publish the DS's countersignature under the row's URL. A
+	// Publish the DS's countersignature under the row's URL. A
 	// tag file's `version` hashes the whole signed file, so the witness binds all
 	// of it. Never fails the registration.
 	if site.Valid() {
@@ -237,7 +241,7 @@ func registerTagRow(site storage.Site, dsURL, contentURL, version, author string
 		if data, rerr := io.ReadAll(io.LimitReader(resp.Body, 1<<20)); rerr == nil &&
 			json.Unmarshal(data, &result) == nil && result.Witness != nil {
 			if _, werr := sitepkg.RecordWitness(site, contentURL, *result.Witness); werr != nil {
-				fmt.Printf("[!] Could not publish the discovery service's witness for %s: %v\n", contentURL, werr)
+				fmt.Fprintf(os.Stderr, "[!] Could not publish the discovery service's witness for %s: %v\n", contentURL, werr)
 			}
 		}
 	}
@@ -266,7 +270,7 @@ func softDeleteRow(dsURL, contentURL string, privateKey []byte, hc *http.Client,
 		return fmt.Errorf("marshal payload: %w", err)
 	}
 
-	req, err := http.NewRequest(http.MethodPost, dsURL+"/v1/content", bytes.NewReader(body))
+	req, err := discovery.NewRequest(context.Background(), http.MethodPost, dsURL+"/v1/content", bytes.NewReader(body))
 	if err != nil {
 		return fmt.Errorf("create request: %w", err)
 	}
@@ -289,4 +293,11 @@ func softDeleteRow(dsURL, contentURL string, privateKey []byte, hc *http.Client,
 	}
 
 	return nil
+}
+
+// configReason is the suppression reason for an emit these settings cannot
+// send: the discovery service switched off, or a setting missing.
+func configReason(dsURL, baseURL string) string {
+	reason, _ := stream.ConfigReason(dsURL, baseURL)
+	return reason
 }

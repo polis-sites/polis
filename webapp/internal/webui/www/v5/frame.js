@@ -231,6 +231,7 @@
       b.className = 'way';
       b.dataset.way = k;
       b.title = k;
+      b.setAttribute('aria-label', k);
       if (k === 'help') { b.id = 'help'; b.setAttribute('aria-controls', 'fly'); b.setAttribute('aria-expanded', 'false'); }
       b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + ICONS[k] + '</svg>' + (k === 'help' ? '' : '<span class="dot"></span>') + '<span class="lbl">' + k + '</span>';
       ways.appendChild(b);

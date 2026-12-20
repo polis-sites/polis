@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
 
 	"context"
 	"sort"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 )
 
 // candidateActions is every verb any core type has ever advertised or the v1
@@ -27,7 +29,7 @@ var candidateActions = []string{
 // list/get/bless/deny/revoke/sync, and follow create/delete — the handler
 // refused every one, so each v1 route for them (including all of
 // /v1/content/{type}/drafts) answered 400 while the bundle listing invited the
-// call (Signet epic 41). This holds the two to one truth in both directions.
+// call. This holds the two to one truth in both directions.
 func TestActionsAreExactlyWhatTheHandlerAccepts(t *testing.T) {
 	engine, _ := newTestEngine(t)
 	h := NewBuiltinCoreHandler()

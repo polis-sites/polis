@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 )
 
-// Signet epic 44 C1 / close-out F15. LoadPublicIndex skips a line it cannot
+// LoadPublicIndex skips a line it cannot
 // parse, so a reader of a half-garbage index sees the parseable half and
 // nothing tells it the rest exists. ReadPublicIndex returns the same entries
 // AND says which lines it could not read.

@@ -1,8 +1,8 @@
-# Polis Architecture Overview
+# polis Architecture Overview
 
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Writers](../../README.md#writing-on-polis) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [reference](content-system.md) · [reference](../../ds/developer/api-reference.md) · [guide](../../webapp/user/user-manual.md)
 
-Polis is a decentralized social system with **four primary surfaces**. Each surface is independently deployable, has its own public contract, and serves a different audience. This doc maps them — what each is, what it owns, how data flows between them, and where to look for deeper docs on each.
+polis is a decentralized social system with **four primary surfaces**. Each surface is independently deployable, has its own public contract, and serves a different audience. This doc maps them — what each is, what it owns, how data flows between them, and where to look for deeper docs on each.
 
 > **Read first if** you're new to polis, or you know one surface well and need to place it in the larger picture. Once you have this map, every other doc in the tree has a clearer home.
 
@@ -23,7 +23,7 @@ Polis is a decentralized social system with **four primary surfaces**. Each surf
 
 ### 1. CLI — the source of truth
 
-**Where it lives:** `cli-bash/` (the original Bash implementation) and `cli-go/` (the canonical Go implementation; bash is feature-frozen and tracks the Go version).
+**Where it lives:** `cli-bash/` (the original Bash implementation) and `cli-go/` (the canonical Go implementation; bash is a maintained subset of the Go CLI and tracks its version).
 
 **What it owns:**
 - The on-disk file format under `.polis/` and `content/` — signed posts, comments, blessings, follows, tags, DMs, themes, bundles, registries, policies.
@@ -99,14 +99,15 @@ Two more names appear beside the actors and are neither hosted-only nor operator
 - Cross-tenant aggregations (e.g. comment counts per post URL, for a stream of posts).
 
 **Who it serves:**
-- Polis sites (CLI + webapp instances) coordinating blessing requests, follower notifications, and discovery.
+- polis sites (CLI + webapp instances) coordinating blessing requests, follower notifications, and discovery.
 - Integrators reading the public API: site listings, content queries, the event stream.
-- Network operators tuning rate limits, blocking abusive domains, or running their own DS.
+- The operator of a DS, tuning rate limits and blocking abusive domains. Anyone may implement the DS API, but the source of the one that runs, `ds.polis.pub`, is not public, so running another means writing one from the [API reference](../../ds/developer/api-reference.md).
 
 **Key docs:**
 - [`ds/developer/api-reference.md`](../../ds/developer/api-reference.md) — every endpoint, every payload.
 - [`ds/developer/stream-architecture.md`](../../ds/developer/stream-architecture.md) — the event stream protocol.
-- [`ds/admin/deployment.md`](../../ds/admin/deployment.md) — running your own DS.
+- [`ds/admin/deployment.md`](../../ds/admin/deployment.md) — what a DS deployment consists of (the source is not public, so this is not a how-to).
+- [`without-a-discovery-service.md`](without-a-discovery-service.md) — what works with no DS, and what needs one.
 - [`ds/admin/configuration.md`](../../ds/admin/configuration.md) — env-var tuning reference.
 
 ---
@@ -135,11 +136,11 @@ The four surfaces compose into one network. The CLI is the trust root; everythin
 
 **Authoring path:** Author runs `polis post` (CLI) or hits "Publish" in the webapp. The same `publish` package signs the content, writes it under `content/pub.polis.core/post/...`, updates the site index `content/pub.polis.core/index.jsonl`, and registers the URL + version + signature with the DS. The DS verifies the signature against the site's public key and emits a `pub.polis.post.published` event into its stream.
 
-**Reading path:** Visitors fetch a polis site's static HTML directly from the author's domain. The HTML loads the widget script served by the hosted service (not in the public repository), which queries the DS for blessed comments, blessing status, and (for logged-in viewers) injects the viewer's icon nav as an overlay that autohides over foreign content.
+**Reading path:** Visitors fetch a polis site's static HTML directly from the author's domain. Everything on it, blessed comments included, is already in the HTML, so reading needs no DS and no script. Two small scripts add the reader's own side, where the site uses them: the **widget** draws the Follow button and the reply box, and acts through the reader's own site; and on polis.pub a signed-in visitor gets a round mark that leads back to their own site. The [tour](../../handbook/foreign-site-widget.md) follows both.
 
 **Coordination path:** When Alice comments on Bob's post, her CLI/webapp registers the comment with the DS, which records a `pub.polis.comment.blessing.requested` event. The DS decides nothing. Bob's own software reads the event from the stream: if his policy settles it and he has granted Rosie, she decides it for him; otherwise it surfaces on his `comment` icon with a badge dot and he grants or denies. The decision goes back through the DS as a signed relationship update, the DS emits `pub.polis.comment.blessing.granted` or `.denied`, and Alice's site sees it on its next poll.
 
-**Multi-tenant path (polis.pub):** Each hosted tenant is a polis site running the same webapp code, isolated to its own per-tenant directory on the hosted volume. The hosted DS at `ds.polis.pub` is just a DS — there's nothing special about it from a polis site's perspective. A self-hosted site can point at `ds.polis.pub` or any other compatible DS.
+**Multi-tenant path (polis.pub):** Each hosted tenant is a polis site running the same webapp code, isolated to its own per-tenant directory on the hosted volume. The hosted DS at `ds.polis.pub` is just a DS — there's nothing special about it from a polis site's perspective. A self-hosted site can point at `ds.polis.pub`, at another DS that speaks the same API (none exists yet), or at none.
 
 ---
 
@@ -154,13 +155,12 @@ The four surfaces compose into one network. The CLI is the trust root; everythin
 | Write a policy rule | [`cli/user/policies.md`](../../cli/user/policies.md) + [`policy-grammar.md`](../reference/policy-grammar.md) |
 | Filter the stream from the URL bar | [`pql.md`](../reference/pql.md) |
 | Sign up on polis.pub | [`webapp/user/user-manual.md`](../../webapp/user/user-manual.md) |
-| Self-host polis | [`webapp/developer/development.md`](../../webapp/developer/development.md) + [`ds/admin/deployment.md`](../../ds/admin/deployment.md) |
+| Host your own site | [the command reference's quick start](../../cli/user/command-reference.md#quick-start); to move there from polis.pub, [`polis branch`](../../cli/user/command-reference.md#polis-branch) |
 | Integrate via REST API | [`api/developer/reference.md`](../../api/developer/reference.md) |
 | Operate a Discovery Service | [`ds/admin/configuration.md`](../../ds/admin/configuration.md) + [`ds/admin/deployment.md`](../../ds/admin/deployment.md) |
 | Verify someone else's content | [`signet/guides/verify-content.md`](../../signet/guides/verify-content.md) |
 | Understand identity, keys, trust | [`security-model.md`](../security/security-model.md) |
 | Build a tool on top of polis primitives | [`cli/developer/packages.md`](../../cli/developer/packages.md) + [`api/developer/reference.md`](../../api/developer/reference.md) |
-| Run a custom content type | [`api/developer/dispatch-engine.md`](../../api/developer/dispatch-engine.md) §"Handler Types" |
 
 ---
 
@@ -177,7 +177,7 @@ Every surface has a **public contract** — a stable interface that lets you swa
 | DS ↔ storage backend | The `StorageAdapter` TypeScript interface |
 | Bundle ↔ dispatch engine | `bundle.json` + the `Handler` interface (builtin / executable / http) |
 
-Because every interface is stable and signed content is portable, every layer of the stack is independently replaceable: don't like the Bash CLI? Use the Go CLI. Don't like the Go CLI? Build your own on the file format. Want managed hosting? Use polis.pub. Don't want polis.pub? Self-host. Don't trust the canonical DS? Run your own. **This is what "snap off" means** — see [`snap-off-architecture.md`](snap-off-architecture.md) for the full layer-by-layer replaceability map.
+Because every interface is stable and signed content is portable, every layer of the stack is independently replaceable: don't like the Bash CLI? Use the Go CLI. Don't like the Go CLI? Build your own on the file format. Want managed hosting? Use polis.pub. Don't want polis.pub? Self-host. Don't trust the canonical DS? Use none, or write one against its [API](../../ds/developer/api-reference.md). **This is what "snap off" means** — see [`snap-off-architecture.md`](snap-off-architecture.md) for the full layer-by-layer replaceability map.
 
 ---
 

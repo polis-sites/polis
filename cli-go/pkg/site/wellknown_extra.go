@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"encoding/json"
 	"reflect"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+	"github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 )
 
 // Lossless JSON for the identity document: every member the struct does not

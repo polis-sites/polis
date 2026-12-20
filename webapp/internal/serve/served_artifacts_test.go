@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package serve
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,12 +12,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// The artifacts a site publishes (SIGNET epic 26), asked for over HTTP from the
+// The artifacts a site publishes, asked for over HTTP from the
 // SHIPPED handler.
 //
 // ⚠️ robots.txt was generated correctly for weeks and refused by this handler;
@@ -131,7 +133,7 @@ func TestEachArtifactIndividually(t *testing.T) {
 		}
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			t.Errorf("GET %s = %d, want 200 — generated and unreachable is the failure this epic exists for", tc.path, resp.StatusCode)
+			t.Errorf("GET %s = %d, want 200 — generated and unreachable is the failure this test exists for", tc.path, resp.StatusCode)
 		}
 		if got := resp.Header.Get("Content-Type"); !strings.HasPrefix(got, tc.ctype) {
 			t.Errorf("GET %s Content-Type = %q, want %s", tc.path, got, tc.ctype)

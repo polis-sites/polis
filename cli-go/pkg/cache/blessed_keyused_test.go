@@ -1,19 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cache
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 )
 
 // The cache records WHICH of the author's keys verified a comment: the
 // current one, or a retired one resolved through the author's published key
-// history. They are claims of different strength (epic 31 D4), and flattening
+// history. They are claims of different strength, and flattening
 // both to "valid" hid the difference from anyone reading the cache.
 
 func verifyWithKey(k *sitecheck.KeyUsed) func(string) (*verify.VerificationResult, error) {

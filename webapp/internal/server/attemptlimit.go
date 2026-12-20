@@ -1,12 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
-	"net"
+	"math"
 	"sync"
 	"time"
+
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
-// The sign-in and recovery limiter.
+// The limiter for getting signed in: sign-in, recovery and enrolment.
 //
 // ⭐⭐ PER PROCESS, AND THAT IS THE DECISION, NOT A GAP. A limit shared exactly
 // across instances needs a shared counter, and the only shared thing a remote
@@ -29,19 +33,8 @@ import (
 // addresses in one window. ⚠️ IPv6 addresses are counted by their /64, which is
 // what one subscriber is routinely given: per full address, one host could
 // mint as many "addresses" as it liked.
-
-const (
-	// attemptsPerAddress is one address's share per window. ⭐ High enough that
-	// an owner fumbling a paste or a PIN a few times is unaffected (a sign-in
-	// is two requests: begin and complete).
-	attemptsPerAddress = 10
-
-	// attemptsPerProcess caps one process per window, across all addresses.
-	// ⛔ Twenty times the share: no small set of addresses reaches it.
-	attemptsPerProcess = 200
-
-	attemptWindow = time.Minute
-)
+//
+// The numbers are beside the routes they protect, in ownergate.go.
 
 // attemptLimiter is a fixed-window limiter with a per-address share and a
 // process-wide cap.
@@ -67,6 +60,12 @@ func newAttemptLimiter() *attemptLimiter {
 // allow reports whether one more attempt from client is within its share and
 // the process cap, and counts it if so.
 func (l *attemptLimiter) allow(client string) bool {
+	ok, _ := l.Allow(client)
+	return ok
+}
+
+// Allow is allow, with the seconds until the window ends when it refuses.
+func (l *attemptLimiter) Allow(client string) (bool, int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	now := l.now()
@@ -75,18 +74,19 @@ func (l *attemptLimiter) allow(client string) bool {
 		l.counts = map[string]int{}
 		l.total = 0
 	}
-	who := addressBucket(client)
+	retry := max(1, int(math.Ceil((attemptWindow - now.Sub(l.window)).Seconds())))
+	who := api.AddressBucket(client)
 	// ⛔ An address over its share is refused BEFORE the cap is touched, so it
 	// cannot spend anyone else's budget by continuing to knock.
 	if l.counts[who] >= l.perAddress {
-		return false
+		return false, retry
 	}
 	if l.total >= l.perProcess {
-		return false
+		return false, retry
 	}
 	l.counts[who]++
 	l.total++
-	return true
+	return true, 0
 }
 
 // exhausted reports whether client has used its share this window, without
@@ -98,15 +98,5 @@ func (l *attemptLimiter) exhausted(client string) bool {
 	if l.now().Sub(l.window) >= attemptWindow {
 		return false
 	}
-	return l.counts[addressBucket(client)] >= l.perAddress
-}
-
-// addressBucket is what an address is counted under: itself for IPv4, its /64
-// for IPv6. ⚠️ For counting only, never for trust.
-func addressBucket(client string) string {
-	ip := net.ParseIP(client)
-	if ip == nil || ip.To4() != nil {
-		return client
-	}
-	return ip.Mask(net.CIDRMask(64, 128)).String() + "/64"
+	return l.counts[api.AddressBucket(client)] >= l.perAddress
 }

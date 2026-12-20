@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package serve
 
 import (
@@ -14,7 +16,7 @@ import (
 // robots.txt and rsl.xml. did.json carried Access-Control-Allow-Origin: * and
 // .well-known/polis — the document every other pointer starts from — did not,
 // because it and robots.txt leave the handler through early returns that
-// skipped the CORS block (epic 09 E4).
+// skipped the CORS block.
 func TestPublicDiscoveryDocumentsAllowCrossOriginReads(t *testing.T) {
 	root := t.TempDir()
 	files := map[string]string{

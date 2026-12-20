@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package remote provides HTTP fetching and .well-known retrieval for remote polis sites.
 package remote
 
@@ -139,7 +141,7 @@ type PublicIndexEntry struct {
 // falling back to "url" for backwards compatibility.
 //
 // ⚠️ The `url` branch is DEAD for anything polis writes — every writer has
-// emitted `path`/`current_version` since Signet epic 25 closed R24-9 — and it
+// emitted `path`/`current_version` for a long time — and it
 // stays anyway. This is a READER of foreign sites, and a site in the wild may
 // still be serving an index built by an older binary. Deleting the fallback
 // would make those sites silently unreadable rather than merely old.

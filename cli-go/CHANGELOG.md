@@ -5,6 +5,52 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] - 2026-12-20
+
+The root `CHANGELOG.md` gives the upgrade notes for this release in full.
+
+### Security
+
+- `polis init` in a folder that already had a `.gitignore` left the private key to be committed. It now adds `.polis/` and `.env*` to the file, keeps the owner's lines, and says git leaves them out only when it does.
+
+### Breaking changes
+
+- **The module path is `github.com/polis-sites/polis/cli-go`** (and `…/webapp`). Importers change their import paths.
+- **Every `--json` answer is one envelope, errors included**: `{"status", "command", "data"}` or `{"status", "command", "error": {"code", "message"}}`, on stdout. The `success` boolean and the flat answers are gone; `validate`'s report is `data`; `command` names the subcommand (`tag apply`, `attest issue`). Codes: `invalid_request`, `not_found`, `not_ready`, `refused`, `failed`.
+- **An unknown option, an option without its value, or an unexpected argument is an error in every command**: exit `1`, nothing done. `polis-server` reads its options the same way.
+- **`polis serve` needs each start's secret**, from its one-time link or the `X-Polis-Launch-Secret` header; `/` is the site's front page.
+
+### Added
+
+- **`DISCOVERY_SERVICE_URL=none`** runs every command with no discovery service; `polis discover` then reads each followed site's own index.
+- **`polis init`** writes `.nojekyll` and `.env`, asks for the author's name, and names the discovery service.
+- **`/feed.xml`**: a v5 site's Atom feed of its newest 50 posts (`pkg/atom`). Also `og.png`, post and comment microformats, a link to each page's signed source, and `rel="me"` with `alsoKnownAs` for a display website.
+- **`polis dm key` and `polis dm accept-key`**: messages-key fingerprints, and a pinned key per recipient.
+- **`polis site set language`**, and **`site set fonts`, `widget` and `following-latest`**.
+- **`pkg/conformance`** generates `docs/signet/spec/test-vectors.json` from the signing and verifying code.
+- **`pkg/signing`, `pkg/did` and `pkg/storage` are Apache-2.0**; the rest stays AGPL-3.0-only, and the source files carry SPDX lines.
+- **A discovery service's key is resolved through its signed key history** when it publishes one.
+
+### Changed
+
+- **Options go on either side of an argument**; `--help` on any command only prints help.
+- **`polis license` renders the site**, so every page states the new terms.
+- **Help and messages write polis in lowercase.**
+- **[Webapp]** every public route has a per-client limit; the owner app serves its own fonts; answers carry `discovery`, and publishing answers `url`.
+
+### Fixed
+
+- A post whose title has an accented or non-Latin letter can be replied to. Such a reply was refused as not naming a post. The percent-encoded address a browser copies counts as the same address.
+- **An edited post verifies after a later key rotation.** A retired key is resolved by `updated:`, else the last `version-history` entry, else `published:`. A rotation is stamped at the next whole second, so no key has an empty window.
+- **`post`, `republish`, `comment`, `follow`, `unfollow`, `unpublish`, `register` and `unregister` stop waiting on a silent discovery service** within 10 to 15 seconds; `polis register` sends what is owed.
+- **`--json` prints only JSON on stdout.**
+- **`polis validate <address>`** reports a `429` as not checked.
+- **`polis dm retry`** is described as listing undelivered messages; it resends none.
+- **`polis tag apply`** says the name it stored when it changed the one given.
+- **A post can't take an address under `/base.css`**, or one ending in `.xml`.
+- **Shell completions** offer only the options the Go CLI takes.
+- **[Webapp]** the local server serves a post's page, its signed source and the index; the notifications list is filled again.
+
 ## [0.72.0]
 
 The root `CHANGELOG.md` gives the upgrade notes for this release in full.

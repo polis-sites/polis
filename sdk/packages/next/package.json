@@ -1,0 +1,50 @@
+{
+  "name": "@polis-pub/next",
+  "version": "0.3.0",
+  "description": "polis for Next.js: a webhook route that verifies polis's signature and revalidates the pages that show a post, and a comments component over polis's widget.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/polis-sites/polis.git",
+    "directory": "sdk/packages/next"
+  },
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./comments": {
+      "types": "./src/comments.d.ts",
+      "default": "./src/comments.js"
+    }
+  },
+  "files": [
+    "src",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@polis-pub/sdk": "^0.3.0"
+  },
+  "peerDependencies": {
+    "next": ">=14",
+    "react": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    }
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "homepage": "https://polis.pub"
+}

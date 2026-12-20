@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package pql parses PQL (Polis Query Language) sentences into a filter
 // state struct, and composes them back. It is the Go sibling of the discovery
 // service's TS parser, which answers the DS's own /pql/ (docs/ds/developer/pql-json-api.md).

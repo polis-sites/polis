@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package stream
 
 import (
@@ -7,7 +9,7 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // An absent state or config file is "nothing yet", not an error, and the

@@ -54,6 +54,7 @@ All core packages live in `cli-go/pkg/`. Grouped by concern:
 | `bundle/` | Bundle loading, registry, fixture install (`pub.polis.core`) |
 | `pql/` | PQL sentence parsing and composition: the site's parser, behind `/pql/<sentence>` and `/v1/query` (the discovery service's TypeScript parser is its sibling; both pass one golden corpus) |
 | `sitemap/` | Sitemap generation |
+| `atom/` | Atom serialisation of a v5 site's `feed.xml` (what goes in it is the renderer's) |
 | **Site state** | |
 | `site/` | Site initialization, `.well-known/polis`, key history |
 | `sitecheck/` | The integrity predicates behind `polis validate` — the same code Patrol and Judge run |
@@ -203,8 +204,8 @@ The Go CLI packages can be imported by external programs:
 import (
     "os"
 
-    "github.com/vdibart/polis-cli/cli-go/pkg/publish"
-    "github.com/vdibart/polis-cli/cli-go/pkg/storage"
+    "github.com/polis-sites/polis/cli-go/pkg/publish"
+    "github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Publish a post programmatically. privateKey is the PEM bytes of

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 // The source-tree citation check.
@@ -6,7 +8,12 @@ package main
 // private and they move — to done/, or away — so a comment that points at one
 // breaks for the contributor who has the private repo and means nothing to one
 // who does not. A comment states the fact the plan stood for instead. This is
-// not a linter: it reads no prose, and "Signet epic NN" references are allowed.
+// not a linter: it reads no prose.
+//
+// ⛔ THE SAME FOR A PROJECT STAGE. The private plan numbers its stages, and "added
+// in stage NN" records when a thing was built, in a numbering nobody outside can
+// look up. Say what is true now; the history is git's. The plan's word for a stage
+// is refused outright (stageRE), so no spelling of the reference gets by.
 
 import (
 	"bufio"
@@ -35,6 +42,11 @@ var sourceExts = map[string]bool{
 // slash, then a path character. A bare mention of the directory ("links into
 // plans/ fail") is not a citation.
 var planPathRE = regexp.MustCompile(`\bplans/[A-Za-z0-9_-]`)
+
+// stageRE matches the plan's word for a stage however it is written: alone,
+// numbered, hyphenated or inside an identifier. The bracket keeps this line from
+// matching itself.
+var stageRE = regexp.MustCompile(`(?i)[e]pics?(?:\b|[0-9_])`)
 
 // citeFixtures are lines that name a plans path as TEST DATA, because the rule
 // they test is about that directory. Each is a file plus a substring of the
@@ -98,7 +110,7 @@ func planCitations(t *testing.T, root string, trees []string, fixtures []struct{
 			sc.Buffer(make([]byte, 1024*1024), 16*1024*1024)
 			for n := 1; sc.Scan(); n++ {
 				line := sc.Text()
-				if !planPathRE.MatchString(line) {
+				if !planPathRE.MatchString(line) && !stageRE.MatchString(line) {
 					continue
 				}
 				fixture := false
@@ -147,7 +159,7 @@ func TestNoSourceFileCitesAPlan(t *testing.T) {
 		t.Errorf("%s: scanned no source files — the check would pass on an empty tree", tree)
 	}
 	for _, h := range hits {
-		t.Errorf("cites a plan; state the fact it stood for instead:\n  %s", h)
+		t.Errorf("cites a plan or one of its stages; state the fact it stood for instead:\n  %s", h)
 	}
 	for i, fx := range citeFixtures {
 		if !used[i] {
@@ -158,14 +170,15 @@ func TestNoSourceFileCitesAPlan(t *testing.T) {
 
 // The check must catch a planted citation in each kind of file it claims to
 // read, and must not pass by reading nothing. The planted text spells the
-// directory PLANS so that this file does not cite a plan itself.
+// directory PLANS and the stage word STAGEWORD, so that this file cites neither.
 func TestPlanCitationCheckCatchesAPlantedCitation(t *testing.T) {
 	root := t.TempDir()
 	plant := map[string]string{
 		"a/pkg/x.go":        "// See PLANS/some-design.md.\n",
 		"a/www/app.css":     "/* PLANS/done/theme.md */\n",
-		"a/bin/tool":        "#!/bin/bash\n# PLANS/signet/epics/01-x.md\n",
-		"a/ok.go":           "// links into PLANS/ fail\n// Signet epic 08, D1.\n",
+		"a/bin/tool":        "#!/bin/bash\n# PLANS/signet/01-x.md\n",
+		"a/ok.go":           "// links into PLANS/ fail\n// an STAGEWORDene word\n",
+		"a/stage.go":        "// since Signet STAGEWORD 08\n// the pre-STAGEWORD-08 rule\nvar STAGEWORD44Checks, beforeSTAGEWORD37 int\n// this STAGEWORD\n// clean\n",
 		"a/data/notes.md":   "PLANS/shipped-doc.md\n",
 		"a/CLAUDE.md":       "PLANS/release-decides.md\n",
 		"a/bin/no-shebang":  "PLANS/not-a-script.md\n",
@@ -176,14 +189,15 @@ func TestPlanCitationCheckCatchesAPlantedCitation(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(full, []byte(strings.ReplaceAll(body, "PLANS/", "pla"+"ns/")), 0o644); err != nil {
+		if err := os.WriteFile(full, []byte(strings.NewReplacer("PLANS/", "pla"+"ns/", "STAGEWORD", "ep"+"ic").Replace(body)), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
 	fixtures := []struct{ file, line string }{{"a/fixture_test.go", "fixture.md"}}
 	hits, scanned, used := planCitations(t, root, []string{"a"}, fixtures)
 
-	want := map[string]bool{"a/pkg/x.go:1": false, "a/www/app.css:1": false, "a/bin/tool:2": false, "a/data/notes.md:1": false}
+	want := map[string]bool{"a/pkg/x.go:1": false, "a/www/app.css:1": false, "a/bin/tool:2": false, "a/data/notes.md:1": false,
+		"a/stage.go:1": false, "a/stage.go:2": false, "a/stage.go:3": false, "a/stage.go:4": false}
 	for _, h := range hits {
 		key := h[:strings.Index(h, ": ")]
 		if _, ok := want[key]; !ok {
@@ -196,8 +210,8 @@ func TestPlanCitationCheckCatchesAPlantedCitation(t *testing.T) {
 			t.Errorf("planted citation at %s not caught", k)
 		}
 	}
-	if scanned["a"] != 6 {
-		t.Errorf("scanned %d files, want 6 (CLAUDE.md and a non-script extensionless file are out)", scanned["a"])
+	if scanned["a"] != 7 {
+		t.Errorf("scanned %d files, want 7 (CLAUDE.md and a non-script extensionless file are out)", scanned["a"])
 	}
 	if !used[0] {
 		t.Error("fixture exemption did not match")

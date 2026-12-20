@@ -1,18 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // rotatedIssuerWellKnown returns the .well-known/polis of issuer.example after
@@ -72,7 +74,7 @@ func serve(files map[string][]byte) IssuerFetch {
 	}
 }
 
-// Close-out F4c: a record signed before its issuer rotated verifies against
+// A record signed before its issuer rotated verifies against
 // the ISSUER's history, and says it was a retired key; one the retired key
 // signs after the rotation does not.
 func TestVerifyIssuedAttestation_RotatedIssuer(t *testing.T) {

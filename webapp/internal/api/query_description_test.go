@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
 )
 
 // TestTheQueryDescriptionStatesTheGrammar: query_pql's description (the one

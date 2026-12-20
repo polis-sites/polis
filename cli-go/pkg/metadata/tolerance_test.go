@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
@@ -5,16 +7,16 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// SIGNET epic 47 — tolerant verifiers, over the blessing list.
+// Tolerant verifiers, over the blessing list.
 //
-// ⭐ THIS IS THE TYPE THAT RAISED THE EPIC. Epic 11 added `agent` and `grant` to
+// ⭐ THIS IS THE TYPE THAT RAISED THE QUESTION. The agent marker added `agent` and `grant` to
 // a blessed entry, INSIDE the signed bytes, to a type that was already being
 // signed. Any verifier built before those fields would have reported every
 // marked list `invalid` — a correct file, called forged, on machines nobody can
-// reach. That one field was sequenced by hand (epic 46 R9.1); the rule below is
+// reach. That one field was sequenced by hand; the rule below is
 // so the next one needs no sequencing.
 //
 // ⚠️ On THIS tree the marker is declared, so a marked list reads `valid` — the
@@ -100,7 +102,7 @@ func TestToleranceRowUnknownWhenSignedOverAWiderFieldSet(t *testing.T) {
 	}
 	status, verr := VerifyBlessed(parsed, pub)
 	if status == StatusInvalid {
-		t.Fatal("a list signed over fields this build does not declare reported INVALID — the exact failure epic 47 removes")
+		t.Fatal("a list signed over fields this build does not declare reported INVALID — the exact failure tolerance removes")
 	}
 	if status != StatusUnknown {
 		t.Fatalf("status = %q (%v), want unknown", status, verr)
@@ -129,7 +131,7 @@ func TestToleranceRowInvalidWhenNothingIsUnrecognised(t *testing.T) {
 }
 
 func TestToleranceSeesAMemberTwoLevelsDownInsideABlessedEntry(t *testing.T) {
-	// ⭐ D1, at the exact depth epic 11's marker sits: a per-post entry's
+	// ⭐ At the exact depth the agent marker sits: a per-post entry's
 	// `blessed` list. A top-level-only rule would have reported this `invalid`.
 	priv, pub := newTestKeys(t)
 	canonical := `{"version":"polis-cli-go/newer","comments":[{"post":"https://a.example/p","blessed":[{"url":"https://b.example/c.md","version":"sha256:aaa","blessed_at":"2026-08-30T00:00:00Z","reason":"on topic"}]}]}`
@@ -158,8 +160,7 @@ func TestToleranceSeesAMemberTwoLevelsDownInsideABlessedEntry(t *testing.T) {
 }
 
 func TestTheAgentMarkerIsRecognisedOnThisBuildAndReadsValid(t *testing.T) {
-	// ⛔ THE STALE-FIXTURE TRAP THE PLAN NAMES. Epic 11 merged to main before
-	// this epic started, so `agent` and `grant` ARE declared here. A fixture
+	// ⛔ THE STALE-FIXTURE TRAP. `agent` and `grant` ARE declared here. A fixture
 	// asserting `unknown` for the marker would be pinning the pre-merge world
 	// and would go green for the wrong reason.
 	priv, pub := newTestKeys(t)

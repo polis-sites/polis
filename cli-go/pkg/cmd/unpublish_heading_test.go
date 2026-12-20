@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
 )
 
 // headings returns the text of every ATX heading in a draft body. ⚠️ Counting
@@ -32,7 +34,7 @@ func headings(body string) []string {
 // contains a colon, so it is ALWAYS quoted. The strip compared the quoted
 // frontmatter title against the unquoted body heading, never matched, and the
 // draft came back with a second copy of the heading — one more per
-// publish → unpublish cycle (close-out R2-1).
+// publish → unpublish cycle.
 func TestRunUnpublish_CommentDraftDoesNotDuplicateItsHeading(t *testing.T) {
 	dir, _ := setupUnpublishSite(t)
 
@@ -81,7 +83,7 @@ func TestRunUnpublish_CommentDraftDoesNotDuplicateItsHeading(t *testing.T) {
 //
 // ONE cycle hides the worst of it. Republishing takes the title from the first
 // heading, so the quoting compounds: `Foo: Bar` → `"Foo: Bar"` →
-// `"\"Foo: Bar\""`, with a heading added each time (close-out R3-1).
+// `"\"Foo: Bar\""`, with a heading added each time.
 func TestRunUnpublish_PostSurvivesTwoPublishUnpublishCycles(t *testing.T) {
 	dir, privKey := setupUnpublishSite(t)
 
@@ -124,7 +126,7 @@ func TestRunUnpublish_PostSurvivesTwoPublishUnpublishCycles(t *testing.T) {
 }
 
 // A title whose quoting the publisher never added survives untouched. ⛔ `\'Foo\'`
-// is the case the first UnquoteYAMLString regressed (close-out R4-1): the
+// is the case the first UnquoteYAMLString regressed: the
 // escaper leaves apostrophes bare, the tolerant unquote stripped them, and the
 // post came back renamed with two headings — the R3-1 symptom, reintroduced by
 // the fix for it.

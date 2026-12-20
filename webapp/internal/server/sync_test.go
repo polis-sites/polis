@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,11 +12,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
 )
 
 // ============================================================================
@@ -898,6 +900,7 @@ func TestSyncHandlersImplementInterface(t *testing.T) {
 	var _ stream.SyncHandler = &followSyncHandler{server: s}
 	var _ stream.SyncHandler = &blessingSyncHandler{server: s}
 	var _ stream.SyncHandler = &commentStatusSyncHandler{server: s}
+	var _ stream.SyncHandler = &activitySyncHandler{server: s}
 }
 
 // TestFeedSyncHandler_Process_TriggersExcerptKickOff — step-06/6.l.

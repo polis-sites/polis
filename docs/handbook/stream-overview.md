@@ -91,7 +91,7 @@ Clicking an icon is **shorthand for "set the sentence to this and re-fire."** Bo
 
 This is why the URL stays a meaningful sentence even when the user uses icons: the user isn't bypassing the language, they're picking phrases from it.
 
-For the file-by-file walk of how the URL pushes through the parser into the controller, **dive into the [URL-as-filter tour](url-as-filter.md)**. It walks `app.js` (the previous owner app, since retired) (the URL intercept), `pql.js` (the previous owner app, since retired) (the parser/composer), and [`stream.js`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js) (the consumer).
+For the file-by-file walk of how the URL pushes through the parser into the controller, **dive into the [URL-as-filter tour](url-as-filter.md)**. It walks `app.js` (the previous owner app, since retired) (the URL intercept), `pql.js` (the previous owner app, since retired) (the parser/composer), and [`stream.js`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js) (the consumer).
 
 ---
 
@@ -119,7 +119,7 @@ When the user changes the filter, the controller re-fetches *from the local cach
 
 A second, complementary data path runs alongside: **cross-tenant aggregation queries**. When posts from other tenants are in a rendered page, the webapp's stream handler asks the DS "how many comments does each of these have across the network?" via `POST /v1/content/comments/counts`. The whole page's uncached counts go in **one batched fetch** (up to 50 URLs) per render, so every post is stamped deterministically — an earlier "visible-horizon" heuristic that synced the first 10 and backgrounded the rest was removed because it made badges flicker `0↔1↔0`. The badge numbers on cross-tenant items come from these aggregation queries — they don't fit the cursor-paginated event model because they're aggregations, not events.
 
-For the file-by-file walk of both data paths, **dive into the [DS-to-stream tour](ds-to-stream.md)**. It walks the webapp sync loop ([`sync.go`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/server/sync.go)), the DS stream endpoint (`stream.ts`), the feed transformer ([`feed/handler.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/feed/handler.go)), the local cache ([`stream/store.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/stream/store.go)), the DS counts endpoint (`counts.ts`), and the webapp's stream HTTP handlers ([`handlers_stream.go`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/server/handlers_stream.go)).
+For the file-by-file walk of both data paths, **dive into the [DS-to-stream tour](ds-to-stream.md)**. It walks the webapp sync loop ([`sync.go`](https://github.com/polis-sites/polis/blob/main/webapp/internal/server/sync.go)), the DS stream endpoint (`stream.ts`), the feed transformer ([`feed/handler.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/feed/handler.go)), the local cache ([`stream/store.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/stream/store.go)), the DS counts endpoint (`counts.ts`), and the webapp's stream HTTP handlers ([`handlers_stream.go`](https://github.com/polis-sites/polis/blob/main/webapp/internal/server/handlers_stream.go)).
 
 ---
 
@@ -163,8 +163,8 @@ The reason is that both pages render the **same stream shape**, driven by the sa
 - The **index** SSRs the newest post as the focal entry, with siblings below.
 - A **canonical per-post page** SSRs *that* post as the focal entry — inside a
   protocol marker `<main class="focus-content" data-polis-focus="true">` — with
-  its siblings below it ([`stream-post.html`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream-post.html),
-  [`stream.html`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)).
+  its siblings below it ([`stream-post.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream-post.html),
+  [`stream.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)).
   On load it auto-enters read-focus on that post and then paginates older
   siblings on scroll — the *exact* fetch the index runs. A per-post page is an
   index page that happens to start at a specific post.
@@ -196,12 +196,12 @@ stream without the reader ever leaving.
 
 - Same-origin (your own posts) extract directly via `fetchBody`; cross-origin
   posts route through a same-origin proxy
-  ([`handleStreamBody`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/server/handlers_stream.go),
+  ([`handleStreamBody`](https://github.com/polis-sites/polis/blob/main/webapp/internal/server/handlers_stream.go),
   `/api/v1/stream/body`) because the SPA's CSP `connect-src` forbids a direct
   cross-tenant browser fetch. Either way the body is pulled from the same
   `data-polis-focus` marker on the far page.
 - The read-focus visual treatment is a **single source of truth** in
-  [`stream.css`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.css)
+  [`stream.css`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.css)
   (search "read-focus" — the §read-focus block) shared by the index SPA, the
   per-post page, and the hosted multi-tenant renderer. That's why a post reads
   identically whether you reached it by scrolling the index or by opening its
@@ -223,7 +223,7 @@ A few of the load-bearing claims:
 
 - **The filter is a first-class citizen, in the URL, in human-readable form.** Tabs and modes hide their state; a sentence in the URL doesn't. Sharing a view is sharing a link. Discovering what someone else is looking at is reading their address bar.
 - **One screen, many views.** The single stream-screen replaces what would otherwise be a Feed page, a Posts page, a Comments page, a Messages page, a People page, a Pending-Blessings page. Modal navigation was rejected because the underlying data is the same — the only thing that changes is *whose* and *which type* and *when*.
-- **Continuous data, not push.** Polis avoids websockets and SSE-pushes-content. The webapp polled the DS every ~30 seconds and staged events in a local cache. The "live" feeling came from the polling rhythm matching human attention rhythm — fast enough to surprise you with new content, slow enough to be cheap to operate. (Since 2026-11-18 no timer syncs: a site syncs when the DS wakes it, after a write, and when the owner reads their network and the last sync is more than two minutes old; see [ds-to-stream](ds-to-stream.md).)
+- **Continuous data, not push.** polis avoids websockets and SSE-pushes-content. The webapp polled the DS every ~30 seconds and staged events in a local cache. The "live" feeling came from the polling rhythm matching human attention rhythm — fast enough to surprise you with new content, slow enough to be cheap to operate. (Since 2026-11-18 no timer syncs: a site syncs when the DS wakes it, after a write, and when the owner reads their network and the last sync is more than two minutes old; see [ds-to-stream](ds-to-stream.md).)
 - **Decentralized data, centralized aggregation.** Every site holds its own content; the DS knows about URLs + signatures + events; cross-tenant aggregations like comment counts are computed at query time off an indexed column, not maintained as a counter. The DS is *coordinator*, not *host*.
 - **The shape is replaceable.** Sites that prefer per-post pages can stay on the blog shape (`pub.polis.shapes.v3`); the stream is one shape among possible others. The infinity stream is a *choice*, not a baked-in identity.
 
@@ -237,7 +237,7 @@ This overview points at three layers of deeper reading. Pick what matches your q
 
 ### Source-of-truth references (the "what")
 
-- [`../general/reference/pql.md`](../general/reference/pql.md) — Polis Query Language. The grammar (qualifier · type · "from" · scope · modifier), the URL encoding, the type-conditional rules, the sentence-filter widget's slot model. Authoritative spec.
+- [`../general/reference/pql.md`](../general/reference/pql.md) — polis Query Language. The grammar (qualifier · type · "from" · scope · modifier), the URL encoding, the type-conditional rules, the sentence-filter widget's slot model. Authoritative spec.
 - [`../general/concepts/infinity-stream.md`](../general/concepts/infinity-stream.md) — The shape's design philosophy. What "infinity" means, why one screen, the three POVs the same shape serves (owner / network member / public visitor).
 - [`../general/concepts/shapes.md`](../general/concepts/shapes.md) — Blog vs stream as a binary architectural choice. What a shape ships. The theme-overrides-shape render lookup.
 - [`../general/concepts/content-types.md`](../general/concepts/content-types.md) — What the events in the stream actually *contain*. Each event maps to a content-type action; the same content-type model that powers publishing powers the feed.

@@ -1,0 +1,69 @@
+# Runs the tests that ship in this repository on every push and pull request.
+#
+# This repository is published from a private one, and everything here is what
+# the public tree holds: the Go CLI and its packages, the self-hosted server
+# (polis-server, polis-full, Tailor) and the bash CLI. The hosted service, its
+# background actors and the discovery service are not in this tree, so their
+# tests are not run here; they run before each release in the private repo.
+name: tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: webapp/go.mod
+          cache-dependency-path: |
+            cli-go/go.sum
+            webapp/go.sum
+      - name: cli-go vet
+        working-directory: cli-go
+        run: go vet ./...
+      - name: cli-go test
+        working-directory: cli-go
+        run: go test -count=1 ./...
+      - name: webapp vet
+        working-directory: webapp
+        run: go vet ./...
+      - name: webapp test
+        working-directory: webapp
+        run: go test -count=1 ./...
+
+  bash:
+    name: bash CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: tools
+        run: |
+          jq --version
+          ssh -V
+      - name: test
+        working-directory: cli-bash/tests
+        # Three blessing tests skip: they need a site registered with a discovery service.
+        run: ./run_tests.sh
+
+  sdk:
+    name: JS SDK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: test
+        run: sh sdk/test.sh

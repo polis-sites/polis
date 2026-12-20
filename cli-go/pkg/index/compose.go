@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index
 
 import (
@@ -9,10 +11,10 @@ import (
 	"io/fs"
 	"sort"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ContentIndexResult reports what a content-index rebuild did, PER TYPE.
@@ -44,7 +46,7 @@ type ContentIndexResult struct {
 	// `published` values are not monotonic — so a Medic gated on it would
 	// re-sort every such tenant's posts once, fleet-wide, while claiming to have
 	// healed attestations. This asks only "is anything of mine missing, extra,
-	// or different?" (Signet epic 37 D2.)
+	// or different?"
 	EntriesChanged bool `json:"-"`
 }
 
@@ -241,8 +243,8 @@ func RebuildContentIndex(site storage.Site, only []string) (*ContentIndexResult,
 	st := site.Store()
 	ctx := context.Background()
 
-	// Nothing to change: leave the file, and its mtime, alone. Since epic 37
-	// this runs on every tag and attestation write, and Patrol baselines file
+	// Nothing to change: leave the file, and its mtime, alone. This
+	// runs on every tag and attestation write, and Patrol baselines file
 	// mtimes — a rewrite of identical bytes is noise it would have to explain.
 	if !result.Changed {
 		if present, _ := st.Exists(ctx, key); present {

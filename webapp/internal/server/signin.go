@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
 )
 
 // The sign-in surface.
@@ -182,10 +184,6 @@ func (s *Server) handleSignInBegin(w http.ResponseWriter, r *http.Request) {
 		writeRecoveryError(w, http.StatusMethodNotAllowed, "method not allowed", "")
 		return
 	}
-	if !s.signInLimiter().allow(s.clientKey(r)) {
-		writeRecoveryError(w, http.StatusTooManyRequests, "too many sign-in attempts", "wait a minute and try again")
-		return
-	}
 	pk := passkeyProvider()
 	if pk == nil {
 		writeRecoveryError(w, http.StatusNotFound, "no sign-in provider is available here", "")
@@ -218,10 +216,6 @@ func (s *Server) handleSignInComplete(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		w.Header().Set("Allow", "POST")
 		writeRecoveryError(w, http.StatusMethodNotAllowed, "method not allowed", "")
-		return
-	}
-	if !s.signInLimiter().allow(s.clientKey(r)) {
-		writeRecoveryError(w, http.StatusTooManyRequests, "too many sign-in attempts", "wait a minute and try again")
 		return
 	}
 	pk := passkeyProvider()

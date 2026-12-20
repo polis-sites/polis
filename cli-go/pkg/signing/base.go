@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing
 
 import "strings"
 
 // The typed signing base — `pub.polis.signing-base.v1`.
 //
-// SIGNET epic 08. Full prose specification, per type and field-by-field:
+// Full prose specification, per type and field-by-field:
 // docs/signet/spec/signing-base.md. That document and this file must agree; a
 // second implementation is meant to be buildable from the document alone.
 //
@@ -13,7 +15,7 @@ import "strings"
 // them can be re-signed — the private keys that made most of them are on other
 // people's machines — so "improving" the canonicalization is not available as a
 // move. A change to these bytes is a change to whether someone's published work
-// still verifies. See Signet epic 08, D1.
+// still verifies.
 //
 // ⚠️ v1 IS THE UNMARKED VERSION, and that is a deliberate consequence of the
 // above rather than an oversight. A version marker has to live INSIDE the signed
@@ -34,7 +36,7 @@ const BaseVersion = "pub.polis.signing-base.v1"
 // ObjectType names a signed polis object.
 //
 // It replaces the boolean discriminator `ContentToSign(content, isComment bool)`
-// carried until epic 08. A bool has exactly two inhabitants and no name for
+// used to carry. A bool has exactly two inhabitants and no name for
 // either: it cannot be extended, it cannot be logged, and passing it wrongly is
 // a silent false "this content was tampered with". The rule that produced the
 // original defect — a verifier applied the post rule to a comment and every

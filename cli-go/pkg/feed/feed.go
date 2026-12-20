@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package feed provides feed management for followed authors.
 package feed
 

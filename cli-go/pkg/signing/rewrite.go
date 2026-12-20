@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing
 
 import (
@@ -8,16 +10,16 @@ import (
 	"os"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// Refusing writers — the write side of epic 47.
+// Refusing writers — the write side of tolerance.
 //
 // ⛔ TOLERANT READING IS NOT TOLERANT WRITING. Every Go writer of the six signed
 // JSON types rebuilds its file from the declared struct, so a member this build
 // does not model is dropped on the way in, absent on the way out — and then
 // SIGNED WITH THE USER'S KEY. That rewrites the author's record and vouches for
-// the result (epic 46 R6's harm, generalised).
+// the result.
 //
 // The rule, three outcomes and no fourth:
 //

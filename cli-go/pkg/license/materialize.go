@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package license
 
 import (
@@ -17,8 +19,7 @@ const FrontmatterKey = "license"
 // judge.parseCommentFrontmatter trim a key BEFORE matching it, so they do not.
 // A nested child named `signature:` or `current-version:` would be read as
 // though it were a top-level field. No key below may ever take one of those
-// names. (Recorded rather than fixed: the general form of that bug belongs to
-// the typed-signing-base epic.)
+// names.
 var blockKeys = []string{"v", "profile", "train-ai", "search", "ai-input", "attribution", "terms", "contact", "asserted"}
 
 // Block renders Terms as the nested YAML `license:` block that gets stamped
@@ -79,7 +80,7 @@ func yamlScalar(s string) string {
 // flat parsers rather than a change to them. The shared map[string]string
 // parsers deliberately skip indented lines, and that behaviour is relied on
 // elsewhere; widening them to understand nesting would be a much larger blast
-// radius than this epic warrants.
+// radius than this warrants.
 func ParseBlock(content string) *Terms {
 	fm, ok := frontmatterSection(content)
 	if !ok {

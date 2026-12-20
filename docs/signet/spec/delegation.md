@@ -225,6 +225,11 @@ byte-identical.
 
 ⛔ **Outside the signature, the marker is strippable and worth nothing.** It is inside, on every act type.
 
+⚠️ **How these requests are written.** The payload of §5.1 and §5.3 is compact JSON as JavaScript's `JSON.stringify`
+writes it: `<`, `>`, `&`, U+2028 and U+2029 are **raw**. That is not [the signing base's rule](signing-base.md#52--html-escaping--the-one-that-will-catch-you)
+for signed files, which escapes them: use that one here and a title with an `&` is refused with `401`. The members of
+`metadata` keep the order the request body has them in. §5.2 is a signed file, and follows the signing base.
+
 ### 5.1 A blessing decision — `POST /v1/relationships`
 
 The signed canonical payload is compact JSON, fields in this order:
@@ -410,3 +415,8 @@ An implementation of a Mode A user agent:
 [`attestation.md`](attestation.md) · [`custody.md`](custody.md) §12 · [`signing-base.md`](signing-base.md) ·
 [`../concepts/identity.md`](../concepts/identity.md) · Rosie's switch in the
 [user manual](../../webapp/user/user-manual.md)
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

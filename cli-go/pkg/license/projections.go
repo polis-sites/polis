@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package license
 
 // Projections — every standards-facing surface generated from the signed
@@ -55,7 +57,7 @@ func ContentUsage(t *Terms) string {
 //	content-usage = *WS "content-usage" *WS ":" *WS
 //	                [ path-pattern 1*WS ] usage-pref EOL
 //
-// That optional path is what makes this epic's hardest requirement reachable. A
+// That optional path is what makes the hardest requirement reachable. A
 // self-hoster on S3 or GitHub Pages cannot set response headers, so if
 // per-resource terms only lived in `Content-Usage:` they would be unavailable
 // to exactly the people polis exists for. With a path pattern, a post that
@@ -179,8 +181,10 @@ func Robots(opts RobotsOptions) string {
 // AIPREF, the condition rides RSL, and neither surface over-grants relative to
 // the other.
 
-// rslDoc models the subset of RSL 1.0 we emit (namespace
-// https://rslstandard.org/rsl).
+// RSLNamespace is RSL's XML namespace.
+const RSLNamespace = "https://rslstandard.org/rsl"
+
+// rslDoc models the subset of RSL 1.0 we emit (RSLNamespace).
 type rslDoc struct {
 	XMLName xml.Name    `xml:"rsl"`
 	NS      string      `xml:"xmlns,attr"`
@@ -254,7 +258,7 @@ func RSL(t *Terms, contentURL string) (string, error) {
 	}
 
 	doc := rslDoc{
-		NS: "https://rslstandard.org/rsl",
+		NS: RSLNamespace,
 		Content: &rslContent{
 			URL:     contentURL,
 			License: terms,

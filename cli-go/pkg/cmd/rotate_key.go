@@ -1,28 +1,28 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
 	"errors"
-	"flag"
 	"fmt"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 func handleRotateKey(args []string) {
-	fs := flag.NewFlagSet("rotate-key", flag.ExitOnError)
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	plainArgs("rotate-key", args, noArgs, "")
 
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	if !jsonOutput {
@@ -38,7 +38,7 @@ func handleRotateKey(args []string) {
 	// signed by anything but the chain's head breaks the chain for good.
 	keys, err := site.PrepareRotation(ctx, getSite())
 	if err != nil {
-		exitError("Key rotation not started: %v", err)
+		exitErrorCode(codeNotReady, "Key rotation not started: %v", err)
 	}
 	resuming := keys.Resuming
 	newPubKey := keys.NewPub
@@ -49,18 +49,15 @@ func handleRotateKey(args []string) {
 	// Get domain from POLIS_BASE_URL
 	polisBaseURL := os.Getenv("POLIS_BASE_URL")
 	if polisBaseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(polisBaseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
 
 	// Notify DS of key rotation BEFORE local key swap (strict ordering)
-	dsURL := os.Getenv("DISCOVERY_SERVICE_URL")
-	if dsURL == "" {
-		dsURL = DefaultDiscoveryServiceURL
-	}
+	dsURL := resolvedDiscoveryURL()
 
 	// What happened at the DS, reported as-is in --json. "success" or
 	// "skipped" — never "failed": a rejected notification exits the command
@@ -73,9 +70,13 @@ func handleRotateKey(args []string) {
 	// announcement, which runs after the new key is staged and before it is
 	// installed.
 	//
-	// SIGNET epic 32: the DS's countersignature over this rotation, when it
+	// The DS's countersignature over this rotation, when it
 	// issues one, rides inside the new key-history entry.
 	announce := func(req discovery.KeyRotationRequest, resuming bool) ([]discovery.Witness, error) {
+		if dsURL == "" {
+			noteDSSkipped("notifying the discovery service of the rotation")
+			return nil, nil
+		}
 		if !discovery.IsRegisteredLocally(storage.At(dir), dsURL) {
 			if !jsonOutput {
 				fmt.Println("[i] DS notification skipped: site not registered with discovery service")
@@ -91,7 +92,7 @@ func handleRotateKey(args []string) {
 		// (site.AnnounceRotation).
 		witness, already, err := site.AnnounceRotation(ctx, getSite(), dsClient, req, resuming)
 		if errors.Is(err, site.ErrRotationPending) || errors.Is(err, site.ErrRotationDiverged) {
-			exitError("Key rotation not finished: %v", err)
+			exitErrorCode(codeRefused, "Key rotation not finished: %v", err)
 		}
 		if err != nil {
 			exitError("Discovery service rejected key rotation: %v", err)
@@ -145,7 +146,7 @@ func handleRotateKey(args []string) {
 		case site.StageSign:
 			exitError("Failed to sign transition message with old key: %v", re.Err)
 		case site.StageStage:
-			exitError("Key rotation not started: %v", re.Err)
+			exitErrorCode(codeNotReady, "Key rotation not started: %v", re.Err)
 		case site.StageInstall:
 			exitError("Failed to install the new key (it is staged at %s): %v", site.StagedKeyKey, re.Err)
 		case site.StageRecord:

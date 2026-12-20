@@ -234,3 +234,10 @@ test('the permissions to tick are grouped by what they let an agent do, and none
     assert.deepStrictEqual(e.scopeGroups([]), []);
     assert.deepStrictEqual(e.scopeShort(['read', 'render', 'appearance', 'someday']), ['reads your site', 'appearance', 'someday'], 'render is appearance, said once');
 });
+
+test('the site group names its address, or that it has none, and its theme as a theme', () => {
+    assert.strictEqual(e.siteSummary('alice.example', 'pub.polis.themes.zane'), 'alice.example · the zane theme');
+    assert.strictEqual(e.siteSummary('', 'pub.polis.themes.especial-light'), 'no address yet · the especial light theme');
+    assert.strictEqual(e.siteSummary('', ''), 'no address yet');
+    assert.strictEqual(e.siteSummary('<b>', 'x"y'), '&lt;b&gt; · the x&quot;y theme');
+});

@@ -1,23 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"strings"
 
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // VerifyRecordResolved is VerifyRecord that also reports WHICH key verified the
 // record: nil for the site's current key, or the retired key-history entry whose
-// window contains the record's `asserted` (Signet epics 31, 44).
+// window contains the record's `asserted`.
 //
 // ⛔ WITHOUT THE HISTORY, A KEY ROTATION SILENTLY INVALIDATES EVERY RECORD THE
-// SITE SIGNED BEFORE IT (Signet epic 11 review F1): a user agent's grant stops
+// SITE SIGNED BEFORE IT: a user agent's grant stops
 // resolving as live, and the user cannot withdraw it either, because Withdraw
 // checks its target through this same function.
 //
 // ⚠️ A retired-key pass still reports StatusValid — the status vocabulary has no
-// fifth value, and epic 31 D4 keeps the distinction in WHICH key, not in the
+// fifth value, and the distinction is in WHICH key, not in the
 // status. Callers that must say "verified by a retired key" read the entry.
 func VerifyRecordResolved(site storage.Site, r *Record) (SignatureStatus, *sitepkg.KeyHistoryEntry, error) {
 	if r == nil || r.Signature == "" {

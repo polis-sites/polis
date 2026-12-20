@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -8,9 +10,10 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/privatepath"
+	"github.com/polis-sites/polis/cli-go/pkg/privatepath"
 )
 
 // The private-file probe: ask a site, from outside, for every name it must
@@ -29,6 +32,11 @@ import (
 // probeReadLimit bounds how much of any response the probe reads. A private
 // key header sits at the start of the file.
 const probeReadLimit = 64 << 10
+
+// probeConcurrency is how many private names are asked for at once. Few
+// enough that a small static host does not read the probe as an attack, and
+// enough that a probe takes a handful of round trips rather than forty.
+const probeConcurrency = 6
 
 // PrivateExposure is one request for a private name that came back looking
 // served: a 2xx that is not the site's home page, or any response carrying a
@@ -84,38 +92,81 @@ func ProbePrivate(baseURL, host string, client *http.Client, targets []string) P
 	base := strings.TrimRight(baseURL, "/")
 	c := noRedirectClient(client)
 
-	home, homeOK := probeGet(c, base+"/", host)
+	// The home page and a page that cannot exist are asked at once, then the
+	// private names, a few at a time: each is a round trip to the same server,
+	// and asked one after another they were most of a whole-site check's time.
+	var home, fallback probeResponse
+	var homeOK, fallbackOK bool
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); home, homeOK = probeGet(c, base+"/", host) }()
 	// ⭐ And what the server answers for a page that cannot exist: a host whose
 	// home page is the rendered site but whose unknown paths reach an app
 	// (polis's own remote instance on Vercel) falls back to a page that is not
 	// the home page. ⚠️ Never a private name, so a server refusing those still
 	// answers this one as it answers any unknown path.
-	fallback, fallbackOK := probeGet(c, base+"/polis-validate-no-such-page-"+randomHex(8), host)
+	go func() {
+		defer wg.Done()
+		fallback, fallbackOK = probeGet(c, base+"/polis-validate-no-such-page-"+randomHex(8), host)
+	}()
+	wg.Wait()
 	excused := func(body []byte) bool {
 		return (homeOK && home.status >= 200 && home.status < 300 && sameAsHome(body, home.prefix)) ||
 			(fallbackOK && fallback.status >= 200 && fallback.status < 300 && sameAsHome(body, fallback.prefix))
 	}
 
+	// Each answer is judged where it arrives and only the verdict is kept, so
+	// no body outlives its own request.
+	type verdict struct {
+		answered, key, served bool
+		status                int
+	}
+	verdicts := make([]verdict, len(targets))
+	next := make(chan int)
+	workers := probeConcurrency
+	if workers > len(targets) {
+		workers = len(targets)
+	}
+	wg.Add(workers)
+	for w := 0; w < workers; w++ {
+		go func() {
+			defer wg.Done()
+			for i := range next {
+				got, ok := probeGet(c, base+targets[i], host)
+				if !ok {
+					continue
+				}
+				key := hasPrivateKeyHeader(got.prefix)
+				verdicts[i] = verdict{answered: true, key: key, status: got.status,
+					served: got.status >= 200 && got.status < 300 && !excused(got.prefix)}
+			}
+		}()
+	}
+	for i := range targets {
+		next <- i
+	}
+	close(next)
+	wg.Wait()
+
+	// Reported in the order asked, whatever order the answers came in.
 	var res PrivateProbeResult
-	for _, t := range targets {
+	for i, t := range targets {
 		res.Asked++
 		u := base + t
-		got, ok := probeGet(c, u, host)
-		if !ok {
+		v := verdicts[i]
+		if !v.answered {
 			res.Unanswered++
 			res.Unchecked = append(res.Unchecked, PrivateUnchecked{URL: u})
 			continue
 		}
-		key := hasPrivateKeyHeader(got.prefix)
-		if !key && inconclusiveStatus(got.status) {
+		if !v.key && inconclusiveStatus(v.status) {
 			// A key in an error body is still an exposure (above); otherwise
 			// the server did not answer the question.
-			res.Unchecked = append(res.Unchecked, PrivateUnchecked{URL: u, Status: got.status})
+			res.Unchecked = append(res.Unchecked, PrivateUnchecked{URL: u, Status: v.status})
 			continue
 		}
-		served := got.status >= 200 && got.status < 300 && !excused(got.prefix)
-		if key || served {
-			res.Exposures = append(res.Exposures, PrivateExposure{URL: u, Status: got.status, KeyHeader: key})
+		if v.key || v.served {
+			res.Exposures = append(res.Exposures, PrivateExposure{URL: u, Status: v.status, KeyHeader: v.key})
 		}
 	}
 	return res

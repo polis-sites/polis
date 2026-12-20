@@ -32,7 +32,7 @@ anyone has today. Nothing in this spec should be described as *enforceable*.
 
 **The binding is stronger than self-assertion.** Fetching `https://example.com/.well-known/polis` means
 TLS and the web PKI have already attested domain control, so the key↔domain binding is inherited from
-the CA system rather than claimed. Polis licence terms are not purely self-asserted — which is a claim
+the CA system rather than claimed. polis licence terms are not purely self-asserted — which is a claim
 none of the site-scoped standards can make.
 
 ## 2. Which layer is doing the work
@@ -50,7 +50,7 @@ A licence file carrying mostly AIPREF values is **stating preferences, not grant
 
 ### We name selections; we never author terms
 
-Polis does not write licence text. A **profile** is a *name for a selection* from other people's
+polis does not write licence text. A **profile** is a *name for a selection* from other people's
 vocabularies, the way `CC BY-NC-SA` labels a bundle whose legal text belongs to Creative Commons.
 
 > **The checkable rule:** every value in a profile must come from a standard's vocabulary, with that
@@ -58,7 +58,7 @@ vocabularies, the way `CC BY-NC-SA` labels a bundle whose legal text belongs to 
 > drafting a licence — which is where to stop.
 
 Creative Commons splits a licence three ways: **legal code · human-readable deed · machine-readable
-metadata**. Polis writes the last two and points at other people's legal code.
+metadata**. polis writes the last two and points at other people's legal code.
 
 ### Nobody states terms for the author
 
@@ -122,7 +122,7 @@ exclusively within a search meeting the conditions above. **This is not a loopho
 
 ### 3.2 RSL — the licence-terms layer
 
-From RSL 1.0 (`https://rslstandard.org/rsl`). Polis emits two of its terms:
+From RSL 1.0 (`https://rslstandard.org/rsl`). polis emits two of its terms:
 
 | Key | RSL form | Why it is here and not in AIPREF |
 |---|---|---|
@@ -217,11 +217,14 @@ in content. **Absent when no terms are stated.**
 | a work's frontmatter `license:` block | per-work materialisation | generated at publish |
 | `/license` *(the type's mount)* | site terms page + profile explanations | generated |
 | `robots.txt`, `rsl.xml` | standards projections | generated |
+| `feed.xml` (v5) → `<rights>`, `rel="license"` | the site's terms, and a work's own on its entry | generated on render |
+| the home and about pages' heads (v5), and about's TERMS line | the site's terms | generated on render |
 
 The licence is declared as a content type, `pub.polis.license` (`dir: license`, `mount: /license`).
 
 **Every generated row tracks the source in BOTH directions.** Stating terms writes them; withdrawing
-terms **removes** them. A projection that outlives its source is a published claim the author no
+terms **removes** them (a page or feed that only mentions the terms stops doing so). The change itself
+renders the site, so no surface waits for a later render to agree; a work's own block is never touched. A projection that outlives its source is a published claim the author no
 longer makes, and nothing else in the system would ever take it down.
 
 ⛔ **Withdrawal removes, it does not blank.** An empty `robots.txt` is a statement of its own; an
@@ -240,7 +243,7 @@ regenerates `robots.txt` and `rsl.xml` on a schedule and leaves the terms page t
 publishes two reliable files advertising one that may never have been written. If a surface is
 advertised by another surface, whatever guarantees the advertiser must guarantee the target.
 
-**It is deliberately not beside `policies/`.** Polis uses *policy* for the **inbound** grammar — who may
+**It is deliberately not beside `policies/`.** polis uses *policy* for the **inbound** grammar — who may
 comment on me, what I will accept. A licence is **outbound**: what third parties may do with work I
 made. Opposite direction, different audience, different verbs. See
 [policy grammar](../../general/reference/policy-grammar.md).
@@ -364,7 +367,7 @@ Link: <https://maya.example/license>; rel="license"
 
 ⚠️ **Per-resource, never per-site.** If a site defaults to `reserved` but a post is `open`, that post's
 response carries *that post's* terms — otherwise the header contradicts the signed frontmatter of the
-document it is attached to. Polis derives the header from the bytes being served rather than from the
+document it is attached to. polis derives the header from the bytes being served rather than from the
 site licence, so the two cannot disagree.
 
 ### 8.2 robots.txt
@@ -485,3 +488,8 @@ infer a grant from an omission.
 - RSL 1.0 — [rslstandard.org/rsl](https://rslstandard.org/rsl)
 - RFC 8941, Structured Field Values for HTTP
 - polis — [policy grammar](../../general/reference/policy-grammar.md) (inbound policy, not this)
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

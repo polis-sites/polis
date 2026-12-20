@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -15,8 +17,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const apiKeysFilename = "api-keys.json" //nolint:gosec // G101: a setting's or path's name, not a credential

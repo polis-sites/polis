@@ -16,6 +16,8 @@ Three things are happening at once, and none of them are obvious:
 2. A message travels directly from your server to the recipient's server with no broker in between, and the recipient's server trusts it came from you.
 3. Your server stores your messages but, once you've set a password, can't read them — and neither can we.
 
+One limit belongs up front: whoever holds your site's identity key (on polis.pub, the operator) could publish a different messages key. A sender's site pins the key it first wrote to and refuses a changed one until the sender compares fingerprints and accepts it, but on a hosted site that check runs on the host's own code, so only a self-hosted sender is fully protected. See [A host can substitute the messages key](../general/security/dm-encryption.md#key-substitution) and [Comparing messages keys](../general/security/dm-encryption.md#comparing-keys).
+
 How does each work?
 
 ## The shape of the answer: an epoch keyring
@@ -44,7 +46,7 @@ Every DM key decision in polis comes back to one structure — a per-user **keyr
 
 The two-tier idea is the load-bearing one: messages are sealed to the epoch's **DEK** (data encryption key — an X25519 keypair); the DEK is itself wrapped under a **KEK** (key encryption key) derived from your password. Changing your password re-wraps the DEK (cheap); it never re-encrypts a single message.
 
-The verbatim definitions are the best documentation — [`cli-go/pkg/dm/keyring.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/keyring.go):
+The verbatim definitions are the best documentation — [`cli-go/pkg/dm/keyring.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/keyring.go):
 
 ```go
 // Epoch is one generation of DM key material. Epoch 0 is the bootstrap epoch
@@ -85,7 +87,7 @@ ServerDEK string `json:"server_dek,omitempty"` // base64 X25519 private DEK, pla
 
 The bootstrap epoch is convenience without a security claim: until you set a password, your server (and whoever operates it) *can* read your messages. The owner app's "not under a password yet" line, and its *Set a password*, exist to move you off epoch 0.
 
-### 1.2 The KEK derivation — [`cli-go/pkg/dm/keywrap.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/keywrap.go)
+### 1.2 The KEK derivation — [`cli-go/pkg/dm/keywrap.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/keywrap.go)
 
 When you do set a password, a KEK has to be derived from it. Two derivations exist, because there are two unlock paths — your password and your recovery phrase:
 
@@ -110,7 +112,7 @@ A human password is low-entropy, so it gets **Argon2id** (a deliberately slow, m
 
 The crucial fact: setting a password does **not** send the password to the server. The browser does the whole upgrade and posts only the *results*.
 
-### 2.1 Browser side: [`webapp/internal/webui/www/dm.js`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/webui/www/dm.js)
+### 2.1 Browser side: [`webapp/internal/webui/www/dm.js`](https://github.com/polis-sites/polis/blob/main/webapp/internal/webui/www/dm.js)
 
 The trail marker at the top of `dm.js` states the invariant plainly:
 
@@ -129,7 +131,7 @@ The browser mirrors the Go Argon2id cost exactly so a keyring minted in the brow
 
 `setPassword(password)` runs locally: generate a fresh X25519 DEK for the new epoch, derive the password-KEK (Argon2id) and recovery-KEK (HKDF over a freshly generated BIP39 phrase), wrap the DEK under both, and `POST /v1/messages/password` (the owner app's `msgkey.js`) with only `{public_key_messages, wrapped_dek, wrapped_dek_recovery, kdf, recovery_kdf}`. The plaintext password, both KEKs, the unwrapped DEK, and the recovery phrase never leave the tab. The phrase is shown to you exactly once.
 
-### 2.2 Go side, same protocol: [`cli-go/pkg/dm/epoch.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/epoch.go)
+### 2.2 Go side, same protocol: [`cli-go/pkg/dm/epoch.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/epoch.go)
 
 The Go package implements the identical operations so the CLI and a future second client interoperate: `SetPassword` mints epoch 1, `ChangePassword` re-wraps the DEK in O(1) (no message touched), and `UnlockEpochWithPassword` / `UnlockEpochWithPhrase` reproduce the KEK and unwrap. Because both `wrapped_dek` and `wrapped_dek_recovery` seal the *same* DEK, either secret recovers your whole history.
 
@@ -137,11 +139,11 @@ The Go package implements the identical operations so the CLI and a future secon
 
 ## 3. Sealing one message
 
-### 3.1 The box — [`cli-go/pkg/dm/crypto.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/crypto.go)
+### 3.1 The box — [`cli-go/pkg/dm/crypto.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/crypto.go)
 
 A message body is sealed with **NaCl box** (X25519 key agreement + XSalsa20-Poly1305 AEAD), from the sender's epoch DEK to the recipient's published epoch public key, under a random 24-byte nonce. Authenticated encryption means the recipient's instance can verify the ciphertext wasn't tampered with — but, lacking the recipient's private key, still can't read a password-epoch message.
 
-### 3.2 The wire envelope — [`cli-go/pkg/dm/types.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/types.go)
+### 3.2 The wire envelope — [`cli-go/pkg/dm/types.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/types.go)
 
 The sealed body is wrapped in a `MessageEnvelope` — cleartext routing metadata plus the encrypted payload:
 
@@ -177,7 +179,7 @@ const MessageEnvelopeVersion = 2
 
 ## 4. Point-to-point delivery — no broker
 
-### 4.1 Sender: [`cli-go/pkg/dm/send.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/send.go)
+### 4.1 Sender: [`cli-go/pkg/dm/send.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/send.go)
 
 `Sender.SendMessage` fetches the recipient's published messages key from their `.well-known/polis` (verifying its signature), seals the body to it, builds the envelope, then **signs a canonical request** with the sender's *identity* key and POSTs it straight to the recipient's instance:
 
@@ -192,7 +194,7 @@ X-Polis-Signature: <identity-key signature over {action, domain, recipient, time
 
 There is no message broker in that line. The sender's server talks to the recipient's server. The sender also keeps a copy sealed to its *own* epoch key, so your "sent" messages decrypt the same way your received ones do — and your own server can't read them either.
 
-### 4.2 Receiver: [`cli-go/pkg/dm/receive.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/receive.go) + [`webapp/internal/api/router.go`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/api/router.go)
+### 4.2 Receiver: [`cli-go/pkg/dm/receive.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/receive.go) + [`webapp/internal/api/router.go`](https://github.com/polis-sites/polis/blob/main/webapp/internal/api/router.go)
 
 This answers "the recipient's server trusts it came from you." The `deliver` and `protection_status` actions are the only DM endpoints authenticated by **signed request** rather than an owner Bearer token — they're cross-tenant, so there's no shared session. The router recognizes them and verifies before dispatch:
 
@@ -211,7 +213,7 @@ This answers "the recipient's server trusts it came from you." The `deliver` and
 
 ## 5. At rest — stored, not readable
 
-### 5.1 The mailbox — [`cli-go/pkg/dm/mailbox.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/mailbox.go)
+### 5.1 The mailbox — [`cli-go/pkg/dm/mailbox.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/mailbox.go)
 
 Messages live under the tenant DM dir as append-only JSONL, one conversation per peer:
 
@@ -230,7 +232,7 @@ Each `messages.jsonl` line stores `ciphertext`, `nonce`, `box_pub`, and `key_epo
 
 ## 6. Unlocking — back in the browser
 
-### 6.1 The in-session DEK cache + decrypt — [`webapp/internal/webui/www/v5/msgkey.js`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/webui/www/v5/msgkey.js)
+### 6.1 The in-session DEK cache + decrypt — [`webapp/internal/webui/www/v5/msgkey.js`](https://github.com/polis-sites/polis/blob/main/webapp/internal/webui/www/v5/msgkey.js)
 
 When you open *message*, the server hands the owner app the locked wire box for password-epoch messages — it cannot do otherwise. The file's opening comment says where the keys live:
 
@@ -248,11 +250,11 @@ When you open *message*, the server hands the owner app the locked wire box for 
 
 The messages key is `none` (no password: the site seals), `locked` or `unlocked`. The unwrapped DEK is held only in memory (`PolisDMSession`) for the session; each locked message is opened with `PolisDMCrypto.openBox(ciphertext, nonce, box_pub, dek)`. Lock the tab, the DEK is gone, the messages are ciphertext again.
 
-### 6.2 The protection-status gate — [`cli-go/pkg/dm/protection.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/protection.go)
+### 6.2 The protection-status gate — [`cli-go/pkg/dm/protection.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/protection.go)
 
 Before you message someone, the composer warns you if *they* haven't secured their messages (their inbound mail would land in a bootstrap epoch their operator can read). The browser can't make that query — it requires a mutuals-gated, signed cross-tenant call — so the owner app asks your own **server** (`GET /v1/messages/protection-status`), and your server asks theirs (`/v1/content/dm/actions/protection_status`), gated so it leaks nothing to non-mutuals. The line above the composer, "<site> hasn't set a messages password. Be careful what you send." (`v5/message.js`), is that result.
 
-### 6.3 Offline read — `polis dm decrypt` ([`cli-go/pkg/cmd/dm.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/cmd/dm.go))
+### 6.3 Offline read — `polis dm decrypt` ([`cli-go/pkg/cmd/dm.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/cmd/dm.go))
 
 Because the at-rest format is the whole story, you can read an exported site with no server running:
 
@@ -290,8 +292,8 @@ The server is a **mailbox and a courier**, never a reader: it routes and stores 
 ## Pull the thread
 
 - **[`../general/security/dm-encryption.md`](../general/security/dm-encryption.md)** — the authoritative concept doc. Read [What this protects — and what it does not](../general/security/dm-encryption.md#what-this-protects) for the honest threat model (the bootstrap window, metadata, the served-JS trust assumption), [The bootstrap window](../general/security/dm-encryption.md#bootstrap-window), [Passwords and recovery](../general/security/dm-encryption.md#passwords-and-recovery), and [Browser cryptography (transparency disclosure)](../general/security/dm-encryption.md#browser-crypto).
-- **[`cli-go/pkg/dm/FORMAT.md`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/FORMAT.md)** — the exact at-rest format: keyring.json, messages.jsonl, and the manual decryption recipe.
-- **[`cli-go/pkg/dm/PROTOCOL.md`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/PROTOCOL.md)** — the wire protocol: key discovery, the message box, signed-request delivery, and the DM-numbered hardening requirements (DM-1 box_pub auth, DM-2 canonical binding, …).
+- **[`cli-go/pkg/dm/FORMAT.md`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/FORMAT.md)** — the exact at-rest format: keyring.json, messages.jsonl, and the manual decryption recipe.
+- **[`cli-go/pkg/dm/PROTOCOL.md`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/PROTOCOL.md)** — the wire protocol: key discovery, the message box, signed-request delivery, and the DM-numbered hardening requirements (DM-1 box_pub auth, DM-2 canonical binding, …).
 
 ## What you should now understand
 
@@ -306,5 +308,5 @@ If you followed the tour end-to-end:
 If you want to go deeper:
 
 - The full thread map: [`../../AGENTS.md`](../../AGENTS.md)
-- The at-rest format and offline decryption: [`cli-go/pkg/dm/FORMAT.md`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/FORMAT.md)
-- The wire protocol and hardening requirements: [`cli-go/pkg/dm/PROTOCOL.md`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/dm/PROTOCOL.md)
+- The at-rest format and offline decryption: [`cli-go/pkg/dm/FORMAT.md`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/FORMAT.md)
+- The wire protocol and hardening requirements: [`cli-go/pkg/dm/PROTOCOL.md`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/dm/PROTOCOL.md)

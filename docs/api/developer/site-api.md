@@ -23,7 +23,7 @@ operation (the table below). Nothing new is added under `/api/`.
 | Mode | How the caller is authorised |
 |---|---|
 | **owner** | **Localhost:** nothing per request. The webapp binds to `localhost` and has no login, so if you can reach the port you are the owner, by design (see [the security model](../../general/security/security-model.md)). **Hosted:** a session cookie whose handle matches the tenant. **Remote** (your own instance on a host such as Vercel, made with `polis branch`): a sign-in session, set up through the [sign-in routes](#signing-in-to-a-remote-instance) |
-| **public** | No authentication; rate-limited per IP |
+| **public** | No authentication; limited per client address. Past the limit the answer is `429` with `Retry-After` ([the limits](../../general/security/security-model.md#811-rate-limiting-and-abuse-prevention)) |
 | **session** | Hosted only: the tenant's session cookie |
 | **widget token** | `Authorization: Bearer <token>`, issued to the embeddable widget. Cross-origin |
 | **API key** | `Authorization: Bearer <key>`, a token made with `/v1/agents/tokens` ([keys and scopes](reference.md#authentication)). Used by [`/mcp`](#mcp-outside-api) |
@@ -64,11 +64,11 @@ Errors are JSON.
 
 | Route | Method | Auth |
 |---|---|---|
-| `/api/recover/challenge` | GET, POST | public, rate-limited |
+| `/api/recover/challenge` | GET, POST | public |
 | `/api/recover/verify` | POST | public: a recovery-key signature over that challenge |
 | `/api/enrol/{provider}/begin` · `/complete` | POST | the enrolment session `/api/recover/verify` gives, or the owner signed in recently |
 | `/api/providers` | GET, DELETE | owner |
-| `/api/signin/begin` | GET, POST | public, rate-limited |
+| `/api/signin/begin` | GET, POST | public |
 | `/api/signin/complete` | POST | public: an assertion over that challenge |
 | `/api/signout` | POST | owner |
 
@@ -125,8 +125,8 @@ comment through the query operation), never through these.
 
 | Route | Method | Auth |
 |---|---|---|
-| `/api/v1/stream/focus-comment?url=` | GET | public, rate-limited: the latest comment on one post |
-| `/api/v1/stream/body?url=` | GET | public, rate-limited: one post's body, from this site or a site it follows |
+| `/api/v1/stream/focus-comment?url=` | GET | public: the latest comment on one post |
+| `/api/v1/stream/body?url=` | GET | public: one post's body, from this site or a site it follows |
 
 ### `/mcp` (outside `/api/`)
 

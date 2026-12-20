@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package hooks
 
-import "github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+import "github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
 type hookConfigFields HookConfig
 

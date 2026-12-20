@@ -1,30 +1,33 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// Resolving a signature to the key that made it — SIGNET epic 31.
+// Resolving a signature to the key that made it.
 //
-// Epic 16 published a key history so that an artifact signed before a rotation
+// The site publishes a key history so that an artifact signed before a rotation
 // could be resolved to the key that was current when it was signed. The
 // resolver (site.KeyHistoryBlock.KeyAt) shipped with no caller, so a rotation
 // made every earlier post fail verification. This is the caller.
 //
-// ⛔ THREE RULES, and each one is a decision in the epic plan:
+// ⛔ THREE RULES, and each one is a decision:
 //
-//   - D1 — the walk is site.KeyHistoryBlock.EntryAt (KeyAt's body). Nothing
+//   - The walk is site.KeyHistoryBlock.EntryAt (KeyAt's body). Nothing
 //     here walks the chain a second time.
-//   - D2 — CURRENT KEY FIRST. The chain is consulted only when the key the site
+//   - CURRENT KEY FIRST. The chain is consulted only when the key the site
 //     publishes now has already failed. Every artifact on the network today was
 //     signed by a current key, so the common path must not move at all.
-//   - D3/D4 — a retired-key pass is a DIFFERENT CLAIM from a current-key pass,
+//   - A retired-key pass is a DIFFERENT CLAIM from a current-key pass,
 //     and the result says which. The time that selected the retired key is the
-//     artifact's own `published:` — self-reported, inside the signature, and
+//     artifact's own claim (for a post or comment, Frontmatter.SigningClaims:
+//     `updated:`, the last version-history entry, `published:`) — self-reported, inside the signature, and
 //     checked by nothing here. So the claim is "verifies against the key that
 //     was current at its CLAIMED signing time", never "is authentic".
 
@@ -39,7 +42,7 @@ const (
 	KeyRetired KeySource = "retired"
 )
 
-// KeyUsed reports WHICH key a valid signature verified against (epic 31 D4).
+// KeyUsed reports WHICH key a valid signature verified against.
 //
 // ⛔ A boolean would be wrong: "verified against the current key" and "verified
 // against a retired key at a claimed time" have different strength, and a
@@ -52,8 +55,10 @@ type KeyUsed struct {
 	// verify — so which epoch the current key is cannot honestly be stated.
 	Epoch *int `json:"epoch"`
 
-	// ClaimedSigningTime is the artifact's own `published:`, the moment the
-	// history was asked about. Set only for a retired key, because only there did
+	// ClaimedSigningTime is the artifact's own claimed signing time that
+	// resolved the key (for a post or comment, its `updated:`, last
+	// version-history entry or `published:`), the moment the history was asked
+	// about. Set only for a retired key, because only there did
 	// the claim decide anything.
 	ClaimedSigningTime string `json:"claimed_signing_time,omitempty"`
 
@@ -66,7 +71,7 @@ type KeyUsed struct {
 // Describe is the sentence a person reads when a retired key verified
 // something. "" for a current-key pass, which needs no qualifying.
 //
-// ⚠️ The wording is D3's and is load-bearing: it says CLAIMED and it says what
+// ⚠️ The wording is load-bearing: it says CLAIMED and it says what
 // was not checked. A shorter sentence would read as a stronger claim.
 func (k *KeyUsed) Describe() string {
 	if k == nil || k.Source != KeyRetired {
@@ -117,21 +122,23 @@ func ResolvingChain(block *site.KeyHistoryBlock, domain, publicKey string) (*sit
 // and, only if that fails, against the key its history resolves for the
 // artifact's claimed signing time. The one rule, for every markdown verifier
 // that has the history — pkg/sitecheck's local and remote forms, pkg/verify,
-// and since SIGNET epic 42 V4 Judge (checks 1 and 6) and Patrol.
+// and Judge (checks 1 and 6) and Patrol.
 //
 // chain must come from ResolvingChain; nil means current key only, which is
-// exactly VerifyContent's behaviour. published is the artifact's `published:`.
+// exactly VerifyContent's behaviour. claims are the artifact's claimed signing
+// times, ⛔ always from Frontmatter.SigningClaims (or MarkdownSigningClaims):
+// `updated:`, else the last version-history entry, then `published:`.
 //
-// The walk itself is site.VerifyWithHistory (SIGNET epic 44), shared with the
+// The walk itself is site.VerifyWithClaims, shared with the
 // JSON family.
-func VerifySignatureWithHistory(signed []byte, sshSig string, pubKey []byte, chain *site.KeyHistoryBlock, published string) (SignatureStatus, *KeyUsed, error) {
-	ok, retired, err := site.VerifyWithHistory(func(key []byte) (bool, error) {
+func VerifySignatureWithHistory(signed []byte, sshSig string, pubKey []byte, chain *site.KeyHistoryBlock, claims []site.SigningClaim) (SignatureStatus, *KeyUsed, error) {
+	ok, retired, claim, err := site.VerifyWithClaims(func(key []byte) (bool, error) {
 		return signing.VerifySignature(signed, key, sshSig)
-	}, pubKey, chain, published, "published:")
+	}, pubKey, chain, claims)
 	if !ok {
 		return SigInvalid, nil, err
 	}
-	return SigValid, KeyUsedFor(chain, retired, published), nil
+	return SigValid, KeyUsedFor(chain, retired, claim.Time), nil
 }
 
 // KeyUsedFor describes the key site.VerifyWithHistory verified with: retired is
@@ -173,7 +180,7 @@ func signatureFinding(path string, res ContentResult, historyConsulted bool, cha
 
 // verifiedDetail renders the census line, naming retired-key passes when there
 // are any, because "12 verified" and "12 verified, 2 of them by a retired key"
-// are different claims (D4).
+// are different claims.
 func verifiedDetail(examined int, noun string, verified, retired, unsigned int) string {
 	if retired == 0 {
 		return fmt.Sprintf("%s examined: %d signature(s) verified, %d unsigned", plural(examined, noun), verified, unsigned)

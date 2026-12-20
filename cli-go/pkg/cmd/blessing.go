@@ -1,21 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"fmt"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/blessing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 func handleBlessing(args []string) {
 	if len(args) < 1 {
-		printBlessingUsage()
-		os.Exit(1)
+		exitUsage("", printBlessingUsage)
 	}
 
 	subcommand := args[0]
@@ -35,9 +36,7 @@ func handleBlessing(args []string) {
 	case "help", "--help", "-h":
 		printBlessingUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown blessing subcommand: %s\n", subcommand)
-		printBlessingUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown blessing subcommand: %s", subcommand), printBlessingUsage)
 	}
 }
 
@@ -82,26 +81,27 @@ func blessingRequestsPayload(requests []blessing.IncomingRequest) map[string]int
 }
 
 func handleBlessingRequests(args []string) {
+	plainArgs("blessing requests", args, noArgs, "")
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("listing blessing requests")
 	}
 
 	// Get domain from POLIS_BASE_URL
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
 
 	privKey, _ := loadPrivateKey(dir)
@@ -130,36 +130,34 @@ func handleBlessingRequests(args []string) {
 }
 
 func handleBlessingGrant(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis blessing grant <comment-version>")
-	}
+	args = plainArgs("blessing grant", args, exactly(1), "<comment-version>")
 
 	commentVersion := args[0]
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("granting a blessing")
 	}
 
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
 
 	client := discovery.NewAuthenticatedClient(discoveryURL, domain, privKey)
@@ -173,7 +171,11 @@ func handleBlessingGrant(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(result)
+		outputSuccess(map[string]interface{}{
+			"comment_url":     result.CommentURL,
+			"comment_version": result.CommentVersion,
+			"post_path":       result.PostPath,
+		})
 	} else {
 		fmt.Printf("Blessed comment: %s\n", commentVersion)
 		if result.CommentURL != "" {
@@ -183,33 +185,31 @@ func handleBlessingGrant(args []string) {
 }
 
 func handleBlessingDeny(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis blessing deny <comment-version>")
-	}
+	args = plainArgs("blessing deny", args, exactly(1), "<comment-version>")
 
 	commentVersion := args[0]
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("denying a blessing")
 	}
 
 	// To deny, we need to look up the pending relationship first
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 
@@ -228,7 +228,7 @@ func handleBlessingDeny(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(result)
+		outputSuccess(map[string]interface{}{"comment_version": result.CommentVersion})
 	} else {
 		fmt.Printf("Denied blessing for: %s\n", commentVersion)
 	}
@@ -247,13 +247,11 @@ const beseechNotFound = "no pending comment signed on this site has that version
 // handleBlessingBeseech sends a pending comment again by its version, through
 // the same send as polis comment send (the API's comment.create by id).
 func handleBlessingBeseech(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis blessing beseech <comment-version>")
-	}
+	args = plainArgs("blessing beseech", args, exactly(1), "<comment-version>")
 	version := args[0]
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 	// Find it here before touching the discovery service.
 	var commentID string
@@ -266,14 +264,7 @@ func handleBlessingBeseech(args []string) {
 	}
 	if commentID == "" {
 		if jsonOutput {
-			outputJSON(map[string]interface{}{
-				"status":  "error",
-				"command": "blessing-beseech",
-				"error": map[string]interface{}{
-					"code":    "NOT_FOUND",
-					"message": beseechNotFound,
-				},
-			})
+			writeJSONError(codeNotFound, beseechNotFound)
 		} else {
 			fmt.Fprintf(os.Stderr, "[x] Not found: %s\n", beseechNotFound)
 		}
@@ -281,31 +272,32 @@ func handleBlessingBeseech(args []string) {
 	}
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	reportCommentSent(commentID, map[string]interface{}{"id": commentID, "version": version}, sendComment(dir, privKey, commentID))
 }
 
 func handleBlessingSync(args []string) {
+	plainArgs("blessing sync", args, noArgs, "")
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("syncing blessed comments")
 	}
 
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	if baseURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 	domain := polisurl.ExtractDomain(baseURL)
 	if domain == "" {
-		exitError("Could not extract domain from POLIS_BASE_URL")
+		exitErrorCode(codeNotReady, "Could not extract domain from POLIS_BASE_URL")
 	}
 
 	client := discovery.NewClient(discoveryURL)
@@ -313,7 +305,7 @@ func handleBlessingSync(args []string) {
 	// The owner's key signs the blessing list the sync writes.
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// Sync blessed comments

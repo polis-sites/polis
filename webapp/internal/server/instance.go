@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -9,12 +11,12 @@ import (
 	"net/http"
 	"sync"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // instanceOptions is what building a self-hosted instance needs, whichever way
@@ -261,7 +263,7 @@ func mountV1(routes *http.ServeMux, s *Server) {
 // request logging, and on a loopback listener the localhost guard) never reads
 // the site.
 func (s *Server) instanceHandler(routes http.Handler) http.Handler {
-	return s.backendMiddleware(s.deployMiddleware(s.keyReloadMiddleware(s.ownerGateMiddleware(routes))))
+	return s.backendMiddleware(s.sitePolicyMiddleware(s.deployMiddleware(s.keyReloadMiddleware(s.ownerGateMiddleware(routes)))))
 }
 
 // NewNetworkHandler builds a self-hosted instance served over the network by a

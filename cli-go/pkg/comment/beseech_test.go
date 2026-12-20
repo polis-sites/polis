@@ -1,8 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"errors"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
@@ -89,19 +93,48 @@ func dirExists(p string) bool {
 	return err == nil && info.IsDir()
 }
 
-func TestBeseechComment_NotConfigured(t *testing.T) {
+// TestBeseechComment_NoDiscoveryServicePublishesHere: with no discovery
+// service (DISCOVERY_SERVICE_URL=none resolves to an empty URL) the comment is
+// still published on this site; the send answers ErrNoDiscoveryService, and the
+// comment stays in pending to send once one is set.
+func TestBeseechComment_NoDiscoveryServicePublishesHere(t *testing.T) {
 	oldURL, oldBase := DiscoveryURL, BaseURL
 	defer func() { DiscoveryURL, BaseURL = oldURL, oldBase }()
 
 	DiscoveryURL = ""
 	BaseURL = ""
 
-	_, err := BeseechComment(storage.At(t.TempDir()), "test-id", nil)
-	if err == nil {
-		t.Error("expected error when not configured")
+	dataDir := t.TempDir()
+	for _, d := range []string{
+		filepath.Join(dataDir, ".polis", "bundles", "pub.polis.core", "comments", "drafts"),
+		filepath.Join(dataDir, ".polis", "bundles", "pub.polis.core", "comments", "pending"),
+		filepath.Join(dataDir, ".polis", "bundles", "pub.polis.core", "comments", "denied"),
+		filepath.Join(dataDir, "content", "pub.polis.core", "comment"),
+	} {
+		if err := os.MkdirAll(d, 0755); err != nil {
+			t.Fatalf("mkdir %s: %v", d, err)
+		}
 	}
-	if err.Error() != "discovery service not configured" {
-		t.Errorf("unexpected error: %v", err)
+	privKey := generateTestKey(t)
+	signed, err := SignComment(storage.At(dataDir), &CommentDraft{
+		InReplyTo: "https://alice.polis.pub/posts/20260101/hello.md",
+		Content:   "No discovery service here.",
+	}, "bob.polis.pub", "https://bob.polis.pub", privKey)
+	if err != nil {
+		t.Fatalf("SignComment failed: %v", err)
+	}
+
+	_, err = BeseechComment(storage.At(dataDir), signed.Meta.ID, privKey)
+	if !errors.Is(err, discovery.ErrNoDiscoveryService) {
+		t.Fatalf("BeseechComment with no discovery service: %v, want ErrNoDiscoveryService (after the local publish)", err)
+	}
+	ts, err := time.Parse("2006-01-02T15:04:05Z", signed.Meta.Timestamp)
+	if err != nil {
+		t.Fatalf("parse signed timestamp: %v", err)
+	}
+	published := filepath.Join(dataDir, "content", "pub.polis.core", "comment", ts.Format("20060102"), signed.Meta.ID+".md")
+	if _, err := os.Stat(published); err != nil {
+		t.Errorf("expected the comment published at %s: %v", published, err)
 	}
 }
 

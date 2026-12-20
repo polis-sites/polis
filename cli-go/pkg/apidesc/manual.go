@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package apidesc
 
 import (
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 )
 
 // ManualEntry is something only the owner can do, by hand, in their own app.

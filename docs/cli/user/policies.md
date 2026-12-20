@@ -189,8 +189,9 @@ policy.
 
 ## Common recipes
 
-⚠️ **These recipes are for a site you run yourself.** On the polis.pub hosted
-service there is no way to edit either policy file yet.
+⚠️ **These recipes edit files, so they are for a site you run yourself.** On polis.pub, the owner app covers the common
+choice, whose comments show at once (enhance › People › Show straight away). Any other rule is set through your site's
+API ([`site.set_policy`](../../general/reference/policy-grammar.md), with a full-access token).
 
 Your edits are yours to keep. `tailor --apply` replaces a policy file only
 when it still holds a default an earlier release of polis wrote; a file with
@@ -208,7 +209,8 @@ Add to `.polis/policies/rules.jsonl`:
 
 ### Deny all comments outright
 
-Add before the `review pub.polis.comment from all` line in the public file:
+Add it as the **first** rule, right after the version line, in the public file or in the private one. The first rule that
+matches decides, and the default file blesses comments from people you follow before it gets to anyone else:
 
 ```jsonl
 {"active":true,"policy":"deny pub.polis.comment from all"}
@@ -268,11 +270,11 @@ Operators manage these via the admin API:
 
 | Endpoint | Method | Purpose |
 |----------|--------|---------|
-| `/v1/admin/policies` | GET | List all operator policy rules |
+| `/v1/admin/policies` | GET | List all operator policy rules, in evaluation order |
 | `/v1/admin/policies` | POST | Add a new rule (validated via `parseRule(rule, 'operator')`) |
 | `/v1/admin/policies/:id` | DELETE | Remove a rule by ID |
-| `/v1/admin/policies/:id` | PATCH | Enable/disable a rule |
-| `/v1/admin/block/domain` | POST | Convenience: add `deny all from all at <domain>` |
+| `/v1/admin/policies/:id` | PATCH | Enable/disable, rewrite or move a rule (`position`, `before`) |
+| `/v1/admin/block/domain` | POST | Convenience: add `deny all from all at <domain>`, first in the order |
 | `/v1/admin/block/domain` | DELETE | Convenience: remove matching domain deny rule |
 
 **Operator-layer rules differ from tenant-layer rules.** Operator policies

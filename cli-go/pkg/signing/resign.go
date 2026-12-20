@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing
 
 // Re-signing at key rotation — the vocabulary the follow file and the blessing

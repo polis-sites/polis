@@ -197,20 +197,6 @@ assert_json_success() {
     return 0
 }
 
-# Assert file is staged in git
-# Usage: assert_file_staged "path/to/file"
-assert_file_staged() {
-    local file="$1"
-
-    if git diff --cached --name-only | grep -q "$(basename "$file")"; then
-        log "  [OK] File staged: $file"
-        return 0
-    else
-        log_error "[FAIL] File not staged: $file"
-        return 1
-    fi
-}
-
 # Assert timestamp format (ISO 8601)
 # Usage: assert_timestamp_format "2025-01-04T12:00:00Z"
 assert_timestamp_format() {

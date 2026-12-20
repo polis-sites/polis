@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package httppool provides a shared HTTP transport for connection pooling
 // across all outbound HTTP clients in the polis system.
 //

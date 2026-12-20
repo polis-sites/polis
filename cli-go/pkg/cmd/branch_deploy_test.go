@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -12,15 +14,16 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const deployTestToken = "tok-NEVER-PRINTED-4f9a"
@@ -452,4 +455,48 @@ func TestBranchDeployNamesNoPlatform(t *testing.T) {
 		}
 		return true
 	})
+}
+
+// The --json page's `branch deploy` example names exactly the answer's fields.
+// The page's own test runs the binary, which has no platform to deploy to.
+func TestBranchDeployJSONIsTheDocumentedOne(t *testing.T) {
+	page, err := os.ReadFile("../../../docs/cli/user/json-mode.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, rest, ok := strings.Cut(string(page), "### `polis branch deploy <branch-output>`\n\n```json\n")
+	if !ok {
+		t.Fatal("the page has no `polis branch deploy` example")
+	}
+	example, _, _ := strings.Cut(rest, "\n```")
+	var doc struct{ Data map[string]any }
+	if err := json.Unmarshal([]byte(example), &doc); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(branchDeployResult{NeedsDNS: []provision.DNSRecord{{}}, Notes: []string{""}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got map[string]any
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	fields := func(m map[string]any) []string {
+		var out []string
+		for k, v := range m {
+			out = append(out, k)
+			if list, ok := v.([]any); ok {
+				if item, ok := list[0].(map[string]any); ok {
+					for ik := range item {
+						out = append(out, k+"."+ik)
+					}
+				}
+			}
+		}
+		sort.Strings(out)
+		return out
+	}
+	if a, b := fields(doc.Data), fields(got); !reflect.DeepEqual(a, b) {
+		t.Errorf("the page shows %v\nthe command prints %v", a, b)
+	}
 }

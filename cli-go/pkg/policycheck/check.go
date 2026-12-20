@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package policycheck provides reusable remote policy evaluation.
 // It composes the policy, remote, and following packages to check
 // whether a remote site accepts events (e.g., DMs) from a given domain.
@@ -6,8 +8,8 @@ package policycheck
 import (
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
 )
 
 // Result is the outcome of a remote policy check.

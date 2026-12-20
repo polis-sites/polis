@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
 import (
@@ -12,7 +14,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // repoRoot finds the repository root from this test file, so the shared
@@ -188,7 +190,7 @@ func TestMergeWitnessesNeverRemovesAndKeepsTheEarliest(t *testing.T) {
 		}
 	}
 
-	// A second DS's witness of the same bytes is separate testimony (D2).
+	// A second DS's witness of the same bytes is separate testimony.
 	otherDS := v1
 	otherDS.DS = "https://ds.example.org"
 	if got, changed := MergeWitnesses(got, otherDS); !changed || len(got) != 3 {
@@ -232,7 +234,7 @@ func TestFetchDSPublicKeyAsksForTheNamedKey(t *testing.T) {
 		t.Fatalf("asked for key %q, want ds-2025 — a retired DS key must be requested by id", askedFor)
 	}
 	if requestID != "3f2b0c1e-0000-4000-8000-000000000032" {
-		t.Fatalf("X-Request-Id = %q — the DS key fetch is a boundary and must carry the run's id (E8)", requestID)
+		t.Fatalf("X-Request-Id = %q — the DS key fetch is a boundary and must carry the run's id", requestID)
 	}
 	if key != strings.TrimSpace(string(pub)) {
 		t.Fatalf("got key %q", key)

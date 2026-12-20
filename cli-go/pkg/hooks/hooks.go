@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package hooks provides post-action automation for polis events.
 package hooks
 
@@ -14,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const (
@@ -213,7 +215,7 @@ func GenerateCommitMessage(event HookEvent, title string) string {
 	case EventPostComment:
 		return fmt.Sprintf("Comment blessed: %s", title)
 	default:
-		return fmt.Sprintf("Polis: %s", title)
+		return fmt.Sprintf("polis: %s", title)
 	}
 }
 

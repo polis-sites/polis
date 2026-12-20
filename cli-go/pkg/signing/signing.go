@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package signing provides Ed25519 key generation, SSH signature format signing,
 // and Ed25519↔X25519 key conversion for encryption.
 package signing
@@ -179,7 +181,7 @@ func CanonicalizeContent(content string) string {
 
 // The markdown signing base lives in base.go as
 // MarkdownSigningBase(content, ObjectType). It replaced
-// ContentToSign(content, isComment bool) in Signet epic 08 — the boolean
+// ContentToSign(content, isComment bool) — the boolean
 // discriminator is gone, and the strip is anchored to the frontmatter block
 // instead of scanning the whole document for a line prefix.
 

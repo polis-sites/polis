@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Command tailor diagnoses and auto-fixes polis sites to bring them up to current spec.
 //
 // Usage:
@@ -19,13 +21,15 @@ import (
 	"os"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/tailor"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/tailor"
 )
 
 // Version is set at build time via -ldflags.
 var Version = "dev"
 
 func main() {
+	discovery.SetProduct("polis-tailor", Version) // every discovery-service request names this program
 	args := os.Args[1:]
 	siteDir := "."
 	apply := false

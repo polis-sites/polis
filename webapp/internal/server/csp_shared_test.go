@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/csp"
+	"github.com/polis-sites/polis/cli-go/pkg/csp"
 )
 
 // ⭐ A site page carries one policy whoever serves it: this server, or a

@@ -5,11 +5,23 @@
     panel, then where it is shown (once the post's author blessed it) and
     its terms, and a button that copies its address. Not the thread: that belongs to the post, on the
     post author's site, linked from the line above the words.
+
+    Every comment drawn here is the site owner's own, so its links are the
+    owner's: they pass credit (no nofollow or ugc), as the links in their
+    posts do.
+
+    It is an h-entry (microformats2) that answers another page, so an
+    IndieWeb reader takes it as a reply: what it answers (u-in-reply-to), its
+    address (u-url), its date (dt-published), its words (e-content open,
+    p-summary folded) and its author (author_card). It has no p-name: a reply
+    has no title. A neighbour on another comment's page is not an entry:
+    render takes both classes off it.
 -->
-<article class="item cmt{{open}}" data-path="{{path}}"{{role}}{{blessed}}{{agent}}>
+<article class="item cmt h-entry{{open}}" data-path="{{path}}"{{role}}{{blessed}}{{agent}}>
   <div class="stick" aria-hidden="true"><div class="srow"><div class="sin">{{mark}}<span class="sdate">{{date}}</span><span class="sttl"><small>replied to</small><span>“{{reply_title}}”</span> <small>on {{reply_site}}</small></span><span class="stools"><button class="copy" type="button" data-path="{{path}}" tabindex="-1" aria-label="Copy the link" title="Copy the link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></span></div></div></div>
-  <div class="hd">{{mark}}<a class="hdt perma" href="{{path}}"><time datetime="{{iso}}">{{date}}</time></a></div>
-  <{{on_tag}} class="on">replied to <a class="pq" href="{{reply_url}}" rel="noopener">“{{reply_title}}”</a> <span class="site">on <a href="https://{{reply_site}}" rel="noopener">{{reply_site}}</a></span></{{on_tag}}>
-  <div class="ex">{{body}}</div>
+  <div class="hd">{{mark}}<a class="hdt perma u-url" href="{{path}}"><time class="dt-published" datetime="{{iso}}">{{date}}</time></a></div>
+  <{{on_tag}} class="on">replied to <a class="pq{{reply_class}}" href="{{reply_url}}" rel="noopener">“{{reply_title}}”</a> <span class="site">on <a href="https://{{reply_site}}" rel="noopener">{{reply_site}}</a></span></{{on_tag}}>
+  <div class="ex{{content_class}}">{{body}}</div>
   <div class="ifoot cfoot">{{shown}}{{terms}}<button class="copy" type="button" data-path="{{path}}" aria-label="Copy the link" title="Copy the link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></div>
+  {{author_card}}
 </article>

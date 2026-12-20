@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package theme
 
 // ⭐ THE SITE'S OWN TOKEN VALUES: the owner's choices, layered over the active
@@ -32,7 +34,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // V5ContractVersion is the token contract's version. It moves when a token is

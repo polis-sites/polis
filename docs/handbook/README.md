@@ -36,6 +36,6 @@ A new tour should:
 1. Live at `docs/handbook/<thread-name>.md`.
 2. Open with the observable phenomenon — the surface thing a dev would notice and wonder about.
 3. Walk the source files in their natural order along the thread, with code excerpts and explanation.
-4. Link each **public** file by its GitHub path (`github.com/vdibart/polis-cli/blob/main/...`) so the reader can click through. A tour may describe code that is not public (the hosted service, the discovery service), but it names those files in code spans and never links them: a link into source the reader cannot open is a dead end, and the docs link check fails on one.
+4. Link each **public** file by its GitHub path (`github.com/polis-sites/polis/blob/main/...`) so the reader can click through. A tour may describe code that is not public (the hosted service, the discovery service), but it names those files in code spans and never links them: a link into source the reader cannot open is a dead end, and the docs link check fails on one.
 5. End with "pull the thread" pointers into the concept docs.
 6. Get cross-referenced from [`AGENTS.md`](../../AGENTS.md) (the threads table) and from each source file's trail marker.

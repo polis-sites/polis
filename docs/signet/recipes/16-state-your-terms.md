@@ -12,8 +12,8 @@ trained on your writing, or an answer that summarises you so the reader never vi
 want to say which, **once**, in a form a crawler can read, and have that statement travel
 with the work instead of living on a terms page nobody fetches.
 
-**What it runs.** `polis license` states the terms. `polis render` generates everything
-downstream from them. Then a reader fetches one post and finds the terms inside it,
+**What it runs.** `polis license` states the terms and generates everything downstream
+from them. `polis render` draws the post published after it. Then a reader fetches one post and finds the terms inside it,
 without asking you.
 
 ⚠️ **This is the opposite direction from [policy](../../general/reference/policy-grammar.md).**

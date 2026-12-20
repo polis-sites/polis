@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package serve provides shared tenant-static-content serving used by
 // both the multi-tenant hosted service and the single-tenant non-hosted
 // polis-server (under --reader / --mirror modes).
@@ -21,9 +23,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/privatepath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/privatepath"
+	"github.com/polis-sites/polis/cli-go/pkg/publicfile"
 )
 
 // Storage abstracts tenant file I/O for the public-content handler. The
@@ -68,7 +70,7 @@ func IsPersonalised(r *http.Request) bool {
 // (ads.txt, humans.txt, .well-known/security.txt) a deliberate decision.
 //
 // robots.txt was written to disk correctly and refused here from the licence
-// epic until 2026-08-28: the AIPREF content-usage rule and the RSL License:
+// work until 2026-08-28: the AIPREF content-usage rule and the RSL License:
 // directive — the licence's only surfaces a static self-hoster can publish —
 // reached nobody, while Cloudflare's managed robots.txt filled the gap
 // plausibly enough that nothing looked broken.
@@ -86,7 +88,7 @@ var crossOriginRootFiles = map[string]bool{
 // allowsCrossOrigin reports whether clean (a cleaned, slash-less path) is
 // readable from any origin. ⚠️ Every return path that writes a body must ask
 // it: .well-known/polis and robots.txt leave through early returns, and both
-// went out without the header while did.json had it (epic 09 E4).
+// went out without the header while did.json had it.
 func allowsCrossOrigin(clean string) bool {
 	return strings.HasPrefix(clean, "content/") ||
 		strings.HasPrefix(clean, ".well-known") ||
@@ -210,6 +212,9 @@ var ServedExtensions = publicfile.ServedExtensions
 // and Patrol reports a script-capable file polis did not ship (patrol.ownScript).
 //
 // ⚠️ `.svg` counts. It is served as `image/svg+xml` and an SVG can carry script.
+// ⚠️ So does `.xml`, served as application/xml: an XHTML or SVG element in it, or
+// a stylesheet it names, runs. Serving refuses none of them: polis's own
+// sitemap.xml, feed.xml and rsl.xml are `.xml` files.
 var ScriptCapableExtensions = publicfile.ScriptCapableExtensions
 
 func ServeTenantPublic(
@@ -433,6 +438,8 @@ func ServeTenantPublicGated(
 		w.Header().Set("Content-Type", "image/svg+xml")
 	case ".xml":
 		w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	case ".woff2":
+		w.Header().Set("Content-Type", "font/woff2")
 	}
 
 	// Allow cross-origin reads for public content + well-known files.

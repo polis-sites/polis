@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Tests for Client.RegisterContent error surfaces.
 //
 // These exist to give the retry layer in publish.RegisterPost (and any

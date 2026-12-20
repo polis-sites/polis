@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,8 +8,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // ⛔ The outbound address rule: away from the owner's own machine, a message
@@ -46,8 +48,9 @@ func TestTheMessageRoutesRefuseAPrivateAddressAwayFromTheOwnersMachine(t *testin
 	for _, c := range []struct{ method, path, body string }{
 		{"GET", "/v1/messages/recipient-key?recipient_url=" + private, ""},
 		{"GET", "/v1/messages/protection-status?recipient_url=" + private, ""},
-		{"POST", "/v1/messages/send-sealed", `{"recipient_url":"http://127.0.0.1:9/","box_pub":"x",` +
+		{"POST", "/v1/messages/send-sealed", `{"recipient_url":"http://127.0.0.1:9/","box_pub":"x","recipient_key":"x",` +
 			`"delivery":{"ciphertext":"x","nonce":"x"},"sent":{"ciphertext":"x","nonce":"x"}}`},
+		{"POST", "/v1/messages/accept-key", `{"recipient_url":"http://127.0.0.1:9/","fingerprint":"00000 00000 00000 00000 00000 00000"}`},
 	} {
 		code, out := apiCall(t, h, c.method, c.path, owner, c.body)
 		if code != 400 || !strings.Contains(fmt.Sprint(out), "nvalid recipient URL") {

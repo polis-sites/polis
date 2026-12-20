@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package privatepath is the one declared list of names a polis site must
 // never serve, and the exceptions to it.
 //

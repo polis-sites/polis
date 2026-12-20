@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // operatorSite writes a minimal site directory publishing pub, and returns its
@@ -156,7 +158,7 @@ func TestLoadGuard_TamperedRegistryIsNotTrusted(t *testing.T) {
 	}
 }
 
-// TestLoadGuard_DeletedRegistryIsLoud — D12's deletion case. The pointer stays
+// TestLoadGuard_DeletedRegistryIsLoud — the deletion case. The pointer stays
 // and the file goes, and without an explicit report the checks would quietly
 // stop and look exactly like a fleet that has no actors.
 func TestLoadGuard_DeletedRegistryIsLoud(t *testing.T) {

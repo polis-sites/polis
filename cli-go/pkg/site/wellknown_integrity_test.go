@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -12,8 +14,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // Writers that do not drop what they cannot read.
@@ -27,7 +29,7 @@ import (
 
 const everyMemberFixture = "every_member_wellknown.json"
 
-// unmodelledOnPurpose are the members D1 says must NOT be declared on the
+// unmodelledOnPurpose are the members that must NOT be declared on the
 // struct. The fixture must carry them, or the table below proves nothing.
 var unmodelledOnPurpose = []string{"public_key_history", "public_key_messages", "witnesses"}
 
@@ -65,7 +67,7 @@ func TestTheGoldenFixtureCarriesEveryDeclaredAndEveryUnmodelledMember(t *testing
 	}
 	for _, name := range unmodelledOnPurpose {
 		if exact[name] {
-			t.Errorf("%q is declared on WellKnown — D1 says the fix is Extra, not declaring today's keys", name)
+			t.Errorf("%q is declared on WellKnown — the fix is Extra, not declaring today's keys", name)
 		}
 		if _, ok := members[name]; !ok {
 			t.Errorf("the fixture lacks unmodelled member %q", name)
@@ -82,7 +84,7 @@ func TestTheGoldenFixtureCarriesEveryDeclaredAndEveryUnmodelledMember(t *testing
 	}
 }
 
-// ⭐ Q2 of the plan, as a test: an untouched Load → Save reproduces the bytes of
+// ⭐ An untouched Load → Save reproduces the bytes of
 // a file already in the canonical form, so Judge's snapshot hash does not move.
 func TestAnUntouchedRoundTripIsByteIdentical(t *testing.T) {
 	dir, golden := seedEveryMemberSite(t)
@@ -144,6 +146,10 @@ func TestEveryWellKnownWriterPreservesEveryMember(t *testing.T) {
 		}},
 		"SetAuthorName": {[]string{"author_name"}, func(d string) error {
 			_, err := SetAuthorName(storage.At(d), "Alice Q.")
+			return err
+		}},
+		"SetLanguage": {[]string{"language"}, func(d string) error {
+			_, err := SetLanguage(storage.At(d), "pt-BR")
 			return err
 		}},
 		"SetAvatar": {[]string{"avatar"}, func(d string) error {
@@ -303,7 +309,7 @@ func TestACaseFoldedMemberIsNotWrittenTwice(t *testing.T) {
 	}
 }
 
-// ---------- D5: validate before the write ----------
+// ---------- validate before the write ----------
 
 func TestTheWriterRefusesToDropOrAlterProtectedMembers(t *testing.T) {
 	for _, member := range []string{"public_key", "public_key_history", "public_key_messages"} {
@@ -370,7 +376,7 @@ func TestAnUnparseableExistingFileIsNotOverwritten(t *testing.T) {
 	}
 }
 
-// ---------- D4 ----------
+// ---------- reported, never fatal ----------
 
 func TestSetAuthorNameValidates(t *testing.T) {
 	dir, golden := seedEveryMemberSite(t)
@@ -429,5 +435,45 @@ func TestMigrateActiveThemeToRegistry(t *testing.T) {
 	}
 	if _, err := bundle.LoadRegistry(storage.At(empty)); err == nil {
 		t.Error("a registry was created with nothing to migrate")
+	}
+}
+
+// A language is a BCP 47 tag's shape or nothing; the page's language falls
+// back to English for an absent or malformed one.
+func TestLanguageIsATagOrNothing(t *testing.T) {
+	for _, ok := range []string{"en", "fr", "pt-BR", "zh-Hant-TW", "sr-Latn", " de "} {
+		if _, err := ValidateLanguage(ok); err != nil {
+			t.Errorf("%q refused: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"e", "en_US", `en"><script>`, "fr-", "-fr", "en--us", "english language", strings.Repeat("a-", 20) + "a"} {
+		if _, err := ValidateLanguage(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	for stated, want := range map[string]string{"": "en", "pt-BR": "pt-BR", `x"y`: "en"} {
+		if got := PageLanguage(stated); got != want {
+			t.Errorf("PageLanguage(%q) = %q, want %q", stated, got, want)
+		}
+	}
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, ".well-known"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".well-known", "polis"), []byte(`{"version":"x","public_key":"k","author_name":"","created":"c"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SetLanguage(storage.At(dir), "fr"); err != nil {
+		t.Fatal(err)
+	}
+	if wk, _ := LoadWellKnown(storage.At(dir)); wk.Language != "fr" {
+		t.Errorf("language = %q after setting fr", wk.Language)
+	}
+	if _, err := SetLanguage(storage.At(dir), ""); err != nil {
+		t.Fatal(err)
+	}
+	raw, _ := os.ReadFile(filepath.Join(dir, ".well-known", "polis"))
+	if strings.Contains(string(raw), "language") {
+		t.Errorf("clearing the language left it in the document: %s", raw)
 	}
 }

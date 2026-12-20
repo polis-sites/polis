@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
-import "github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+import "github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
 // Lossless JSON for .polis/webapp/config.json. Declared members keep struct
 // declaration order, so a config with nothing unmodelled saves byte-identically

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -11,14 +13,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // unpublishArgs is what `polis unpublish` was given on its command line.
@@ -29,56 +32,47 @@ type unpublishArgs struct {
 	paths []string
 }
 
+// unpublishFlags is unpublish's flags, read into a.
+func unpublishFlags(a *unpublishArgs) *flag.FlagSet {
+	fs := newFlagSet("unpublish")
+	fs.BoolVar(&a.yes, "y", false, "Skip confirmation prompt (same as --yes)")
+	fs.BoolVar(&a.yes, "yes", false, "Skip confirmation prompt (same as -y)")
+	fs.StringVar(&a.url, "url", "", "Unpublish this exact discovery-service URL only; local files are NOT touched. For removing a stale or duplicate (type,url) registration row.")
+	fs.StringVar(&a.typ, "type", "", "Content type for --url (pub.polis.post | pub.polis.comment); inferred from the URL when omitted")
+	return fs
+}
+
 // parseUnpublishArgs reads unpublish's flags wherever they appear, before or
 // after the path, so `polis unpublish <path> -y` skips the prompt the same as
 // `polis unpublish -y <path>`.
 func parseUnpublishArgs(args []string) (unpublishArgs, error) {
 	var a unpublishArgs
-	fs := flag.NewFlagSet("unpublish", flag.ContinueOnError)
-	fs.BoolVar(&a.yes, "y", false, "Skip confirmation prompt (same as --yes)")
-	fs.BoolVar(&a.yes, "yes", false, "Skip confirmation prompt (same as -y)")
-	fs.StringVar(&a.url, "url", "", "Unpublish this exact discovery-service URL only; local files are NOT touched. For removing a stale or duplicate (type,url) registration row.")
-	fs.StringVar(&a.typ, "type", "", "Content type for --url (pub.polis.post | pub.polis.comment); inferred from the URL when omitted")
-	paths, err := parseFlagsInterspersed(fs, args)
-	a.paths = paths
-	return a, err
-}
-
-// parseFlagsInterspersed parses fs over args, accepting flags after positional
-// arguments as well as before them. Go's flag package stops at the first
-// positional, so it is re-run on what follows each one. A "--" still ends flag
-// parsing: everything after it is positional.
-func parseFlagsInterspersed(fs *flag.FlagSet, args []string) ([]string, error) {
-	var positional []string
-	for {
-		if err := fs.Parse(args); err != nil {
-			return positional, err
-		}
-		rest := fs.Args()
-		if consumed := len(args) - len(rest); consumed > 0 && args[consumed-1] == "--" {
-			return append(positional, rest...), nil
-		}
-		if len(rest) == 0 {
-			return positional, nil
-		}
-		positional = append(positional, rest[0])
-		args = rest[1:]
+	paths, err := readArgs(unpublishFlags(&a), args, between(0, 1))
+	if err != nil {
+		return a, err
 	}
+	switch {
+	case a.url == "" && len(paths) == 0:
+		return a, errors.New("missing argument")
+	case a.url != "" && len(paths) != 0:
+		return a, fmt.Errorf("unexpected argument with --url, which touches no local file: %s", paths[0])
+	}
+	a.paths = paths
+	return a, nil
 }
 
 func handleUnpublish(args []string) {
 	parsed, err := parseUnpublishArgs(args)
+	if errors.Is(err, flag.ErrHelp) {
+		printHelp(unpublishFlags(&unpublishArgs{}))
+	}
 	if err != nil {
-		// The flag package has already printed the problem and the usage.
-		if errors.Is(err, flag.ErrHelp) {
-			os.Exit(0)
-		}
-		os.Exit(2)
+		usageError(err, "unpublish", "<path> [-y|--yes]\n  -y, --yes  skip the confirmation prompt (before or after the path)\n  Example: polis unpublish content/pub.polis.core/post/20260201/my-post.md\n  Example: polis unpublish content/pub.polis.core/comment/20260201/comment-id.md\n  Discovery-only: polis unpublish --url https://you.example/comments/20260201/x.md")
 	}
 
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Discovery-only unpublish of an explicit URL — does not read or mutate any
@@ -87,25 +81,35 @@ func handleUnpublish(args []string) {
 	// its canonical registration must stay intact.
 	if parsed.url != "" {
 		if err := RunUnpublishURL(dir, parsed.url, parsed.typ, parsed.yes); err != nil {
-			exitError("%v", err)
+			exitErrorCode(unpublishErrorCode(err), "%v", err)
 		}
 		return
-	}
-
-	if len(parsed.paths) < 1 {
-		exitError("Usage: polis unpublish <path> [-y|--yes]\n  -y, --yes  skip the confirmation prompt (before or after the path)\n  Example: polis unpublish content/pub.polis.core/post/20260201/my-post.md\n  Example: polis unpublish content/pub.polis.core/comment/20260201/comment-id.md\n  Discovery-only: polis unpublish --url https://you.example/comments/20260201/x.md")
 	}
 
 	contentPath := parsed.paths[0]
 
 	if err := RunUnpublish(dir, contentPath, parsed.yes); err != nil {
-		exitError("%v", err)
+		exitErrorCode(unpublishErrorCode(err), "%v", err)
 	}
 }
 
 // errUnpublishNeedsYes is the refusal of an unconfirmed unpublish under --json.
 // Unpublishing cannot be undone, and the callers most likely to pass --json —
 // scripts and agents — are the ones a skipped prompt would hurt most.
+// unpublishErrorCode is the --json error code for a failed unpublish: refused
+// when it needed -y, failed otherwise.
+func unpublishErrorCode(err error) string {
+	switch {
+	case errors.Is(err, errUnpublishNeedsYes):
+		return codeRefused
+	case errors.Is(err, errUnpublishNotFound):
+		return codeNotFound
+	}
+	return codeFailed
+}
+
+var errUnpublishNotFound = errors.New("content not found")
+
 var errUnpublishNeedsYes = errors.New("unpublish under --json requires -y (--yes): it cannot ask for confirmation, and unpublishing cannot be undone. Nothing was unpublished")
 
 // RunUnpublish unpublishes a post or comment: notifies the DS, strips frontmatter,
@@ -132,7 +136,7 @@ func RunUnpublish(dataDir, contentPath string, skipConfirm bool) error {
 	// Only a GENUINE absence is "not found"; any other failure is reported by the
 	// read below with its own cause, as it was before.
 	if present, existsErr := st.Exists(ctx, contentKey); existsErr == nil && !present {
-		return fmt.Errorf("content not found: %s", contentPath)
+		return fmt.Errorf("%w: %s", errUnpublishNotFound, contentPath)
 	}
 
 	// Read content for frontmatter extraction
@@ -198,13 +202,10 @@ func RunUnpublish(dataDir, contentPath string, skipConfirm bool) error {
 	if err != nil {
 		return fmt.Errorf("failed to load private key: %v", err)
 	}
-	dsURL := os.Getenv("DISCOVERY_SERVICE_URL")
-	if dsURL == "" {
-		dsURL = "https://ds.polis.pub"
-	}
+	dsURL := resolvedDiscoveryURL()
 
 	// ⭐ The one implementation, which /v1's post.unpublish runs too.
-	res, err := ops.Unpublish(storage.At(dataDir), contentPath, polisBaseURL, dsURL, privKey)
+	res, err := ops.Unpublish(storage.At(dataDir), contentPath, polisBaseURL, dsURL, privKey, ops.Announcing(cliAnnouncer(), nil, "", nil))
 	if err != nil {
 		return err
 	}
@@ -213,10 +214,12 @@ func RunUnpublish(dataDir, contentPath string, skipConfirm bool) error {
 	baseName := filepath.Base(contentPath)
 	if !jsonOutput {
 		switch {
+		case dsURL == "":
+			noteDSSkipped("telling the discovery service")
 		case res.Discovery == "unpublished":
 			fmt.Println("[✓] Unpublished from discovery service")
-		case strings.HasPrefix(res.Discovery, "failed: "):
-			fmt.Printf("[!] Warning: DS unpublish failed: %s\n", strings.TrimPrefix(res.Discovery, "failed: "))
+		case strings.HasPrefix(res.Discovery, announce.Failed):
+			// Said at the end, below.
 		default:
 			fmt.Println("[i] DS unpublish skipped: site not registered with discovery service")
 		}
@@ -249,6 +252,7 @@ func RunUnpublish(dataDir, contentPath string, skipConfirm bool) error {
 				"path":        contentPath,
 				"content_url": contentURL,
 				"draft_path":  filepath.Join(draftsDir, baseName),
+				"discovery":   res.Discovery,
 			},
 		})
 	} else {
@@ -260,6 +264,7 @@ func RunUnpublish(dataDir, contentPath string, skipConfirm bool) error {
 		fmt.Printf("[✓] %s unpublished: %s\n", contentKind, contentPath)
 		fmt.Printf("[i] Draft saved to: %s\n", filepath.Join(draftsDir, baseName))
 	}
+	noteNotTold("It is off your site", res.Discovery, !stillOwed(dataDir, dsURL, announce.Unpublish, contentPath))
 
 	return nil
 }
@@ -321,11 +326,11 @@ func RunUnpublishURL(dataDir, contentURL, contentType string, skipConfirm bool) 
 		return fmt.Errorf("failed to sign unpublish request: %v", err)
 	}
 
-	dsURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	dsURL := resolvedDiscoveryURL()
 	if dsURL == "" {
-		dsURL = "https://ds.polis.pub"
+		return fmt.Errorf("discovery service is off (%s=%s): unpublishing a URL with no local file is a discovery-service call", discovery.EnvVar, discovery.NoneValue)
 	}
-	dsClient := discovery.NewClient(dsURL)
+	dsClient := discovery.NewClient(dsURL).Until(time.Now().Add(announceWait))
 	if err := dsClient.UnpublishContent(contentType, contentURL, timestamp, sig); err != nil {
 		return fmt.Errorf("DS unpublish failed: %v", err)
 	}

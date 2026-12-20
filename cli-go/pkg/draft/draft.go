@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package draft keeps the owner's unfinished post writing: saved, updated by
 // id, and discarded. A draft is private, unsigned markdown under .polis (never
 // served), one file per draft.
@@ -17,7 +19,7 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Dir is where post drafts live, as a site key.

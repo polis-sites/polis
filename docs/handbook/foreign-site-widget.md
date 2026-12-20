@@ -38,13 +38,14 @@ That something is the **serve-time nav injection**. It draws your way home. The 
    │   │         data-post-url="…" data-author="…">              ◄─── 2 │  │
    │   │  <footer class="foot"> terms · verify … a polis site           │  │
    │   │  <div id="polis-nav-root"></div>                        ◄─── 1 │  │
-   │   │  <script src="https://polis.pub/widget-1.8.0.js" defer>        │  │
+   │   │  <script src="https://polis.pub/widget-1.8.0.js"               │  │
+   │   │          integrity="sha384-..." crossorigin defer>             │  │
    │   │                                                                │  │
    │   └────────────────────────────────────────────────────────────────┘  │
    │                                                                       │
    │   ┌─ patched at SERVE time, for every visitor ─────────────────────┐  │
    │   │                                                                │  │
-   │   │   the widget's script tag gains integrity="sha384-..."         │  │
+   │   │   a v3/v4 page's widget tag gains integrity="sha384-..."       │  │
    │   │                                                                │  │
    │   └────────────────────────────────────────────────────────────────┘  │
    │                                                                       │
@@ -86,19 +87,27 @@ This is the one that surprises most developers. The static HTML on `alice.polis.
 
 ### 1.a Publish time: empty placeholder
 
-Every page of a v5 site is the shape's frame ([`cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v5/frame.html`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v5/frame.html)), filled in by [`cli-go/pkg/render/v5.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/render/v5.go) (`writeV5Page`). Its last elements, after the footer:
+Every page of a v5 site is the shape's frame ([`cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v5/frame.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v5/frame.html)), filled in by [`cli-go/pkg/render/v5.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5.go) (`writeV5Page`). Its last elements, after the footer:
 
 ```html
 <!-- A signed-in visitor's way home, floating at the lower left, which polis.pub fills (nav.js); never
      the owner's on their own site. The tag must open exactly so; the server finds it by that. -->
 <div id="polis-nav-root"></div>
 {{templates}}
-<script src="https://polis.pub/widget-{{widget_version}}.js" crossorigin="anonymous" defer></script>
+{{widget}}
 ```
+
+where the renderer puts the tag, with its integrity hash ([`render/v5_thirdparty.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5_thirdparty.go), `WidgetScriptTag` in `page.go`):
+
+```html
+<script src="https://polis.pub/widget-1.8.0.js" integrity="sha384-…" crossorigin="anonymous" defer></script>
+```
+
+or nothing, when the owner left the widget out (`polis site set widget off`): the page then has no Follow and no reply box, and asks polis.pub for nothing.
 
 The placeholder carries nothing: the renderer has no visitor, and the frame's top bar has no place for one. The bar belongs to the site's author (their mark and handle top left, the menu, the widget's Follow top right), so a visitor's own mark goes elsewhere. The shape's stylesheet (`v5.css`, beside the frame) leaves the empty placeholder alone and, deliberately, never hides `#polis-nav-root` with `:empty`, because an element whose only content is a shadow root matches `:empty`.
 
-*On a v4 site* the placeholder sits inside the host's top bar ([`shapes/v4/stream.html`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)), beside the host's `polis-wordmark` and `polis-signin` links, and `stream.css` holds the handshake: `.polis-topbar:has(.pn-nav)` hides the host's sign-in link once the nav lands, and nav.js hides the wordmark, so the bar becomes the visitor's icon row.
+*On a v4 site* the placeholder sits inside the host's top bar ([`shapes/v4/stream.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)), beside the host's `polis-wordmark` and `polis-signin` links, and `stream.css` holds the handshake: `.polis-topbar:has(.pn-nav)` hides the host's sign-in link once the nav lands, and nav.js hides the wordmark, so the bar becomes the visitor's icon row.
 
 ### 1.b Serve time: the patch (`webapp/internal/hosted/hosted.go`, `injectNavWidgetPlaceholder`)
 
@@ -137,7 +146,7 @@ The function is the same for every shape. Two things it does:
 
 Who gets the patch is decided by the caller. The hosted server looks up the request's **session** (`getSession`) and passes its handle as `visitorHandle` only when it differs from the site being served; otherwise it passes the empty string, and the function returns the page unchanged. So an anonymous visitor gets no nav.js at all, and neither does the owner on their own site. **The nav injection is a per-request transformation, not a publish-time decision.**
 
-This function is called from `publicHTMLPostProcess` (in `hosted.go`), the post-process hook that `serveTenantPublic` hands to the shared serving handler in [`webapp/internal/serve/`](https://github.com/vdibart/polis-cli/tree/main/webapp/internal/serve). The same hook also runs `injectWidgetIntegrity` for every visitor (see 2.b), and is applied to the `/pql/` HTML landing as well as static pages.
+This function is called from `publicHTMLPostProcess` (in `hosted.go`), the post-process hook that `serveTenantPublic` hands to the shared serving handler in [`webapp/internal/serve/`](https://github.com/polis-sites/polis/tree/main/webapp/internal/serve). The same hook also runs `injectWidgetIntegrity` for every visitor (see 2.b), and is applied to the `/pql/` HTML landing as well as static pages.
 
 ### 1.c Client side: hydration (`webapp/internal/hosted/nav/nav.js`)
 
@@ -169,15 +178,23 @@ This is the *other* injected widget — the Follow button in the top bar and the
 
 ### 2.a Template: the widget's places
 
-A v5 page leaves the widget two kinds of place. The frame ([`frame.html`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v5/frame.html)) has one in the top bar's corner, and loads the script at the end of the page:
+A v5 page leaves the widget two kinds of place. The frame ([`frame.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v5/frame.html)) has one in the top bar's corner, and loads the script at the end of the page:
 
 ```html
 <div class="you"><div id="polis-widget-follow" data-author="{{site_domain}}" data-shape="v5"></div></div>
 ...
-<script src="https://polis.pub/widget-{{widget_version}}.js" crossorigin="anonymous" defer></script>
+{{widget}}
 ```
 
-And an opened post's card has a reply place under its comments, written by the renderer ([`render/v5.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/render/v5.go), into the `{{reply}}` of the shape's `post.html`):
+where the renderer puts the tag, with its integrity hash ([`render/v5_thirdparty.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5_thirdparty.go), `WidgetScriptTag` in `page.go`):
+
+```html
+<script src="https://polis.pub/widget-1.8.0.js" integrity="sha384-…" crossorigin="anonymous" defer></script>
+```
+
+or nothing, when the owner left the widget out (`polis site set widget off`): the page then has no Follow and no reply box, and asks polis.pub for nothing.
+
+And an opened post's card has a reply place under its comments, written by the renderer ([`render/v5.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5.go), into the `{{reply}}` of the shape's `post.html`):
 
 ```html
 <div data-polis-widget="reply" data-page-type="post" data-post-url="…" data-author="…">
@@ -187,9 +204,9 @@ And an opened post's card has a reply place under its comments, written by the r
 
 Without script, the fallback link says where to reply from; the widget covers it when it loads. A post's own page has one reply place. On a page of many items, a folded card has none, and when the reader opens one in place the shape's controller (`v5.js`) calls `window.PolisWidget.mount` on the opened card's reply place.
 
-Every visitor — anonymous or logged-in — gets the script tag, at a versioned URL (`/widget-1.8.0.js`). The rendered HTML carries **no** integrity attribute: the hosted server adds one at serve time (2.b), so the pin always matches the bytes that server ships. If the bytes get tampered with in transit, the browser refuses to execute.
+Every visitor — anonymous or logged-in — gets the script tag, at a versioned URL (`/widget-1.8.0.js`). ⭐ A v5 page carries its **integrity** hash in the rendered HTML (`render.WidgetIntegrity`), so the pin holds wherever the page is served from, a self-hosted site included: if the bytes polis.pub (or anything between it and the reader) serves are not exactly those, the browser refuses to execute them. A v3 or v4 page has none in its HTML, and the hosted server adds one at serve time (2.b).
 
-*On a v4 site* the places are `#polis-widget-follow` below the host's bio and `#polis-widget` below a post ([`shapes/v4/stream.html`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)), neither marked `data-shape="v5"`, and the widget draws them in its older style.
+*On a v4 site* the places are `#polis-widget-follow` below the host's bio and `#polis-widget` below a post ([`shapes/v4/stream.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)), neither marked `data-shape="v5"`, and the widget draws them in its older style.
 
 ### 2.b Embedded asset and serve-time SRI (`webapp/internal/hosted/widget_embed.go`, `injectWidgetIntegrity` in `hosted.go`)
 
@@ -212,7 +229,7 @@ func init() {
 }
 ```
 
-The widget is two files embedded into the hosted binary at compile time and served as one: its headless core, then its drawing, so one integrity hash covers both. The SHA-384 hash is computed once at init. When `polis.pub` serves `/widget-1.8.0.js`, it streams those bytes. When it serves a tenant's HTML page, `injectWidgetIntegrity` finds the `<script src="https://polis.pub/widget-` tag and inserts `integrity="sha384-..."` (skipping a tag that already has one), so the browser will refuse to run anything that doesn't match. A page served by anything other than the hosted server — a self-hosted site, a static mirror — has no integrity attribute.
+The widget is two files embedded into the hosted binary at compile time and served as one: its headless core, then its drawing, so one integrity hash covers both. The SHA-384 hash is computed once at init. When `polis.pub` serves `/widget-1.8.0.js`, it streams those bytes. When it serves a tenant's HTML page, `injectWidgetIntegrity` finds the `<script src="https://polis.pub/widget-` tag and inserts `integrity="sha384-..."`, the hash of what that tag's own address answers (skipping a tag that already has one, which every v5 page's does), so the browser will refuse to run anything that doesn't match. A hosted test holds the embedded bundle's hash equal to `render.WidgetIntegrity`, the one a v5 page is rendered with. Only a v3 or v4 page served by anything other than the hosted server has no integrity attribute.
 
 ### 2.c State machine (`webapp/internal/hosted/widget/core.js` and `widget.js`)
 
@@ -241,7 +258,7 @@ The nav does not use these cookies. Whether it appears is decided on the server,
 
 ---
 
-## Versioning + integrity ([`cli-go/pkg/render/page.go`](https://github.com/vdibart/polis-cli/blob/main/cli-go/pkg/render/page.go))
+## Versioning + integrity ([`cli-go/pkg/render/page.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/page.go))
 
 `widget.js` is versioned at the URL level, by a version number stamped at publish time. (`nav.js` is versioned differently: its tag is added at serve time, so it carries `?v=` and a hash of the running binary's copy, `navJSVersion`.)
 
@@ -253,12 +270,13 @@ The nav does not use these cookies. Whether it appears is decided on the server,
 const WidgetVersion = "1.8.0"
 ```
 
-The render pipeline stamps `{{widget_version}}` into every emitted HTML page (the v5 renderer sets it for the frame), so the `<script src="…/widget-X.Y.Z.js">` always points at the version that was current at publish time. The hosted server's `serveWidgetJS` handles versioned requests:
+The render pipeline stamps the version into every emitted HTML page (the v5 renderer writes the whole tag into the frame's `{{widget}}`; the v3 and v4 templates use `{{widget_version}}`), so the `<script src="…/widget-X.Y.Z.js">` always points at the version that was current at publish time. The hosted server's `serveWidgetJS` handles versioned requests:
 
 - Current version → serve embedded bytes with `Cache-Control: public, max-age=86400`.
-- Old version → `302 Found` to the current version, deliberately with `Cache-Control: no-store` — a `301`/cached redirect would let Cloudflare or the browser pin a redirect that goes stale on the next widget bump, so the redirect itself is never cached.
+- An earlier version a page named with its hash (`widgetReleases` in `widget_embed.go`) → exactly that version's bytes, kept in `widget-released/`, cached as immutable. ⛔ Never redirected: the current bytes would not match the page's hash, and the page would have no widget.
+- Any other old version (from before pages carried the hash) → `302 Found` to the current version, deliberately with `Cache-Control: no-store` — a `301`/cached redirect would let Cloudflare or the browser pin a redirect that goes stale on the next widget bump, so the redirect itself is never cached.
 
-So published HTML from a year ago still links to a working script — it just gets redirected to the current one. The integrity attribute keeps up because it is never in the published file: `injectWidgetIntegrity` stamps the current hash into every page as it is served, so an old page and a new one both pin the bytes the running binary ships. ⚠️ The hash describes the *current* bytes, so a page whose tag still names an old version pins the bytes it will be redirected to, not the version its URL names.
+⭐ **Every hash a page has named is a promise.** A self-hosted v5 page rendered a year ago names its version and that version's hash, and no polis.pub server touches the page on its way to the reader, so polis.pub must go on serving those bytes. When the widget changes, the current bundle is copied into `widget-released/` before the edit, the version and `render.WidgetIntegrity` move together, and the new version joins `widgetReleases`; a hosted test fails until all three agree. A v3 or v4 page (no hash in its HTML) still pins at serve time: `injectWidgetIntegrity` stamps the hash of what its tag's address answers, so an old page whose version redirects pins the current bytes.
 
 ---
 
@@ -286,5 +304,5 @@ If you followed the tour end-to-end:
 If you want to go deeper:
 
 - The starter map of every thread: [`../../AGENTS.md`](../../AGENTS.md)
-- The previous owner app's equivalent of the v4 nav (same anatomy, different hydration): [`url-as-filter.md`](url-as-filter.md), kept as the record; that app, and its `app.js`, are retired. The v5 owner app's menu is its own ([`webapp/internal/webui/www/v5/frame.js`](https://github.com/vdibart/polis-cli/blob/main/webapp/internal/webui/www/v5/frame.js))
+- The previous owner app's equivalent of the v4 nav (same anatomy, different hydration): [`url-as-filter.md`](url-as-filter.md), kept as the record; that app, and its `app.js`, are retired. The v5 owner app's menu is its own ([`webapp/internal/webui/www/v5/frame.js`](https://github.com/polis-sites/polis/blob/main/webapp/internal/webui/www/v5/frame.js))
 - How DS data flows in to populate badge dots in the v4 nav: [`ds-to-stream.md`](ds-to-stream.md)

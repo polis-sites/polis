@@ -1,4 +1,4 @@
-# Polis CLI JSON Mode
+# polis CLI JSON Mode
 
 *For* [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [CLI](../README.md) — *Code* [`cli-go/pkg/cmd`](../../../cli-go/pkg/cmd)
 
@@ -13,16 +13,17 @@ polis post article.md --json   # Flag at end (also works)
 ```
 
 When `--json` is enabled:
-- Output is JSON on **stdout** — errors included (see *Errors*)
+- Every answer is **one JSON document on stdout**, in one of two shapes (see *Response Shapes*), errors
+  included; anything for a person goes to stderr
 - Interactive prompts are skipped: `polis init --json` asks neither the licence nor the Rosie question,
   and states nothing about either
 - Exit code is `0` on success and `1` on failure, with the per-command exceptions noted below
   (`validate`, `attest verify`, `actor verify` exit `1` on a *finding*, not only on a failure to run)
 
-⚠️ **This page documents the Go CLI**, the recommended binary. The bash CLI is feature-frozen and its
-JSON differs: it wraps nearly every result in the standard envelope, writes errors to **stderr** with a
-`code`, and uses different field names for several commands (called out per command below). A script
-that must run against both should test against both.
+⚠️ **This page documents the Go CLI**, the recommended binary. The bash CLI is a maintained subset of the Go CLI, and its
+JSON differs: it uses the same envelope for most results but writes errors to **stderr**, with its own
+upper-case codes, and uses different field names for several commands (called out per command
+below). A script that must run against both should test against both.
 
 ## Use Cases
 
@@ -32,7 +33,7 @@ that must run against both should test against both.
 # Publish multiple drafts and collect their versions
 for draft in drafts/*.md; do
   result=$(polis --json post "$draft")
-  echo "$draft: $(echo "$result" | jq -r '.version')"
+  echo "$draft: $(echo "$result" | jq -r '.data.version')"
 done
 ```
 
@@ -55,10 +56,10 @@ done
 ```bash
 # Publish in a CI pipeline
 if ! result=$(polis --json post article.md); then
-  echo "::error::Publication failed: $(echo "$result" | jq -r '.error')"
+  echo "::error::Publication failed ($(echo "$result" | jq -r '.error.code')): $(echo "$result" | jq -r '.error.message')"
   exit 1
 fi
-echo "version=$(echo "$result" | jq -r '.version')" >> "$GITHUB_OUTPUT"
+echo "version=$(echo "$result" | jq -r '.data.version')" >> "$GITHUB_OUTPUT"
 ```
 
 ### 4. Content Validation
@@ -72,70 +73,85 @@ jq '.data.key_paths' init-result.json
 polis --json rebuild --all | jq '.data.content_index'
 
 # Check the whole site; fail the job on any failed check
-polis --json validate . | jq '.totals'
+polis --json validate . | jq '.data.totals'
 ```
 
 ## Response Shapes
 
-⚠️ **The Go CLI does not use one shape for every command.** There are three success shapes and one
-error shape. Every map-shaped response also carries a top-level **`request_id`** (a UUID correlating
-the run with discovery-service logs).
-
-### The standard envelope
-
-Most commands — `about`, `actor`, `attest`, `blessing requests`, `blessing sync`, `clone`, `did`, `discover`, `dm`, `extract`, `follow`, `index`, `init`, `license`, `notifications`,
-`preview`, `rebuild`, `rotate-key`, `site`, `tag`, `unfollow`, `unpublish`, `version`:
+⭐ **Every command answers in one envelope.** A success:
 
 ```json
 {
   "status": "success",
-  "command": "command-name",
+  "command": "tag apply",
   "data": { },
   "request_id": "b1b9e295-6e5f-4076-9479-4b3281c89f8a"
 }
 ```
 
-`command` is not always the typed name: every `attest`, `actor` and `tag` subcommand reports `attest`,
-`actor` and `tag`, and the blessing subcommands report `blessing-requests`, `blessing-sync` and (in
-its error) `blessing-beseech`.
-
-### A flat object
-
-`post`, `republish`, `comment draft`, `comment sign`, `comment send`, `render`, `register`, `unregister`,
-`blessing grant`, `blessing deny` and a sent `blessing beseech` put their fields at the **top level**, with a `success` boolean and no `data`
-(`comment list` and `comment sync` are flat too, and carry no `success`):
+and an error, which is the site API's (`/v1`) error envelope with `command` beside it:
 
 ```json
-{ "success": true, "path": "…", "version": "sha256:…", "request_id": "…" }
+{
+  "status": "error",
+  "command": "post",
+  "error": { "code": "not_found", "message": "File not found: hello.md" },
+  "request_id": "b1b9e295-6e5f-4076-9479-4b3281c89f8a"
+}
 ```
 
-### A report
+- **`command`** is the command as typed, with its subcommand where it has one: `post`, `init`,
+  `tag apply`, `attest issue`, `blessing beseech`, `dm send`, `site set theme`. A command's success and
+  its errors name it the same way.
+- **`data`** is the command's answer, described per command below. `validate`'s is its report.
+- **`request_id`** is a UUID correlating the run with discovery-service logs.
+- Nothing else is printed on stdout. Notes for a person (a skipped discovery-service step, a warning)
+  go to stderr.
 
-`polis validate` emits its report object directly — see [`polis validate`](#polis-validate).
+**These answers are a contract.** A field is renamed or removed only in a release whose notes list it under
+Breaking Changes; new fields can appear in any release.
+
+⚠️ **Changed in 0.73.0 (a breaking change).** Before it, `post`, `republish`, `comment draft`,
+`comment sign`, `comment send`, `comment list`, `comment sync`, `render`, `register`, `unregister`,
+`branch announce`, `blessing grant` and `blessing deny` answered a flat object with a `success`
+boolean and no `data`; `validate` printed its report unwrapped; every error was
+`{"success": false, "error": "<sentence>"}`; and `command` was sometimes the parent's name (`attest`,
+`actor`, `tag`) or hyphenated (`blessing-requests`). Read `.data.<field>` where you read `.<field>`,
+and `.status` / `.error.code` where you read `.success` / `.error`.
 
 ### Errors
 
-A command that fails prints, **on stdout**, and exits `1`:
+A command that fails prints the error envelope **on stdout** and exits `1`. A mistake on the command line
+(an unknown flag, a missing argument, one too many) is one of them: `invalid_request`, never usage text. Branch on **`code`**, a
+small set of stable strings; `message` is for a person and may change.
 
-```json
-{ "success": false, "error": "Failed to read file: open hello.md: no such file or directory" }
-```
+| `code` | Meaning |
+|---|---|
+| `invalid_request` | The command line is wrong: a missing or unexpected argument, an unknown flag, subcommand or value. Nothing was done |
+| `not_found` | Something the command was pointed at does not exist: a file, a post, a comment, a conversation, a record |
+| `not_ready` | This site lacks what the command needs first: it is not a polis site, has no key or `POLIS_BASE_URL`, is not registered or deployed, or the discovery service is off |
+| `refused` | The command could run but will not, to protect something: it would drop what it cannot keep, it needs `-y` / `--force` under `--json`, a key rotation is unfinished. The message says how to proceed |
+| `failed` | The command tried and failed: a read, a write, a signature, the network, the discovery service |
 
-There is **no error code** — `error` is a human-readable sentence, and a script should branch on the
-exit status, not parse it. The one differently shaped error is `blessing beseech` for a version that is
-not a pending comment of this site: it returns `{"status": "error", "command": "blessing-beseech",
-"error": {"code": "NOT_FOUND", "message": …}}` — and, like every other failure, exits `1`.
+A new code is added only with a release note; an existing one is never renamed.
 
 > **bash:** errors are `{"status": "error", "command": …, "error": {"code", "message", "details"}}` on
-> **stderr**. Its codes include `FILE_NOT_FOUND`, `INVALID_INPUT`, `API_ERROR`, `SIGNATURE_ERROR`,
-> `MISSING_DEPENDENCY`, `PERMISSION_ERROR`, `INVALID_STATE`, `UNSUPPORTED_CONTENT` and
-> `CONFIRMATION_REQUIRED`.
+> **stderr**. Its codes are upper-case and different: `FILE_NOT_FOUND`, `INVALID_INPUT`, `API_ERROR`,
+> `SIGNATURE_ERROR`, `MISSING_DEPENDENCY`, `PERMISSION_ERROR`, `INVALID_STATE`, `UNSUPPORTED_CONTENT`,
+> `CONFIRMATION_REQUIRED` and others.
+
+### A success that exits `1`
+
+A few commands produce their answer and still exit `1`, because the answer is a finding:
+`validate` (a check failed), `attest verify` and `actor verify` (something does not verify), and
+`comment sign` / `comment send` / `blessing beseech` when the comment was signed and kept here but did
+not reach the discovery service (`data.sent` is `false`; see [`polis comment`](#polis-comment)).
 
 ### Commands that would ask first
 
 `--json` cannot show a prompt, and choosing an output format is not consent. A command that asks for
 confirmation interactively therefore **refuses** under `--json` unless its skip flag is given — it exits
-`1` with an error naming the flag, and changes nothing:
+`1` with an error (code `refused`) naming the flag, and changes nothing:
 
 | Command | Required under `--json` |
 |---|---|
@@ -157,6 +173,7 @@ Captured from `POLIS_BASE_URL=https://alice.example polis --json init` (lists ab
   "command": "init",
   "data": {
     "did": "did:web:alice.example",
+    "discovery_service": "https://ds.polis.pub",
     "directories_created": [".well-known", ".polis", ".polis/keys", "content/pub.polis.core/post", "content/pub.polis.core/comment", "…"],
     "files_created": [
       ".well-known/did.json",
@@ -177,6 +194,8 @@ Captured from `POLIS_BASE_URL=https://alice.example polis --json init` (lists ab
   "request_id": "…"
 }
 ```
+
+`discovery_service` is `null` when the discovery service is off.
 
 ### `polis about`
 
@@ -221,28 +240,95 @@ Captured from a freshly initialised site:
 
 ### `polis post <file>`
 
-A flat object. Captured:
-
 ```json
 {
-  "success": true,
-  "path": "content/pub.polis.core/post/20260916/hello-world.md",
-  "title": "Hello World",
-  "version": "sha256:2fdd0b9dc35e735ad5600d2ebfc2228829d24a864aae0f86c56673f3b89e5174",
-  "signature": "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n",
+  "status": "success",
+  "command": "post",
+  "data": {
+    "path": "content/pub.polis.core/post/20260916/hello-world.md",
+    "page_path": "",
+    "title": "Hello World",
+    "version": "sha256:2fdd0b9dc35e735ad5600d2ebfc2228829d24a864aae0f86c56673f3b89e5174",
+    "signature": "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n",
+    "discovery": "registered"
+  },
   "request_id": "…"
 }
 ```
+
+- **`page_path`** is the address the author chose with `--path` (`/writing/hello-world`), and `""` for a post at
+  the default one, `/posts/<date>/<name>.html`.
+- **`discovery`** is what happened at the discovery service: `registered`, `skipped` (there is none, or the site
+  has no address or is not registered with it), or `failed: ` and the reason. ⚠️ **A failure there is still a
+  `success`:** the post is published on your site but not announced. `polis register` announces it.
 
 > **bash:** the envelope, with `file_path`, `content_hash`, `timestamp`, `signature`, `canonical_url`.
 
 ### `polis republish <file> [new-content.md]`
 
-A post returns the same flat shape as `post` — `success`, `path`, `title`, `version` (the **new**
-version), `signature`. A comment returns `success`, `comment_id`, `path`, `version`, `blessing_state`,
-`rebeseeched` and `deferred`.
+For a post, `data` is as `post`'s — `path`, `page_path`, `title`, `version` (the **new** version),
+`signature`, `discovery`, and `previous_path` when it moved. For a comment, `data` is `comment_id`, `path`,
+`version`, `blessing_state`, `rebeseeched`, `deferred` and `discovery`, which reads as a post's.
 
 > **bash:** the envelope, with `file_path`, `previous_version`, `new_version`, `timestamp`, `signature`.
+
+### `polis extract <file> <hash>`
+
+The text of one earlier version of a published file, as it was signed:
+
+```json
+{
+  "status": "success",
+  "command": "extract",
+  "data": {
+    "file": "content/pub.polis.core/post/20260916/hello-world.md",
+    "version": "sha256:2fdd0b9dc35e735ad5600d2ebfc2228829d24a864aae0f86c56673f3b89e5174",
+    "content": "…"
+  }
+}
+```
+
+`version` always carries the `sha256:` prefix, whether or not the hash given did. A file or a version that does
+not exist is the error `not_found`.
+
+### `polis unpublish <path>`
+
+Under `--json` it needs `-y`: unpublishing cannot be undone and there is nobody to ask, so without it the answer
+is the error `refused` and nothing changes.
+
+```json
+{
+  "status": "success",
+  "command": "unpublish",
+  "data": {
+    "type": "post",
+    "path": "content/pub.polis.core/post/20260916/hello-world.md",
+    "content_url": "https://alice.example/content/pub.polis.core/post/20260916/hello-world.md",
+    "draft_path": "…",
+    "discovery": "unpublished"
+  }
+}
+```
+
+- **`type`** is `post` or `comment`.
+- **`draft_path`** is where the text now waits on this computer, without its signature and versions.
+- **`discovery`** is what happened at the discovery service: `unpublished`, `skipped` (there is none, or the site
+  is not registered with it), or `failed: ` and the reason. ⚠️ **A failure there is still a `success`:** the post
+  is off your site, but the service may still list it. `polis register` tells it again, unless it refused.
+
+With `--url` only the discovery service is told and no file is touched. `type` is then the full type name:
+
+```json
+{
+  "status": "success",
+  "command": "unpublish",
+  "data": {
+    "type": "pub.polis.post",
+    "content_url": "https://alice.example/content/pub.polis.core/post/20260916/hello-world.md",
+    "discovery_only": true
+  }
+}
+```
 
 ### `polis preview <url>`
 
@@ -334,34 +420,43 @@ See [`witness.md`](../../signet/spec/witness.md).
 
 ### `polis comment`
 
-In the Go CLI a comment is written in steps — `draft`, then `sign`, then `sync` — and each step returns
-a flat object.
+In the Go CLI a comment is written in steps — `draft`, then `sign`, then `sync` — and each step answers
+in the envelope; the fields below are its `data`.
 
 `polis comment draft <url>`:
 
 ```json
-{ "success": true, "id": "…", "in_reply_to": "https://bob.example/content/pub.polis.core/post/20260101/hello.md" }
+{ "status": "success", "command": "comment draft",
+  "data": { "id": "…", "in_reply_to": "https://bob.example/content/pub.polis.core/post/20260101/hello.md" } }
 ```
 
 `polis comment sign <id>` (signs the draft, which moves to pending, then publishes and sends it):
 
 ```json
-{ "success": true, "sent": true, "id": "…", "version": "sha256:…", "signature": "-----BEGIN SSH SIGNATURE-----…",
-  "status": "created", "message": "…", "auto_blessed": false }
+{ "status": "success", "command": "comment sign",
+  "data": { "sent": true, "id": "…", "version": "sha256:…", "signature": "-----BEGIN SSH SIGNATURE-----…",
+            "status": "created", "message": "…", "auto_blessed": false, "discovery": "registered" } }
 ```
 
-`success` and `sent` are both whether the comment reached the discovery service with its blessing
-request; `status` and `message` are the service's answer, and `auto_blessed` is true only when the post's
-author had already blessed it. When it did not reach the service, the comment is still signed and kept in
-pending, `success` and `sent` are `false`, the command exits `1`, and either `send_error` says why or
-`status` is `"deferred"` (the site is not registered with the discovery service).
+`data.sent` is whether the comment reached the discovery service with its blessing request;
+`data.status` and `data.message` are the service's answer, and `auto_blessed` is true only when the
+post's author had already blessed it. When it did not reach the service, the comment is still signed
+and kept in pending, `sent` is `false`, the command exits `1` (the envelope's own `status` is still
+`success`: the comment was signed), and either `send_error` says why or `data.status` is `"deferred"`
+(the site is not registered with the discovery service). With the discovery service off, `sent` is
+`false` and the command exits `0`: publishing is then the whole job. `discovery` sums it up: `registered`,
+`skipped` (not registered, or the service is off), or `failed: ` and the reason. The comment is on your site in
+every case, and `polis register` also sends one the service did not answer about.
 `polis comment send <id>` sends a pending comment again and answers the same way, without `version` and
 `signature`.
 
-`polis comment list [drafts|pending|blessed|denied|all]` returns `{"comments": [...]}`; with `all`, each
-entry is `{"status", "id"}`.
+`polis comment list [drafts|pending|blessed|denied|all]` answers `data: {"comments": [...]}`. With `all`, each
+entry is `{"status", "id"}`. A draft is `{"id", "title", "in_reply_to", "root_post", "content", "created_at",
+"updated_at"}`. A signed comment (`pending`, `blessed`, `denied`) is `{"id", "title", "comment_url",
+"comment_version", "in_reply_to", "in_reply_to_version", "root_post", "author", "timestamp", "updated", "status",
+"version_history", "excerpt"}`. Either leaves out a field it has nothing for, such as `title` or `updated`.
 
-`polis comment sync` returns the ids that moved: `{"blessed": [...], "denied": [...], "still_pending":
+`polis comment sync`'s `data` is the ids that moved: `{"blessed": [...], "denied": [...], "still_pending":
 [...], "errors": [...]}`.
 
 > **bash:** `polis comment <file> <url>` in one step, returning the envelope with `file_path`,
@@ -372,7 +467,7 @@ entry is `{"status", "id"}`.
 ```json
 {
   "status": "success",
-  "command": "blessing-sync",
+  "command": "blessing sync",
   "data": {
     "synced": 3,
     "existing": 20,
@@ -386,7 +481,7 @@ entry is `{"status", "id"}`.
 ```json
 {
   "status": "success",
-  "command": "blessing-requests",
+  "command": "blessing requests",
   "data": {
     "count": 3,
     "requests": [
@@ -395,7 +490,7 @@ entry is `{"status", "id"}`.
         "comment_url": "https://alice.com/comments/reply.md",
         "comment_version": "sha256:f4bac5d0...",
         "in_reply_to": "https://bob.com/posts/hello.md",
-        "root_post": "",
+        "root_post": "https://bob.com/posts/hello.md",
         "author": "alice.com",
         "timestamp": "",
         "created_at": "2026-01-05T12:00:00Z"
@@ -410,19 +505,19 @@ Notes:
 - `id` is a **string**, not a number.
 - `comment_version` is the value `blessing grant` and `blessing deny` take as
   their argument — not `id`.
-- `root_post` and `timestamp` are **reserved and currently always `""`**. They
-  are part of the serialized shape but no code populates them; do not depend on
-  them.
+- `root_post` is the post the thread hangs from, and `""` when the request does
+  not say.
+- `timestamp` is **reserved and currently always `""`**: no code populates it, so
+  do not depend on it. `created_at` is when the request was made.
 - `count` reflects the requests returned — incoming requests only, i.e. those
   whose `in_reply_to` is a post on your own domain.
 
 ### `polis blessing grant <version>`
 
-A flat object:
+`data`:
 
 ```json
 {
-  "success": true,
   "comment_url": "https://alice.com/comments/reply.md",
   "comment_version": "sha256:f4bac5d0...",
   "post_path": "…"
@@ -431,11 +526,10 @@ A flat object:
 
 ### `polis blessing deny <version>`
 
-A flat object:
+`data`:
 
 ```json
 {
-  "success": true,
   "comment_version": "sha256:f4bac5d0..."
 }
 ```
@@ -443,15 +537,16 @@ A flat object:
 ### `polis blessing beseech <version>`
 
 For a version that is one of this site's **pending** comments, it sends that comment again and answers as
-`polis comment send` does (above), with `id` and `version`. For any other version it contacts nothing,
+`polis comment send` does (above): `id`, `version`, `sent`, `status`, `message`, `auto_blessed` and `discovery`, or
+`send_error` when it was not sent. For any other version it contacts nothing,
 exits `1`, and returns:
 
 ```json
 {
   "status": "error",
-  "command": "blessing-beseech",
+  "command": "blessing beseech",
   "error": {
-    "code": "NOT_FOUND",
+    "code": "not_found",
     "message": "no pending comment signed on this site has that version. Only a PENDING comment can be re-requested (polis comment send <id> does the same by id). A denied comment cannot be re-requested: the discovery service keeps the denial. polis republish <comment path> signs a new version and asks for the blessing again"
   }
 }
@@ -477,10 +572,15 @@ Without `--json` it prints `[x] Not found:` and the same message to stderr.
       "https://alice.com/comments/20260106/another.md"
     ],
     "already_followed": false,
-    "added_to_following": true
+    "added_to_following": true,
+    "discovery": "registered"
   }
 }
 ```
+
+`discovery` is what happened at the discovery service: `registered`, `skipped` (there is none, or the site is not
+registered with it), or `failed: ` and the reason. ⚠️ **A failure there is still a `success`:** the follow is saved
+on your site but not announced, and the comment counts cover only what was done. `polis register` announces it.
 
 `comments_found` counts every pending or denied comment on your posts that was re-read; `blessed_comments`
 names the ones your policies blessed (always an array). Nothing is blessed that no rule blesses.
@@ -490,7 +590,92 @@ names the ones your policies blessed (always an array). Nothing is blessed that 
 
 ### `polis unfollow <url>`
 
-The envelope, with `author_url`, `comments_found`, `comments_denied` and `removed_from_following`.
+The envelope, with `author_url`, `comments_found`, `comments_denied`, `removed_from_following` and `discovery`,
+which reads as `follow`'s.
+
+### `polis discover`
+
+New posts and comments from the sites you follow. `--author <url>` asks about one of them, and is the error
+`not_found` when you do not follow it.
+
+```json
+{
+  "status": "success",
+  "command": "discover",
+  "data": {
+    "authors_checked": 1,
+    "total_new_items": 1,
+    "items": [
+      {
+        "author": "https://bob.example",
+        "type": "post",
+        "title": "Bob's post",
+        "url": "https://bob.example/content/pub.polis.core/post/20260916/bobs-post.md",
+        "published": "2026-09-16T17:13:16Z"
+      }
+    ],
+    "source": "discovery",
+    "sites_failed": 0,
+    "sites_waiting": 0
+  }
+}
+```
+
+- **`items`** is what this run found, `[]` when there is nothing. A run starts where the last one stopped, so an
+  item is not repeated. `total_new_items` counts those not already in your feed, and can be lower.
+- **`source`** is `discovery` when the discovery service answered, or `sites` when the followed sites were read
+  directly (it is off, or did not answer).
+- **`sites_failed`** and **`sites_waiting`** are about a direct read: sites that did not answer, and sites left for
+  a later run because they were read minutes ago. Both are `0` otherwise.
+
+### `polis register`
+
+```json
+{
+  "status": "success",
+  "command": "register",
+  "data": {
+    "domain": "alice.example",
+    "created_at": "2026-09-16T17:13:10Z",
+    "registry_url": "",
+    "reconciled_follows": 0,
+    "announced_posts": 0,
+    "owed_posts": 0,
+    "announced": { "comments": 0, "follows": 0, "unpublished": 0 },
+    "owed": 0,
+    "display_check": { "ran": true }
+  }
+}
+```
+
+- **`created_at`** and **`registry_url`** are the discovery service's, and either can be `""`.
+- **`reconciled_follows`** counts follows made before the site was registered, announced now.
+- **`announced_posts`** counts posts announced now that could not be when they were published, and
+  **`owed_posts`** those still not announced: run it again for them.
+- **`announced`** counts the comments, the follows and unfollows, and the unpublishes sent now that could not be
+  when they were made, and **`owed`** those still not sent.
+- **`display_check`** is whether the domain already displays another polis site. `ran` is `false` when that could
+  not be checked, with `problem` saying why; when one was found, `domains` names the sites and `warning` says what
+  it means.
+
+Under `--json`, a domain that displays another site is the error `refused` unless `--allow-display-website` is given.
+
+### `polis unregister --force`
+
+Under `--json` it needs `--force`; without it the answer is the error `refused` and nothing changes.
+
+```json
+{
+  "status": "success",
+  "command": "unregister",
+  "data": {
+    "domain": "alice.example",
+    "message": "Site unregistered"
+  }
+}
+```
+
+`message` is the discovery service's, for a person; it can be `""`.
 
 ### `polis rebuild`
 
@@ -532,11 +717,10 @@ a different number from `content_index.rebuilt.comment`.
 
 ### `polis render`
 
-A flat object. Captured:
+`data`, captured:
 
 ```json
 {
-  "success": true,
   "posts_rendered": 1,
   "posts_skipped": 0,
   "comments_rendered": 0,
@@ -662,6 +846,207 @@ at directly.
 
 `polis notifications clear` returns `command: "notifications clear"` and `data.notifications_cleared`.
 
+### `polis dm list`
+
+```json
+{
+  "status": "success",
+  "command": "dm list",
+  "data": {
+    "conversations": [
+      {
+        "id": "f8e7d6c5b4a3f2e1",
+        "peer_domain": "bob.example",
+        "last_message_at": "2026-09-16T17:13:10Z",
+        "unread_count": 0
+      }
+    ],
+    "count": 1
+  }
+}
+```
+
+`id` is what `dm read`, `dm retry` and `dm decrypt --conversation` take.
+
+### `polis dm read <conversation_id>`
+
+```json
+{
+  "status": "success",
+  "command": "dm read",
+  "data": {
+    "conversation_id": "f8e7d6c5b4a3f2e1",
+    "peer_domain": "bob.example",
+    "messages": [
+      {
+        "id": "…",
+        "from": "alice.example",
+        "to": "bob.example",
+        "content": "Hello Bob",
+        "timestamp": "2026-09-16T17:13:10Z",
+        "status": "sent",
+        "key_epoch": 0,
+        "locked": false,
+        "undecryptable": false
+      }
+    ]
+  }
+}
+```
+
+- **`status`** is `sent`, `unsent` (kept here, not delivered) or `received`.
+- **`locked`** is `true` for a message this command has no key for, because it was sealed under your messages
+  password; `content` is then `""`. `polis dm decrypt` asks for the password. `key_epoch` is which of your messages
+  keys it was sealed under.
+- **`undecryptable`** is `true` for a message whose stored copy is damaged, so no key opens it; `content` is `""`.
+
+⚠️ Under `--json` the conversation is **not** marked read; without it, it is.
+
+### `polis dm send <url> <message>`
+
+```json
+{
+  "status": "success",
+  "command": "dm send",
+  "data": {
+    "message_id": "…",
+    "status": "sent"
+  }
+}
+```
+
+⚠️ **Read `status`.** A message that was kept but not delivered is also a `success`, exit `0`: `status` is `unsent`
+and `error` says why. Nothing resends it; send it again. A message that could not be sealed or kept at all is an
+error, and a recipient whose messages key changed is the error `refused` until you accept the new key.
+
+### `polis dm retry [conversation_id]`
+
+⚠️ **Despite its name it resends nothing.** It lists the messages that were not delivered:
+
+```json
+{
+  "status": "success",
+  "command": "dm retry",
+  "data": {
+    "unsent_count": 1,
+    "unsent": [
+      {
+        "conversation_id": "f8e7d6c5b4a3f2e1",
+        "message_id": "…",
+        "to": "bob.example",
+        "timestamp": "2026-09-16T17:13:10Z"
+      }
+    ]
+  }
+}
+```
+
+### `polis dm key <url>`
+
+```json
+{
+  "status": "success",
+  "command": "dm key",
+  "data": {
+    "recipient": "bob.example",
+    "fingerprint": "12345 67890 12345 67890 12345 67890",
+    "recipient_epoch": 0,
+    "pin": "same",
+    "own_fingerprint": "12345 67890 12345 67890 12345 67890"
+  }
+}
+```
+
+- **`fingerprint`** is the messages key the recipient publishes now, and `own_fingerprint` is yours (`""` when you
+  publish none).
+- **`pin`** compares it with the key you have been writing to: `new` (you have not written to them), `same`, or
+  `changed`, when `pinned_fingerprint` is the earlier one.
+
+### `polis dm accept-key <url> <fingerprint>`
+
+```json
+{
+  "status": "success",
+  "command": "dm accept-key",
+  "data": {
+    "fingerprint": "12345 67890 12345 67890 12345 67890",
+    "recipient_epoch": 0,
+    "pinned_at": "2026-09-16T17:13:10Z"
+  }
+}
+```
+
+### `polis dm config`
+
+The rules about direct messages in your two policy files:
+
+```json
+{
+  "status": "success",
+  "command": "dm config",
+  "data": {
+    "private_rules": [],
+    "public_rules": [
+      {
+        "active": true,
+        "policy": "allow pub.polis.dm from following"
+      }
+    ],
+    "total_rules": 6
+  }
+}
+```
+
+`private_rules` entries have the same two fields. `total_rules` counts every rule in both files, not only these.
+
+### `polis dm decrypt`
+
+Every conversation in full, from a local or exported site. It reads the password (or, with `--phrase`, the
+recovery phrase) from standard input when the site has set one.
+
+```json
+{
+  "status": "success",
+  "command": "dm decrypt",
+  "data": {
+    "conversations": [
+      {
+        "id": "f8e7d6c5b4a3f2e1",
+        "peer_domain": "bob.example",
+        "messages": [
+          {
+            "id": "…",
+            "from": "alice.example",
+            "to": "bob.example",
+            "content": "Hello Bob",
+            "timestamp": "2026-09-16T17:13:10Z",
+            "key_epoch": 0,
+            "locked": false,
+            "undecryptable": false
+          }
+        ]
+      }
+    ],
+    "count": 1
+  }
+}
+```
+
+### `polis dm publish-key`
+
+```json
+{
+  "status": "success",
+  "command": "dm publish-key",
+  "data": {
+    "data_dir": "…",
+    "keyring_created": false
+  }
+}
+```
+
+`keyring_created` is `true` when the site had no messages key and one was made.
+
 ### `polis license`
 
 With no argument, reports the terms the site currently states. `terms` is `null` when the site has
@@ -690,7 +1075,8 @@ an error, so scripts should test for `null` rather than treating it as a failure
 ```
 
 Stating a profile returns the terms that were just signed. (`pointer` is not repeated — the location
-did not change.)
+did not change.) `rendered` is `true` when the site was rendered with them; `false` means the terms
+stand and the pages need a `polis render`.
 
 ```json
 {
@@ -706,21 +1092,20 @@ did not change.)
       "terms": "https://alice.example/license",
       "contact": "https://alice.example/license",
       "asserted": "2026-08-28T09:15:00Z"
-    }
+    },
+    "rendered": true
   }
 }
 ```
 
 `polis license none` withdraws the terms and returns the same shape as a site that never stated any —
-`terms: null`, `pointer: ""` — so a script has one answer to *"what does this site say"* rather than
-two.
+`terms: null`, `pointer: ""` — with `rendered` beside them, so a script has one answer to *"what does
+this site say"* rather than two.
 
 ### `polis validate`
 
-⚠️ **Not the standard envelope.** `polis validate` emits the report object directly, because the
-report *is* the answer — there is no `data` payload wrapped around a status word.
-
-Captured from a real run against a clone (`polis --json validate ./alice`), abridged:
+`data` is the report (before 0.73.0 the report was printed unwrapped). The report below is `.data`,
+captured from a real run against a clone (`polis --json validate ./alice`), abridged:
 
 ```json
 {
@@ -793,7 +1178,8 @@ never fails the run and is never used for a defect the owner can fix. Read all f
     witness set), cannot be reached, or has no record of the site, and no rotation witness verified.
     `findings` carry one line per service and one per rotation.
 - **`fatal_error`** — set when the run could not start at all (unreadable directory, unreachable
-  host). When it is set, `checks` is empty and the absence of failures means nothing.
+  host). When it is set, `checks` is empty and the absence of failures means nothing. `refused: true`
+  beside it means the server answered `429` (rate limited), which says nothing about the site.
 
 A per-URL run (`polis --json validate https://alice.example/content/pub.polis.core/post/20260101/hello.md`):
 
@@ -866,6 +1252,109 @@ A record type that carries no `current_version` (follow file, blessing list) rep
 
 **Exit status:** `0` when nothing checked was found wrong, `1` otherwise (a `fatal_error` also exits
 `1`). `warning` and `not_applicable` do not affect it.
+
+### `polis projection check <domain>`
+
+```json
+{
+  "status": "success",
+  "command": "projection check",
+  "data": {
+    "domain": "https://site.example",
+    "file": "https://site.example/.well-known/polis-projection",
+    "expected": "…",
+    "found": true,
+    "confirmed": true,
+    "site_check": {
+      "ran": true
+    }
+  }
+}
+```
+
+- **`found`** is whether a well-formed file was there, and **`confirmed`** whether it names this site. When it
+  is not confirmed, `problem` says why and `expected` is what to serve at `file`. ⚠️ Not confirmed is still a
+  `success`, exit `0`.
+- **`site_check`** is whether the website's domain is also registered as a polis site of its own. `ran` is `false`
+  when that could not be checked, with `problem`; when it is, `domains` names what was found and `warning` says what
+  to do.
+
+### `polis projection add <domain>`
+
+```json
+{
+  "status": "success",
+  "command": "projection add",
+  "data": {
+    "projection": {
+      "domain": "https://site.example",
+      "scope": "domain",
+      "attestation_id": "20260916T171310Z-ce920cf135bf742f",
+      "attestation_url": "https://alice.example/content/pub.polis.core/attestation/20260916T171310Z-ce920cf135bf742f.json",
+      "asserted": "2026-09-16T17:13:10Z"
+    },
+    "created": true,
+    "registered": true,
+    "site_check": {
+      "ran": true
+    }
+  }
+}
+```
+
+- **`created`** is `false` when the website was already authorised; nothing new is signed.
+- **`registered`** is whether the record reached the discovery service, and `register_error` says why not. The
+  record is signed and published either way.
+- **`site_check`** is as `projection check`'s: `ran`, and `problem`, `domains` or `warning`. `warnings` repeats what
+  it found, as sentences.
+
+A website that does not name this site yet is the error `not_ready`.
+
+### `polis projection list`
+
+```json
+{
+  "status": "success",
+  "command": "projection list",
+  "data": {
+    "projections": [
+      {
+        "domain": "https://site.example",
+        "scope": "domain",
+        "attestation_id": "20260916T171310Z-ce920cf135bf742f",
+        "attestation_url": "https://alice.example/content/pub.polis.core/attestation/20260916T171310Z-ce920cf135bf742f.json",
+        "asserted": "2026-09-16T17:13:10Z"
+      }
+    ]
+  }
+}
+```
+
+`projections` is `[]` when no website is authorised.
+
+### `polis projection remove <domain>`
+
+```json
+{
+  "status": "success",
+  "command": "projection remove",
+  "data": {
+    "projection": {
+      "domain": "https://site.example",
+      "scope": "domain",
+      "attestation_id": "20260916T171310Z-ce920cf135bf742f",
+      "attestation_url": "https://alice.example/content/pub.polis.core/attestation/20260916T171310Z-ce920cf135bf742f.json",
+      "asserted": "2026-09-16T17:13:10Z"
+    },
+    "created": false,
+    "registered": true,
+    "withdrawal_url": "https://alice.example/content/pub.polis.core/attestation/20260916T171310Z-ce920cf135bf742f.json"
+  }
+}
+```
+
+`projection` is the record that was withdrawn and `withdrawal_url` the withdrawal. `registered`, and
+`register_error`, are about the withdrawal. `created` is always `false` here.
 
 ### `polis did`
 
@@ -950,16 +1439,18 @@ an earlier rotation installed its key and the retired key is gone. Its message s
 
 ### Tags — `polis tag list | show | apply | remove | delete`
 
-Every tag subcommand reports `command: "tag"`. Captured:
+`command` names the subcommand: `tag list`, `tag show`, `tag apply`, `tag remove`, `tag delete`. Captured:
 
 ```json
-{"status": "success", "command": "tag", "data": {"count": 1, "tags": [{"tag": "favorite", "count": 1, "updated": "2026-09-16T17:14:11Z"}]}}
+{"status": "success", "command": "tag list", "data": {"count": 1, "tags": [{"tag": "favorite", "count": 1, "updated": "2026-09-16T17:14:11Z"}]}}
 ```
 
 `tag show <name>` — `data`: `{"tag", "count", "targets": [{"uri", "added"}]}`.
 
 `tag apply <name> <uri>` and `tag remove <name> <uri>` — `data`: `{"tag", "target_uri", "count"}`, where
-`count` is the tag's target count **after** the change.
+`count` is the tag's target count **after** the change. A tag name keeps only lowercase letters, digits and
+hyphens, so `tag apply` may store a different name from the one given (`r&d<x>` is stored as `rdx`); when it
+does, `data` also carries `requested`, the name as given, and the terminal output says the name it stored.
 
 `tag delete <name>` — `data`: `{"tag", "deleted": true}`.
 
@@ -971,7 +1462,7 @@ Every tag subcommand reports `command: "tag"`. Captured:
 ```json
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest issue",
   "request_id": "74dfc568-de54-401a-aee3-bbaabd853765",
   "data": {
     "id": "20260828T235009Z-ce920cf135bf742f",
@@ -997,7 +1488,7 @@ Captured from real command output, not written from the struct.
 ```json
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest withdraw",
   "request_id": "45b48567-1119-4df9-b483-37f5fea5f9ca",
   "data": {
     "id": "20260829T042727Z-fe223808ac61a68f",
@@ -1023,7 +1514,7 @@ Written from the handler, not captured (no discovery service in the capture harn
 ```json
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest register",
   "data": {
     "id": "20260829T042727Z-67e7d118db7385a3",
     "url": "https://alice.example/content/pub.polis.core/attestation/20260829T042727Z-67e7d118db7385a3.json",
@@ -1041,7 +1532,7 @@ A refusal is an error envelope and a non-zero exit — never a silent success.
 ```json
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest list",
   "data": {
     "count": 1,
     "attestations": [
@@ -1063,7 +1554,7 @@ Ordered by `id`, which orders by assertion date.
 ```json
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest show",
   "data": {
     "id": "20260828T235009Z-ce920cf135bf742f",
     "issuer": "https://alice.example",
@@ -1079,6 +1570,8 @@ Ordered by `id`, which orders by assertion date.
   }
 }
 ```
+
+`withdrawn_by` names the withdrawal, on a record that has been withdrawn.
 
 `signature_status` is one of `valid`, `unsigned`, `invalid`, `unknown`. A `signature_detail` key
 carries the explanation when the status is `invalid` or `unknown`. A `signature_key` object
@@ -1098,7 +1591,7 @@ failure, and must not treat it as a pass either: it is the third answer on purpo
 ```json
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest verify",
   "data": {
     "records": { "20260828T235009Z-ce920cf135bf742f": "valid" },
     "counts": { "valid": 1 },
@@ -1121,7 +1614,7 @@ the weaker claim.
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor register",
   "data": {
     "operator": "polis.polis.pub",
     "domain": "judge.polis.pub",
@@ -1150,7 +1643,7 @@ unreachable, or the site is not registered with one.
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor register",
   "data": {
     "noop": true,
     "domain": "judge.polis.pub",
@@ -1160,15 +1653,15 @@ unreachable, or the site is not registered with one.
 ```
 
 ⚠️ **Check `data.noop` before reading the other fields** — a no-op carries none of them. On a site that
-has a registry file but no `actor_registry` pointer the command **fails** instead (non-zero exit, error
-object): that is a broken operator, not an ordinary site.
+has a registry file but no `actor_registry` pointer the command **fails** instead (non-zero exit, the
+error envelope): that is a broken operator, not an ordinary site.
 
 ### `polis actor announce <domain>`
 
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor announce",
   "data": {
     "operator": "polis.polis.pub",
     "domain": "judge.polis.pub",
@@ -1187,7 +1680,7 @@ job, so `announced` is always `true` on success.
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor withdraw",
   "data": {
     "operator": "polis.polis.pub",
     "domain": "judge.polis.pub",
@@ -1207,7 +1700,7 @@ themselves stay published and still verify — retraction is a signed claim, nev
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor list",
   "data": {
     "operator": "polis.polis.pub",
     "asserted": "2026-09-05T14:02:00Z",
@@ -1232,7 +1725,7 @@ every site runs no actors.
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor verify",
   "data": {
     "registry_signature": "valid",
     "entries": [
@@ -1258,7 +1751,7 @@ a real run against `polis.polis.pub`, which lists itself (details abridged):
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor verify",
   "data": {
     "action": {
       "source": "https://polis.polis.pub/content/pub.polis.core/attestation/20260913T020718Z-b185374e8127346a.json",
@@ -1325,7 +1818,7 @@ run from anywhere with no site and no key. Shape (values abridged):
 ```json
 {
   "status": "success",
-  "command": "actor",
+  "command": "actor verify",
   "data": {
     "site": "alice.polis.pub",
     "operator": "polis.polis.pub",
@@ -1388,15 +1881,250 @@ run from anywhere with no site and no key. Shape (values abridged):
 
 **Exit status:** `1` when there is any finding, `0` otherwise.
 
+### `polis actor declare-operator <domain>`
+
+```json
+{
+  "status": "success",
+  "command": "actor declare-operator",
+  "data": {
+    "operator": "polis.polis.pub"
+  }
+}
+```
+
+### `polis branch <export> --to <url>`
+
+```json
+{
+  "status": "success",
+  "command": "branch",
+  "data": {
+    "output": "…",
+    "archive": false,
+    "from_domain": "alice.example",
+    "to_domain": "new.example",
+    "base_url": "https://new.example",
+    "new_public_key": "ssh-ed25519 AAAA… polis-local",
+    "key_history_epoch": 1,
+    "annotated_entries": 0,
+    "following_resign": "resigned",
+    "blessed_resign": "resigned",
+    "messages_key_removed": true,
+    "left_behind": [
+      "…"
+    ],
+    "posts_rendered": 1,
+    "comments_rendered": 0,
+    "recovery_key_path": "…",
+    "recovery_public_key": "ssh-ed25519 AAAA…"
+  }
+}
+```
+
+- **`output`** is the new site's directory, or the zip file when `archive` is `true`.
+- **`key_history_epoch`** and the two `…_resign` fields mean what they mean for [`rotate-key`](#polis-rotate-key).
+  `resign_errors` says what went wrong with either. `annotated_entries` counts earlier rotations now marked with the
+  domain they were signed under.
+- **`left_behind`** says in words what was not carried, and `residue_reset` (with `--without-private`) lists each
+  private setting reset, as `what` and the `default` it now has.
+- **`recovery_key_path`** is a private key: keep it, and keep it off the server.
+- **`inherited_failures`** names checks of `polis validate` that fail on the export too.
+
+### `polis branch deploy <branch-output>`
+
+```json
+{
+  "status": "success",
+  "command": "branch deploy",
+  "data": {
+    "address": "https://alice.vercel.app",
+    "platform": "vercel",
+    "instance": "alice",
+    "release": "…",
+    "code_version": "…",
+    "pages_deployed": true,
+    "pages_waited": true,
+    "needs_dns": [
+      {
+        "type": "CNAME",
+        "name": "…",
+        "value": "…"
+      }
+    ],
+    "recovery_key": "…",
+    "sign_in": "…",
+    "notes": [
+      "…"
+    ]
+  }
+}
+```
+
+- **`pages_deployed`** is whether the site's pages were seen live, and `pages_waited` whether the command waited to
+  see (`--wait`).
+- **`needs_dns`** lists the DNS records you still have to add, and is absent when there are none.
+- **`sign_in`** says how to sign in the first time, with the private key at the path `recovery_key` (the path,
+  never the key). `notes` are sentences worth reading.
+
+It never asks for a missing setting under `--json`; it fails and names it.
+
+### `polis branch announce`
+
+```json
+{
+  "status": "success",
+  "command": "branch announce",
+  "data": {
+    "domain": "new.example",
+    "source_domain": "alice.example",
+    "witnessed": true,
+    "witness_file": "…"
+  }
+}
+```
+
+`witness_file` is where the discovery service's signed witness was kept, `""` when it gave none.
+
+### `polis recover sign --domain <host>`
+
+```json
+{
+  "status": "success",
+  "command": "recover sign",
+  "data": {
+    "domain": "new.example",
+    "key": "…",
+    "namespace": "…",
+    "signature": "-----BEGIN SSH SIGNATURE-----\n…\n-----END SSH SIGNATURE-----\n"
+  }
+}
+```
+
+`key` is the path of the recovery key used, never the key. `signature` is what to paste back.
+
+### `polis site set author-name <name>`
+
+```json
+{
+  "status": "success",
+  "command": "site set author-name",
+  "data": {
+    "author_name": "Alice Example"
+  }
+}
+```
+
+### `polis site set language <tag>`
+
+```json
+{
+  "status": "success",
+  "command": "site set language",
+  "data": {
+    "language": "pt-BR"
+  }
+}
+```
+
+`language` is `""` after it is cleared: pages then say English.
+
+### `polis site set avatar`
+
+```json
+{
+  "status": "success",
+  "command": "site set avatar",
+  "data": {
+    "avatar": {
+      "bg": "#8766aa",
+      "fg": "#ffffff",
+      "pattern": "rings"
+    }
+  }
+}
+```
+
+`avatar` is the whole avatar after the change, so it can also carry `border`, `border_w` and `pattern_color`. It is
+`null` after `--clear`.
+
+### `polis site set theme <name>`
+
+```json
+{
+  "status": "success",
+  "command": "site set theme",
+  "data": {
+    "theme": "vice",
+    "rendered": true
+  }
+}
+```
+
+`rendered` is whether the site was rendered with it. When it is `false`, run `polis render`.
+
+### `polis site set fonts | widget | following-latest <value>`
+
+The three answer alike, each with its own `command`:
+
+```json
+{
+  "status": "success",
+  "command": "site set fonts",
+  "data": {
+    "setting": "fonts",
+    "value": "system",
+    "rendered": true
+  }
+}
+```
+
+### `polis site rewrite-unsigned <path>`
+
+```json
+{
+  "status": "success",
+  "command": "site rewrite-unsigned",
+  "data": {
+    "artifact": "following.json",
+    "path": "…",
+    "dropped": [
+      "…"
+    ],
+    "signed": false
+  }
+}
+```
+
+`dropped` names the fields this version does not understand, which are gone from the file. When it is `[]` the file
+was left untouched. `signed` is always `false`, and says nothing about a file that was left alone.
+
+### `polis version`
+
+```json
+{
+  "status": "success",
+  "command": "version",
+  "data": {
+    "version": "0.73.0"
+  }
+}
+```
+
+### Commands with no JSON answer
+
+`polis serve` and `polis mcp` keep running: one serves your site, the other speaks MCP on stdout, which is JSON of
+its own kind. Under `--json` each prints an error envelope if it cannot start, and nothing on success.
+
 ## Example Usage
 
 ### Chained Commands
 
 ```bash
 # Draft, sign and send a comment
-id=$(polis --json comment draft https://bob.example/content/pub.polis.core/post/20260101/hello.md | jq -r '.id')
+id=$(polis --json comment draft https://bob.example/content/pub.polis.core/post/20260101/hello.md | jq -r '.data.id')
 "$EDITOR" ".polis/bundles/pub.polis.core/comments/drafts/$id.md"
-polis --json comment sign "$id" | jq -r '.version'   # exits 1 if it could not be sent
+polis --json comment sign "$id" | jq -r '.data.version'   # exits 1 if it could not be sent
 polis --json comment sync                              # later: has the author answered?
 ```
 
@@ -1412,21 +2140,24 @@ polis --json blessing grant "$first_version"
 ### Error Handling in Scripts
 
 ```bash
-# Branch on the exit status; the error is a sentence, not a code
+# Branch on the exit status, then on the error's code; the message is for a person
 if ! result=$(polis --json post test.md); then
-    echo "Error: $(echo "$result" | jq -r '.error')" >&2
+    case "$(echo "$result" | jq -r '.error.code')" in
+        not_found) echo "No such file" >&2 ;;
+        *) echo "Error: $(echo "$result" | jq -r '.error.message')" >&2 ;;
+    esac
     exit 1
 fi
-echo "Published $(echo "$result" | jq -r '.path') at $(echo "$result" | jq -r '.version')"
+echo "Published $(echo "$result" | jq -r '.data.path') at $(echo "$result" | jq -r '.data.version')"
 ```
 
 ### Integration with jq Filters
 
 ```bash
 # Extract specific fields from complex responses
-polis --json follow https://alice.com | \
+polis --json follow https://bob.example | \
   jq '{
-    author: .data.author_email,
+    author: .data.author_url,
     blessed: .data.comments_blessed,
     success: (.data.comments_blessed > 0)
   }'
@@ -1453,12 +2184,12 @@ fi
    echo "$result" | jq empty || exit 1  # Fail on invalid JSON
    ```
 
-2. **Know which shape a command returns** — `.data.x` for the envelope, `.x` for the flat commands,
-   `.totals` for `validate`. See *Response Shapes*.
+2. **Branch on `.status`, then read `.data` or `.error.code`** — every command answers in the one
+   envelope. See *Response Shapes*.
 
 3. **Use jq defaults for fields that may be absent**
    ```bash
-   version=$(echo "$result" | jq -r '.version // "unknown"')
+   version=$(echo "$result" | jq -r '.data.version // "unknown"')
    ```
 
 4. **Check exit codes before parsing**
@@ -1466,6 +2197,6 @@ fi
    if result=$(polis --json post test.md); then
        : # parse the success shape
    else
-       : # parse {"success": false, "error": "..."}
+       : # parse the error envelope: .error.code, .error.message
    fi
    ```

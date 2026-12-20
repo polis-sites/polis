@@ -1,0 +1,6 @@
+{
+  "private": true,
+  "name": "polis-sdk-workspace",
+  "workspaces": ["packages/*"],
+  "scripts": { "test": "sh test.sh" }
+}

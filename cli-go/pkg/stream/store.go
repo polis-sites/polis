@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // =============================================================================
 // HANDBOOK TRAIL MARKER — DS-to-stream thread (cursor + state storage)
 // =============================================================================
@@ -14,8 +16,8 @@
 //   cursor + cache — this file (Store)
 //
 // Pull the thread:
-//   https://github.com/vdibart/polis-cli/blob/main/docs/handbook/ds-to-stream.md  (tour)
-//   https://github.com/vdibart/polis-cli/blob/main/AGENTS.md                      (map)
+//   https://github.com/polis-sites/polis/blob/main/docs/handbook/ds-to-stream.md  (tour)
+//   https://github.com/polis-sites/polis/blob/main/AGENTS.md                      (map)
 // =============================================================================
 
 // Package stream manages per-projection cursors, state, and config on disk.
@@ -38,9 +40,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Store manages per-projection cursors, state, and config on disk.

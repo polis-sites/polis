@@ -1,31 +1,32 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"fmt"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 func handleFollow(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis follow <author-url>")
-	}
+	args = plainArgs("follow", args, exactly(1), "<author-url>")
 
 	authorURL := args[0]
 	dir := getDataDir()
 
 	// Validate URL format
 	if len(authorURL) < 8 || authorURL[:8] != "https://" {
-		exitError("Author URL must use HTTPS (e.g., https://example.com)")
+		exitErrorCode(codeInvalidRequest, "Author URL must use HTTPS (e.g., https://example.com)")
 	}
 
 	if !isPolisSite(dir) {
-		exitError("Polis not initialized. Run 'polis init' first.")
+		exitErrorCode(codeNotReady, "polis not initialized. Run 'polis init' first.")
 	}
 
 	// Get our author email for blessing operations
@@ -38,7 +39,7 @@ func handleFollow(args []string) {
 	// Load private key for signing
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// The site's own rules decide which waiting comments a follow blesses
@@ -50,10 +51,7 @@ func handleFollow(args []string) {
 	}
 
 	// Authenticated discovery client (pending/denied queries need it)
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
-	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
-	}
+	discoveryURL := resolvedDiscoveryURL()
 	baseURL := os.Getenv("POLIS_BASE_URL")
 	myDomain := discovery.ExtractDomainFromURL(baseURL)
 	client := discovery.NewAuthenticatedClient(discoveryURL, myDomain, privKey)
@@ -63,11 +61,18 @@ func handleFollow(args []string) {
 	result, err := ops.Follow(cliContext(), ops.FollowSite{
 		Site: getSite(), PrivateKey: privKey, BaseURL: baseURL, DiscoveryURL: discoveryURL,
 		DS: client, Remote: remote.NewClient(),
-		Emit: func(action string, fields map[string]any) { logCLIAction(action, fields) },
+		Emit:      func(action string, fields map[string]any) { logCLIAction(action, fields) },
+		Announcer: cliAnnouncer(),
 	}, authorURL)
 	if err != nil {
 		exitError("Failed to follow %s: %v", authorURL, err)
 	}
+	if discoveryURL == "" {
+		noteDSSkipped("re-checking blessings against your rules and announcing the follow")
+	}
+
+	noteNotTold("The follow is saved on your site", result.Discovery,
+		!stillOwed(dir, discoveryURL, announce.Follow, discovery.ExtractDomainFromURL(authorURL)))
 
 	if jsonOutput {
 		outputJSON(map[string]interface{}{
@@ -83,6 +88,7 @@ func handleFollow(args []string) {
 				"blessed_comments":   result.BlessedComments,
 				"already_followed":   result.AlreadyFollowed,
 				"added_to_following": true,
+				"discovery":          result.Discovery,
 			},
 		})
 		return

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package site provides CLI-compatible polis site operations.
 // This package has ZERO webapp dependencies and can be used by standalone tools.
 package site
@@ -11,7 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ValidationStatus represents the result of site validation.

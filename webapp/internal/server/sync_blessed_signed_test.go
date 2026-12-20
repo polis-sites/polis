@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // signedSyncSite is an owner instance holding its own key, publishing the
@@ -39,7 +41,7 @@ func signedSyncSite(t *testing.T, seed ...string) *Server {
 	return &Server{DataDir: dataDir, BaseURL: "https://owner.polis.pub", DiscoveryURL: "https://ds.polis.pub", PrivateKey: priv}
 }
 
-// Epic 21.2: the owner instance's own sync holds the owner's key, so an
+// The owner instance's own sync holds the owner's key, so an
 // eviction (a signed deny or an unpublish) must leave blessed.json SIGNED.
 // The unsigned remove cleared the signature, so a list the author had signed
 // silently went unsigned the first time a blessing was withdrawn.
@@ -68,7 +70,7 @@ func TestBlessingSyncEvictionKeepsTheListSigned(t *testing.T) {
 	}
 }
 
-// Epic 21.2 (widened by oversight): the grant ingest adds to the same list with
+// The grant ingest adds to the same list with
 // the same key in hand, so it must sign too.
 func TestBlessingSyncIngestKeepsTheListSigned(t *testing.T) {
 	author := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

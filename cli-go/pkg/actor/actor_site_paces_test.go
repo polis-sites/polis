@@ -1,16 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// The worker task: put D11–D13 through their paces. Each test below answers one
+// Placement, the registry and the trail, put through their paces. Each test below answers one
 // of the named starting points with evidence rather than an assumption. The two
 // that need Patrol's sweep live with Patrol.
 
@@ -33,7 +35,7 @@ func initActorSite(t *testing.T, tenantsDir, handle string) string {
 // about an actor site?"
 //
 // ⭐ A site provisioned the ORDINARY way is ordinary: valid, no findings. That
-// is the argument for D9's stated bias — go FULL, not minimal. A deliberately
+// is the argument for the stated bias — go FULL, not minimal. A deliberately
 // sparse site is not merely unusual, it is BROKEN by the shipped definition:
 // removing the bundle produces BUNDLE_MISSING, and a special case here becomes
 // a special case in Patrol, Medic, Judge, Clerk and validate alike.

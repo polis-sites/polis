@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"time"
 )
 
-// Sync on request: the request half of Hedgerows' "sync on request, catch up
+// Sync on request: the request half of "sync on request, catch up
 // on cron". On a backend that starts on request (Vercel) nothing runs between
 // requests: no background sync loop, no cron yet. So the owner's network
 // stream would never receive anything. When the owner asks for it and the
@@ -49,8 +51,9 @@ func (s *Server) syncNetworkOnRequest() {
 	done := make(chan struct{})
 	go func() {
 		defer syncOnRequestMu.Unlock()
-		defer close(done)
 		run()
+		close(done)
+		s.sendOwed() // not waited for; see announcer
 	}()
 	select {
 	case <-done:

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -6,20 +8,19 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.
@@ -33,7 +34,7 @@ func GetGenerator() string {
 // InitOptions contains options for initializing a new polis site.
 type InitOptions struct {
 	SiteTitle string // Optional site title
-	Author    string // Optional author name (falls back to git config user.name)
+	Author    string // Optional author name; empty states none (never read from the machine)
 	Email     string // Optional email address — private by default, only written if explicitly provided
 	Theme     string // Optional initial theme (default: empty, selected randomly on first render)
 	Generator string // e.g. "polis-cli-go/0.59.0" — used in metadata; falls back to package default if empty
@@ -206,8 +207,13 @@ type InitResult struct {
 	DID string `json:"did,omitempty"`
 	// Resumed says this init finished a site an earlier start claimed and
 	// left part-written, rather than creating it.
-	Resumed  bool `json:"resumed,omitempty"`
-	KeyPaths struct {
+	Resumed bool `json:"resumed,omitempty"`
+	// KeptOutOfGit says the site's .gitignore keeps .polis/ (the private key)
+	// and .env* out of a commit. ⛔ A caller must not tell anyone so without it.
+	KeptOutOfGit bool `json:"-"`
+	// GitignoreAdded is what init added to a .gitignore that was already there.
+	GitignoreAdded []string `json:"-"`
+	KeyPaths       struct {
 		Private string `json:"private"`
 		Public  string `json:"public"`
 	} `json:"key_paths"`
@@ -388,10 +394,11 @@ func Init(site storage.Site, opts InitOptions) (*InitResult, error) {
 
 	// Create .well-known/polis
 	setupTime := time.Now().UTC()
+	// ⛔ The name is only ever one the caller was given. A fallback to the
+	// machine's git user.name published the owner's login in
+	// .well-known/polis, as author and site title, without asking: the CLI
+	// asks a person for a name, and a script passes one or states none.
 	author := opts.Author
-	if author == "" && !opts.AdoptExistingKey {
-		author = getGitConfig("user.name")
-	}
 
 	// Default site title to author name when not supplied — avoids
 	// rendered <title></title> + leading-space description artifacts
@@ -622,8 +629,15 @@ func Init(site storage.Site, opts InitOptions) (*InitResult, error) {
 	// Create .gitignore — on a filesystem only. On an object store nothing
 	// reads it, and a public prefix would serve it.
 	if site.Store().Capabilities().RealPath {
-		if err := initGitignore(site); err != nil {
-			fmt.Printf("warning: failed to create .gitignore: %v\n", err)
+		added, err := initGitignore(site)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "warning: .gitignore does not keep your private key out of git: %v\n"+
+				"warning: before any `git add`, make sure .gitignore has these two lines: .polis/ and .env*\n", err)
+		}
+		result.KeptOutOfGit = err == nil
+		result.GitignoreAdded = added
+		if err := initNoJekyll(site); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: failed to create .nojekyll: %v\n", err)
 		}
 	}
 
@@ -717,11 +731,28 @@ func initContentFiles(site storage.Site, filesCreated *[]string, gen string) err
 	return nil
 }
 
-// initGitignore creates the .gitignore file for the new layout.
-func initGitignore(site storage.Site) error {
-	gitignoreKey := ".gitignore"
-	if absent, _ := absentKey(site, gitignoreKey); absent {
-		content := `# Polis internals and secrets
+// initGitignore makes git ignore .polis/, which holds the private key, and
+// .env*. With no .gitignore it writes one; to one that is already there it adds
+// the lines that are missing, at the end, and changes nothing else. It returns
+// the lines it added to an existing file.
+//
+// ⛔ Never leave an existing file alone because it exists: a repository made
+// with a .gitignore is an ordinary place to start a site, and `git add .` there
+// would commit the private key.
+func initGitignore(site storage.Site) ([]string, error) {
+	const gitignoreKey = ".gitignore"
+	p, err := site.Store().RealPath(gitignoreKey)
+	if err != nil {
+		return nil, err
+	}
+	// Lstat is NOT the storage interface: that follows links, and git does not
+	// read a .gitignore that is one, so writing through it would protect nothing.
+	if fi, err := os.Lstat(p); err == nil && fi.Mode()&os.ModeSymlink != 0 {
+		return nil, errors.New(".gitignore is a symbolic link, which git does not follow")
+	}
+	data, err := site.Store().Get(context.Background(), gitignoreKey)
+	if errors.Is(err, storage.ErrNotFound) {
+		content := `# polis internals and secrets
 .polis/
 .env*
 
@@ -730,18 +761,66 @@ func initGitignore(site storage.Site) error {
 /polis-server
 /polis-full
 `
-		return site.Store().Put(context.Background(), gitignoreKey, []byte(content))
+		return nil, site.Store().Put(context.Background(), gitignoreKey, []byte(content))
 	}
-	return nil
+	if err != nil {
+		return nil, err
+	}
+	missing := missingIgnores(string(data))
+	if len(missing) == 0 {
+		return nil, nil
+	}
+	content := string(data)
+	if content != "" && !strings.HasSuffix(content, "\n") {
+		content += "\n"
+	}
+	content += "\n# polis internals and secrets\n" + strings.Join(missing, "\n") + "\n"
+	if err := site.Store().Put(context.Background(), gitignoreKey, []byte(content)); err != nil {
+		return nil, err
+	}
+	return missing, nil
 }
 
-// getGitConfig retrieves a git config value.
-// Returns empty string if git is not available or the config key is not set.
-func getGitConfig(key string) string {
-	cmd := exec.Command("git", "config", key) //nolint:gosec // G204: a fixed git config key; no shell
-	out, err := cmd.Output()
-	if err != nil {
-		return ""
+// missingIgnores is which of .polis/ and .env* a .gitignore does not plainly
+// list. In git the last matching line wins, so a line counts only after the
+// file's last "!" line, which might take a path back. Any other way of covering
+// them is not recognised: a repeated line costs nothing, a missed one the key.
+func missingIgnores(gitignore string) []string {
+	var polis, env bool
+	for _, line := range strings.Split(gitignore, "\n") {
+		line = strings.TrimRight(line, " \r")
+		if strings.HasPrefix(line, "!") {
+			polis, env = false, false
+			continue
+		}
+		switch strings.TrimPrefix(line, "/") {
+		case ".polis/", ".polis":
+			polis = true
+		case ".env*":
+			env = true
+		}
 	}
-	return strings.TrimSpace(string(out))
+	var missing []string
+	if !polis {
+		missing = append(missing, ".polis/")
+	}
+	if !env {
+		missing = append(missing, ".env*")
+	}
+	return missing
+}
+
+// NoJekyllKey is the empty marker file that tells GitHub Pages to publish the
+// directory as it is. Without it Pages runs Jekyll, which drops every path
+// beginning with "." or "_": the site's identity (.well-known/polis) and every
+// post's version history (.versions/) would never be served.
+const NoJekyllKey = ".nojekyll"
+
+// initNoJekyll writes .nojekyll if the site has none. It is empty and
+// harmless on every other host.
+func initNoJekyll(site storage.Site) error {
+	if absent, _ := absentKey(site, NoJekyllKey); absent {
+		return site.Store().Put(context.Background(), NoJekyllKey, []byte{})
+	}
+	return nil
 }

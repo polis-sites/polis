@@ -1,6 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
 import (
+	"context"
 	"encoding/base64"
 	"encoding/binary"
 	"encoding/json"
@@ -13,7 +16,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // DSKeyCache fetches and caches the discovery service's public key.
@@ -25,6 +28,25 @@ type DSKeyCache struct {
 	fetchedAt time.Time
 	ttl       time.Duration
 	client    *http.Client
+	caller    string // the role named in the fetches' User-Agent (As)
+}
+
+// As names the role inside this program whose key fetches these are, for
+// their User-Agent. It returns c.
+func (c *DSKeyCache) As(role string) *DSKeyCache {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.caller = role
+	return c
+}
+
+// get fetches u from the DS with this cache's User-Agent. Called under c.mu.
+func (c *DSKeyCache) get(u string) (*http.Response, error) {
+	req, err := NewRequestAs(context.Background(), c.caller, http.MethodGet, u, nil)
+	if err != nil {
+		return nil, err
+	}
+	return c.client.Do(req)
 }
 
 // NewDSKeyCache creates a key cache for the given DS URL.
@@ -109,7 +131,7 @@ func (c *DSKeyCache) fetch() error {
 }
 
 func (c *DSKeyCache) fetchWellKnown() (string, string, error) {
-	resp, err := c.client.Get(c.dsURL + "/.well-known/polis")
+	resp, err := c.get(c.dsURL + "/.well-known/polis")
 	if err != nil {
 		return "", "", err
 	}
@@ -138,7 +160,7 @@ func (c *DSKeyCache) fetchWellKnown() (string, string, error) {
 }
 
 func (c *DSKeyCache) fetchPublicKeyEndpoint() (string, string, error) {
-	resp, err := c.client.Get(c.dsURL + "/v1/sites/public-key")
+	resp, err := c.get(c.dsURL + "/v1/sites/public-key")
 	if err != nil {
 		return "", "", err
 	}
@@ -325,7 +347,7 @@ func (s sortedMap) MarshalJSON() ([]byte, error) {
 // caller is responsible for not calling this for legacy/non-
 // autoblessed records.
 //
-// ⚠️ HISTORICAL (Signet epic 45 D6): a discovery service no longer decides a
+// ⚠️ HISTORICAL: a discovery service no longer decides a
 // blessing, so nothing produces a new autobless attestation. This verifier
 // stays, unchanged, because every event that carries one is still on the
 // stream and must keep verifying. Never delete a verifier because nothing new
@@ -388,14 +410,24 @@ var ErrDSKeyUnavailable = errors.New("discovery service key unavailable")
 // with the DS key keyID (the site-check response's attestation_key_id).
 //
 // ⭐ The consumer pattern is VerifyAutoblessAttestation's — rebuild the
-// canonical, fetch the DS key, verify — with the key fetched BY ID (SIGNET epic
-// 32), so an attestation made before a DS key rotation still verifies. An empty
+// canonical, fetch the DS key, verify — with the key fetched BY ID,
+// so an attestation made before a DS key rotation still verifies. An empty
 // keyID (a registration older than key ids) falls back to the DS's current key.
 //
 // A nil error means the attestation verifies. An error wrapping
 // ErrDSKeyUnavailable means it could not be checked; any other error means it
 // does not verify.
 func VerifyRegistrationAttestation(hc *http.Client, dsURL, domain string, registrationVersion int, keyID, attestation, requestID string) error {
+	return VerifyRegistrationAttestationWith(NewDSKeys(hc, requestID), dsURL, domain, registrationVersion, keyID, attestation)
+}
+
+// VerifyRegistrationAttestationWith is VerifyRegistrationAttestation with the
+// DS key taken from keys, so a run that checks many sites fetches each DS key
+// once (see DSKeys). keys nil means a fresh set, which fetches.
+func VerifyRegistrationAttestationWith(keys *DSKeys, dsURL, domain string, registrationVersion int, keyID, attestation string) error {
+	if keys == nil {
+		keys = NewDSKeys(nil, "")
+	}
 	if attestation == "" {
 		return fmt.Errorf("registration attestation is required but missing")
 	}
@@ -407,14 +439,9 @@ func VerifyRegistrationAttestation(hc *http.Client, dsURL, domain string, regist
 		return fmt.Errorf("registration canonical: %w", err)
 	}
 
-	var pubKey string
-	if keyID != "" {
-		pubKey, err = FetchDSPublicKey(hc, dsURL, keyID, requestID)
-	} else {
-		pubKey, _, err = NewDSKeyCacheWithHTTP(dsURL, 0, hc).GetKey()
-	}
+	pubKey, err := keys.Key(dsURL, keyID)
 	if err != nil {
-		return fmt.Errorf("%w: %v", ErrDSKeyUnavailable, err)
+		return fmt.Errorf("%w: %w", ErrDSKeyUnavailable, err)
 	}
 
 	valid, verr := signing.VerifySignature(canonical, []byte(pubKey), attestation)

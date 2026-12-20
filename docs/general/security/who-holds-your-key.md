@@ -56,10 +56,11 @@ own site and signed with its own key, saying that it holds your key and how it u
 machine, needing no key:
 
 ```
-polis actor verify --custody yourname.polis.pub
+polis actor verify --custody yourname.polis.pub --operator polis.polis.pub
 ```
 
-shows the service's declarations about you, the custody records published on your site, and recent events at the
+`--operator` names the site the service declares from; polis.pub's is `polis.polis.pub`, and it does publish these
+declarations. Leave it out and the check finds none. The command shows the service's declarations about you, the custody records published on your site, and recent events at the
 discovery service signed with your key. You are the only one who knows which of those you did yourself;
 something you did not do is the finding. ⛔ **None of this limits what the service can do.** A declaration
 makes custody visible, so a deviation can be noticed and raised; it does not make it smaller. The same
@@ -69,23 +70,37 @@ A service that has published no declaration tells you nothing either way.
 
 ## Moving from hosted to your own machine
 
-The only thing that reduces custody is holding your own key. On polis.pub: download your export from
-Settings, which includes your key, run the site with the polis CLI on a machine you control, and run
-`polis rotate-key` so that what you sign from then on uses a key only you have held.
+The only thing that reduces custody is holding your own key. On polis.pub, download your export from the owner app
+(enhance › Your data); it includes your key. Then, on a machine you control, continue the site at an address of your own:
+
+```
+polis branch export.zip --to https://your.domain
+```
+
+It makes a new key on your machine, has the old one sign the handover to it, and writes a site ready to put at that
+address, where everything you signed before still verifies ([`polis branch`](../../cli/user/command-reference.md#polis-branch)).
+From then on you sign with a key only you have held.
+
+⛔ **Don't run `polis rotate-key` in the export itself.** The export still carries your polis.pub address, so the
+discovery service would take the new key for `yourname.polis.pub`, while the live site there goes on signing with the
+old one. `polis rotate-key` is for later, at the new address.
+
+Delete the export once the new site is live: it still holds the old key.
 
 What that does not do:
 
 - **The service still has the old key** until your account is deleted, and a snapshot taken before then
   can still contain it for up to 7 days. The old key can still sign things that claim to predate your rotation.
-- **Rotate soon.** Anyone holding the old key can rotate it too, and whoever rotates first controls the
-  key the discovery service treats as current.
-- **Your address changes.** `yourname.polis.pub` stays behind; you need your own domain, and your
-  followers need to follow the new address.
+- **`yourname.polis.pub` is unchanged.** It stays up under the old key, which the service still holds, until you delete
+  the account. The two sites are separate from then on.
+- **Your address changes.** You need your own domain, and your followers need to follow the new address.
+- **Not everything comes along:** your direct messages, API keys and agent connections stay behind.
 
 ## Your direct messages use a different key
 
-Once you set a message password, direct messages are sealed under a key that only that password unlocks, in
-your browser, and the service never receives it. Until you set one, the service can read them. That is a separate arrangement, with its own limits:
+Once you set a message password, messages sent to you are sealed under a key that only that password unlocks, in
+your browser, and the service never receives it. Until you set one, the service can read them. A conversation is
+private from the service only when **both** of you have set one. That is a separate arrangement, with its own limits:
 [direct-message encryption](dm-encryption.md).
 
 ## Deeper

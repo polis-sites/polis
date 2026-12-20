@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package displaycheck validates a display website: an origin that is not a
 // polis site but shows one, authorised by the site and confirmed by the
 // origin (pkg/projection).
@@ -24,16 +26,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 // Defaults.
 const (
-	DefaultDiscoveryURL = "https://ds.polis.pub"
+	DefaultDiscoveryURL = discovery.DefaultURL
 	// MaxSources caps how many named sites one run validates: a confirmation
 	// file names a few, and each costs a whole-site validation.
 	MaxSources = 5
@@ -246,7 +249,11 @@ func (c *Checker) witnessed(ctx context.Context, origin string) ([]projection.Cl
 	if ds == "" {
 		ds = DefaultDiscoveryURL
 	}
-	raw, status, err := c.get(ctx, c.http(), ds+"/v1/projections?display="+url.QueryEscape(origin))
+	req, err := discovery.NewRequest(ctx, http.MethodGet, ds+"/v1/projections?display="+url.QueryEscape(origin), nil)
+	if err != nil {
+		return nil, err
+	}
+	raw, status, err := c.do(c.http(), req)
 	if err != nil {
 		return nil, err
 	}
@@ -386,6 +393,11 @@ func (c *Checker) get(ctx context.Context, cl *http.Client, u string) ([]byte, i
 	if err != nil {
 		return nil, 0, err
 	}
+	return c.do(cl, req)
+}
+
+// do sends req, asking for JSON, and reads a bounded answer.
+func (c *Checker) do(cl *http.Client, req *http.Request) ([]byte, int, error) {
 	req.Header.Set("Accept", "application/json")
 	resp, err := cl.Do(req)
 	if err != nil {

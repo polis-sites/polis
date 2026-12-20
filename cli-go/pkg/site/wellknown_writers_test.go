@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -8,14 +10,14 @@ import (
 	"testing"
 )
 
-// Signet epic 11 asked that the `agents` pointer survive every Go writer of
-// .well-known/polis. That is now one row of a general guarantee: see
+// The `agents` pointer must survive every Go writer of
+// .well-known/polis. That is one row of a general guarantee: see
 // TestEveryWellKnownWriterPreservesEveryMember, which runs every writer over a
 // fixture carrying every member — `agents` included, and members nobody has
 // invented yet.
 
 // Every Go writer of .well-known/polis goes through SaveWellKnown or
-// SaveWellKnownRaw — the one point that runs the identity-change check (D5).
+// SaveWellKnownRaw — the one point that runs the identity-change check.
 // This scan fails the day someone writes the file another way.
 func TestNoGoWriterBypassesTheWellKnownWriters(t *testing.T) {
 	roots := []string{filepath.Join("..", ".."), filepath.Join("..", "..", "..", "webapp")}

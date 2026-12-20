@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -31,7 +33,7 @@ var realPathCalls = map[string]struct {
 }{
 	"cli-go/pkg/atomicfile/store.go":          {1, "temp-and-rename on the same directory as the target, because POSIX rename is atomic only within one filesystem"},
 	"cli-go/pkg/signing/rewrite.go":           {1, "names the real path of a refused rewrite in its message, as the message always did; the key otherwise"},
-	"cli-go/pkg/site/init.go":                 {2, "the directory skeleton, with the 0700-under-.polis split, and the real path an identity refusal names"},
+	"cli-go/pkg/site/init.go":                 {3, "the directory skeleton, with the 0700-under-.polis split; the real path an identity refusal names; and whether .gitignore is a symbolic link, which git does not read"},
 	"cli-go/pkg/site/validate.go":             {1, "polis validate asks whether the site root exists and is a directory, a question only a filesystem can answer; the root errors name the directory"},
 	"cli-go/pkg/site/wellknown.go":            {4, "naming the site root when .well-known/polis is missing; an empty legacy .polis/content directory still needs migrating, which a listing cannot see; the legacy-bundles migration MOVES directories, and the interface has no rename"},
 	"cli-go/pkg/index/contributors.go":        {2, "the walk counts directory entries it could not read, which a store without a filesystem has none of"},

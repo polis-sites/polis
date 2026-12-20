@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -7,8 +9,8 @@ import (
 	"net/url"
 	"strings"
 
-	secretpkg "github.com/vdibart/polis-cli/cli-go/pkg/secret"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	secretpkg "github.com/polis-sites/polis/cli-go/pkg/secret"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ ON VERCEL A SEED IS WRITTEN STRAIGHT INTO THE PROJECT'S PRIVATE BLOB

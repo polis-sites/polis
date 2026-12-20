@@ -9,7 +9,7 @@
 #   - A DID document stating the old key is removed, and the rotation succeeds
 #   - A site with no DID document rotates unchanged
 #
-# Why the key history matters (SIGNET epic 16): a site that publishes only its
+# Why the key history matters: a site that publishes only its
 # CURRENT key stops being able to verify its own past the moment it rotates.
 # Every post, comment, follow file and attestation signed under the old key
 # fails against what the site publishes, and the only surviving record was a
@@ -70,7 +70,7 @@ test_rotate_key_appends_to_key_history() {
 
     # The chain head is the key the site now publishes, and the two moved
     # together — a published key its own history never learned about is the
-    # exact failure this epic exists to prevent.
+    # exact failure the key history exists to prevent.
     local new_key head_key head_epoch head_sig head_from
     new_key=$(jq -r '.public_key' .well-known/polis)
     head_key=$(jq -r '.public_key_history.current.key' .well-known/polis)
@@ -664,6 +664,32 @@ SHIM
     return 0
 }
 
+# Test: back-to-back rotations never give a key a zero-width window. Windows
+# are half-open at whole seconds, so a rotation stamped in the same second as
+# genesis or the rotation before it would leave that key valid_from ==
+# valid_until, and everything it signed earlier in that second unresolvable.
+test_rotate_key_never_makes_a_zero_width_window() {
+    setup_test_env "rotate_key_zero_width"
+    trap teardown_test_env EXIT
+
+    "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
+    POLIS_BASE_URL="https://example.com" "$POLIS_BIN" --json rotate-key > /dev/null 2>&1 || return 1
+    POLIS_BASE_URL="https://example.com" "$POLIS_BIN" --json rotate-key > /dev/null 2>&1 || return 1
+
+    local bad
+    bad=$(jq -r '[.public_key_history.history[] | select(.valid_from >= .valid_until)] | length' .well-known/polis)
+    if [ "$bad" != "0" ]; then
+        echo "    a rotation left a window with valid_from >= valid_until:"
+        jq '.public_key_history.history' .well-known/polis
+        return 1
+    fi
+    if [ "$(jq -r '.public_key_history.history | length' .well-known/polis)" != "2" ]; then
+        echo "    expected two retired keys"
+        return 1
+    fi
+    return 0
+}
+
 _ssh_key_material_t() {
     echo "$1" | awk '{print $1" "$2}'
 }
@@ -672,3 +698,4 @@ run_test "Rotate Key Finishes A Rotation Crashed Before The History Write" test_
 run_test "Rotate Key Finishes A Rotation Crashed Between The Key Writes" test_rotate_key_finishes_a_rotation_crashed_between_the_key_writes
 run_test "Rotate Key Refuses A Key That Is Not Published" test_rotate_key_refuses_a_key_that_is_not_published
 run_test "Rotate Key Resumed 409 Keeps The Staged Key" test_rotate_key_resumed_409_keeps_the_staged_key
+run_test "Rotate Key Never Makes A Zero Width Window" test_rotate_key_never_makes_a_zero_width_window

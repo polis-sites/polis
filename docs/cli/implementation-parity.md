@@ -4,19 +4,17 @@
 
 **Audience:** CLI users deciding which binary they need, and developers changing either one.
 
-Polis has two CLI implementations. They share **data formats** — a site written by one is readable
-and writable by the other. They no longer share a **feature set**.
+polis has two CLI implementations. They share the **signed file formats**: either one verifies what the other signed.
+They do not share a **feature set**.
 
-> ⚠️ **The Go CLI leads. The bash CLI is a REFERENCE IMPLEMENTATION** — and that is a stronger claim
-> than *legacy*. ⭐ **`docs/general/concepts/snap-off-architecture.md` points at it as the way to build
-> your own client on the same file format, which means bash's coverage tells a third party what the
-> protocol IS.** Parity is kept where it is feasible, and where it is not the gap is documented here.
-> bash will eventually be frozen outright; today it is still part of how polis is presented.
+> **The Go CLI leads. The bash CLI is a maintained subset of the Go CLI.** It gets correctness and security fixes, and
+> changes to the signed formats, and it may not receive every other update. ⭐ **This page is the one list of its gaps.**
+> Its `VERSION` tracks the Go CLI's so the two never disagree about what release they belong to, but a matching version
+> number does **not** mean matching capability.
 >
-> **So the order is: keep parity where feasible → document the gap where not → never ship a silent
-> divergence.** It receives correctness and security fixes, and **protocol-format changes get a
-> parity attempt before they get a gap entry.** Its `VERSION` tracks the Go CLI's so the two never disagree about what
-> release they belong to, but a matching version number does **not** mean matching capability.
+> ⚠️ **A whole site is not interchangeable.** `polis init` in bash makes a site with only the old blog shape (v3): it
+> writes none of the bundle files the Go CLI does, so Go's `polis validate` reports them missing, and bash cannot render
+> a v5 site. Start a new site with the Go CLI.
 
 ## Command matrix
 
@@ -27,14 +25,14 @@ and writable by the other. They no longer share a **feature set**.
 | `clone` | ✅ | ✅ | ⚠️ **behaviour differs — see below** |
 | `actor` | — | ✅ | an operator's actor registry. ⭐ **Not a parity gap worth closing** — it is an OPERATOR command, and a bash-CLI self-hoster running system actors of their own is not a shape that exists. ⚠️ **`actor verify <action>` is the exception to that reasoning**: the stranger's check is run by *anyone*, not an operator — a bash user has no one-command way to check an actor from outside, and `custody.md` §7 is the by-hand procedure. ⚠️ **`actor verify --custody <domain>` is the same exception**: a tenant's own check of custody, run by the tenant rather than an operator — a bash user follows `custody.md` §12.5 by hand. Bash has no `attest` command, so it neither issues custody records nor rewrites them (no `withdrawn_by` drift is possible) |
 | `attest` | — | ✅ | signed attestations |
-| `branch` | — | ✅ | turns an export of your site, with its private key, into a new site at a new address: the key rotated on your machine, the handover signed under the origin's domain, nothing sent anywhere. ⭐ **Not a parity gap worth closing** — it is built on the Go rotation core and the Go renderer, and bash is feature-frozen. A bash user branches by exporting, running the Go CLI once, and carrying on with either. ⭐ **`branch deploy` is Go-only too**, for the same reason and one more: it drives the Go provisioning seam (create, seed, configure, hand over, deploy), which bash has no counterpart to. A bash user deploys a branch with the Go CLI once, or by hand. ⭐ **`branch announce` is Go-only** for the same reason: it reads the handover the Go branch wrote |
+| `branch` | — | ✅ | turns an export of your site, with its private key, into a new site at a new address: the key rotated on your machine, the handover signed under the origin's domain, nothing sent anywhere. ⭐ **Not a parity gap worth closing** — it is built on the Go rotation core and the Go renderer, and bash has neither. A bash user branches by exporting, running the Go CLI once, and carrying on with either. ⭐ **`branch deploy` is Go-only too**, for the same reason and one more: it drives the Go provisioning seam (create, seed, configure, hand over, deploy), which bash has no counterpart to. A bash user deploys a branch with the Go CLI once, or by hand. ⭐ **`branch announce` is Go-only** for the same reason: it reads the handover the Go branch wrote |
 | `did` | — | ✅ | `did:web` identity document |
 | `dm` | — | ✅ | encrypted direct messages |
 | `license` | — | ✅ | outbound licence |
 | `mcp` | — | ✅ | an MCP server over stdio for an agent on this machine, with tools generated from a site's own API description and calls to its `/v1`. ⭐ **Not a parity gap worth closing** — it is a client of the site API, not a site operation, and needs the Go MCP SDK |
 | `projection` | — | ✅ | the other websites authorised to display this site: checks a website's `/.well-known/polis-projection`, then signs and withdraws `projection` attestations ([`spec/attestation.md`](../signet/spec/attestation.md) §4.2). Bash has no `attest` command, so a bash user authorises a display by hand against that section, and so also gets no warning when the website's domain is a registered polis site of its own (`GET /v1/sites/check?domain=` answers that by hand). The reverse check, in `register`, is in both |
 | `recover` | — | ✅ | `recover sign` signs a sign-in recovery challenge with the key you hold, under the `polis-recovery` namespace. ⭐ **Not a parity gap worth closing** — it is a convenience over `ssh-keygen -Y sign -n polis-recovery`, which the setup screen shows and which works with the same key, so a bash user signs by hand |
-| `site` | — | ✅ | `site set author-name` / `site set avatar` edit `.well-known/polis` through the lossless writer; `site rewrite-unsigned` is the escape hatch for a signed file a newer polis wrote. ⭐ **Not a parity gap worth closing for the edits** — bash edits the document with `jq`, which already keeps every member. ⚠️ **The escape hatch has no bash counterpart** — bash's one refusing writer (tags) points at the Go CLI's: see *Signed files a newer polis wrote — refused, never re-signed* below. ⚠️ **`site set theme` has no bash counterpart**: it runs the API's theme switch in-process (the action layer's one implementation, with its refusals of a reserved theme and of one the site's shape cannot draw). A bash user edits `active_theme` in `.polis/bundles/registry.json` by hand and runs `polis render`, which none of those checks guard |
+| `site` | — | ✅ | `site set author-name` / `site set language` / `site set avatar` edit `.well-known/polis` through the lossless writer; `site rewrite-unsigned` is the escape hatch for a signed file a newer polis wrote. ⭐ **Not a parity gap worth closing for the edits** — bash edits the document with `jq`, which already keeps every member. ⚠️ **The escape hatch has no bash counterpart** — bash's one refusing writer (tags) points at the Go CLI's: see *Signed files a newer polis wrote — refused, never re-signed* below. ⚠️ **`site set theme` has no bash counterpart**: it runs the API's theme switch in-process (the action layer's one implementation, with its refusals of a reserved theme and of one the site's shape cannot draw). A bash user edits `active_theme` in `.polis/bundles/registry.json` by hand and runs `polis render`, which none of those checks guard. ⚠️ **`site set fonts` / `widget` / `following-latest` have no bash counterpart, and setting them by hand does nothing for bash**: they are read by the Go v5 renderer only, and bash has no v5 renderer |
 | `serve` | — | ✅ | webapp-only; **not a divergence** — bash has no HTTP server by design |
 | `validate` | — | ✅ | site verification — per-URL JSON records, index consistency across all four entry types. Bash has no counterpart, so a bash user checks a record by hand against [`spec/attestation.md`](../signet/spec/attestation.md) §9. ⚠️ **Judge and Patrol are Go-only hosted actors**; their checks of registration attestations and retired-key resolution have no bash surface to diverge from |
 
@@ -46,23 +44,34 @@ and writable by the other. They no longer share a **feature set**.
 
 | Command | bash | Go |
 |---|---|---|
-| **Flag position** | flags anywhere | ⚠️ **flags must come before positional arguments** — Go uses the standard `flag` package, which stops at the first positional, so `polis post file.md --filename x` silently ignores `--filename`. `unpublish` is the exception: its flags work on either side of the path |
+| **Flag position** | a command's own flags anywhere, and `--` is not special. ⚠️ The global `--json` only first or last | flags and arguments in any order, for every command; `--` ends the flags |
+| **An unknown flag, or an argument too many** | ⚠️ **depends on the command.** `post`, `republish` and `comment` refuse both (`INVALID_INPUT` under `--json`), as they refuse a second address for a comment, and nothing is written. `init`, `discover`, `rebuild`, `render` and `rotate-key` refuse an unknown flag. The others still ignore one: `clone` takes it as an argument, and ignores it after the ones it needs; `register`, `unregister` and `notifications` skip it; the rest never look | ✅ an error for every command: exit `1`, nothing done, and `invalid_request` under `--json` |
+| `post <file> --license <terms>` | ❌ **refuses `--license`, on either side of the file**, pointing at the Go CLI, and publishes nothing: it has no such flag. State a post's terms with the Go CLI | ✅ publishes under the terms named, on either side of the file |
 | `comment` | `comment <file> [<reply-to-url>]` and `comment - <url>` (stdin); signs, publishes and sends the blessing request in one step (`cmd_comment`) | `comment draft <url>` · `sign <id>` · `send <id>` · `list` · `sync` (`pkg/cmd/comment.go`). `sign` signs, publishes and sends the blessing request, through the same send as the API's comment create; `send` sends a pending comment again (after a failed send, or once the site is registered); `sync` only checks status. Drafting is a separate step, and there is no stdin form |
 | `post` from stdin | `polis post - [--filename] [--title]` | ❌ a file argument only |
 | `post` and git | ❌ stages nothing (automatic `git add` was removed from every command in 0.11.0) | ❌ stages nothing either. ⭐ **Not a divergence** — git automation is a post-publish hook (`.polis/webapp/hooks/`), which only the web app runs on publish; neither CLI's `post` runs one |
 | `post`: the title | the first level-one heading (`# `) **anywhere** in the file; with none, the file name, title-cased (`extract_title`) | the **first non-empty line**: a heading of any level gives its text (no `#`s, no closing `#`s); any other line is the title, cut at 60 characters |
+| `post`: what it prints | `Moved original file into the site`, and nothing about a skipped discovery-service step. Not ported to bash | names the file it moved and where it went, and says in one line when it skipped registering the post (no `POLIS_BASE_URL` yet, or the discovery service off). A skipped emit is a log record, written to `POLIS_LOG_FILE` and never to the terminal |
+| `post` and `republish`: the discovery service does not answer | gives up after 10 seconds, and says the post is published but not announced and that republishing it with a change announces it. Keeps no list of such posts. Not ported to bash | gives up after 10 seconds, says the same, and keeps a list of the posts it could not announce, which `polis register` announces; `--json` says what happened, as `discovery` |
+| `comment`, `follow`, `unfollow`, `unpublish`: the discovery service does not answer | gives up within 15 seconds in all and says what is not announced, and what announces it: republishing the comment with a change, or the Go CLI's `polis register` (a follow), `polis unfollow <url>` (an unfollow) or `polis unpublish --url <url>`. Keeps no list. `comment` exits `0`: the comment is published. Not ported to bash | gives up after 10 seconds, says the same, and keeps a list, which `polis register` sends; `--json` says what happened, as `discovery`. `comment sign` exits `1` when the comment was not sent |
 | `post` and the site's terms | ❌ a new post carries no `license:` block, even on a site that states terms; there is no `--license` | ✅ stamps the site's terms (or `--license`) into the post's signed frontmatter |
+| `init`: the author's name | ⚠️ publishes git's `user.name` (or `Unknown`) as `author_name` without asking. Not fixed in bash yet | asks for it in an interactive terminal, nothing pre-filled; otherwise only `--author`, never a name from the machine |
 | `init` flags | `--site-title` plus path flags (`--posts-dir`, `--comments-dir`, `--keys-dir`, `--versions-dir`, …) | `--site-title` `--author` `--email` `--theme` `--license`; no path flags — paths are fixed by the bundle |
+| `init`: `.nojekyll` and `.env` | ✅ writes an empty `.nojekyll` (a correctness fix: without it a bash site pushed to GitHub Pages lost `.well-known/` and `.versions/` to Jekyll). ❌ writes no `.env` (it writes a `.env.example` instead); not ported to bash | ✅ writes an empty `.nojekyll`, and a `.env` (mode `0600`, only when absent) recording `POLIS_BASE_URL` when it is set |
+| `init`: the discovery service | says nothing about it. Not ported to bash | ✅ prints one line naming the discovery service the site will use (`https://ds.polis.pub` unless `DISCOVERY_SERVICE_URL` names another) and how to run without one (`DISCOVERY_SERVICE_URL=none`), and asks nothing; `--json` names it as `discovery_service` (`null` when off) |
+| `tag apply`: a name it changes | stores the normalised name and says only `Tagged … with '<stored>'`. Not ported to bash | ✅ also says, in one line, that it stored a different name from the one given; `--json` adds `requested`, the name as given |
 | `index --json` | `{version, posts, comments}`; entries of any other type dropped | envelope with `data.entries` and `data.count`, every type |
 | `blessing grant` / `deny <ref>` | `<ref>` is a full version or a **short hash** (prefix/suffix match); grant also checks the comment URL is reachable first | `<ref>` is the full version or the comment URL — no short hashes, no reachability check. Both resolve the pending request from it before telling the discovery service |
-| `blessing sync` | ⛔ **deprecated**: refuses with `DEPRECATED`. It asked the discovery service for blessings whose *actor* is this site, and a blessing's actor is the commenter, so it rebuilt `blessed.json` from the wrong set. The fix needs stream pagination; bash is feature-frozen, so the command was retired instead | ✅ reads the site's own `blessing.granted` stream events |
+| `blessing sync` | ⛔ **deprecated**: refuses with `DEPRECATED`. It asked the discovery service for blessings whose *actor* is this site, and a blessing's actor is the commenter, so it rebuilt `blessed.json` from the wrong set. The fix needs stream pagination, which bash does not have, so the command was retired instead | ✅ reads the site's own `blessing.granted` stream events |
 | `rebuild --comments` and `blessed.json` | leaves `blessed.json` unchanged (it used to replace it using the same wrong read as `blessing sync`) | ✅ reconciles `blessed.json` |
 | `blessing requests` | no longer runs a blessing sync first (it wrote the same wrong set on every call) | lists requests only |
 | `blessing beseech` | ✅ re-requests a **pending** blessing. ⚠️ For a **denied** one it says it is re-submitting, but it only re-registers the comment, and the discovery service returns the denial unchanged: a denied comment cannot be re-requested | ✅ sends a **pending** comment signed on this site again, found by its full version (no short hashes), as `comment send` does; any other version is refused with `NOT_FOUND`, contacting nothing. ⚠️ A **denied** comment cannot be re-requested by either, because the discovery service returns the earlier denial unchanged; `republish` signs a new version |
 | `unpublish` | asks nothing, has no `-y`, and goes ahead under `--json`; posts only | asks for confirmation; `-y` / `--yes` skips it, before or after the path; ⛔ under `--json` refuses without `-y`; posts and comments |
 | `discover --since <date>` | ✅ | ❌ (only `--author`) |
+| `discover`: where it reads | always each followed site directly: its `.well-known/polis` (`last_published`), then its `index.jsonl`, posts and comments | the discovery service's stream (posts and comments); with `DISCOVERY_SERVICE_URL=none`, or when the discovery service does not answer, each followed site's `index.jsonl`, posts only, bounded per site and per run, into the same feed cache the web app reads |
 | `notifications clear` | ❌ (`list` only) | ✅ |
-| `render` and `site/custom.css` | ❌ writes `styles.css` from the theme alone, so a site's own CSS is dropped on a bash render. Not fixed: bash is feature-frozen, and the site's own CSS is set only through the web app | ✅ every writer of `styles.css` appends `site/custom.css` after the theme ([content system](../general/concepts/content-system.md#the-sites-own-css--sitecustomcss)) |
+| `notifications list` | reads `.polis/notifications.jsonl`, which holds only `version_pending`, the one notification bash records | reads the activity about you that the web app's sync records (comments, blessings, followers; the newest 500). Not ported to bash and runs no sync ([command reference](user/command-reference.md#polis-notifications)) |
+| `render` and `site/custom.css` | ❌ writes `styles.css` from the theme alone, so a site's own CSS is dropped on a bash render. Not fixed in bash: the site's own CSS is set only through the web app | ✅ every writer of `styles.css` appends `site/custom.css` after the theme ([content system](../general/concepts/content-system.md#the-sites-own-css--sitecustomcss)) |
 | `follow` blessing | ⛔ blesses **every** pending and denied comment from the author, consulting no policy — so a follow overturns denies no rule asked it to. Not fixed: bash has no policy evaluator, and building one is a feature | ✅ blesses only what the site's policies bless, through `following.FollowWithBlessing`, the web app's own path |
 | `unfollow` denial | denies **every** blessed comment from the author, consulting no policy. Not fixed, for the same reason | ✅ denies only what the site's policies no longer bless once the author is unfollowed, through `following.UnfollowWithDenial`, the web app's own path; a site whose rules still accept the author's comments (a `review … from all` rule, say) denies none |
 | `publish`, `republish`, `tag`, `follow`, `unfollow` | each writes on its own | ✅ `publish`, `republish` and `tag` run the same operation the site's API serves, in process, with no server: the same signed files and the same render (incremental on the stream shape, the whole site on v5, none on the blog shape), so a `tag` change now re-renders the site's tag pages. `follow` and `unfollow` run the same function the API's follow does. ⭐ Neither CLI runs a post-publish hook |
@@ -125,7 +134,7 @@ file and dropped them.)* A tag edited or deleted with bash
 leaves its index line stale until a Go write, a Go `rebuild`, or Medic on a
 hosted site brings it back in line.
 
-⚠️ **This is a divergence, not a bug to port.** bash is feature-frozen; the
+⚠️ **This is a divergence, not a bug to port.** the
 entry to make here is that it is now the *behind* implementation for this
 command, where it used to be the reference.
 
@@ -167,15 +176,15 @@ from content registration and from key rotation, and writes no witness set or `w
 Its `preview` reports no witness axis. **Nothing breaks:** a witness is never required, so a
 bash-published or bash-rotated site is simply unwitnessed — a weaker claim, stated as such by any
 verifier — and the chain bash writes stays byte-compatible (`witnesses` is omitted when empty). Left
-behind deliberately: bash is feature-frozen, and publishing witnesses correctly needs a merge that
+behind deliberately: publishing witnesses correctly needs a merge that
 never removes a record, which is Go code rather than a `jq` expression. The Go CLI and webapp carry
 it; the format is in `docs/signet/spec/witness.md`.
 
 ⚠️ **Accepted divergence: bash `preview` READS no key history.** Bash *writes* the
 chain correctly — the row above is about *reading* it. `cmd_preview` verifies against the site's
 current `public_key` only, so after a rotation it reports every earlier post as a signature failure,
-which the Go CLI's `preview` and `validate` do not. Left behind deliberately: bash is feature-frozen,
-and resolving a retired key means verifying every handover signature in the chain before trusting an
+which the Go CLI's `preview` and `validate` do not. Left behind deliberately:
+resolving a retired key means verifying every handover signature in the chain before trusting an
 entry — real verification code, not a `jq` expression. ⭐ The format stays implementable from bash;
 this is a missing *reader*, and `docs/signet/spec/key-history.md` §4 carries the rule.
 
@@ -282,7 +291,7 @@ newly-accepted divergence gets recorded.
 
 - No Go toolchain, no binary for your platform, and you can read the script you are running
 - Auditing what the CLI does without compiling anything — it is one readable file
-- Systems where a ~9,000-line bash script with `jq` is easier to justify than a ~15 MB binary
+- Systems where a ~10,000-line bash script with `jq` is easier to justify than a ~21 MB binary
 
 ## Related
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
@@ -7,8 +9,7 @@ import (
 )
 
 // The registry's canonical bytes, locked in full against the vectors published
-// in docs/signet/spec/signing-base.md §5.3 — Signet epic 08's format, epic 04's
-// type.
+// in docs/signet/spec/signing-base.md §5.3.
 //
 // ⭐ THE VECTOR IS THE SPEC AND THIS TEST IS WHAT KEEPS IT TRUE. The field
 // order is Go's STRUCT DECLARATION order, which is invisible from the published

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package serve
 
 import (
@@ -9,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 )
 
 // publicIndex is the site's public content index, which names every earlier

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -40,6 +42,8 @@ var actionFunctions = map[string][]string{
 	"cli-go/pkg/tag":       {"ApplyTag", "RemoveTarget", "DeleteTag"},
 	// The owner's theme switch (site.set_theme, polis site set theme).
 	"cli-go/pkg/theme": {"SetActiveTheme"},
+	// The owner's terms (license.set, polis license).
+	"cli-go/pkg/site": {"StateLicense", "WithdrawLicense"},
 }
 
 // actionLayer is where the calls belong.
@@ -55,7 +59,6 @@ const (
 var actionCallsLeft = map[string]string{
 	// The handlers the /v1 DM operations forward to (their /api routes were deleted with the v4 app).
 	"webapp/internal/server/handlers.go|(*Server).handleDMSendSealed|dm.NewSenderWithHTTP":       whyShared,
-	"webapp/internal/server/handlers.go|(*Server).handleDMRecipientKey|dm.NewSenderWithHTTP":     whyShared + " (a lookup of the recipient's key, not a send)",
 	"webapp/internal/server/handlers.go|(*Server).handleDMProtectionStatus|dm.NewSenderWithHTTP": whyShared + " (a lookup of the recipient's protection, not a send)",
 }
 
@@ -166,6 +169,9 @@ func TestEverySiteActionHasOneImplementation(t *testing.T) {
 			if strings.HasPrefix(rel, actionLayer) {
 				return nil // where the calls belong
 			}
+			if strings.HasPrefix(rel, "cli-go/pkg/sitecheck/fleettest/") {
+				return nil // builds sites for tests; no shipped code imports it
+			}
 			for suffix := range actionFunctions {
 				if strings.HasPrefix(rel, suffix+"/") {
 					return nil // the definitions and their own package
@@ -227,7 +233,7 @@ func TestActionCensusSeesAliasedImportsAndClosures(t *testing.T) {
 	dir := t.TempDir()
 	src := `package x
 
-import pub "github.com/vdibart/polis-cli/cli-go/pkg/publish"
+import pub "github.com/polis-sites/polis/cli-go/pkg/publish"
 
 type S struct{}
 

@@ -43,11 +43,11 @@ for reading and changing your site. You decide what those tools may do.
    and you see the consent page:
    - **who is asking.** The page says the app *"says it is"* what it calls itself, and where it will be sent
      back to. That name is the app's own claim, not something polis.pub has checked.
-   - **a name for the connection**, which you can change. ⚠️ The name is public: it goes into the grant on
-     your site, so pick one you are happy for anyone to see.
    - **what it may do, as you**: one line per permission the app asked for, ticked. Untick anything you don't
      want. *Tighten your rules for who may comment and message* is never ticked for you; tick it only if you
      want the app to be able to refuse people.
+   - **a name for the connection**, which you can change. ⚠️ The name is public: it goes into the grant on
+     your site, so pick one you are happy for anyone to see.
 4. Press **Connect**. polis.pub emails you that a connection was made, with its name, what it may do and a
    link to switch it off.
 

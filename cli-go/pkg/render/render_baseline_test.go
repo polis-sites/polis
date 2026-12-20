@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 // ⭐ THE RENDER BASELINE: what a v3 or v4 site renders to, byte for byte.
@@ -29,8 +31,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 var updateRenderBaseline = flag.Bool("update-render-baseline", false, "re-record testdata/render_baseline")

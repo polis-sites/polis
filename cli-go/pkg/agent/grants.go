@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package agent
 
 import (
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // Config is what every grant write needs.
@@ -56,11 +58,11 @@ func LiveRosieGrant(site storage.Site) (*attestation.LiveGrant, error) {
 // IssueDefault applies the default rule for one site and issues a
 // `hosting-terms` grant for the current version when it allows one.
 //
-// ⛔ THE RULE (epic 46 R11, R15): at most one default grant per (site, agent,
+// ⛔ THE RULE: at most one default grant per (site, agent,
 // version), and NONE AFTER ANY WITHDRAWAL for the (site, agent) pair. The
 // blocking fact is the records on the user's own site.
 //
-// ⛔ NEVER COPY epic 17's declarer, which re-issues a withdrawn declaration by
+// ⛔ NEVER COPY the custody declarer, which re-issues a withdrawn declaration by
 // design. A user who switched Rosie off stays off — through reboots, through
 // this pass, and through every new version.
 func IssueDefault(cfg Config) (string, *Written, error) {
@@ -104,7 +106,7 @@ func Enable(cfg Config) (w *Written, alreadyOn bool, err error) {
 
 // Disable is the user switching Rosie off: a withdrawal of EVERY standing Rosie
 // grant, each registered with the DS immediately — the registration at the
-// moment it is made is part of the evidence (epic 46 R4).
+// moment it is made is part of the evidence.
 //
 // It carries on past a failed withdrawal so one bad record cannot keep the
 // others standing, and returns the first error.

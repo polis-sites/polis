@@ -1,16 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // `polis license none` must leave nothing behind.
@@ -69,5 +72,35 @@ func TestCLIWithdrawalRemovesEveryProjection(t *testing.T) {
 	}
 	if p := site.LicensePointer(storage.At(dir)); p != "" {
 		t.Errorf("licence pointer survived withdrawal: %q", p)
+	}
+}
+
+// `polis license` renders what it changes: the v5 home page, about and the feed
+// state the terms, and stop stating them, with no `polis render`.
+func TestCLITermsReachTheV5PagesAndTheFeed(t *testing.T) {
+	dir, _ := setupUnpublishSite(t)
+	if err := bundle.EnsureReferencePayload(storage.At(dir), "pub.polis.core"); err != nil {
+		t.Fatalf("install reference payload: %v", err)
+	}
+	if err := bundle.SetActiveShapeName(storage.At(dir), "v5"); err != nil {
+		t.Fatal(err)
+	}
+	prevDataDir, prevJSON, prevBase := dataDir, jsonOutput, baseURL
+	t.Cleanup(func() { dataDir, jsonOutput, baseURL = prevDataDir, prevJSON, prevBase })
+	dataDir, jsonOutput, baseURL = dir, false, "https://example.com"
+	for _, step := range []struct {
+		profile string
+		states  bool
+	}{{"reserved", true}, {"none", false}} {
+		handleLicense([]string{step.profile})
+		for _, name := range []string{"index.html", "about.html", "feed.xml"} {
+			b, err := os.ReadFile(filepath.Join(dir, name))
+			if err != nil {
+				t.Fatalf("%s: %v", step.profile, err)
+			}
+			if got := strings.Contains(string(b), `rel="license"`); got != step.states {
+				t.Errorf("polis license %s: %s states terms: %v, want %v", step.profile, name, got, step.states)
+			}
+		}
 	}
 }

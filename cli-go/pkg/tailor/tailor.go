@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package tailor diagnoses and auto-fixes polis sites to bring them up to current spec.
 // It understands every historical layout and can upgrade from any version.
 package tailor
@@ -12,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.

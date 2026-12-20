@@ -1,0 +1,14 @@
+polis: the Signet specifications (docs/signet/spec)
+Copyright 2026 Vincent DiBartolo
+
+Copyright licence
+
+The specifications in this directory, and the test vectors beside them
+(test-vectors.json), are licensed under the Creative Commons Attribution 4.0
+International licence (CC-BY-4.0). The full text is in LICENSE beside this
+file, and at https://creativecommons.org/licenses/by/4.0/legalcode.
+
+This is a different licence from the rest of polis: its source code is
+licensed under the GNU Affero General Public License version 3 only (AGPL-3.0-only), except
+cli-go/pkg/signing, cli-go/pkg/did, cli-go/pkg/storage and the npm packages in
+sdk/packages, which are licensed under the Apache License, Version 2.0.

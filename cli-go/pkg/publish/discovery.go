@@ -1,20 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package publish
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	// ⚠️ ALIASED: `site` is the parameter name in the site-handle migration.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Discovery service configuration. Set by the calling application
@@ -46,10 +49,25 @@ type Config struct {
 	// Precedence is work > site, resolved once at publish and frozen into the
 	// signed payload.
 	LicenseProfile string
+
+	// Announcer is how the post just published is registered (announce.go).
+	// nil registers it before publishing returns, however long that takes.
+	Announcer *Announcer
 }
 
 // resolveDiscoveryConfig returns the effective config: explicit if provided,
 // otherwise falls back to package-level globals.
+// SourceURL is a post's canonical address: its signed markdown source,
+// <base URL>/<content path>. It is the address the discovery service is told
+// and what a publish answers as url; the rendered page is a projection of it.
+// "" when no base URL is configured.
+func SourceURL(baseURL, path string) string {
+	if strings.TrimSpace(baseURL) == "" || path == "" {
+		return ""
+	}
+	return strings.TrimRight(baseURL, "/") + "/" + strings.TrimLeft(path, "/")
+}
+
 func resolveDiscoveryConfig(cfg *Config) (dsURL, baseURL string) {
 	if cfg != nil {
 		return cfg.DiscoveryURL, cfg.BaseURL
@@ -66,6 +84,10 @@ func resolveGenerator(cfg *Config) string {
 	return GetGenerator()
 }
 
+// registerRetryDelay is how long a failed registration waits before its one
+// retry. A variable only so a test need not.
+var registerRetryDelay = 3 * time.Second
+
 // RegisterPost registers a published post with the discovery service.
 // Called automatically by PublishPost/RepublishPost when discovery is configured.
 // Returns nil on success. Returns an error if registration fails.
@@ -81,27 +103,44 @@ func RegisterPost(site storage.Site, result *PublishResult, privateKey []byte, c
 // (Chaplain's upkeep, a repair) is operator custody and carries none
 // (delegation.md §5.4), which is why it is not read from the file.
 func registerPost(site storage.Site, result *PublishResult, privateKey []byte, cfg *Config, marker discovery.AgentMarker) error {
-	dsURL, baseURL := resolveDiscoveryConfig(cfg)
-	if dsURL == "" || baseURL == "" {
-		var missing []string
-		if dsURL == "" {
-			missing = append(missing, "DISCOVERY_SERVICE_URL")
-		}
-		if baseURL == "" {
-			missing = append(missing, "POLIS_BASE_URL")
-		}
-		stream.LogSuppressedEmit("pub.polis.post.published", "config_missing",
-			polisurl.ExtractDomain(baseURL),
-			map[string]interface{}{"missing": strings.Join(missing, ",")})
+	dsURL, baseURL, ok := registrable(site, cfg)
+	if !ok {
 		return nil
+	}
+	return WithRegistrations(site, dsURL, func() error {
+		return register(site, result, privateKey, dsURL, baseURL, marker, time.Time{})
+	})
+}
+
+// registrable reports whether the site's posts are registered at all: a
+// discovery service and an address are configured, and the site is registered
+// there. When not, it logs why nothing is sent.
+func registrable(site storage.Site, cfg *Config) (dsURL, baseURL string, ok bool) {
+	dsURL, baseURL = resolveDiscoveryConfig(cfg)
+	if dsURL == "" || baseURL == "" {
+		reason, missing := stream.ConfigReason(dsURL, baseURL)
+		var extra map[string]interface{}
+		if missing != "" {
+			extra = map[string]interface{}{"missing": missing}
+		}
+		stream.LogSuppressedEmit("pub.polis.post.published", reason,
+			polisurl.ExtractDomain(baseURL), extra)
+		return dsURL, baseURL, false
 	}
 
 	if !discovery.IsRegisteredLocally(site, dsURL) {
 		stream.LogSuppressedEmit("pub.polis.post.published", "not_registered_locally",
 			polisurl.ExtractDomain(baseURL),
 			map[string]interface{}{"ds_url": dsURL})
-		return nil
+		return dsURL, baseURL, false
 	}
+	return dsURL, baseURL, true
+}
+
+// register sends one post's registration, retrying once, and publishes the
+// witness that comes back. Past deadline (when there is one) it gives up. The
+// caller holds WithRegistrations.
+func register(site storage.Site, result *PublishResult, privateKey []byte, dsURL, baseURL string, marker discovery.AgentMarker, deadline time.Time) error {
 
 	// Determine author identity: email from .well-known/polis, or domain from baseURL
 	wk, err := sitepkg.LoadWellKnown(site)
@@ -116,8 +155,7 @@ func registerPost(site storage.Site, result *PublishResult, privateKey []byte, c
 		return fmt.Errorf("no author identity (need email in .well-known/polis or POLIS_BASE_URL)")
 	}
 
-	// Build post URL from base URL + path
-	postURL := strings.TrimRight(baseURL, "/") + "/" + result.Path
+	postURL := SourceURL(baseURL, result.Path)
 
 	now := time.Now().UTC().Format("2006-01-02T15:04:05Z")
 	metadata := map[string]interface{}{
@@ -131,7 +169,7 @@ func registerPost(site storage.Site, result *PublishResult, privateKey []byte, c
 	if result.PreviousPath != "" {
 		metadata["previous_url"] = strings.TrimRight(baseURL, "/") + "/" + result.PreviousPath
 	}
-	// SIGNET epic 32: a hash of the WHOLE signed post, so the DS's witness binds
+	// A hash of the WHOLE signed post, so the DS's witness binds
 	// the frontmatter (`published:`, `license:`, title) and not only the body
 	// `version` hashes. Inside metadata, so the registration signature covers it.
 	// ⚠️ published_at above is the REGISTRATION time, not the post's own
@@ -154,7 +192,7 @@ func registerPost(site storage.Site, result *PublishResult, privateKey []byte, c
 		return fmt.Errorf("sign: %w", err)
 	}
 
-	client := discovery.NewClient(dsURL)
+	client := discovery.NewClient(dsURL).Until(deadline)
 	req := &discovery.ContentRegisterRequest{
 		Type:      "pub.polis.post",
 		URL:       postURL,
@@ -183,21 +221,28 @@ func registerPost(site storage.Site, result *PublishResult, privateKey []byte, c
 		if errors.Is(err, discovery.ErrRateLimited) {
 			break
 		}
-		if attempt == 0 {
-			fmt.Printf("[!] DS registration attempt failed, retrying: %v\n", err)
-			time.Sleep(3 * time.Second)
+		// No time left to wait and ask again: this was the last attempt.
+		if !deadline.IsZero() && time.Until(deadline) <= registerRetryDelay {
+			break
 		}
+		if attempt == 0 {
+			fmt.Fprintf(os.Stderr, "[!] DS registration attempt failed, retrying: %v\n", err)
+			time.Sleep(registerRetryDelay)
+		}
+	}
+	if errors.Is(registerErr, discovery.ErrNotInTime) {
+		return discovery.ErrNotInTime
 	}
 	if registerErr != nil {
 		return fmt.Errorf("register: %w", registerErr)
 	}
 
-	fmt.Printf("[✓] Registered with discovery service: %s\n", postURL)
+	fmt.Fprintf(os.Stderr, "[✓] Registered with discovery service: %s\n", postURL)
 	if registered != nil && registered.Witness != nil {
 		// Publishing the witness never fails the registration: it happened, and
 		// an unpublished witness is lost testimony, not a broken post.
 		if _, werr := sitepkg.RecordWitness(site, postURL, *registered.Witness); werr != nil {
-			fmt.Printf("[!] Could not publish the discovery service's witness for %s: %v\n", postURL, werr)
+			fmt.Fprintf(os.Stderr, "[!] Could not publish the discovery service's witness for %s: %v\n", postURL, werr)
 		}
 	}
 	return nil

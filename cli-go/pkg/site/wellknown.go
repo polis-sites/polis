@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -15,10 +17,10 @@ import (
 	"reflect"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // BundleEntry represents a bundle registration in .well-known/polis.
@@ -56,17 +58,23 @@ type AvatarConfig struct {
 // active_theme used to live here but moved to .polis/bundles/registry.json in
 // step-01/1e — read it via bundle.GetActiveThemeName(the site root).
 type WellKnown struct {
-	Version    string                 `json:"version"`
-	PublicKey  string                 `json:"public_key"`
-	Email      string                 `json:"email,omitempty"`
-	SiteTitle  string                 `json:"site_title,omitempty"`
-	AuthorName string                 `json:"author_name"`
-	Avatar     *AvatarConfig          `json:"avatar,omitempty"`
-	Created    string                 `json:"created"`
-	Bundles    map[string]BundleEntry `json:"bundles,omitempty"`
+	Version    string `json:"version"`
+	PublicKey  string `json:"public_key"`
+	Email      string `json:"email,omitempty"`
+	SiteTitle  string `json:"site_title,omitempty"`
+	AuthorName string `json:"author_name"`
+	// Language is the BCP 47 tag of the language the site is written in
+	// ("pt-BR"), said in every page's <html lang>. Absent means English, which
+	// is what every page said before a site could state one. Cosmetic and
+	// unsigned, like author_name. See ValidateLanguage.
+	Language string                 `json:"language,omitempty"`
+	Avatar   *AvatarConfig          `json:"avatar,omitempty"`
+	Created  string                 `json:"created"`
+	Bundles  map[string]BundleEntry `json:"bundles,omitempty"`
 
 	// License is the POINTER to this site's signed licence document — the
-	// site-relative or absolute URL of license.json. Discovery is by pointer
+	// site-relative address of license.json, never an absolute URL (no reader
+	// resolves one). Discovery is by pointer
 	// and never by convention: `dir` and `mount` are per-type declarations in
 	// bundle.json, so a site's layout is user-configurable and a hardcoded
 	// /license path would contradict that. Move the file, update the pointer,
@@ -87,7 +95,7 @@ type WellKnown struct {
 	License string `json:"license,omitempty"`
 
 	// ActorRegistry is the POINTER to this site's signed actor registry — the
-	// site-relative or absolute URL of registry.json. Same rule as License and
+	// site-relative address of registry.json. Same rule as License and
 	// for the same reason: `dir` and `mount` are per-type declarations in
 	// bundle.json, so a hardcoded /actors path would contradict a decision
 	// already made.
@@ -106,7 +114,7 @@ type WellKnown struct {
 
 	// Agents is the POINTER to this site's generated agents.json — the
 	// projection of its grant records: which user agents work for this site's
-	// owner, and under which record (Signet epic 11). Same rule as License.
+	// owner, and under which record. Same rule as License.
 	//
 	// ⚠️ A PROJECTION'S ADDRESS, never cited in a signature: an agent's acts cite
 	// the grant record's own URL. Absent when the site has never had a grant.
@@ -240,7 +248,7 @@ const (
 	ChangeMessagesKey IdentityChange = "public_key_messages"
 )
 
-// protectedIdentityMembers is the D5 list, in a stable order for messages.
+// protectedIdentityMembers is the list, in a stable order for messages.
 var protectedIdentityMembers = []IdentityChange{ChangePublicKey, ChangeKeyHistory, ChangeMessagesKey}
 
 // IdentityChangeError is the refusal: the write would have dropped or altered a
@@ -282,9 +290,9 @@ func errNoWellKnown(site storage.Site, detail string) error {
 const WellKnownKey = ".well-known/polis"
 
 // writeWellKnown is the single point every Go writer of .well-known/polis goes
-// through: the D5 content check, then the atomic write.
+// through: the content check, then the atomic write.
 func writeWellKnown(site storage.Site, data []byte, allow []IdentityChange) error {
-	// ⚠️ The D5 content check compares what is about to be written against
+	// ⚠️ The content check compares what is about to be written against
 	// what is there, so it reads what the site's store holds: the document
 	// this write replaces, on whatever the instance is stored on. ⛔ Reading a
 	// local path instead would find nothing on a store with no filesystem,
@@ -299,7 +307,7 @@ func writeWellKnown(site storage.Site, data []byte, allow []IdentityChange) erro
 	return atomicfile.Write(context.Background(), site, WellKnownKey, data, 0644)
 }
 
-// checkIdentityWrite validates BEFORE the write, not after (D5). Writes are
+// checkIdentityWrite validates BEFORE the write, not after. Writes are
 // already atomic, which answers "can a crash truncate it"; this answers "is
 // what we are about to write still the same identity".
 //

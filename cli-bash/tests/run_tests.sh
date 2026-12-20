@@ -1,15 +1,14 @@
 #!/bin/bash
 # run_tests.sh - Main test runner for Polis CLI
 #
-# Tests run in the current working directory using the existing git repo.
-# Test artifacts are created in test-data/, committed, then git rm'd at cleanup.
+# Tests run in the current working directory, inside a test-data/ directory
+# each test creates and removes. Git is not needed; nothing is committed or pushed.
 #
 # Usage:
 #   ./tests/run_tests.sh                    # Run all tests
 #   ./tests/run_tests.sh --json             # JSON output
 #   ./tests/run_tests.sh --category unit    # Run only unit tests
 #   ./tests/run_tests.sh --skip-network     # Skip network API calls
-#   ./tests/run_tests.sh --auto-push        # Auto-push commits
 #   ./tests/run_tests.sh --cleanup          # Cleanup orphaned test data
 #
 # Categories: unit, integration, e2e, all (default)
@@ -32,7 +31,6 @@ fi
 # Parse arguments
 export JSON_OUTPUT=false
 export SKIP_NETWORK=false
-export AUTO_PUSH=false
 RUN_CLEANUP_ONLY=false
 TEST_CATEGORY="all"
 
@@ -44,10 +42,6 @@ while [[ $# -gt 0 ]]; do
             ;;
         --skip-network)
             SKIP_NETWORK=true
-            shift
-            ;;
-        --auto-push)
-            AUTO_PUSH=true
             shift
             ;;
         --cleanup)
@@ -67,14 +61,12 @@ while [[ $# -gt 0 ]]; do
             echo "  --json            Output results in JSON format"
             echo "  --category TYPE   Run only tests of TYPE (unit, integration, e2e, all)"
             echo "  --skip-network    Skip actual API calls to discovery service"
-            echo "  --auto-push       Auto-push commits after test cleanup"
             echo "  --cleanup         Cleanup orphaned test data (from failed tests)"
             echo "  --help            Show this help message"
             echo ""
             echo "Examples:"
             echo "  $0                          # Run all tests"
             echo "  $0 --skip-network           # Run without API calls"
-            echo "  $0 --auto-push              # Run and push to trigger deploy"
             echo "  $0 --cleanup                # Clean up after failed test"
             exit 0
             ;;
@@ -125,18 +117,8 @@ if [[ ! -x "$POLIS_BIN" ]]; then
     exit 1
 fi
 
-# Verify we're in a git repository
-if ! git rev-parse --git-dir > /dev/null 2>&1; then
-    if [[ "$JSON_OUTPUT" == "true" ]]; then
-        echo '{"error": "Not in a git repository. Tests require an existing git repo."}'
-    else
-        echo "Error: Not in a git repository. Tests require an existing git repo."
-    fi
-    exit 1
-fi
-
 # Verify dependencies
-for cmd in jq git; do
+for cmd in jq; do
     if ! command -v "$cmd" &> /dev/null; then
         if [[ "$JSON_OUTPUT" == "true" ]]; then
             echo '{"error": "Missing dependency", "command": "'"$cmd"'"}'
@@ -155,7 +137,6 @@ if [[ "$JSON_OUTPUT" != "true" ]]; then
     echo "Polis Binary: $POLIS_BIN"
     echo "Test Category: $TEST_CATEGORY"
     echo "Skip Network: $SKIP_NETWORK"
-    echo "Auto Push: $AUTO_PUSH"
     echo ""
 fi
 

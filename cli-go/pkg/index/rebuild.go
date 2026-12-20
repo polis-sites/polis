@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package index rebuilds a site's projections — the files that could be
 // regenerated from the content if they were lost.
 //
@@ -9,14 +11,14 @@ package index
 import (
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/notification"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
 )
 
 // Version is set at init time by cmd package.
@@ -136,7 +138,7 @@ func RebuildIndex(site storage.Site, opts RebuildOptions) (*RebuildResult, error
 
 // rebuildCommentsIndex reconciles blessed.json — by PRESERVING it.
 //
-// ⚠️ R24-2 / SIGNET epic 14 D1. This function used to rebuild blessed.json from
+// ⚠️ This function used to rebuild blessed.json from
 // DS relationship records, and the DS does not carry a blessed comment's VERSION
 // PIN. So every rebuild silently dropped it, and with it the canonical
 // "edited since blessing" signal: comment.IsEditedSinceBlessing reads an empty
@@ -205,7 +207,7 @@ func rebuildCommentsIndex(site storage.Site, opts RebuildOptions) (int, error) {
 // loud rather than leaving a reader to infer it from an empty field.
 //
 // Written UNSIGNED, deliberately. A reconstruction is not the author asserting
-// anything — nobody was asked — and epic 01's rule holds: never assert that
+// anything — nobody was asked — and the licence's rule holds: never assert that
 // someone said something they did not.
 func recoverCommentsIndex(site storage.Site, gen string, opts RebuildOptions) (int, error) {
 	if opts.DiscoveryURL != "" && opts.BaseURL != "" {

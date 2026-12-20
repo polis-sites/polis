@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,9 +10,9 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/draft"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/draft"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // ⭐⭐ A POST PUBLISHED THROUGH /v1 CAUSES WHAT ONE PUBLISHED THROUGH /api DID.

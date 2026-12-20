@@ -9,7 +9,7 @@ The Discovery Service (DS) is the coordination layer for the polis decentralized
 3. **Relationships are managed** — blessings (comment approval), following
 4. **Events are streamed** — real-time notifications of network activity
 
-Sites can operate without a DS. The DS adds discoverability and real-time coordination.
+Sites can operate without a DS: they publish, follow, verify and read the sites they follow on their own. Comments reaching a post's author, the blessing queue, comment counts and activity need one for now, until comments can travel without one; the network-wide views and witnessing need one by nature. The full list is [What works without a discovery service](../general/concepts/without-a-discovery-service.md).
 
 ## Architecture
 
@@ -60,9 +60,10 @@ A view, `ds_sites_with_activity`, backs `GET /v1/sites/list`.
 
 ## Quick Start
 
-The Discovery Service source is not in the public repository, so there is no quick start for running your own DS today. Sites use a
-running DS, such as `ds.polis.pub`, through its [REST API](developer/api-reference.md). What a deployment consists of,
-and how to verify one, is in [admin/deployment.md](admin/deployment.md).
+The Discovery Service source is not in the public repository, so there is no quick start for running your own DS today. Sites use the
+one running DS, `ds.polis.pub`, through its [REST API](developer/api-reference.md). What a deployment consists of,
+and how to verify one, is in [admin/deployment.md](admin/deployment.md). Anyone may implement the API; no second implementation exists yet. What works with no DS at all is in
+[What works without a discovery service](../general/concepts/without-a-discovery-service.md).
 
 ## Documentation
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -5,10 +7,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // ⭐⭐ WRITING A COMMENT HAS ONE IMPLEMENTATION.
@@ -36,6 +39,10 @@ type CommentSite struct {
 	// Marker is the agent's, when sending is its act (the request's grant):
 	// the registration and blessing request are signed with it.
 	Marker discovery.AgentMarker
+	// Announcer is how the host sends a comment (Announcing); one it could not
+	// send is listed as owed, and SendOwed sends it later. nil waits for the
+	// discovery service however long, and whoever calls sends it again itself.
+	Announcer *announce.Announcer
 }
 
 // CommentSent is what sending a signed comment came to.
@@ -43,8 +50,12 @@ type CommentSent struct {
 	Sent        bool
 	Status      string // the discovery service's answer: pending, blessed, …
 	Message     string
-	AutoBlessed bool  // the post's author had already blessed it (a re-registration)
-	Err         error // why it was not sent; the comment stays signed here, resendable by id
+	AutoBlessed bool // the post's author had already blessed it (a re-registration)
+	// Discovery is what became of telling the discovery service: registered,
+	// pending (not sent yet: the site goes on trying), skipped, or
+	// "failed: <why>".
+	Discovery string
+	Err       error // why it was not sent; the comment stays signed here, resendable by id
 }
 
 // SignComment signs a draft as the site's comment. The author is the site's
@@ -69,11 +80,18 @@ func SignComment(cs CommentSite, draft *comment.CommentDraft) (*comment.SignedCo
 		return nil, fmt.Errorf("site base URL not configured")
 	}
 	signed, err := comment.SignComment(cs.Site, draft, author, cs.BaseURL, cs.PrivateKey, comment.GetGenerator())
+	if errors.Is(err, comment.ErrNotASource) {
+		return nil, fmt.Errorf("%w: %w", ErrCommentInvalid, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("sign comment: %w", err)
 	}
 	return signed, nil
 }
+
+// commentPendingMessage is the answer's message while a comment is still being
+// sent.
+const commentPendingMessage = "Published on your site. The discovery service has not answered yet, so the post's author has not been sent it: your site goes on trying."
 
 // SendComment sends a comment signed here to the discovery service, so its
 // post's author can bless it. A failure is the answer's Err, never an error:
@@ -81,19 +99,26 @@ func SignComment(cs CommentSite, draft *comment.CommentDraft) (*comment.SignedCo
 func SendComment(cs CommentSite, commentID string) CommentSent {
 	var cfg *comment.DiscoveryConfig
 	if cs.DiscoveryURL != "" {
-		cfg = &comment.DiscoveryConfig{DiscoveryURL: cs.DiscoveryURL, BaseURL: cs.BaseURL, Marker: cs.Marker}
-	} else if cs.Marker.Agent != "" || cs.Marker.Grant != "" {
-		// The package's configured service, with the marker riding along.
-		cfg = &comment.DiscoveryConfig{DiscoveryURL: comment.DiscoveryURL, BaseURL: comment.BaseURL, Marker: cs.Marker}
+		cfg = &comment.DiscoveryConfig{DiscoveryURL: cs.DiscoveryURL, BaseURL: cs.BaseURL, Marker: cs.Marker, Announcer: cs.Announcer}
+	} else if cs.Marker.Agent != "" || cs.Marker.Grant != "" || cs.Announcer != nil {
+		// The package's configured service, with the marker and the announcer
+		// riding along.
+		cfg = &comment.DiscoveryConfig{DiscoveryURL: comment.DiscoveryURL, BaseURL: comment.BaseURL, Marker: cs.Marker, Announcer: cs.Announcer}
 		if cs.BaseURL != "" {
 			cfg.BaseURL = cs.BaseURL
 		}
 	}
 	res, err := comment.BeseechComment(cs.Site, commentID, cs.PrivateKey, cfg)
-	if err != nil {
-		return CommentSent{Err: err}
+	if errors.Is(err, discovery.ErrNoDiscoveryService) {
+		return CommentSent{Err: err, Discovery: announce.Skipped}
 	}
-	return CommentSent{Sent: true, Status: res.Status, Message: res.Message, AutoBlessed: res.AutoBlessed}
+	if err != nil {
+		return CommentSent{Err: err, Discovery: announce.Outcome(false, err, "")}
+	}
+	if res.Discovery == announce.Pending {
+		return CommentSent{Discovery: announce.Pending, Message: commentPendingMessage}
+	}
+	return CommentSent{Sent: true, Status: res.Status, Message: res.Message, AutoBlessed: res.AutoBlessed, Discovery: res.Discovery}
 }
 
 // WriteComment signs a comment and sends it. The error is the signing's; a
@@ -107,18 +132,23 @@ func WriteComment(cs CommentSite, draft *comment.CommentDraft) (*comment.SignedC
 }
 
 // CommentSentFields is a send's outcome as every API answer states it: sent,
-// and either the service's status or the reason it was not sent.
+// what became of telling the service, and either its status or the reason the
+// comment was not sent.
 func CommentSentFields(s CommentSent, into map[string]any) map[string]any {
 	if into == nil {
 		into = map[string]any{}
 	}
 	into["sent"] = s.Sent
+	into["discovery"] = s.Discovery
 	if s.Err != nil {
 		into["send_error"] = s.Err.Error()
 		return into
 	}
-	into["status"] = s.Status
 	into["message"] = s.Message
+	if s.Discovery == announce.Pending {
+		return into
+	}
+	into["status"] = s.Status
 	into["auto_blessed"] = s.AutoBlessed
 	return into
 }

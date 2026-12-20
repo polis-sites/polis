@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package comment
 
 import (
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
-	verhist "github.com/vdibart/polis-cli/cli-go/pkg/version"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
+	verhist "github.com/polis-sites/polis/cli-go/pkg/version"
 )
 
 // TestCommentURLDerivation_AllPathsConsistent is WS5 guard ④: every comment

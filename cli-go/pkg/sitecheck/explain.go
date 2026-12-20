@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import "strings"
@@ -13,7 +15,7 @@ import "strings"
 // every outcome.
 
 // DocsBase is where the "learn more" links point: the published docs.
-const DocsBase = "https://github.com/vdibart/polis-cli/blob/main/docs/"
+const DocsBase = "https://github.com/polis-sites/polis/blob/main/docs/"
 
 // Link is one place to learn more.
 type Link struct {

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,11 +9,11 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // The owner's own words, as written: a published post's or comment's
@@ -27,7 +29,7 @@ import (
 // with the same rules publish wrote it by).
 
 var sourcePattern = map[string]*regexp.Regexp{
-	"post":    regexp.MustCompile(`^content/pub\.polis\.core/post/[0-9]{8}/[A-Za-z0-9][A-Za-z0-9._-]*\.md$`),
+	"post":    regexp.MustCompile(`^content/pub\.polis\.core/post/[0-9]{8}/[A-Za-z0-9][A-Za-z0-9._-]*\.md$`), // and what postpath.IsPostSource takes
 	"comment": regexp.MustCompile(`^content/pub\.polis\.core/comment/[0-9]{8}/[A-Za-z0-9][A-Za-z0-9._-]*\.md$`),
 }
 

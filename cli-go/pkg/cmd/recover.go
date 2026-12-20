@@ -1,8 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"io/fs"
@@ -11,10 +12,10 @@ import (
 
 	"golang.org/x/term"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/branch"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/branch"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 const recoverUsage = `Usage: polis recover sign --domain <host> [--challenge <file>] [--key <path>]
@@ -45,14 +46,17 @@ It must not be readable by anyone else.
 
 func handleRecover(args []string) {
 	if len(args) == 0 || args[0] != "sign" {
-		fmt.Fprint(os.Stderr, recoverUsage)
-		os.Exit(1)
+		if wantsHelp(args) {
+			fmt.Print(recoverUsage)
+			return
+		}
+		exitUsage("", func() { fmt.Fprint(os.Stderr, recoverUsage) })
 	}
 	handleRecoverSign(args[1:])
 }
 
 func handleRecoverSign(args []string) {
-	fs := flag.NewFlagSet("recover sign", flag.ExitOnError)
+	fs := newFlagSet("recover sign")
 	challenge := fs.String("challenge", "", "A file holding the challenge; - for stdin (the default)")
 	key := fs.String("key", "", "Your recovery private key (default ~/.polis/recovery/<host>)")
 	domain := fs.String("domain", "", "The site you are signing in to (required); a challenge for any other is refused")
@@ -60,13 +64,7 @@ func handleRecoverSign(args []string) {
 		fmt.Fprint(fs.Output(), recoverUsage)
 		fs.PrintDefaults()
 	}
-	rest, err := parseFlagsInterspersed(fs, args)
-	if err != nil {
-		exitError("%v", err)
-	}
-	if len(rest) != 0 {
-		exitError("polis recover sign takes the challenge from --challenge <file> or stdin, not as an argument")
-	}
+	parseArgs(fs, args, noArgs, "--domain <host> [--challenge <file>] [--key <path>] (the challenge comes from the file or stdin, not as an argument)")
 	stdinIsTerminal := term.IsTerminal(int(os.Stdin.Fd()))
 	if *challenge == "" && stdinIsTerminal && !jsonOutput {
 		fmt.Fprintln(os.Stderr, "Paste the challenge message, then press Ctrl-D:")

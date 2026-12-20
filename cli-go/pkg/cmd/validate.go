@@ -1,14 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/displaycheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/displaycheck"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 // handleValidate runs the site validation suite.
@@ -23,19 +27,22 @@ import (
 // select the form safely and no flag is needed.
 func handleValidate(args []string) {
 	target := ""
-	for _, a := range args {
-		if !strings.HasPrefix(a, "-") {
-			target = a
-			break
-		}
+	if rest := plainArgs("validate", args, between(0, 1), "[path | url]"); len(rest) > 0 {
+		target = rest[0]
 	}
 
 	// Witness checks may fetch a discovery service's key; that fetch carries this
-	// run's request id (SIGNET epic 32 E8).
+	// run's request id.
 	// So may the comparison of the key history with the record of the discovery
 	// service the site's witness set names.
 	dsKeys := sitecheck.NewDSKeyLookup(nil, requestID)
 	dsRecords := sitecheck.NewDSRecordLookup(nil, requestID)
+	if dsOff() {
+		// No lookup: those checks report "not checked", and nothing is asked
+		// of any discovery service, the ones a witness record names included.
+		dsKeys, dsRecords = nil, nil
+		noteDSSkipped("checking witness records and the key history against a discovery service's record")
+	}
 	local := sitecheck.LocalOptions{DSKeys: dsKeys, DSRecords: dsRecords, CLIThemesDir: findCLIThemesDir()}
 
 	var report *sitecheck.Report
@@ -57,11 +64,14 @@ func handleValidate(args []string) {
 			// Not a polis site: perhaps a display website, one showing a polis
 			// site's content. Its confirmation file leads to the site.
 			if report.FatalError != "" {
-				dsURL := os.Getenv("DISCOVERY_SERVICE_URL")
-				if dsURL == "" {
-					dsURL = DefaultDiscoveryServiceURL
-				}
+				dsURL := resolvedDiscoveryURL()
 				dc := &displaycheck.Checker{Sites: r, DiscoveryURL: dsURL}
+				if dsURL == "" {
+					// No discovery service: the display check reads each
+					// named site's own index and asks nobody else.
+					noteDSSkipped("asking the discovery service which sites this website displays")
+					dc.Lookup = func(context.Context, string) ([]projection.Claim, error) { return nil, nil }
+				}
 				var redirect *displaycheck.RedirectError
 				if d, err := dc.Run(strings.TrimRight(url, "/")); err == nil {
 					report = d
@@ -77,7 +87,7 @@ func handleValidate(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(report)
+		outputSuccess(report)
 	} else {
 		printReport(report)
 	}

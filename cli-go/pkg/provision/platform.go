@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -8,7 +10,7 @@ import (
 	"sort"
 	"strings"
 
-	secretpkg "github.com/vdibart/polis-cli/cli-go/pkg/secret"
+	secretpkg "github.com/polis-sites/polis/cli-go/pkg/secret"
 )
 
 // ⭐⭐ A PLATFORM IS A PROVISIONER PLUS WHAT A CALLER NEEDS TO DRIVE IT

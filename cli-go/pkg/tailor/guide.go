@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
@@ -21,5 +23,5 @@ func GuideURL(version string) string {
 	if releaseVersion.MatchString(version) {
 		ref = "v" + version
 	}
-	return "https://github.com/vdibart/polis-cli/blob/" + ref + "/" + GuidePath
+	return "https://github.com/polis-sites/polis/blob/" + ref + "/" + GuidePath
 }

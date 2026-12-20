@@ -352,6 +352,9 @@ body.focus .list { opacity: 0; transform: translateY(24px); visibility: hidden; 
 .ex pre code { background: none; padding: 0; }
 .ex hr { border: 0; border-top: 1px solid var(--line); margin: 1.2em 0; }
 .ex blockquote { padding-left: 14px; border-left: 2px solid var(--peach-dim); font-style: italic; }
+/* An image scales down to the card, never up and never cropped: the public shape's own rule. Without it an
+   opened card drew a post's photo at full size and clipped it to a strip (2026-12-10). */
+.ex img { max-width: 100%; height: auto; }
 .ifoot { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 13px; color: var(--text-muted); }
 .ifoot .n { display: inline-flex; align-items: center; gap: 6px; }
 .ifoot .n b { font: 500 13px var(--font-mono); color: var(--text-soft); }
@@ -436,6 +439,8 @@ body.focus .list { opacity: 0; transform: translateY(24px); visibility: hidden; 
 .cm.req .cm-meta { color: var(--peach-soft); }
 .cm.req .cm-act { justify-content: flex-end; margin-top: 10px; }
 .cm-none { padding: 18px 0 4px; font: italic 400 15.5px var(--font-content); color: var(--text-muted); }
+.cm-none.empty p { margin: 0 0 14px; }
+.cm-none.empty .slim { font-style: normal; }
 .item .tools .out, .cm-act .out { width: 26px; height: 26px; border-radius: 6px; display: grid; place-items: center; color: var(--text-muted); }
 
 /* Across every post: one pill in the box, on the content's right edge, "3 waiting", that narrows the list to what needs you. */
@@ -870,6 +875,19 @@ body.msg-locked .feed.convos { filter: blur(7px); opacity: .55; pointer-events: 
 .unlock .words span i, .pwflow .words span i { font-style: normal; color: var(--text-muted); margin-right: 6px; font-size: 11px; }
 /* The other person has no password: above the composer, with nothing for the owner to set. */
 .theirs { margin: 0 0 10px; padding: 9px 12px; border-radius: 8px; background: rgba(208, 168, 96, .14); font-size: 13px; color: var(--text-soft); }
+/* Their messages key changed since the last send: the question, with both fingerprints, before anything is sent. */
+.keywarn { margin: 0 0 10px; padding: 10px 14px; border-radius: 8px; background: rgba(208, 168, 96, .14); font-size: 13px; line-height: 1.5; color: var(--text-soft); }
+.keywarn p { margin: 0 0 8px; }
+.keywarn .row2 { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.keywarn .row2 .sp { flex: 1; }
+.keywarn .err { color: var(--pink-soft); }
+/* compare keys: their fingerprint beside the owner's, to read to each other. */
+.convo .keys { margin: 12px 0 0; padding: 10px 14px; border-radius: 8px; background: var(--bg-light); font-size: 13px; line-height: 1.5; color: var(--text-muted); }
+.convo .keys p { margin: 8px 0 0; }
+.kr { display: flex; align-items: baseline; gap: 12px; margin: 2px 0; }
+.kr span { flex: none; width: 11em; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kr .fp { font: 500 13px var(--font-mono); letter-spacing: .06em; color: var(--text); word-spacing: .2em; }
+.convo .cfoot .sp { flex: 1; }
 /* Messages under an earlier key: one box, above the rest; it is the control. */
 .earlier { margin: 14px 0 4px; padding: 12px 16px; border-radius: 10px; background: var(--bg-light); border: 1px dashed var(--line); cursor: pointer; }
 .earlier .eh { display: flex; align-items: center; gap: 8px; font: 500 13px var(--font-ui); color: var(--text-soft); }

@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
-import "github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+import "github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
 // Lossless JSON for an index.jsonl line (IndexEntry → InReplyToEntry).
 // Declared members keep struct declaration order, so a line with nothing

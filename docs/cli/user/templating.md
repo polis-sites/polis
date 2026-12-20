@@ -4,7 +4,7 @@
 
 Themes and shapes now ship inside bundles: a [shape](../../general/concepts/shapes.md) provides a site's templates and a [theme](../../general/concepts/themes.md) provides its CSS. Those two pages describe how they are installed, chosen and customised. This page covers the template language itself: the Mustache-like syntax, the variables templates can use, and how snippets are resolved.
 
-The earlier version of this page also described the theme system as it worked before bundles; that material has been retired. The last full version is at [v0.66.0](https://github.com/vdibart/polis-cli/blob/v0.66.0/docs/cli/user/templating.md).
+The earlier version of this page also described the theme system as it worked before bundles; that material has been retired. The last full version is at [v0.66.0](https://github.com/polis-sites/polis/blob/v0.66.0/docs/cli/user/templating.md).
 
 ## Snippets
 
@@ -98,7 +98,7 @@ Reference in templates:
 
 ## Mustache Syntax
 
-Polis uses a Mustache-inspired templating syntax.
+polis uses a Mustache-inspired templating syntax.
 
 ### Variable Substitution
 
@@ -196,7 +196,7 @@ The `{{#recent_posts}}` and `{{#recent_comments}}` sections display the 10 most 
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `{{site_url}}` | Base URL from `POLIS_BASE_URL` | `https://example.com` |
-| `{{site_title}}` | From `.well-known/polis` or domain fallback | `My Polis Site` |
+| `{{site_title}}` | From `.well-known/polis` or domain fallback | `My polis site` |
 | `{{year}}` | Current year (for copyright) | `2026` |
 
 ### Post and Comment Templates

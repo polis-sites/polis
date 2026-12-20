@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
@@ -17,16 +19,16 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 // semverPattern matches a bare semver string like "0.42.0".
@@ -597,7 +599,7 @@ func checkPathSeparators(ctx *runContext) CheckResult {
 // compared whole-file content against a posts-only rebuild, any site with
 // blessed comments mismatched FOREVER — Tailor reported "Content index needs
 // rebuild" on every cycle, permanently, and would have truncated the comments
-// if it had ever acted. That is the duplication epic 20's D9 forbade.
+// if it had ever acted. That is what duplicating the predicate costs.
 //
 // ⚠️ Check id, message shapes and Action payloads are unchanged on purpose:
 // Patrol baselines and operator tooling read them.
@@ -619,7 +621,7 @@ func checkIndexRebuild(ctx *runContext) CheckResult {
 	// ⛔ Decided by what there is to INDEX, not by whether a posts directory
 	// exists. This used to early-return on a missing post/ dir, so a site that
 	// had only tags or attestations — the operator site is one — never had
-	// them indexed and never self-healed (Signet epic 37 D2).
+	// them indexed and never self-healed.
 	if plan.Total == 0 && !fileExists(oldIndexPath) {
 		// Nothing to index yet — ensure empty index exists
 		if !fileExists(indexPath) {
@@ -973,13 +975,13 @@ func checkCLIUpdate(ctx *runContext) CheckResult {
 	return fail(name, fmt.Sprintf("polis v%s is available (this is v%s)", latest, Version), reason, []Action{{
 		Op:     "flag",
 		Path:   "polis",
-		Detail: fmt.Sprintf("download v%s from https://github.com/vdibart/polis-cli/releases/tag/v%s, verify that release's checksums.txt with its checksums.txt.sig and the polis release key (release/release-signing-key.pub in polis-cli), check your download against checksums.txt, replace your binary, then run tailor again", latest, latest),
+		Detail: fmt.Sprintf("download v%s from https://github.com/polis-sites/polis/releases/tag/v%s, verify that release's checksums.txt with its checksums.txt.sig and the polis release key (release/release-signing-key.pub in that repository), check your download against checksums.txt, replace your binary, then run tailor again", latest, latest),
 	}})
 }
 
 // latestReleaseURL is GitHub's latest-release endpoint for polis. Tests set it
 // to "" so no test reaches the network.
-var latestReleaseURL = "https://api.github.com/repos/vdibart/polis-cli/releases/latest"
+var latestReleaseURL = "https://api.github.com/repos/polis-sites/polis/releases/latest"
 
 // latestRelease returns the latest release's version, without the leading v.
 func latestRelease() (string, error) {
@@ -1513,7 +1515,7 @@ func tailorSiteDomain(baseURL string) string {
 }
 
 // checkBlessedCacheGC is the self-hoster equivalent of the hosted cache
-// upkeep's GC pass (Medic's; Rosie's until epic 21.8): it removes
+// upkeep's GC pass (Medic's): it removes
 // structurally-orphaned blessed-comment cache entries — a
 // cached body with no readable .meta.json provenance sidecar, which is unsafe
 // to display and regenerable by a later sync.
@@ -1743,7 +1745,7 @@ func checkLegacyFeedScaffolding(ctx *runContext) CheckResult {
 	}
 }
 
-// unpublishedEmits is close-out E1-R2's named migration, the twin of
+// unpublishedEmits is the named migration, the twin of
 // medic.UnpublishedEmits: the event each of two core types gains in a site's
 // bundle.json. The discovery service emits both and the core bundle declared
 // neither.

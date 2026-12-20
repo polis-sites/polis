@@ -38,7 +38,7 @@ polis --json attest issue \
 ```json output
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest issue",
   "data": {
     "id": "…",
     "url": "https://alice.example/content/pub.polis.core/attestation/….json",
@@ -95,7 +95,7 @@ polis --json --data-dir ./alice attest verify
 ```json output
 {
   "status": "success",
-  "command": "attest",
+  "command": "attest verify",
   "data": { "counts": { "valid": 1 }, "invalid": 0 }
 }
 ```
@@ -112,7 +112,7 @@ Cloning checks every record a site has issued. When you have one address, check 
 fetches, the record and the issuer's `.well-known/polis`, storing nothing:
 
 ```bash
-polis --json validate "$URL" | jq -c '.checks[] | select(.id == "content.artifact" or .id == "content.hash") | {id, outcome, detail}'
+polis --json validate "$URL" | jq -c '.data.checks[] | select(.id == "content.artifact" or .id == "content.hash") | {id, outcome, detail}'
 ```
 
 ```json output

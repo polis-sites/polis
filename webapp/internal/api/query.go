@@ -1,10 +1,13 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/connection"
+	"github.com/polis-sites/polis/cli-go/pkg/connection"
+	"github.com/polis-sites/polis/cli-go/pkg/pagecursor"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -12,10 +15,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/pql"
-	"github.com/vdibart/polis-cli/cli-go/pkg/seen"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/seen"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // QueryPath is the API's one read of content: a PQL sentence.
@@ -90,6 +93,7 @@ var queryOperation = apidesc.Operation{
 		"limit":    "Optional: how many items per page.",
 		"cursor":   "Optional: the next_cursor of the previous page.",
 	},
+	QueryTypes:    map[string]map[string]any{"limit": apidesc.Integer(1, pagecursor.MaxLimit)},
 	RequiredQuery: []string{"pql"},
 }
 

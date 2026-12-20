@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // goldenCanonical is the signing base for sampleRecord(), byte for byte.
@@ -237,7 +239,7 @@ func TestTamperedRecordIsInvalidAndStillLoads(t *testing.T) {
 	}
 }
 
-// TestVersionPinIsInsideTheSignature is D7, and it is the assertion the whole
+// TestVersionPinIsInsideTheSignature is the assertion the whole
 // "a correction survives an edit" claim rests on.
 //
 // If the pin were outside the signature, anyone could repoint a correction at
@@ -509,7 +511,7 @@ func TestIssueRejectsMalformedPin(t *testing.T) {
 
 // ---------- cardinality: one file, one subject ----------
 
-// TestOneClaimPerSubjectWritesOneFileEach is D3 made visible. Issuing the same
+// TestOneClaimPerSubjectWritesOneFileEach is one claim per subject made visible. Issuing the same
 // predicate about five subjects produces five files with five signatures and
 // five independent timestamps — which is the point, not an inefficiency.
 func TestOneClaimPerSubjectWritesOneFileEach(t *testing.T) {
@@ -551,7 +553,7 @@ func TestOneClaimPerSubjectWritesOneFileEach(t *testing.T) {
 
 // ---------- an attestation about an attestation ----------
 
-// TestSubjectMayBeAnotherAttestation is D5, and it is the decision that buys
+// TestSubjectMayBeAnotherAttestation is the decision that buys
 // countersigning, revocation, disputes and delegation with no new primitives.
 //
 // A record is addressable at a permanent URL and carries a content hash, so it
@@ -670,7 +672,7 @@ func TestSameAsIsAPairNotADoubleSignature(t *testing.T) {
 
 // ---------- the generator stamp ----------
 
-// TestIssueStampsGeneratorInsideTheSignature is epic 02's E4 as a regression
+// TestIssueStampsGeneratorInsideTheSignature is a regression
 // test, and the SECOND assertion is the one that matters.
 //
 // Stamping the generator after signing produces a record that writes, parses,
@@ -904,9 +906,9 @@ func TestVerifyAgainstTriesEveryKey(t *testing.T) {
 	}
 }
 
-// ---------- withdrawal (D6) ----------
+// ---------- withdrawal ----------
 
-// TestWithdrawAddsARecordAndDeletesNothing is the whole of D6 in one assertion.
+// TestWithdrawAddsARecordAndDeletesNothing is the whole of withdrawal in one assertion.
 // If this ever fails by the target going missing, the durability rule has been
 // broken and a 404 has become the way retraction is communicated.
 func TestWithdrawAddsARecordAndDeletesNothing(t *testing.T) {
@@ -1097,10 +1099,10 @@ func TestWithdrawRefusesAnUnsignedRecord(t *testing.T) {
 }
 
 // TestKnownBug_PathsHardcodeInsteadOfResolvingTheBundle is a SKIPPED test that
-// keeps an open question visible in every test run until epic 06 answers it.
+// keeps an open question visible in every test run until record views answer it.
 //
 // ⚠️ DO NOT DELETE THIS TO MAKE THE OUTPUT TIDY. Turn it into a real assertion
-// when epic 06 (record views) lands.
+// when record views land.
 //
 // ✅ SETTLED, and no longer the bug the name describes: Dir() and RecordURL()
 // use the literal `content/pub.polis.core/attestation`, and that is correct —
@@ -1109,11 +1111,11 @@ func TestWithdrawRefusesAnUnsignedRecord(t *testing.T) {
 //
 // ❓ STILL OPEN: the declared `mount` (/attestations) renders no record view.
 // Verified against production 2026-08-29 — /attestations/<id> 404s while the
-// raw content path returns 200. Epic 11 now writes agents.json and its page
+// raw content path returns 200. agents.json is now written and its page
 // under that mount (agent.MountDir), so the mount serves something; what it
 // lacks is a rendered record.
 func TestKnownBug_PathsHardcodeInsteadOfResolvingTheBundle(t *testing.T) {
-	t.Skip("OPEN QUESTION, epic 06 (record views): the declared mount /attestations " +
-		"renders no record view (/attestations/<id> 404s; epic 11's agents.json lives under it). " +
+	t.Skip("OPEN QUESTION (record views): the declared mount /attestations " +
+		"renders no record view (/attestations/<id> 404s; agents.json lives under it). " +
 		"The literal content path in Dir/RecordURL is SETTLED as correct, like tag.TagKey.")
 }

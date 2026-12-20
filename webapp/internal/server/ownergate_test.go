@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,7 +9,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // ⭐⭐⭐ THE CRITERION, AS SOMETHING A REVIEWER CAN RUN. "Every privileged
@@ -74,13 +76,13 @@ func TestEveryPublicEntryIsARegisteredRoute(t *testing.T) {
 // ⭐ Every public entry states WHY. A list of bare paths decays into a list
 // nobody dares touch.
 func TestEveryPublicRouteStatesItsReason(t *testing.T) {
-	for path, why := range publicAPIRoutes {
-		if len(why) < 20 {
+	for path, route := range publicAPIRoutes {
+		if why := route.why; len(why) < 20 {
 			t.Errorf("public route %s has no real justification: %q", path, why)
 		}
 	}
-	for prefix, why := range publicAPIPrefixes {
-		if len(why) < 20 {
+	for prefix, route := range publicAPIPrefixes {
+		if why := route.why; len(why) < 20 {
 			t.Errorf("public prefix %s has no real justification: %q", prefix, why)
 		}
 	}
@@ -114,27 +116,41 @@ func TestDangerousRoutesAreNotPublic(t *testing.T) {
 
 func gateResponse(t *testing.T, s *Server, path string) int {
 	t.Helper()
+	return gateResponseFor(t, s, httptest.NewRequest(http.MethodGet, path, nil))
+}
+
+// gateResponseFor is gateResponse for a request built by the caller.
+func gateResponseFor(t *testing.T, s *Server, r *http.Request) int {
+	t.Helper()
 	reached := false
 	h := s.ownerGateMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		reached = true
 		w.WriteHeader(http.StatusOK)
 	}))
 	w := httptest.NewRecorder()
-	h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, path, nil))
+	h.ServeHTTP(w, r)
 	if reached && w.Code != http.StatusOK {
 		t.Fatalf("handler ran but status is %d", w.Code)
 	}
 	return w.Code
 }
 
-// ⭐⭐⭐ THE NO-OP PROPERTY FOR EXISTING USERS. polis serve on a laptop must
-// behave exactly as before: no enrolment, no login, no new step.
-func TestLocalOnLoopbackIsUnchanged(t *testing.T) {
-	s := &Server{Mode: mode.Local, BoundToLoopback: true}
+// ⭐ polis serve on a laptop needs no enrolment: the launch secret it printed is
+// the way in. ⛔ Loopback alone is not: a bare local request is refused.
+func TestLocalOnLoopbackNeedsTheLaunchSecret(t *testing.T) {
+	s := &Server{Mode: mode.Local, BoundToLoopback: true, launch: testLaunch()}
 	for _, path := range []string{"/api/publish", "/api/download-site", "/api/settings", "/pql/all+drafts+from+me"} {
-		if code := gateResponse(t, s, path); code != http.StatusOK {
-			t.Errorf("%s returned %d on a laptop; owner-trust must be unchanged there", path, code)
+		if code := gateResponse(t, s, path); code != http.StatusUnauthorized {
+			t.Errorf("%s returned %d on a laptop with no launch secret; want 401", path, code)
 		}
+		if code := gateResponseFor(t, s, asLaunchOwner(httptest.NewRequest(http.MethodGet, path, nil))); code != http.StatusOK {
+			t.Errorf("%s returned %d on a laptop with the launch secret; want 200", path, code)
+		}
+	}
+	// ⛔ And a server with no launch at all admits no one by loopback.
+	bare := &Server{Mode: mode.Local, BoundToLoopback: true}
+	if code := gateResponseFor(t, bare, asLaunchOwner(httptest.NewRequest(http.MethodGet, "/api/publish", nil))); code == http.StatusOK {
+		t.Error("a loopback server with no launch secret admitted a request")
 	}
 }
 

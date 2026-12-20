@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package policy
 
 import (
@@ -7,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ============================================================================
@@ -481,7 +483,7 @@ func TestMatchesSource(t *testing.T) {
 		MyDomain:         "mysite.com",
 		FollowingDomains: map[string]bool{"alice.com": true, "bob.com": true},
 		FollowerDomains:  map[string]bool{"charlie.com": true},
-		// Signet epic 45 D4: resolved on the instance, for one thread.
+		// Resolved on the instance, for one thread.
 		ThreadBlessedDomains: map[string]bool{"dana.com": true},
 	}
 

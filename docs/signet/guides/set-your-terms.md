@@ -75,8 +75,11 @@ polis license              # what do I currently state?
 polis license reserved     # state (or restate) terms
 polis license open
 polis license none         # withdraw — go back to stating nothing
-polis render               # regenerate robots.txt, rsl.xml, and your terms page
 ```
+
+Each change renders your site, so everything that states your terms agrees straight away:
+`robots.txt`, `rsl.xml`, your terms page and, on a v5 site, the home page, the about page and the feed.
+Posts already published keep the terms they were signed with.
 
 ## What "reserved" actually says
 

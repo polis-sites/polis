@@ -1,19 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package attestation
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// Signet epic 11 review F1 — a key rotation must not invalidate the records a
+// A key rotation must not invalidate the records a
 // site signed before it, or block withdrawing them.
 
 // rotateSiteKey performs a real rotation: the transition is signed by the old

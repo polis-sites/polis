@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 import (
@@ -7,8 +9,8 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/csp"
-	"github.com/vdibart/polis-cli/cli-go/pkg/provision"
+	"github.com/polis-sites/polis/cli-go/pkg/csp"
+	"github.com/polis-sites/polis/cli-go/pkg/provision"
 )
 
 // ⭐ The released config.json is the builder's config with the instance

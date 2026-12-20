@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -51,10 +53,49 @@ func TestAPostsPagePathThroughTheAPI(t *testing.T) {
 	}
 
 	// Refused: invalid, a site address, a date-folder lookalike, and the one it moved from.
-	for _, bad := range []string{"/posts/x/y", "/writing", "/20261129/x", "/_/write/x", "/writing/x.js", "/writing/boogie-woogier"} {
+	for _, bad := range []string{"/posts/x/y", "/writing", "/20261129/x", "/_/write/x", "/writing/x.js", "/base.css/x", "/writing/boogie-woogier"} {
 		b, _ := json.Marshal(map[string]string{"markdown": "# Other", "page_path": bad})
 		if code, out := apiCall(t, h, "POST", "/v1/content/post", tok, string(b)); code != http.StatusBadRequest {
 			t.Errorf("page_path %q = %d %v, want 400", bad, code, out)
 		}
+	}
+}
+
+// A post already at an address that has since been reserved is still edited
+// where it is, with its own path in the text or in page_path; nothing can be
+// moved there.
+func TestAPostAtASinceReservedAddressIsStillEdited(t *testing.T) {
+	s, h := queryRoutes(t)
+	tok := mint(t, s, "publish", "read")
+	_, made := apiCall(t, h, "POST", "/v1/content/post", tok, `{"markdown":"# Old\n\nOne.","page_path":"/writing/old"}`)
+	src, err := os.ReadFile(filepath.Join(s.DataDir, made["path"].(string)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := strings.Replace(string(src), "path: /writing/old", "path: /base.css/old", 1)
+	key := "content/pub.polis.core/post/base.css/old.md"
+	if err := os.MkdirAll(filepath.Join(s.DataDir, filepath.Dir(key)), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.DataDir, key), []byte(old), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	for name, edit := range map[string]map[string]string{
+		"its path in the text":   {"markdown": old + "\nTwo.\n"},
+		"its path in page_path":  {"markdown": "# Old\n\nThree.", "page_path": "/base.css/old"},
+		"an edit naming no path": {"markdown": "# Old\n\nFour."},
+	} {
+		edit["path"] = key
+		body, _ := json.Marshal(edit)
+		if code, out := apiCall(t, h, "PUT", "/v1/content/post/x", tok, string(body)); code != http.StatusOK || out["path"] != key || out["page_path"] != "/base.css/old" {
+			t.Errorf("%s = %d %v", name, code, out)
+		}
+	}
+	if code, got := apiCall(t, h, "GET", "/v1/content/post/source?path="+key, tok, ""); code != http.StatusOK {
+		t.Errorf("reading it back for editing = %d %v", code, got)
+	}
+	body, _ := json.Marshal(map[string]string{"path": made["path"].(string), "markdown": "# Old", "page_path": "/base.css/new"})
+	if code, out := apiCall(t, h, "PUT", "/v1/content/post/x", tok, string(body)); code != http.StatusBadRequest {
+		t.Errorf("moving a post to /base.css/new = %d %v, want 400", code, out)
 	}
 }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package url
 
 import "testing"
@@ -12,6 +14,21 @@ func TestNormalizeToMD(t *testing.T) {
 			name:     "empty string",
 			input:    "",
 			expected: "",
+		},
+		{
+			name:     "another script stays written out",
+			input:    "https://alice.polis.pub/posts/20260127/café-東京-हिन्दी.html",
+			expected: "https://alice.polis.pub/posts/20260127/café-東京-हिन्दी.md",
+		},
+		{
+			name:     "another script, as a browser copies it",
+			input:    "https://alice.polis.pub/posts/20260127/caf%C3%A9-%E6%9D%B1%E4%BA%AC.html",
+			expected: "https://alice.polis.pub/posts/20260127/café-東京.md",
+		},
+		{
+			name:     "what is not a letter stays encoded",
+			input:    "https://alice.polis.pub/posts/a%20b%2Fc%EF%BC%8F%E2%80%AE%FF.md",
+			expected: "https://alice.polis.pub/posts/a%20b%2Fc%EF%BC%8F%E2%80%AE%FF.md",
 		},
 		{
 			name:     "already .md extension",

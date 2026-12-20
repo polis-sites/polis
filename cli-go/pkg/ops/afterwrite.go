@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -6,12 +8,12 @@ import (
 	"io/fs"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/draft"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/draft"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ WHAT A WRITE CAUSES BELONGS TO THE ACTION, AND HAPPENS ONCE, HERE.
@@ -64,7 +66,7 @@ const (
 
 // writeEffect is what one operation causes.
 type writeEffect struct {
-	// event is the domain event the write is logged under, once, with D8's
+	// event is the domain event the write is logged under, once, with the shared
 	// field set. eventByPackage means the package that does the work already
 	// logs its own outcome (a DM send's dm.send.delivered or .failed, a
 	// delivery's dm.deliver.*), stamped with the same fields by the engine, so
@@ -174,7 +176,7 @@ type AfterWrite struct{ cfg AfterWriteConfig }
 // NewAfterWrite returns the shared after-write module for a host.
 func NewAfterWrite(cfg AfterWriteConfig) *AfterWrite { return &AfterWrite{cfg: cfg} }
 
-// emit logs an event about w with D8's field set.
+// emit logs an event about w with the shared field set.
 func (a *AfterWrite) emit(ctx context.Context, w Written, action string, fields map[string]any) {
 	if a.cfg.Emit != nil {
 		a.cfg.Emit(action, EventFields(ctx, w.Op(), w.Marker, fields))

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -7,12 +9,12 @@ import (
 	"io"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agent"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/agent"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // PromptForRosie asks whether to switch Rosie on, and returns true only for an
-// explicit yes (Signet epic 11 D11).
+// explicit yes.
 //
 // ⛔ NOTHING IS PRE-SELECTED. Enter, a typo and a read error all leave her off —
 // the licence prompt's rule, for the same reason: a default nobody chose is not

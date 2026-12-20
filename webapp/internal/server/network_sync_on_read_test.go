@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 )
 
 // ⭐ THE OWNER READING THEIR NETWORK KEEPS IT CURRENT. The background loop's

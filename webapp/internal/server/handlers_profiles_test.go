@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Tests for the /api/profiles endpoint and the buildProfilesList helper
 // (06-profiles Phase 2). Coverage focuses on the contract pieces the
 // frontend depends on:

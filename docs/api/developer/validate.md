@@ -73,11 +73,12 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
 |---|---|
 | `input` | the address as given |
 | `ok` | no check failed, and the run was not stopped (a warning or a not-applicable check does not make it false) |
-| `report` | exactly what `polis validate --json` prints for the same address, except where `differences` says otherwise |
+| `report` | exactly the `data` of what `polis validate --json` prints for the same address, except where `differences` says otherwise |
 | `report.target` | what was actually checked: a page's signed source, or the site's root |
 | `report.scope` | `site` or `artifact` (one item). An item's result says nothing about the site around it |
 | `report.checks[]` | one entry per check: `id`, `family`, `outcome`, and `detail` (what was found) or `reason` (why it did not run); `findings` lists individual problems |
 | `report.fatal_error` | present when nothing could be checked (the site did not answer, or serves no `.well-known/polis`) |
+| `report.post_to_check` | on a site result, the signed source address of the newest post the site's index lists, which this check did not examine: give it as the address to check that post. Absent when the index lists no post |
 | `differences` | every way this result differs from `polis validate` on the same address. Always present |
 | `reproduce` | the command that runs the same checks on your own machine |
 | `explanations` | for each check in this report: a title, what it checks, why it matters, and links to read more |
@@ -111,13 +112,14 @@ An error is `{"error": {"code": "…", "message": "…"}}`.
 | 400 | `bad_address` | the address is missing, not https, not on the standard port, carries a user name, or is not public |
 | 429 | `rate_limited` | too many checks from one client in a minute; `Retry-After` says when to try again |
 | 503 | `busy` | the validator is running as many checks as it allows at once; `Retry-After` says when to try again |
+| 503 | `site_refused` | the site answered `429` (too many requests) before anything could be checked; it says nothing about the site. `Retry-After` says when to try again |
 | 504 | `timeout` | the site took too long to answer every check |
 
 A site that cannot be reached is not an error: the answer is a report with `fatal_error` set and `ok`
 false.
 
-The same address asked again within a minute is answered from that earlier result, so `checked_at` can be up to
-a minute old. Each fetch the validator makes is bounded in time and size, and it fetches only public
+The same address asked again within ten minutes is answered from that earlier result, so `checked_at` can be up to
+ten minutes old (up to an hour for the two example addresses, while the validator is busy). Each fetch the validator makes is bounded in time and size, and it fetches only public
 addresses.
 
 ## See also

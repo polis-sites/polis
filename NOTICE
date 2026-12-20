@@ -1,0 +1,13 @@
+polis
+Copyright 2025-2026 Vincent DiBartolo
+
+polis is licensed under the GNU Affero General Public License version 3 only
+(AGPL-3.0-only); the full text is in LICENSE. Source files name their licence
+on the first line (SPDX-License-Identifier).
+
+Exceptions, each with its own LICENSE and NOTICE in its directory:
+- cli-go/pkg/signing, cli-go/pkg/did and cli-go/pkg/storage: Apache License 2.0.
+- sdk/packages/sdk and sdk/packages/next: Apache License 2.0.
+- docs/signet/spec and docs/spec: Creative Commons Attribution 4.0 (CC-BY-4.0).
+
+polis.pub, the hosted service, also runs code that is not published here.

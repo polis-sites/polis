@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package sitemap builds and incrementally updates the tenant's sitemap.xml
 // per the sitemaps.org 0.9 schema. Per step-03/3.c: emit one entry per
 // canonical post URL, ordered newest-first, with ISO 8601 lastmod. Used by
@@ -13,8 +15,8 @@ import (
 	"sort"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Filename is the on-disk basename emitted at the tenant root.

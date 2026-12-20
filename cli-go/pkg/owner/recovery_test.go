@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package owner
 
 import (
@@ -7,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // A real keypair, because the point of this design is that recovery uses the
@@ -340,7 +342,7 @@ func TestEnrolmentIsPerSiteNotPerProvider(t *testing.T) {
 }
 
 // ⭐ The blob is opaque — the seam never parses it, so a new provider needs no
-// change here. D7's requirement, stated as a test.
+// change here. The requirement, stated as a test.
 func TestTheEnrolmentBlobIsOpaque(t *testing.T) {
 	inst := siteInstance(t)
 	for _, blob := range [][]byte{

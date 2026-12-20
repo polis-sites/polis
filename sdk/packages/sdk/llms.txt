@@ -1,0 +1,13 @@
+# @polis-pub/sdk
+
+> Build a website on a polis site. A polis site publishes signed posts as plain files; this package reads them
+> (posts, comments, follows, profile, the network) so you render them your own way, refreshes on a signed
+> webhook when the owner publishes, and carries polis's comments and follows (drop-in widget or headless).
+
+- [AGENTS.md](AGENTS.md): what polis is, the whole API, hooks, the social layer, webhooks, the projection
+  contract every page must carry, and what not to do. Read it first.
+- [src/index.js](src/index.js): createPolis and its verbs, with an example on each; route() serves each post at
+  its address (post.pagePath), which is where polis.pub links to it on your website.
+- [src/webhook.js](src/webhook.js): verifyWebhook, handleWebhook, the signature scheme.
+- [src/formats.d.ts](src/formats.d.ts): the file formats, generated from polis's own code.
+- @polis-pub/next: polisWebhook (a revalidating route handler) and <PolisComments>.

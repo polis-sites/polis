@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -6,8 +8,8 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
 // IssuerFetch returns the body of a URL, or an error when it could not be
@@ -53,7 +55,7 @@ func IssuerKeysFromWellKnown(base string, body []byte) (*IssuerKeys, error) {
 
 // IssuedVerdict is a foreign record checked against the site that issued it.
 type IssuedVerdict struct {
-	// Status is the epic-47 vocabulary: valid · unsigned · unknown · invalid.
+	// Status is the tolerant vocabulary: valid · unsigned · unknown · invalid.
 	// ⚠️ unknown is "could not look" (no key to fetch, or a field this build
 	// does not model) and is never a finding.
 	Status attestation.SignatureStatus

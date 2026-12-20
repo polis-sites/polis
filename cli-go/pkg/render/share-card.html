@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,500;1,500;1,550&display=swap" rel="stylesheet">
+<!--
+  The editable source of share-card.png: the link preview image every v5 site
+  names in og:image and twitter:image, written to the site root as og.png on
+  every full render. How to regenerate the PNG is written above shareCardPNG in
+  sharecard.go.
+
+  It names no site and no host on purpose: one image serves every site, on
+  polis.pub or anywhere else, and a preview's own title and description (from
+  the page) say whose it is. The palette is polis.pub's card (/og.png).
+-->
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --bg:#211c35;
+  --text:#f2ebe0;
+  --text-muted:#847868;
+  --peach:#e8a060;
+  --pink:#d4829a;
+  --mono:'JetBrains Mono',Consolas,monospace;
+}
+html,body{width:1200px;height:630px;overflow:hidden}
+.card{
+  position:relative;width:1200px;height:630px;background:var(--bg);
+  display:flex;flex-direction:column;justify-content:center;
+  padding:0 96px;overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;right:-160px;bottom:-220px;width:720px;height:720px;
+  background:radial-gradient(circle,rgba(232,160,96,.20) 0%,rgba(212,130,154,.10) 42%,transparent 68%);
+}
+.inner{position:relative;z-index:1}
+.eyebrow{
+  font-family:var(--mono);font-size:22px;letter-spacing:.28em;text-transform:uppercase;
+  color:var(--text-muted);margin-bottom:40px;
+}
+.wordmark{
+  font-family:'Newsreader',Georgia,serif;font-style:italic;font-weight:550;
+  font-size:150px;line-height:1;letter-spacing:.02em;color:var(--text);
+  margin-bottom:44px;
+}
+.wordmark .dot{color:var(--peach)}
+.tagline{
+  font-family:'Newsreader',Georgia,serif;font-style:italic;font-weight:500;
+  font-size:58px;line-height:1.14;letter-spacing:-.01em;color:#e8d4be;
+}
+.tagline .last{color:var(--pink)}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="inner">
+    <div class="eyebrow">A site on polis</div>
+    <div class="wordmark">polis<span class="dot">.</span></div>
+    <div class="tagline">Every post signed by its author.<br><span class="last">Yours, truly.</span></div>
+  </div>
+</div>
+</body>
+</html>

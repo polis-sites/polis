@@ -1,28 +1,35 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"fmt"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 )
 
 func handlePreview(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis preview <url>")
-	}
+	args = plainArgs("preview", args, exactly(1), "<url>")
 
 	contentURL := args[0]
 
 	// Validate URL format
 	if len(contentURL) < 8 || contentURL[:8] != "https://" {
-		exitError("URL must use HTTPS (e.g., https://example.com/posts/hello.md)")
+		exitErrorCode(codeInvalidRequest, "URL must use HTTPS (e.g., https://example.com/posts/hello.md)")
 	}
 
 	// The witnessed form: preview is a person asking about one artifact, which is
-	// exactly where the witness axis belongs (SIGNET epic 32 D8).
-	result, err := verify.VerifyContentWitnessed(contentURL, requestID)
+	// exactly where the witness axis belongs.
+	verifyFn := func(u string) (*verify.VerificationResult, error) { return verify.VerifyContentWitnessed(u, requestID) }
+	if dsOff() {
+		// The witness check fetches the key of the discovery service a
+		// witness names; with the discovery service off nothing is asked.
+		verifyFn = verify.VerifyContent
+		noteDSSkipped("checking a discovery service's countersignature (the signature is still verified)")
+	}
+	result, err := verifyFn(contentURL)
 	if err != nil {
 		exitError("Failed to preview: %v", err)
 	}
@@ -75,7 +82,7 @@ func handlePreview(args []string) {
 		switch result.Signature.Status {
 		case "valid":
 			if k := result.Signature.Key; k != nil && k.Source == sitecheck.KeyRetired {
-				// SIGNET epic 31 D4: a retired-key pass is a weaker claim and must
+				// A retired-key pass is a weaker claim and must
 				// not print the same line as a current-key one.
 				fmt.Println("[✓] Signature verified — against a RETIRED key, not the site's current key")
 				fmt.Printf("    %s\n", k.Describe())
@@ -100,7 +107,7 @@ func handlePreview(args []string) {
 			fmt.Println("[?] Could not verify hash")
 		}
 
-		// Witness (SIGNET epic 32) — a third axis, and never a failure: an
+		// Witness — a third axis, and never a failure: an
 		// unwitnessed artifact is a weaker claim, not a broken one.
 		if w := result.Witness; w != nil {
 			switch w.State {

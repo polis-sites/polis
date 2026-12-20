@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 // Package did projects a polis site's existing Ed25519 identity key into a
 // W3C did:web DID Document.
 //
@@ -10,8 +12,10 @@
 // closes the encoding gap and nothing else.
 //
 // The document is therefore DERIVED, not authored: it is fully determined by
-// (host, public key), so any actor may regenerate it at any time without
-// asserting anything the site owner did not already say.
+// (host, public key, key history, display websites), so any actor may
+// regenerate it at any time without asserting anything the site owner did not
+// already say. A display website (alsoKnownAs) comes from the owner's own
+// signed projection record, which is issued only once the website confirmed.
 package did
 
 import (
@@ -31,7 +35,7 @@ import (
 // the term `JsonWebKey` — NOT `JsonWebKey2020`. Pairing it with our
 // verification method would leave the type undefined under JSON-LD expansion,
 // which a strict resolver is entitled to reject. Both contexts were fetched
-// and diffed during implementation; see the epic's Implementation log.
+// and diffed during implementation.
 var Contexts = []string{
 	"https://www.w3.org/ns/did/v1",
 	"https://w3id.org/security/suites/jws-2020/v1",
@@ -51,7 +55,7 @@ const KeyFragment = "key-1"
 // history.
 //
 // Epochs count from 0 and fragments from 1, so genesis is `key-1` — the
-// fragment every polis DID document has carried since epic 09. Publishing a
+// fragment every polis DID document has always carried. Publishing a
 // history therefore changes NOTHING about a site that has never rotated, which
 // is every site today: no fleet-wide document churn, no re-baselining, and the
 // golden test that pins the single-key bytes still passes.
@@ -98,8 +102,14 @@ type VerificationMethod struct {
 // standard, own the binding — decorating someone else's format is the opposite
 // of that. The version convention therefore does not apply to this package.
 type Document struct {
-	Context            []string             `json:"@context"`
-	ID                 string               `json:"id"`
+	Context []string `json:"@context"`
+	ID      string   `json:"id"`
+	// AlsoKnownAs is the site's display websites (https origins), where it has
+	// any: the same person's other address, each linked both ways (the site
+	// signed a record naming the website, and the website's confirmation names
+	// the site). ⛔ omitempty is load-bearing: a site with none publishes the
+	// document it always did, byte for byte.
+	AlsoKnownAs        []string             `json:"alsoKnownAs,omitempty"`
 	VerificationMethod []VerificationMethod `json:"verificationMethod"`
 	Authentication     []string             `json:"authentication"`
 	// AssertionMethod is what VC verifiers check when the DID is a credential
@@ -170,7 +180,7 @@ func BuildDocument(host string, pub ed25519.PublicKey) (*Document, error) {
 // still checkable) and must stop being authoritative (it can no longer act or
 // assert for this identity). Those are different claims, and a DID document has
 // two different lists for exactly that. Carry the standard, own the binding —
-// epic 09's move, applied a second time to the same key.
+// the same move, applied a second time to the same key.
 //
 // ⚠️ THE DOCUMENT IS A PROJECTION. Its source is public_key_history in
 // .well-known/polis, which carries validity dates and transition signatures
@@ -249,9 +259,18 @@ func Build(host string, pub ed25519.PublicKey) ([]byte, error) {
 
 // BuildWithHistory is the one-call form carrying a site's retired keys.
 func BuildWithHistory(host string, pub ed25519.PublicKey, epoch int, retired []RetiredKey) ([]byte, error) {
+	return BuildWithAliases(host, pub, epoch, retired, nil)
+}
+
+// BuildWithAliases is BuildWithHistory with the site's display websites as
+// alsoKnownAs. None gives exactly BuildWithHistory's bytes.
+func BuildWithAliases(host string, pub ed25519.PublicKey, epoch int, retired []RetiredKey, alsoKnownAs []string) ([]byte, error) {
 	doc, err := BuildDocumentWithHistory(host, pub, epoch, retired)
 	if err != nil {
 		return nil, err
+	}
+	if len(alsoKnownAs) > 0 {
+		doc.AlsoKnownAs = alsoKnownAs
 	}
 	return Marshal(doc)
 }

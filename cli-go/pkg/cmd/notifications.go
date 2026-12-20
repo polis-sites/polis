@@ -1,14 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"flag"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/notification"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/notification"
 )
 
 func handleNotifications(args []string) {
@@ -36,14 +37,13 @@ func handleNotifications(args []string) {
 // ⚠️ This is a DELETE and nothing can undo it — no source anywhere can put the
 // entries back. It used to live under `polis rebuild --notifications`, which is
 // why the old flag is still accepted with a deprecation pointer: a verb called
-// "rebuild" should only contain things that can be rebuilt. Signet epic 25 D5.
+// "rebuild" should only contain things that can be rebuilt.
 func handleNotificationsClear(args []string) {
-	fs := flag.NewFlagSet("notifications clear", flag.ExitOnError)
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	plainArgs("notifications clear", args, noArgs, "")
 
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	count, err := notification.ClearAll(storage.At(dir))
@@ -63,22 +63,19 @@ func handleNotificationsClear(args []string) {
 }
 
 func handleNotificationsList(args []string) {
-	fs := flag.NewFlagSet("notifications list", flag.ExitOnError)
-	showAll := fs.Bool("all", false, "Show all notifications")
-	fs.Bool("a", false, "Show all notifications (alias)")
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	fs := newFlagSet("notifications list")
+	showAll := fs.Bool("all", false, "Show read notifications too")
+	fs.BoolVar(showAll, "a", false, "Same as --all")
+	parseArgs(fs, args, noArgs, "[--all]")
 
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Determine discovery domain
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
-	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
-	}
+	discoveryURL := resolvedDiscoveryURL()
 	discoveryDomain := extractDomain(discoveryURL)
 	if discoveryDomain == "" {
 		discoveryDomain = "default"
@@ -104,7 +101,9 @@ func handleNotificationsList(args []string) {
 
 	baseURL := os.Getenv("POLIS_BASE_URL")
 
-	if baseURL != "" {
+	if discoveryURL == "" {
+		noteDSSkipped("fetching pending blessing requests (local notifications are listed)")
+	} else if baseURL != "" {
 		domain := extractDomain(baseURL)
 		privKey, _ := loadPrivateKey(dir)
 		client := discovery.NewAuthenticatedClient(discoveryURL, domain, privKey)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -21,10 +23,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/owner"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/owner"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const testOrigin = "https://alice.example.test"
@@ -259,7 +261,7 @@ func TestAFewAddressesCannotExhaustTheSignInLimit(t *testing.T) {
 			r := httptest.NewRequest(http.MethodPost, route.path, nil)
 			r.RemoteAddr = fmt.Sprintf("203.0.113.%d:4000", i%5)
 			w := httptest.NewRecorder()
-			route.h(s)(w, r)
+			s.ownerGateMiddleware(route.h(s)).ServeHTTP(w, r)
 			if w.Code == http.StatusTooManyRequests {
 				limited++
 			}
@@ -270,7 +272,7 @@ func TestAFewAddressesCannotExhaustTheSignInLimit(t *testing.T) {
 		r := httptest.NewRequest(http.MethodPost, route.path, nil)
 		r.RemoteAddr = "192.0.2.77:5000"
 		w := httptest.NewRecorder()
-		route.h(s)(w, r)
+		s.ownerGateMiddleware(route.h(s)).ServeHTTP(w, r)
 		if w.Code != http.StatusOK {
 			t.Errorf("⛔ %s: the owner on a fresh address was refused while five others held the limit: %d %s",
 				route.name, w.Code, w.Body.String())

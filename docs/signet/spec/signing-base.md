@@ -6,6 +6,11 @@
 
 Every signed artifact polis produces is covered by this page.
 
+**Status:** normative, and **frozen**: the bytes it specifies never change ([stability](../../spec/stability.md)). It is
+listed with the other normative documents in the [specification index](../../spec/README.md). Content types declared by
+bundles other than `pub.polis.core` are not among the eight shapes here and are **unsigned** for now
+([why](../../spec/README.md#custom-content-types-are-unsigned)).
+
 > **The test for this document is that you can build a verifier from it without reading any Go.**
 > If you cannot, that is a defect in the page, not in your reading. Say so.
 
@@ -22,7 +27,7 @@ There is nothing exotic here. There is one genuinely non-obvious rule and it is 
 is written down:
 
 > ⛔ **Field order in the JSON families is a FIXED SEQUENCE, and it is not alphabetical.**
-> Every canonical-JSON convention you know — RFC 8785 included — sorts keys. **Polis does not.** The
+> Every canonical-JSON convention you know — RFC 8785 included — sorts keys. **polis does not.** The
 > order is given per type in §5, it is the order the fields appear in the published file, and an
 > implementation that sorts produces different bytes and concludes our signatures are invalid.
 
@@ -92,6 +97,28 @@ string(sha512(signing base))   64 raw bytes, length-prefixed
 
 where `string(x)` is a big-endian `uint32` length followed by `x`.
 
+**The stored signature** is the standard SSHSIG blob (the format `ssh-keygen -Y sign` writes), PEM-armoured as
+`-----BEGIN SSH SIGNATURE-----` / `-----END SSH SIGNATURE-----`:
+
+```
+"SSHSIG"                       6 literal bytes
+uint32 1                       version
+string(public key blob)        string("ssh-ed25519") + string(32-byte key)
+string("file")                 namespace
+string("")                     reserved
+string("sha512")               hash algorithm
+string(signature blob)         string("ssh-ed25519") + string(64-byte Ed25519 signature)
+```
+
+**What a verifier checks, and what it does not.** The reference verifier decodes the PEM block (its type must be
+`SSH SIGNATURE`), checks the six magic bytes, reads past the version, public key, namespace, reserved and hash fields
+**without checking their values**, and takes the raw signature from the signature blob. It then rebuilds the pre-image
+above with namespace `file` and hash `sha512` **whatever the envelope says**, and runs Ed25519 against the site's
+published key. So the answer depends only on the signature bytes, the signing base and the key. A conforming verifier
+MUST reach the same answer: it MUST NOT accept a signature because the envelope names another namespace or hash, and MUST
+NOT reject one because the envelope's embedded key, version or other fields are unexpected (the embedded key is the case
+below). A truncated or malformed blob is a verification failure.
+
 **The key** is the site's Ed25519 identity key, in OpenSSH public-key form
 (`ssh-ed25519 <base64> [comment]`), published at `https://<site>/.well-known/polis` as `public_key`.
 Verify against the **published** key, not a cached one: that is the key any third party on the network
@@ -117,10 +144,12 @@ file — frontmatter *and* body — minus the fields written after signing, cano
 
 ### 4.1 The rule
 
-1. **Locate the frontmatter block.** Line 0 (after splitting on `\n`) must be `---` once surrounding
-   whitespace is trimmed. The block ends at the next line that is `---`. **If there is no leading
-   `---`, there is no frontmatter and nothing is excluded.** If the opening fence is never closed,
-   the block extends to the end of the document.
+1. **Locate the frontmatter block.** Split the document on `\n`, before any canonicalization. Line 0
+   must be `---` once surrounding whitespace (spaces, tabs, `\r`) is trimmed. The block ends at the
+   **first** later line that is `---` after the same trimming — so `--- ` and `---\r` close it, and
+   `----` does not. **If there is no leading `---`, or the document has fewer than three lines, there
+   is no frontmatter and nothing is excluded.** A leading byte-order mark means there is no leading
+   `---`. If the opening fence is never closed, the block extends to the end of the document.
 2. **Drop the type's unsigned fields — FROM THAT BLOCK ONLY.** A line is dropped when it begins **at
    column 0** with the field name followed by `:`.
 3. **Canonicalize** what remains (§4.3).
@@ -229,7 +258,7 @@ The comment rule removes `author:` as well. Given frontmatter containing:
 
 ```yaml
 published: 2026-08-28T09:15:00Z
-author: https://bob.example
+author: bob.example
 generator: polis-cli-go/0.67.0
 ```
 
@@ -243,10 +272,18 @@ generator: polis-cli-go/0.67.0
 ⚠️ **Only for `pub.polis.comment`.** Applying it to a post changes the post's bytes and every post
 signature fails.
 
+`author` is written as the commenter's **bare domain** (`bob.example`). Older comments hold an email
+address or an `https` URL there. The value does not matter to the signing base, which drops the line
+whatever it holds, and because it is unsigned it must never be used to choose the verifying key: that
+is the key of the site the comment was fetched from. The field is specified in
+[frontmatter §3](../../spec/frontmatter.md#3-comment-frontmatter).
+
 ### 4.6 The body hash is a separate thing
 
 `current-version` is `sha256:` + hex of the **canonicalized body alone** — not the frontmatter, not
-the signing base. It answers *"has the body moved?"*; the signature answers *"is this the author's?"*
+the signing base. **The body starts on the line after the closing fence** (§4.1): those lines, joined
+with `\n`, canonicalized per §4.3 (which removes the blank line writers put after the fence). With no
+frontmatter, or an unclosed one, the whole document is the body. It answers *"has the body moved?"*; the signature answers *"is this the author's?"*
 They fail for different reasons and must be reported separately.
 
 ## 5 Family 2 — Canonical JSON
@@ -281,17 +318,30 @@ bytes.
 
 ### 5.2 ⛔ HTML escaping — the one that will catch you
 
-**`<`, `>` and `&` are written as `\u003c`, `\u003e` and `\u0026`.**
+**`<`, `>` and `&` are written as `\u003c`, `\u003e` and `\u0026`.** The whole rule, for every character of a string:
 
-None of the three is a JSON metacharacter, and essentially no serialiser outside Go escapes them.
+| Character | Written as |
+|---|---|
+| `"` and `\` | `\"` and `\\` |
+| newline, carriage return, tab | `\n`, `\r`, `\t` |
+| backspace (U+0008), form feed (U+000C) | `\b`, `\f` |
+| any other control character below U+0020 | `\u00` and two lower-case hex digits, e.g. `\u0001` |
+| `<`, `>`, `&` | `\u003c`, `\u003e`, `\u0026` |
+| the line and paragraph separators, U+2028 and U+2029 | `\u2028`, `\u2029` |
+| everything else, including every other non-ASCII character and `/` | itself, in UTF-8 |
+
+⚠️ Two of these depend on the Go release that wrote the file: before Go 1.22, backspace and form feed were written
+`\u0008` and `\u000c`. A verifier that fails on a value holding either SHOULD try that form too.
+
+U+2028 is the one to expect in practice: it arrives in pasted text, and most JSON libraries write it raw.
+
+None of `<`, `>` and `&` is a JSON metacharacter, and essentially no serialiser outside Go escapes them.
 Go's `encoding/json` does, by default, and the escaping is **inside the bytes that were hashed**. A
 `terms` URL of `https://x.example/license?ref=a&b` is signed as
 `https://x.example/license?ref=a\u0026b`. Write the raw `&` and your digest differs from ours.
 
-⚠️ **As of 2026-09-04 no artifact anywhere on the network contains an escaped sequence** — no value
-has yet held one of these characters. So this rule is specified and tested and has never executed in
-the wild. The first query string in a terms URL is when it starts to matter, in both implementations
-at once.
+⚠️ **Requests to a discovery service do not follow this rule.** Their signed payloads are written as JavaScript's
+`JSON.stringify` writes them, with all five characters raw: see [delegation §5](delegation.md#5-the-marker).
 
 ### 5.3 The field lists, per type
 
@@ -491,7 +541,16 @@ Semantics: [`custody.md`](custody.md).
 
 ## 6 Verifying, end to end
 
-1. Determine the type — the file's own `type` field, or, for markdown, §4.1's discriminator.
+1. Determine the type. For markdown, §4.1's discriminator. For JSON, not every type names itself, so
+   the reference verifier, given a bare URL, decides in this order: a `type` member of
+   `pub.polis.attestation` or `pub.polis.license`; then, for the three types with no
+   self-describing member, the member that only they have — `tag` (a tag file), a non-empty
+   `following` (the follow file), a non-empty `comments` (the blessing list). An empty follow file or
+   blessing list has neither, and an actor registry (whose `v` is `pub.polis.actor-registry.v1`) is
+   not typed from a bare URL at all, so these are typed by **how they were found**: the
+   `actor_registry` pointer, or the fixed addresses in
+   [`.well-known/polis` §4](../../spec/well-known-polis.md#4-addresses-that-are-fixed-not-pointed-to).
+   A verifier that reached a file by a pointer or a fixed address SHOULD use the type that implies.
 2. Find the signing key: fetch `https://<site>/.well-known/polis` and read `public_key`. If the
    artifact predates a rotation, walk `public_key_history` ([`key-history.md`](key-history.md)).
 3. Rebuild the signing base per §4 or §5.
@@ -596,6 +655,9 @@ member could smuggle in.
 A second implementation is compatible when it can:
 
 - [ ] Reproduce every worked example in §4 and §5, byte for byte.
+- [ ] Reproduce every vector in [`test-vectors.json`](test-vectors.json): each signing base from its input, and
+      each `ed25519_signature_hex` from its throwaway key's seed (Ed25519 is deterministic); and resolve
+      each `key_handover` case to the outcome it states.
 - [ ] Verify a live artifact fetched from any polis site against that site's published key.
 - [ ] Keep a body line beginning `signature:` **inside** a post's signing base (§4.2, trap 1).
 - [ ] Keep an **indented** `signature:` inside the base (§4.2, trap 2).
@@ -624,9 +686,16 @@ A second implementation is compatible when it can:
 | Blessing list | `cli-go/pkg/metadata/blessed_signature.go` |
 | Attestation | `cli-go/pkg/attestation/attestation.go` |
 | Actor registry | `cli-go/pkg/actor/registry.go` |
+| Test vectors (`test-vectors.json`) | `cli-go/pkg/conformance/` — generated from the rows above, checked on every test run |
 
 ## See also
 
 - [`license.md`](license.md) · [`attestation.md`](attestation.md) · [`key-history.md`](key-history.md) · [`did-web.md`](did-web.md)
+- [`test-vectors.json`](test-vectors.json) — every shape on this page as byte-exact vectors with keys and signatures
 - [`../guides/verify-content.md`](../guides/verify-content.md) — checking a site with the shipped tooling
 - [`../../general/security/security-model.md`](../../general/security/security-model.md) — threat model
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

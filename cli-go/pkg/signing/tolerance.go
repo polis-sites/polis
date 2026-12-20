@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing
 
 import (
@@ -9,7 +11,7 @@ import (
 	"strings"
 )
 
-// Tolerant verification — SIGNET epic 47.
+// Tolerant verification.
 //
 // ⛔ A SHIPPED VERIFIER IS FROZEN. When a writer adds a signed field, every
 // verifier already out there rebuilds the OLD field set, gets different bytes,
@@ -48,14 +50,14 @@ import (
 //
 // Every artifact package declares its own `SignatureStatus` string enum with
 // these exact four values (following, metadata, tag, attestation, actor, and —
-// added by this epic — license). They are deliberately NOT hoisted into one
+// added last — license). They are deliberately NOT hoisted into one
 // type here: `pkg/metadata` must not import `pkg/following`, and a shared enum
 // would drag the whole dependency graph together for four constants. Resolve
 // returns a plain string and each caller converts.
 //
 // ⛔ NO NEW STATUS. `unknown` already means "could not check" in all six; an
 // unrecognised field is one more reason a verifier could not check, and the
-// reason belongs in the explanation, never in the vocabulary (epic 47 D3).
+// reason belongs in the explanation, never in the vocabulary.
 const (
 	StatusUnsigned = "unsigned"
 	StatusValid    = "valid"
@@ -91,7 +93,7 @@ func Resolve(verified bool, unrecognised []string) Outcome {
 }
 
 // Explain is the sentence that goes with the outcome, and it is the whole of
-// D3: the REASON lives here, never in the status.
+// The REASON lives here, never in the status.
 //
 // Empty for a plain valid or a plain invalid — those two rows say everything in
 // the status alone, and the packages already have their own wording for
@@ -128,8 +130,8 @@ func fieldList(fields []string) string {
 }
 
 // UnrecognisedFields lists the JSON members present in raw that shape's type
-// does not declare — at EVERY nesting level, including list entries (epic 47
-// D1). Paths look like `comments[0].blessed[1].endorsed_by`.
+// does not declare — at EVERY nesting level, including list entries.
+// Paths look like `comments[0].blessed[1].endorsed_by`.
 //
 // ⚠️ shape must be the FULL FILE struct, not the signable one. `signature` and
 // `current_version` are in the document and are perfectly recognised; they are
@@ -138,7 +140,7 @@ func fieldList(fields []string) string {
 // ⭐ The recognised set is reflected off the struct rather than hand-listed, and
 // that is the point: it can never drift from what the package actually parses.
 // A field added to the struct is recognised by the same commit that adds it.
-// (Epic 47 D2 — one helper, six callers, ⛔ not six hand-rolled key lists.)
+// (One helper, six callers, ⛔ not six hand-rolled key lists.)
 //
 // Unparseable or type-mismatched input yields no findings rather than an error:
 // this function answers "which members are new to me", and a document that does

@@ -38,7 +38,8 @@ curl 'https://ds.polis.pub/pql/all+posts+from+alice.polis.pub'
 
 The path tail is the PQL sentence with spaces replaced by `+`
 (handles keep their dots). On a tenant the `from`/`about` clause is
-optional and defaults to the tenant; on the DS a missing clause defaults
+optional and defaults to the tenant (a site you run yourself must have `POLIS_BASE_URL` set, or it answers
+`400`: it doesn't know its own address); on the DS a missing clause defaults
 to `all polis`.
 
 ```

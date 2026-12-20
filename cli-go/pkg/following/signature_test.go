@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package following
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // newTestKeys returns a fresh (privatePEM, publicSSH) pair.
@@ -134,7 +136,7 @@ func TestSignatureSurvivesTheFile(t *testing.T) {
 	}
 }
 
-// TestTamperedFileIsInvalidAndStillLoads is the D4 guarantee, in one test.
+// TestTamperedFileIsInvalidAndStillLoads is the guarantee, in one test.
 //
 // A follow list is how a person reaches their network. A bad signature must be
 // REPORTED and the file must still be USABLE — refusing to load it would
@@ -186,14 +188,14 @@ func TestTamperedFileIsInvalidAndStillLoads(t *testing.T) {
 	}
 }
 
-// TestUnsignedIsUnsignedNotInvalid is THE day-one trap. Backfill is epic 11, so
+// TestUnsignedIsUnsignedNotInvalid is THE day-one trap. Nothing backfills, so
 // the overwhelming majority of tenants have unsigned follow files for a long
 // time. A checker that reads absent-as-failure turns the whole fleet red on its
 // first sweep.
 func TestUnsignedIsUnsignedNotInvalid(t *testing.T) {
 	_, pub := newTestKeys(t)
 
-	legacy := sampleFile() // no Signature — a pre-epic-02 file
+	legacy := sampleFile() // no Signature — a file from before signing
 	status, err := Verify(legacy, pub)
 	if err != nil {
 		t.Errorf("an unsigned file is a FACT, not an error: %v", err)
@@ -359,10 +361,10 @@ func TestVerifySite(t *testing.T) {
 	})
 }
 
-// ---------- the generator stamp (E4) ----------
+// ---------- the generator stamp ----------
 
 // TestSaveSignedStampsGeneratorInsideTheSignature is the regression test for
-// E4, and the assertion that matters is the SECOND one.
+// The assertion that matters is the SECOND one.
 //
 // Stamping `version` is easy to get right and easy to get subtly wrong: stamp
 // it AFTER Sign and the file still writes, still parses, still looks correct in
@@ -378,7 +380,7 @@ func TestSaveSignedStampsGeneratorInsideTheSignature(t *testing.T) {
 	defer func() { Version = old }()
 
 	f := sampleFile()
-	f.Version = "polis-cli-go/0.56.0" // the stale value E4 found in production
+	f.Version = "polis-cli-go/0.56.0" // the stale value found in production
 	if err := SaveSigned(pathSite, f, priv); err != nil {
 		t.Fatalf("SaveSigned: %v", err)
 	}

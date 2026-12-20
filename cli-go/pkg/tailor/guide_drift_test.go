@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
@@ -149,9 +151,9 @@ func TestRunbookScriptQuotesTheGuide(t *testing.T) {
 
 func TestGuideURLPinsTheReleaseTag(t *testing.T) {
 	for v, want := range map[string]string{
-		"0.71.0":          "https://github.com/vdibart/polis-cli/blob/v0.71.0/" + GuidePath,
-		"0.71.0+3b6705f6": "https://github.com/vdibart/polis-cli/blob/v0.71.0/" + GuidePath,
-		"dev":             "https://github.com/vdibart/polis-cli/blob/main/" + GuidePath,
+		"0.71.0":          "https://github.com/polis-sites/polis/blob/v0.71.0/" + GuidePath,
+		"0.71.0+3b6705f6": "https://github.com/polis-sites/polis/blob/v0.71.0/" + GuidePath,
+		"dev":             "https://github.com/polis-sites/polis/blob/main/" + GuidePath,
 	} {
 		if got := GuideURL(v); got != want {
 			t.Errorf("GuideURL(%q) = %s, want %s", v, got, want)

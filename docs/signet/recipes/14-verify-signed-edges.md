@@ -40,7 +40,7 @@ follow file does not depend on it.
 cd "$(mktemp -d)"
 unset POLIS_BASE_URL
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.following") | {outcome, detail}'
+  | jq -c '.data.checks[] | select(.id == "content.following") | {outcome, detail}'
 ```
 
 ```json output
@@ -105,7 +105,7 @@ jq '.following = []' content/pub.polis.core/follow/following.json > roster.tmp
 mv roster.tmp content/pub.polis.core/follow/following.json
 cd "$(mktemp -d)"
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "content.following") | {outcome, detail}'
+  | jq -c '.data.checks[] | select(.id == "content.following") | {outcome, detail}'
 ```
 
 ```json output
@@ -140,11 +140,11 @@ state and not a failure:
 
 ```bash
 polis --json validate https://bob.example \
-  | jq -c '.checks[] | select(.id == "content.blessed") | {outcome, detail}'
+  | jq -c '.data.checks[] | select(.id == "content.blessed") | {outcome, detail}'
 ```
 
 ```json output
-{"outcome": "passed", "detail": "blessed.json: unsigned — nothing to verify, which is a legal state"}
+{"outcome": "passed", "detail": "blessed.json: not signed, which is allowed; there is no signature to check"}
 ```
 
 ⏸️ **Verifying a *signed* blessing list by hand is not on this page yet**: nothing the test suite can run

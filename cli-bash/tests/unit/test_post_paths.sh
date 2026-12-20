@@ -26,7 +26,7 @@ test_post_at_a_path() {
 
     # Taken, invalid, a site address, a date lookalike, a single part.
     create_sample_post "c.md" "Another"
-    for bad in /writing/boogie-woogier /posts/x /20261129/x /notes /writing/x.js; do
+    for bad in /writing/boogie-woogier /posts/x /base.css/x /20261129/x /notes /writing/x.js; do
         local out
         out=$("$POLIS_BIN" --json post c.md --path "$bad" 2>&1)
         if echo "$out" | jq -e '.status == "success"' > /dev/null 2>&1; then
@@ -94,6 +94,20 @@ test_comment_source_address() {
     [ "$got" = "https://d.example/content/pub.polis.core/post/20261129/a.md" ] || { log_error "page: $got"; return 1; }
     got=$(comment_source_address https://d.example/writing/boogie-woogier)
     [ "$got" = "https://d.example/content/pub.polis.core/post/writing/boogie-woogier.md" ] || { log_error "custom: $got"; return 1; }
+    # A name in any script, and the form a browser copies, are one address.
+    local want="https://d.example/content/pub.polis.core/post/20261129/café-東京.md" a
+    for a in https://d.example/posts/20261129/café-東京.html \
+             https://d.example/posts/20261129/caf%C3%A9-%E6%9D%B1%E4%BA%AC.html \
+             https://d.example/content/pub.polis.core/post/20261129/caf%c3%a9-%e6%9d%b1%e4%ba%ac.md; do
+        got=$(comment_source_address "$a")
+        [ "$got" = "$want" ] || { log_error "$a: $got"; return 1; }
+    done
+    for a in posts/20261129/%2e%2e/%2e%2e/x.html posts/20261129/a%20b.html posts/20261129/a%2541.html posts/20261129/a%zz.html posts/20261129/a%0ab.html; do
+        if got=$(comment_source_address "https://d.example/$a"); then
+            log "  FAIL: $a was accepted as $got"
+            return 1
+        fi
+    done
     if comment_source_address https://d.example/about > /dev/null; then
         log_error "a page that is no post was accepted"
         return 1

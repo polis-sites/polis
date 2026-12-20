@@ -1,6 +1,6 @@
 #!/bin/bash
 #
-# Polis - Decentralized Social Network CLI
+# polis - Decentralized Social Network CLI
 #
 # Dependencies:
 #   - ssh-keygen (OpenSSH 8.0+ for Ed25519 signing with -Y flag)
@@ -28,8 +28,11 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.72.0"
+VERSION="0.73.0"
 WELL_KNOWN_DIR=".well-known"
+# The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
+# and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.
+DEFAULT_DISCOVERY_SERVICE_URL="https://ds.polis.pub"
 WELL_KNOWN_FILE="polis"
 
 # Load .env file with validation (does not override existing env vars)
@@ -98,15 +101,29 @@ load_wellknown_config() {
 apply_defaults() {
     # Developer config defaults
     : "${POLIS_BASE_URL:=}"
-    : "${DISCOVERY_SERVICE_URL:=https://ds.polis.pub}"
+    : "${DISCOVERY_SERVICE_URL:=$DEFAULT_DISCOVERY_SERVICE_URL}"
 
-    # Derived endpoints (always computed from base) — unified content/relationship API
-    POLIS_CONTENT_REGISTER_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/content"
-    POLIS_CONTENT_QUERY_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/content"
-    POLIS_CONTENT_CHECK_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/content/check"
-    POLIS_RELATIONSHIP_UPDATE_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/relationships"
-    POLIS_RELATIONSHIP_QUERY_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/relationships"
-    POLIS_STREAM_PUBLISH_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/stream"
+    # DISCOVERY_SERVICE_URL=none: no discovery service. The URL and every
+    # endpoint are left empty, which each discovery-service step already reads
+    # as "not configured" and skips (or refuses, for a command that is nothing
+    # but a discovery-service call).
+    if [ "$(printf '%s' "$DISCOVERY_SERVICE_URL" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')" = "none" ]; then
+        DISCOVERY_SERVICE_URL=""
+        POLIS_CONTENT_REGISTER_ENDPOINT=""
+        POLIS_CONTENT_QUERY_ENDPOINT=""
+        POLIS_CONTENT_CHECK_ENDPOINT=""
+        POLIS_RELATIONSHIP_UPDATE_ENDPOINT=""
+        POLIS_RELATIONSHIP_QUERY_ENDPOINT=""
+        POLIS_STREAM_PUBLISH_ENDPOINT=""
+    else
+        # Derived endpoints (always computed from base) — unified content/relationship API
+        POLIS_CONTENT_REGISTER_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/content"
+        POLIS_CONTENT_QUERY_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/content"
+        POLIS_CONTENT_CHECK_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/content/check"
+        POLIS_RELATIONSHIP_UPDATE_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/relationships"
+        POLIS_RELATIONSHIP_QUERY_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/relationships"
+        POLIS_STREAM_PUBLISH_ENDPOINT="${DISCOVERY_SERVICE_URL}/v1/stream"
+    fi
 
     # User directory defaults (bundle-based layout)
     : "${KEYS_DIR:=.polis/keys}"
@@ -227,6 +244,22 @@ json_error() {
     exit 1
 }
 
+# Refuses a flag or an argument the command does not take, before it has read
+# or written anything: one dropped without a word once published a post without
+# the terms its author asked for.
+refuse_argument() {
+    local command="$1"
+    local arg="$2"
+    case "$arg" in
+        --license|--license=*|-license|-license=*)
+            json_error "$command" "INVALID_INPUT" "This CLI has no --license and did nothing. To state a post's terms, use the Go CLI: polis post <file> --license <terms>" ;;
+        -?*)
+            json_error "$command" "INVALID_INPUT" "Unknown flag: $arg" ;;
+        *)
+            json_error "$command" "INVALID_INPUT" "Unexpected argument: $arg" ;;
+    esac
+}
+
 # Conditional output - only shows in human mode
 info_human() {
     if [ "$JSON_MODE" = false ]; then
@@ -327,7 +360,7 @@ cmd_init() {
     # Derive following directory from file path
     local following_dir=$(dirname "$following_index")
 
-    info_human "Initializing Polis directory structure..."
+    info_human "Initializing polis directory structure..."
 
     # Track created items for JSON output
     local dirs_created=()
@@ -471,9 +504,13 @@ ABOUT
     fi
 
     # Create .gitignore if it doesn't exist
-    if [ ! -f ".gitignore" ]; then
+    local kept_out_of_git=true
+    if [ -L ".gitignore" ]; then
+        # git does not read a .gitignore that is a symbolic link.
+        kept_out_of_git=false
+    elif [ ! -f ".gitignore" ]; then
         cat > ".gitignore" << 'EOF'
-# Polis internals and secrets
+# polis internals and secrets
 .polis/
 .env*
 
@@ -484,19 +521,55 @@ ABOUT
 EOF
         files_created+=(".gitignore")
         success_human "Created .gitignore"
+    else
+        # A repository made with its own .gitignore: add what is missing, or
+        # `git add .` commits the private key. The last matching line wins in
+        # git, so a line counts only after the last "!" line.
+        local ignore_missing
+        ignore_missing=$(awk '
+            { sub(/[ \r]+$/, "") }
+            /^!/ { polis = env = 0; next }
+            { sub(/^\//, "") }
+            $0 == ".polis/" || $0 == ".polis" { polis = 1 }
+            $0 == ".env*" { env = 1 }
+            END { if (!polis) print ".polis/"; if (!env) print ".env*" }
+        ' ".gitignore") || ignore_missing=$'.polis/\n.env*'
+        if [ -n "$ignore_missing" ]; then
+            if printf '\n\n# polis internals and secrets\n%s\n' "$ignore_missing" >> ".gitignore"; then
+                success_human "Added to your .gitignore, to keep your private key and settings out of git: ${ignore_missing//$'\n'/ and }"
+            else
+                kept_out_of_git=false
+            fi
+        fi
+    fi
+    if [ "$kept_out_of_git" = false ]; then
+        warn ".gitignore does not keep your private key out of git. Before any git add, make sure it has these two lines: .polis/ and .env*"
+    elif [[ "$keys_dir" != .polis/* && "$keys_dir" != ./.polis/* ]]; then
+        # --keys-dir put the key where those two lines do not reach.
+        kept_out_of_git=false
+        warn "Your private key is in $keys_dir, which .gitignore does not cover. Add that folder to .gitignore before any git add."
+    fi
+
+    # Create .nojekyll if it doesn't exist. Without it GitHub Pages runs Jekyll,
+    # which drops every path beginning with "." or "_": the site's identity
+    # (.well-known/polis) and every post's version history (.versions/) would
+    # never be served. It is empty and harmless on every other host.
+    if [ ! -f ".nojekyll" ]; then
+        : > ".nojekyll"
+        files_created+=(".nojekyll")
     fi
 
     # Create .env.example template if it doesn't exist
     if [ ! -f ".env.example" ]; then
-        cat > ".env.example" << 'EOF'
-# Polis Discovery Service Configuration
+        cat > ".env.example" << EOF
+# polis Discovery Service Configuration
 # Copy this file to .env and fill in your values:
 #   cp .env.example .env
 #
 # The .env file is gitignored and should contain your actual credentials.
 
-# Discovery service URL (default shown below)
-DISCOVERY_SERVICE_URL=https://ds.polis.pub
+# Discovery service URL (default shown below; "none" switches it off)
+DISCOVERY_SERVICE_URL=${DEFAULT_DISCOVERY_SERVICE_URL}
 
 # Optional: Your site's public URL (used for generating links)
 # POLIS_BASE_URL=https://yoursite.com
@@ -574,9 +647,13 @@ EOF
             }')
         json_success "init" "$result"
     else
-        success "Polis initialization complete!"
+        success "polis initialization complete!"
         info "Your public key has been added to $WELL_KNOWN_DIR/polis"
-        info "Private key stored at $keys_dir/id_ed25519 (not committed to git)"
+        if [ "$kept_out_of_git" = true ]; then
+            info "Private key stored at $keys_dir/id_ed25519 (not committed to git)"
+        else
+            info "Private key stored at $keys_dir/id_ed25519"
+        fi
         if [ ${#themes_copied[@]} -gt 0 ]; then
             info "Themes installed: ${themes_copied[*]}"
         fi
@@ -682,8 +759,10 @@ extract_version_history() {
 # Extract in-reply-to section (for comments)
 extract_in_reply_to() {
     local file="$1"
-    # Extract the url and version lines from in-reply-to section
-    sed -n '/^in-reply-to:/,/^[a-z-]/p' "$file" | grep -E '^  (url|version):' || true
+    # Extract the url, root-post and version lines from in-reply-to section.
+    # ⛔ root-post is a signed field: a republish rebuilds the section from
+    # these lines, so leaving it out dropped it from every republished comment.
+    sed -n '/^in-reply-to:/,/^[a-z-]/p' "$file" | grep -E '^  (url|root-post|version):' || true
 }
 
 # Extract title from first # heading in markdown file
@@ -816,13 +895,13 @@ validate_post_path() {
     local first="${p#/}"
     first="${first%%/*}"
     case "$first" in
-        _|pql|about|posts|comments|content|api|v1|mcp|oauth|assets|site|snippets|license|polis|f|gather|index|index.html|robots.txt|sitemap.xml|rsl.xml|styles.css|favicon.svg|favicon.ico|v5.js|stream.js|widget.js|drafts|follow|tags|attestations|actors) return 1 ;;
+        _|pql|about|posts|comments|content|api|v1|mcp|oauth|assets|site|snippets|license|polis|f|gather|index|index.html|robots.txt|sitemap.xml|rsl.xml|feed.xml|styles.css|base.css|favicon.svg|favicon.ico|v5.js|stream.js|widget.js|drafts|follow|tags|attestations|actors) return 1 ;;
     esac
     [[ "$first" =~ ^[0-9]{8}$ ]] && return 1
     local last="${p##*/}" ext=""
     [[ "$last" == *.* ]] && ext=".${last##*.}"
     case "${ext,,}" in
-        .md|.html|.htm|.json|.jsonl|.js|.svg) return 1 ;;
+        .md|.html|.htm|.json|.jsonl|.js|.svg|.xml) return 1 ;;
     esac
     echo "$p"
 }
@@ -1224,7 +1303,7 @@ _reconstruct_version_forward() {
 # Prefers: domain from POLIS_BASE_URL > email (legacy)
 extract_author_from_wellknown() {
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        error "Polis not initialized. Run 'polis init' first."
+        error "polis not initialized. Run 'polis init' first."
     fi
 
     # Extract domain from POLIS_BASE_URL
@@ -1268,6 +1347,18 @@ is_registered_locally() {
     [[ -f ".polis/ds/${ds_domain}/registration.json" ]]
 }
 
+# True when DISCOVERY_SERVICE_URL=none: apply_defaults empties the URL for that
+# value alone (an unset one gets the default).
+discovery_is_off() {
+    [ -z "$DISCOVERY_SERVICE_URL" ]
+}
+
+# Say which discovery-service step was skipped because it is off. On stderr, in
+# the Go CLI's words, so a --json answer on stdout stays one document.
+note_discovery_skipped() {
+    echo "[i] Discovery service is off (DISCOVERY_SERVICE_URL=none): skipped $1" >&2
+}
+
 # Write the local registration marker after successful registration.
 # Usage: write_registration_marker [service_attestation]
 write_registration_marker() {
@@ -1298,7 +1389,7 @@ remove_registration_marker() {
 }
 
 # Normalize a URL to use .md extension instead of .html
-# Polis stores all content URLs with .md extension in the database
+# polis stores all content URLs with .md extension in the database
 # This ensures consistency regardless of input format
 normalize_url_to_md() {
     local url="$1"
@@ -1320,6 +1411,13 @@ comment_source_address() {
     [[ "$url" =~ ^(https?)://([^/?#]+)(/[^?#]*)?([?#].*)?$ ]] || return 1
     local base="${BASH_REMATCH[1]}://${BASH_REMATCH[2]}/"
     local p="${BASH_REMATCH[3]#/}"
+    # A browser copies caf%C3%A9 for café: one address, kept written out. The
+    # decoded form is checked below like any other.
+    if [[ "$p" == *%* ]]; then
+        [[ "$p" == *\\* || "${p//%[0-9A-Fa-f][0-9A-Fa-f]/}" == *%* ]] && return 1
+        p=$(printf '%b' "${p//%/\\x}")
+        [[ "$p" == *%* || "$p" == *[[:cntrl:][:space:]?#]* ]] && return 1
+    fi
     local stem="${p%.html}"
     stem="${stem%.md}"
     [[ "$stem" == *..* || "$stem" == *//* || "$stem" == *\\* || -z "$stem" ]] && return 1
@@ -1439,7 +1537,7 @@ update_domain_in_following() {
     #
     # Stamp .version for the same reason, in the other direction: it names who
     # last WROTE the file. Leaving a Go-written generator string on a file bash
-    # just edited is the same false claim as E4, mirrored — so bash records
+    # just edited is the same false claim, mirrored — so bash records
     # itself, as "polis-cli/$VERSION".
     jq --arg old "https://$old_domain" \
        --arg new "https://$new_domain" \
@@ -1472,8 +1570,8 @@ update_domain_in_blessed_comments() {
     # ⚠️ This filter also targets `.posts`, and blessed.json has no such key —
     # it is `.comments[].blessed[]`. jq errors on null, the exit check below
     # discards the temp file, and the rename never happens, so this function has
-    # silently done nothing for its whole life. Left as found; see the epic-14
-    # escalation rather than fixing it blind.
+    # silently done nothing for its whole life. Left as found, rather than
+    # fixed blind.
     jq --arg old "https://$old_domain" \
        --arg new "https://$new_domain" \
        'del(.signature) | .posts |= map(
@@ -1550,12 +1648,32 @@ format_short_hash() {
     echo "${hash:0:6}-${hash: -6}"
 }
 
+# How long one command may wait on the discovery service in all, in seconds of
+# the script's own clock, and when that started.
+_DS_BUDGET=13
+_DS_SINCE=0
+# Set once the discovery service has not answered something a command sent it.
+_DS_UNANSWERED=false
+
+# curl, for the discovery service: at most 10 seconds for a call, and never
+# past what the command has left. Fails, printing nothing, once that is spent,
+# so a service that never answers holds no command for long.
+_ds_curl() {
+    local left=$((_DS_BUDGET - (SECONDS - _DS_SINCE)))
+    [ "$left" -ge 1 ] || return 28
+    [ "$left" -le 10 ] || left=10
+    curl -s --max-time "$left" "$@"
+}
+
+# Whether an HTTP status from _ds_curl means there was no answer at all.
+_ds_no_answer() { [ -z "$1" ] || [ "$1" = "000" ]; }
+
 # Fetch pending blessing relationships for a domain
 # Returns: JSON response from relationship-query (with .records[] array)
 _fetch_pending_relationships() {
     local domain="$1"
 
-    curl -s \
+    _ds_curl \
         "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&actor=${domain}&status=pending"
 }
 
@@ -1564,12 +1682,13 @@ _fetch_pending_relationships() {
 _fetch_comment_records_for_domain() {
     local domain="$1"
 
-    curl -s \
+    _ds_curl \
         "${POLIS_CONTENT_QUERY_ENDPOINT}?type=pub.polis.comment&actor=${domain}"
 }
 
 # Resolve short hash to full comment_version
 # Searches pending requests for a matching hash prefix/suffix
+# Returns 2 when the discovery service did not answer
 resolve_short_hash() {
     local short_hash="$1"
     local domain="$2"  # Used to filter requests
@@ -1578,7 +1697,8 @@ resolve_short_hash() {
     local normalized=$(echo "$short_hash" | tr -d '-' | tr '[:upper:]' '[:lower:]')
 
     # Fetch pending relationships for this domain
-    local rel_response=$(_fetch_pending_relationships "$domain")
+    local rel_response
+    rel_response=$(_fetch_pending_relationships "$domain") || return 2
 
     # Get comment URLs from pending relationships
     local comment_urls=$(echo "$rel_response" | jq -r '.records[].source_url' 2>/dev/null)
@@ -1589,7 +1709,8 @@ resolve_short_hash() {
     fi
 
     # Fetch content records for this domain to get versions
-    local content_response=$(_fetch_comment_records_for_domain "$domain")
+    local content_response
+    content_response=$(_fetch_comment_records_for_domain "$domain") || return 2
 
     # Build a lookup of url->version from content records, then match against
     # pending relationship source_urls, filtering by hash
@@ -1610,6 +1731,7 @@ resolve_short_hash() {
 
 # Fetch request details by comment_version
 # Returns: JSON object with comment_url, comment_version, in_reply_to, author, timestamp fields
+# (status 2 when the discovery service did not answer)
 fetch_request_details() {
     local comment_version="$1"
 
@@ -1617,7 +1739,8 @@ fetch_request_details() {
     local domain=$(echo "$POLIS_BASE_URL" | sed 's|https\?://||' | sed 's|/.*||')
 
     # Fetch pending relationships for this domain
-    local rel_response=$(_fetch_pending_relationships "$domain")
+    local rel_response
+    rel_response=$(_fetch_pending_relationships "$domain") || return 2
 
     # Check for API errors
     local error_msg=$(echo "$rel_response" | jq -r '.error // empty' 2>/dev/null)
@@ -1627,7 +1750,8 @@ fetch_request_details() {
     fi
 
     # Fetch content records for this domain to find the one with matching version
-    local content_response=$(_fetch_comment_records_for_domain "$domain")
+    local content_response
+    content_response=$(_fetch_comment_records_for_domain "$domain") || return 2
 
     # Find the content record matching this version
     local content_record=$(echo "$content_response" | jq -c --arg ver "$comment_version" '
@@ -1732,11 +1856,11 @@ update_blessed_comments_json() {
 
     # Use jq to update JSON.
     #
-    # SIGNET epic 14 — del(.signature) is LOAD-BEARING, not tidying. jq's `|=`
+    # del(.signature) is LOAD-BEARING, not tidying. jq's `|=`
     # PRESERVES every top-level key it was not told about, so without this the
     # old signature survives over new content and the file goes from `valid` to
     # `invalid` — a HIGH alert a human has to chase. Dropping to `unsigned`
-    # degrades to a FACT and costs nobody anything. Same fix epic 02 applied to
+    # degrades to a FACT and costs nobody anything. Same fix as
     # following.json's four bash filters, and the same reason: for a signature,
     # KEEPING is the dangerous direction.
     #
@@ -1832,7 +1956,7 @@ fetch_author_identity_from_wellknown() {
 
     if [ $? -ne 0 ]; then
         error "Failed to fetch $wellknown_url
-Check that the URL is accessible and the author has Polis initialized."
+Check that the URL is accessible and the author has polis initialized."
     fi
 
     # Extract domain from the author URL (the requesting actor already knows the domain)
@@ -1845,7 +1969,7 @@ Check that the URL is accessible and the author has Polis initialized."
 
     if [ -z "$identity" ]; then
         error "No identity found in $wellknown_url
-Author may not have Polis properly configured."
+Author may not have polis properly configured."
     fi
 
     echo "$identity"
@@ -1881,12 +2005,8 @@ fetch_comments_by_author() {
     fi
 
     # Fetch blessing relationships for user's domain
-    local response=$(curl -s \
+    local response=$(_ds_curl \
         "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?${query_params}")
-
-    if [ $? -ne 0 ]; then
-        error "Failed to connect to relationship query endpoint"
-    fi
 
     # Filter by author identity from relationship metadata
     local filtered_result=$(echo "$response" | jq --arg author "$author_identity" '
@@ -2063,7 +2183,7 @@ add_to_following_json() {
     #
     # Stamp .version for the same reason, in the other direction: it names who
     # last WROTE the file. Leaving a Go-written generator string on a file bash
-    # just edited is the same false claim as E4, mirrored — so bash records
+    # just edited is the same false claim, mirrored — so bash records
     # itself, as "polis-cli/$VERSION".
     # Use jq to add author to following list (unique by URL)
     jq --arg url "$author_url" \
@@ -2108,7 +2228,7 @@ remove_from_following_json() {
     #
     # Stamp .version for the same reason, in the other direction: it names who
     # last WROTE the file. Leaving a Go-written generator string on a file bash
-    # just edited is the same false claim as E4, mirrored — so bash records
+    # just edited is the same false claim, mirrored — so bash records
     # itself, as "polis-cli/$VERSION".
     # Use jq to remove author from following list
     jq --arg url "$author_url" \
@@ -2668,8 +2788,8 @@ rebuild_index() {
         error "jq not found. Please install jq: sudo apt-get install jq (or brew install jq on macOS)"
     fi
 
-    # ⛔ Carry through every line this function does not produce (Signet epic 37
-    # D3, R24-12). It regenerates posts and comments only; tags and attestations
+    # ⛔ Carry through every line this function does not produce.
+    # It regenerates posts and comments only; tags and attestations
     # are indexed by the Go CLI, and truncating the file used to un-publish them
     # — silently, on every rebuild and every rotate-key. A line we cannot parse
     # is kept too: discarding what we do not understand is the destructive choice.
@@ -3164,19 +3284,24 @@ _register_post_with_discovery() {
         --arg signature "$signature" \
         '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata, signature: $signature}')
 
-    # POST to discovery service (fire-and-forget, non-fatal)
+    # POST to discovery service (non-fatal). The post is already on the site, so
+    # a service that never answers may not hold the command, and one that cannot
+    # be reached (curl fails, which set -e would exit on) may not end it.
     local response
     local http_code
-    response=$(curl -s -w "\n%{http_code}" \
+    response=$(curl -s --max-time 10 -w "\n%{http_code}" \
         --location --request POST "$POLIS_CONTENT_REGISTER_ENDPOINT" \
         --header 'Content-Type: application/json' \
-        --data "$final_payload" 2>&1)
+        --data "$final_payload" 2>&1) || true
 
     http_code=$(echo "$response" | tail -n 1)
 
     case "$http_code" in
         201|200)
             info_human "Post registered with discovery service"
+            ;;
+        000)
+            echo "[!] The post is published on your site, but not announced: the discovery service did not answer. Republishing it with a change announces it." >&2
             ;;
         *)
             info_human "Warning: Discovery registration returned HTTP $http_code (non-fatal)"
@@ -3267,10 +3392,10 @@ _emit_stream_event() {
         '{type: $type, actor: $actor, payload: $payload, signature: $signature}')
 
     # POST to stream endpoint (fire-and-forget, non-fatal)
-    curl -s \
+    _ds_curl \
         --location --request POST "$POLIS_STREAM_PUBLISH_ENDPOINT" \
         --header 'Content-Type: application/json' \
-        --data "$final_payload" > /dev/null 2>&1
+        --data "$final_payload" > /dev/null 2>&1 || _DS_UNANSWERED=true
 
     return 0
 }
@@ -3281,6 +3406,7 @@ _emit_stream_event() {
 _internal_beseech_from_file() {
     local input_file="$1"
     local suppress_output="${2:-false}"  # If true, echo result instead of json_success
+    local only_sending="${3:-false}"     # If true, sending it is all the command was for: no answer is its failure
 
     if [ -z "$input_file" ]; then
         json_error "beseech" "INVALID_INPUT" "Usage: _internal_beseech_from_file <filename>"
@@ -3451,10 +3577,10 @@ _internal_beseech_from_file() {
     local http_code
 
     # Make the HTTP request and capture both response body and status code
-    response=$(curl -s -w "\n%{http_code}" \
+    response=$(_ds_curl -w "\n%{http_code}" \
         --location --request POST "$discovery_endpoint" \
         --header 'Content-Type: application/json' \
-        --data "$final_payload" 2>&1)
+        --data "$final_payload" 2>&1) || true
 
     # Extract HTTP status code (last line)
     http_code=$(echo "$response" | tail -n 1)
@@ -3469,7 +3595,7 @@ _internal_beseech_from_file() {
             local blessed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
 
             if [ "$response_status" = "granted" ]; then
-                # Already blessed. Since Signet epic 45 the discovery service never
+                # Already blessed. The discovery service never
                 # decides a blessing: a new comment is always pending, so "granted"
                 # here means the post author blessed this comment earlier and it was
                 # re-registered. (auto_blessed stays in the JSON for compatibility.)
@@ -3580,8 +3706,16 @@ _internal_beseech_from_file() {
             json_error "beseech" "API_ERROR" "Discovery service error (HTTP $http_code). Please try again later."
             ;;
         *)
-            if [ -z "$http_code" ] || [ "$http_code" = "000" ]; then
-                json_error "beseech" "API_ERROR" "Failed to connect to discovery service. Check your internet connection and DISCOVERY_SERVICE_URL."
+            if _ds_no_answer "$http_code"; then
+                if [ "$only_sending" = "true" ]; then
+                    json_error "beseech" "API_ERROR" "The discovery service did not answer, so the request may not have been sent. Once it answers, run the same command again."
+                fi
+                # The comment is on the site already, so this is not a failure
+                # of the command that published it.
+                echo "[!] The comment is published on your site, but the post's author has not been sent it: the discovery service did not answer. Republishing it with a change sends it." >&2
+                if [ "$suppress_output" = "true" ]; then
+                    echo '{"status": "not_sent", "error": "the discovery service did not answer"}'
+                fi
             else
                 json_error "beseech" "API_ERROR" "Unexpected response from discovery service (HTTP $http_code): $response"
             fi
@@ -3616,14 +3750,18 @@ cmd_blessing_beseech() {
     info_human "Resolving hash..."
     local domain=$(echo "$POLIS_BASE_URL" | sed 's|https\?://||' | sed 's|/.*||')
     local comment_version
+    local lookup=0 # 2: the discovery service did not answer
 
     # Check if input is already a full hash (starts with sha256:)
     if [[ "$input_hash" == sha256:* ]]; then
         comment_version="$input_hash"
     else
-        comment_version=$(resolve_short_hash "$input_hash" "$domain")
+        comment_version=$(resolve_short_hash "$input_hash" "$domain") || lookup=$?
     fi
 
+    if [ "$lookup" -eq 2 ]; then
+        json_error "blessing-beseech" "SERVICE_ERROR" "The discovery service did not answer, so nothing was sent. Once it answers, run the same command again"
+    fi
     if [ -z "$comment_version" ]; then
         json_error "blessing-beseech" "NOT_FOUND" "No request found matching hash: $input_hash"
     fi
@@ -3632,7 +3770,11 @@ cmd_blessing_beseech() {
 
     # Fetch request details
     info_human "Fetching request details for $short_hash..."
-    local request_json=$(fetch_request_details "$comment_version")
+    local request_json
+    request_json=$(fetch_request_details "$comment_version") || lookup=$?
+    if [ "$lookup" -eq 2 ]; then
+        json_error "blessing-beseech" "SERVICE_ERROR" "The discovery service did not answer, so nothing was sent. Once it answers, run the same command again"
+    fi
 
     if [ -z "$request_json" ] || [ "$request_json" = "null" ]; then
         json_error "blessing-beseech" "NOT_FOUND" "Request $short_hash not found"
@@ -3674,7 +3816,7 @@ cmd_blessing_beseech() {
         info_human "Re-reading file and creating new beseech request..."
 
         # Call the internal beseech logic with the local file
-        _internal_beseech_from_file "$local_file"
+        _internal_beseech_from_file "$local_file" "false" "true"
     else
         info_human "Local file not found: $local_file"
         error "Cannot re-beseech without local file.
@@ -3708,6 +3850,13 @@ cmd_comment() {
                 explicit_reply_to="$2"
                 shift 2
                 ;;
+            --json) # global: honoured wherever it is typed
+                JSON_MODE=true
+                shift
+                ;;
+            -?*)
+                refuse_argument "comment" "$1"
+                ;;
             *)
                 positional_args+=("$1")
                 shift
@@ -3718,6 +3867,10 @@ cmd_comment() {
     # Restore positional arguments
     set -- "${positional_args[@]}"
 
+    # The file, then the address it answers unless --reply-to gave that.
+    [ $# -gt 2 ] && refuse_argument "comment" "$3"
+    [ $# -gt 1 ] && [ -n "$explicit_reply_to" ] && refuse_argument "comment" "$2"
+
     local input_file="$1"
 
     if [ -z "$input_file" ]; then
@@ -3725,7 +3878,7 @@ cmd_comment() {
     fi
 
     if [ ! -f "$KEYS_DIR/id_ed25519" ]; then
-        json_error "comment" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "comment" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Check for stdin mode
@@ -3975,7 +4128,7 @@ signature: $signature
         local canonical_abs=$(realpath "$canonical_path" 2>/dev/null || readlink -f "$canonical_path" 2>/dev/null || echo "$canonical_path")
         if [ "$input_file" != "$canonical_abs" ]; then
             rm -f "$original_file"
-            success_human "Moved original file into comments/"
+            success_human "Moved original file into the site"
         fi
     fi
 
@@ -3989,13 +4142,19 @@ signature: $signature
     if [ "$JSON_MODE" = false ]; then
         echo ""
     fi
-    info_human "Automatically requesting blessing for comment..."
+    if discovery_is_off; then
+        note_discovery_skipped "sending it to the post's author for blessing"
+    else
+        info_human "Automatically requesting blessing for comment..."
+    fi
 
     # Output results
     if [ "$JSON_MODE" = true ]; then
         # Capture beseech result (suppress its JSON output)
-        local beseech_result
-        beseech_result=$(_internal_beseech_from_file "$canonical_path" "true")
+        local beseech_result='{"status": "skipped"}'
+        if ! discovery_is_off; then
+            beseech_result=$(_internal_beseech_from_file "$canonical_path" "true")
+        fi
 
         local result=$(jq -n \
             --arg path "$canonical_path" \
@@ -4012,8 +4171,10 @@ signature: $signature
             }')
         json_success "comment" "$result"
     else
-        _internal_beseech_from_file "$canonical_path"
-        echo ""
+        if ! discovery_is_off; then
+            _internal_beseech_from_file "$canonical_path"
+            echo ""
+        fi
         success "Comment created!"
         echo ""
         info "Canonical: $canonical_path"
@@ -4070,7 +4231,7 @@ cmd_preview() {
 
     # Check for frontmatter
     if ! echo "$content" | head -1 | grep -q '^---$'; then
-        json_error "preview" "INVALID_CONTENT" "Content has no frontmatter (not a valid Polis post/comment)"
+        json_error "preview" "INVALID_CONTENT" "Content has no frontmatter (not a valid polis post/comment)"
     fi
 
     # Use actual_url for the rest of the function
@@ -4273,8 +4434,16 @@ cmd_republish() {
                 new_path_given=true
                 shift 2
                 ;;
+            --json) # global: honoured wherever it is typed
+                JSON_MODE=true
+                shift
+                ;;
+            -?*)
+                refuse_argument "republish" "$1"
+                ;;
             *)
-                [ -z "$input_file" ] && input_file="$1"
+                [ -n "$input_file" ] && refuse_argument "republish" "$1"
+                input_file="$1"
                 shift
                 ;;
         esac
@@ -4289,7 +4458,7 @@ cmd_republish() {
     fi
 
     if [ ! -f "$KEYS_DIR/id_ed25519" ]; then
-        json_error "republish" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "republish" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Check if file has frontmatter (already published)
@@ -4450,12 +4619,20 @@ cmd_republish() {
 
     # Create frontmatter (without signature first)
     # Different structure for comments vs posts
+    #
+    # ⛔ `updated:` is the signing time, written on EVERY republish. A verifier
+    # resolves a retired key by the artifact's claimed signing time: `updated:`,
+    # else the last version-history entry, else `published:`. A republish that
+    # only normalises URLs or moves a post keeps its version history unchanged,
+    # so without `updated:` nothing would record when it was re-signed, and
+    # after the next rotation but one it would resolve to the wrong key and fail.
     local frontmatter_template
     if [ "$content_type" = "comment" ]; then
         frontmatter_template="---
 title: $title
 type: comment
 published: $original_published
+updated: $timestamp
 generator: polis-cli/$VERSION
 in-reply-to:
 $in_reply_to
@@ -4467,6 +4644,7 @@ $version_history_new
         frontmatter_template="---
 title: $title
 published: $original_published
+updated: $timestamp
 generator: polis-cli/$VERSION
 current-version: sha256:$new_hash
 version-history:
@@ -4494,6 +4672,7 @@ $version_history_new$path_line
 title: $title
 type: comment
 published: $original_published
+updated: $timestamp
 generator: polis-cli/$VERSION
 in-reply-to:
 $in_reply_to
@@ -4506,6 +4685,7 @@ signature: $signature
         frontmatter="---
 title: $title
 published: $original_published
+updated: $timestamp
 generator: polis-cli/$VERSION
 current-version: sha256:$new_hash
 version-history:
@@ -4583,8 +4763,12 @@ signature: $signature
         if [ "$JSON_MODE" = false ]; then
             echo ""
         fi
-        info_human "Automatically requesting blessing for updated comment..."
-        _internal_beseech_from_file "$input_file"
+        if discovery_is_off; then
+            note_discovery_skipped "re-registering the comment with the discovery service"
+        else
+            info_human "Automatically requesting blessing for updated comment..."
+            _internal_beseech_from_file "$input_file"
+        fi
     fi
 
     # Register post with discovery service (non-fatal, matches Go CLI)
@@ -4939,7 +5123,7 @@ update_last_checked() {
     #
     # Stamp .version for the same reason, in the other direction: it names who
     # last WROTE the file. Leaving a Go-written generator string on a file bash
-    # just edited is the same false claim as E4, mirrored — so bash records
+    # just edited is the same false claim, mirrored — so bash records
     # itself, as "polis-cli/$VERSION".
     jq --arg url "$author_url" --arg ts "$timestamp" \
         --arg gen "polis-cli/$VERSION" \
@@ -4960,7 +5144,7 @@ cmd_version() {
 }
 
 # Command: polis about
-# Display complete Polis system information (consolidated from about + config)
+# Display complete polis system information (consolidated from about + config)
 cmd_about() {
     # ═══════════════════════════════════════════════════════════════════════
     # GATHER DATA
@@ -5135,7 +5319,7 @@ cmd_about() {
                     }
                 },
                 project: {
-                    repository: "https://github.com/vdibart/polis-cli",
+                    repository: "https://github.com/polis-sites/polis",
                     license: "AGPL-3.0"
                 }
             }')
@@ -5143,7 +5327,7 @@ cmd_about() {
     else
         # Display branded output with sections
         echo ""
-        echo -e "${BOLD}${CYAN}Polis${NC} - Decentralized Social Network"
+        echo -e "${BOLD}${CYAN}polis${NC} - Decentralized Social Network"
         echo -e "${DIM}Your content, free from platform control${NC}"
         echo ""
 
@@ -5219,7 +5403,7 @@ cmd_about() {
 
         # PROJECT
         echo -e "${CYAN}PROJECT${NC}"
-        echo "  Repository:   https://github.com/vdibart/polis-cli"
+        echo "  Repository:   https://github.com/polis-sites/polis"
         echo "  License:      AGPL-3.0"
         echo ""
     fi
@@ -5246,7 +5430,7 @@ cmd_rotate_key() {
 
     # Verify initialized
     if [ ! -f "$KEYS_DIR/id_ed25519" ]; then
-        json_error "rotate-key" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "rotate-key" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
@@ -5368,8 +5552,31 @@ cmd_rotate_key() {
     fi
 
     # 2. Build canonical rotation JSON and sign with OLD key (transition signature)
-    local timestamp
-    timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    #
+    # valid_from is the next whole second, waited for, and later than the
+    # chain's last timestamp. Windows are half-open at whole seconds, so a
+    # rotation in the same second as the one before it leaves that key an
+    # empty window, and anything signed earlier this second would claim a time
+    # the old key's window no longer holds. The Go paths do the same
+    # (site.RotationTimestamp).
+    local now_s target_s last_ts last_s timestamp
+    now_s=$(date -u +%s)
+    target_s=$((now_s + 1))
+    last_ts=$(jq -r '.public_key_history.current.valid_from // .created // empty' "$WELL_KNOWN_DIR/polis" 2>/dev/null)
+    if [ -n "$last_ts" ]; then
+        last_s=$(date -u -d "$last_ts" +%s 2>/dev/null || date -u -j -f "%Y-%m-%dT%H:%M:%SZ" "$last_ts" +%s 2>/dev/null || echo "")
+        if [ -n "$last_s" ] && [ "$target_s" -le "$last_s" ]; then
+            target_s=$((last_s + 1))
+        fi
+    fi
+    # Wait for the clock to reach it (bounded: a chain stamped far ahead of
+    # this clock is followed without waiting).
+    local waited=0
+    while [ "$(date -u +%s)" -lt "$target_s" ] && [ "$waited" -lt 30 ]; do
+        sleep 0.1
+        waited=$((waited + 1))
+    done
+    timestamp=$(date -u -d "@$target_s" +"%Y-%m-%dT%H:%M:%SZ" 2>/dev/null || date -u -r "$target_s" +"%Y-%m-%dT%H:%M:%SZ")
 
     # Deterministic JSON with sorted keys: action, domain, new_key, old_key, timestamp
     local canonical
@@ -5397,7 +5604,7 @@ cmd_rotate_key() {
     if is_registered_locally; then
         info_human ""
         info_human "Notifying discovery service of key rotation..."
-        local ds_url="${DISCOVERY_SERVICE_URL:-https://ds.polis.pub}"
+        local ds_url="$DISCOVERY_SERVICE_URL"
         local ds_payload
         ds_payload=$(jq -cn \
             --arg dom "$domain" \
@@ -5545,7 +5752,7 @@ cmd_rotate_key() {
     # key the site has retired and a resolver cannot tell the difference;
     # an absent one fails honestly.
     #
-    # ⚠️ Since SIGNET epic 16 a polis DID document DOES carry key history — the
+    # ⚠️ A polis DID document DOES carry key history — the
     # retired key stays in verificationMethod and drops out of assertionMethod —
     # so a correct post-rotation document is now buildable. This CLI still
     # removes rather than rebuilds, because it has never written did.json and
@@ -5673,9 +5880,10 @@ cmd_unpublish() {
     local content_path="${post_path%.md}"
     local content_url="${POLIS_BASE_URL%/}/${content_path}.md"
 
-    # Build canonical unregister JSON and sign
-    local canonical
-    canonical=$(printf '{"type":"pub.polis.post","url":"%s"}' "$content_url")
+    # Build the canonical unpublish JSON and sign
+    local timestamp canonical
+    timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+    canonical=$(printf '{"type":"pub.polis.post","url":"%s","timestamp":"%s"}' "$content_url" "$timestamp")
 
     local temp_file
     temp_file=$(mktemp)
@@ -5689,31 +5897,40 @@ cmd_unpublish() {
     rm -f "$temp_file" "$temp_file.sig"
 
     if [ -z "$signature" ]; then
-        json_error "unpublish" "SIGN_FAILED" "Failed to sign unregister request"
+        json_error "unpublish" "SIGN_FAILED" "Failed to sign unpublish request"
     fi
 
-    # Call DS to unregister (now does soft-delete) — skip if not registered
+    # Tell the DS — skip if not registered. Whatever it says, the post comes off
+    # the site below.
     if is_registered_locally; then
         info_human "Removing from discovery service..."
-        local ds_url="${DISCOVERY_SERVICE_URL:-https://ds.polis.pub}"
+        local ds_url="$DISCOVERY_SERVICE_URL"
         local ds_payload
         ds_payload=$(jq -cn \
             --arg type "pub.polis.post" \
             --arg url "$content_url" \
+            --arg ts "$timestamp" \
             --arg sig "$signature" \
-            '{type: $type, url: $url, signature: $sig}')
+            '{type: $type, url: $url, timestamp: $ts, signature: $sig}')
 
-        local ds_response
-        ds_response=$(curl -s -X POST "${ds_url}/v1/content/unregister" \
+        local ds_code
+        ds_code=$(_ds_curl -o /dev/null -w "%{http_code}" -X POST "${ds_url}/v1/content/unpublish" \
             -H "Content-Type: application/json" \
-            -d "$ds_payload" 2>/dev/null)
+            -d "$ds_payload" 2>/dev/null) || true
 
-        # Non-fatal: DS might be unreachable
-        if [ -n "$ds_response" ]; then
-            success_human "Removed from discovery service"
-        else
-            warn_human "Warning: could not reach discovery service"
-        fi
+        case "$ds_code" in
+            200)
+                success_human "Removed from discovery service"
+                ;;
+            404|409)
+                info_human "The discovery service does not list it"
+                ;;
+            *)
+                local why="refused (HTTP $ds_code)"
+                if _ds_no_answer "$ds_code"; then why="did not answer"; fi
+                echo "[!] The post is taken off your site, but the discovery service may still list it: it $why. With the Go CLI, this takes it down there: polis unpublish --url $content_url" >&2
+                ;;
+        esac
     else
         info_human "DS unregister skipped: site not registered with discovery service"
     fi
@@ -5796,7 +6013,7 @@ cmd_get_version() {
 cmd_blessing_requests() {
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        json_error "blessing-requests" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "blessing-requests" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # (It used to run the blessing sync first. That read the wrong set and wrote
@@ -5922,7 +6139,7 @@ cmd_blessing_grant() {
 
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        json_error "blessing-grant" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "blessing-grant" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Check POLIS_BASE_URL is set (needed for domain extraction)
@@ -5934,14 +6151,18 @@ cmd_blessing_grant() {
     info_human "Resolving hash..."
     local domain=$(echo "$POLIS_BASE_URL" | sed 's|https\?://||' | sed 's|/.*||')
     local comment_version
+    local lookup=0 # 2: the discovery service did not answer
 
     # Check if input is already a full hash (starts with sha256:)
     if [[ "$input_hash" == sha256:* ]]; then
         comment_version="$input_hash"
     else
-        comment_version=$(resolve_short_hash "$input_hash" "$domain")
+        comment_version=$(resolve_short_hash "$input_hash" "$domain") || lookup=$?
     fi
 
+    if [ "$lookup" -eq 2 ]; then
+        json_error "blessing-grant" "SERVICE_ERROR" "The discovery service did not answer, so nothing was blessed. Once it answers, run the same command again"
+    fi
     if [ -z "$comment_version" ]; then
         json_error "blessing-grant" "NOT_FOUND" "No pending request found matching hash: $input_hash"
     fi
@@ -5950,7 +6171,11 @@ cmd_blessing_grant() {
 
     # Fetch request details
     info_human "Fetching request details..."
-    local request_json=$(fetch_request_details "$comment_version")
+    local request_json
+    request_json=$(fetch_request_details "$comment_version") || lookup=$?
+    if [ "$lookup" -eq 2 ]; then
+        json_error "blessing-grant" "SERVICE_ERROR" "The discovery service did not answer, so nothing was blessed. Once it answers, run the same command again"
+    fi
 
     if [ -z "$request_json" ] || [ "$request_json" = "null" ]; then
         json_error "blessing-grant" "NOT_FOUND" "Request $short_hash not found"
@@ -5964,7 +6189,7 @@ cmd_blessing_grant() {
     # Validate comment URL is reachable before blessing
     local comment_url=$(echo "$request_json" | jq -r '.comment_url')
     if [ -n "$comment_url" ] && [ "$comment_url" != "null" ]; then
-        local url_status=$(curl -s -o /dev/null -w "%{http_code}" "$comment_url")
+        local url_status=$(_ds_curl -o /dev/null -w "%{http_code}" "$comment_url")
         if [ "$url_status" = "404" ]; then
             json_error "blessing-grant" "COMMENT_NOT_FOUND" "Comment URL returns 404. The comment may have been deleted: $comment_url"
         elif [ "$url_status" != "200" ]; then
@@ -6002,11 +6227,12 @@ cmd_blessing_grant() {
         --arg source_url "$comment_url" \
         --arg target_url "$in_reply_to" \
         --arg action "grant" \
+        --arg ts "$timestamp" \
         --arg sig "$signature" \
-        '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, signature: $sig}')
+        '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, timestamp: $ts, signature: $sig}')
 
     # Call relationship-update endpoint
-    local response=$(curl -s -w "\n%{http_code}" \
+    local response=$(_ds_curl -w "\n%{http_code}" \
         --location --request POST "$POLIS_RELATIONSHIP_UPDATE_ENDPOINT" \
         --header 'Content-Type: application/json' \
         --data "$payload")
@@ -6049,6 +6275,9 @@ cmd_blessing_grant() {
         400)
             json_error "blessing-grant" "INVALID_INPUT" "Invalid request. Response: $body"
             ;;
+        ""|000)
+            json_error "blessing-grant" "SERVICE_ERROR" "The discovery service did not answer, so the blessing may not be granted. Once it answers, run the same command again"
+            ;;
         *)
             json_error "blessing-grant" "API_ERROR" "Failed to grant blessing (HTTP $http_code). Response: $body"
             ;;
@@ -6070,7 +6299,7 @@ cmd_blessing_deny() {
 
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        json_error "blessing-deny" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "blessing-deny" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Check POLIS_BASE_URL is set (needed for domain extraction)
@@ -6082,14 +6311,18 @@ cmd_blessing_deny() {
     info_human "Resolving hash..."
     local domain=$(echo "$POLIS_BASE_URL" | sed 's|https\?://||' | sed 's|/.*||')
     local comment_version
+    local lookup=0 # 2: the discovery service did not answer
 
     # Check if input is already a full hash (starts with sha256:)
     if [[ "$input_hash" == sha256:* ]]; then
         comment_version="$input_hash"
     else
-        comment_version=$(resolve_short_hash "$input_hash" "$domain")
+        comment_version=$(resolve_short_hash "$input_hash" "$domain") || lookup=$?
     fi
 
+    if [ "$lookup" -eq 2 ]; then
+        json_error "blessing-deny" "SERVICE_ERROR" "The discovery service did not answer, so nothing was denied. Once it answers, run the same command again"
+    fi
     if [ -z "$comment_version" ]; then
         json_error "blessing-deny" "NOT_FOUND" "No pending request found matching hash: $input_hash"
     fi
@@ -6098,7 +6331,11 @@ cmd_blessing_deny() {
 
     # Fetch request details
     info_human "Fetching request details..."
-    local request_json=$(fetch_request_details "$comment_version")
+    local request_json
+    request_json=$(fetch_request_details "$comment_version") || lookup=$?
+    if [ "$lookup" -eq 2 ]; then
+        json_error "blessing-deny" "SERVICE_ERROR" "The discovery service did not answer, so nothing was denied. Once it answers, run the same command again"
+    fi
 
     if [ -z "$request_json" ] || [ "$request_json" = "null" ]; then
         json_error "blessing-deny" "NOT_FOUND" "Request $short_hash not found"
@@ -6112,7 +6349,7 @@ cmd_blessing_deny() {
     # Check if comment URL is reachable (warn only, don't block deny)
     local comment_url=$(echo "$request_json" | jq -r '.comment_url')
     if [ -n "$comment_url" ] && [ "$comment_url" != "null" ]; then
-        local url_status=$(curl -s -o /dev/null -w "%{http_code}" "$comment_url")
+        local url_status=$(_ds_curl -o /dev/null -w "%{http_code}" "$comment_url")
         if [ "$url_status" = "404" ]; then
             warn_human "Note: Comment URL returns 404 (may have been deleted)"
         fi
@@ -6147,11 +6384,12 @@ cmd_blessing_deny() {
         --arg source_url "$comment_url" \
         --arg target_url "$in_reply_to" \
         --arg action "deny" \
+        --arg ts "$timestamp" \
         --arg sig "$signature" \
-        '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, signature: $sig}')
+        '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, timestamp: $ts, signature: $sig}')
 
     # Call relationship-update endpoint
-    local response=$(curl -s -w "\n%{http_code}" \
+    local response=$(_ds_curl -w "\n%{http_code}" \
         --location --request POST "$POLIS_RELATIONSHIP_UPDATE_ENDPOINT" \
         --header 'Content-Type: application/json' \
         --data "$payload")
@@ -6194,6 +6432,9 @@ cmd_blessing_deny() {
         400)
             json_error "blessing-deny" "INVALID_INPUT" "Invalid request. Response: $body"
             ;;
+        ""|000)
+            json_error "blessing-deny" "SERVICE_ERROR" "The discovery service did not answer, so the blessing may not be denied. Once it answers, run the same command again"
+            ;;
         *)
             json_error "blessing-deny" "API_ERROR" "Failed to deny blessing (HTTP $http_code). Response: $body"
             ;;
@@ -6206,7 +6447,7 @@ cmd_blessing_deny() {
 # for blessings whose ACTOR is this site, and a blessing's actor is the
 # COMMENTER, so it collected this site's own comments blessed elsewhere rather
 # than the comments this site blessed. The fix needs stream pagination bash
-# does not have, and bash is feature-frozen, so the command refuses and points
+# does not have, so the command refuses and points
 # at the Go CLI, which reads the right set. Recorded in
 # docs/cli/implementation-parity.md.
 cmd_blessing_sync() {
@@ -6230,7 +6471,7 @@ cmd_follow() {
 
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        json_error "follow" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "follow" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Extract blessed_by (current user's email)
@@ -6325,11 +6566,12 @@ cmd_follow() {
                 --arg source_url "$source_url" \
                 --arg target_url "$target_url" \
                 --arg action "grant" \
+                --arg ts "$timestamp" \
                 --arg sig "$signature" \
-                '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, signature: $sig}')
+                '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, timestamp: $ts, signature: $sig}')
 
             # Call relationship-update endpoint
-            local response=$(curl -s -w "\n%{http_code}" \
+            local response=$(_ds_curl -w "\n%{http_code}" \
                 --location --request POST "$POLIS_RELATIONSHIP_UPDATE_ENDPOINT" \
                 --header 'Content-Type: application/json' \
                 --data "$payload")
@@ -6355,6 +6597,9 @@ cmd_follow() {
     # Emit follow event to discovery stream (non-fatal, matches Go CLI)
     local target_domain=$(extract_domain_from_url "$author_url")
     _emit_stream_event "pub.polis.follow.announced" "$(jq -n -c --arg target_domain "$target_domain" '{target_domain: $target_domain}')"
+    if [ "$_DS_UNANSWERED" = true ]; then
+        echo "[!] The follow is saved on your site, but not announced: the discovery service did not answer. With the Go CLI, polis register announces it." >&2
+    fi
 
     # Output results
     if [ "$JSON_MODE" = true ]; then
@@ -6387,6 +6632,16 @@ cmd_follow() {
     fi
 }
 
+# Emit the unfollow to the discovery stream (non-fatal, matches Go CLI), and say
+# so when the service did not answer.
+_announce_unfollow() {
+    local target_domain=$(extract_domain_from_url "$1")
+    _emit_stream_event "pub.polis.follow.removed" "$(jq -n -c --arg target_domain "$target_domain" '{target_domain: $target_domain}')"
+    if [ "$_DS_UNANSWERED" = true ]; then
+        echo "[!] The unfollow is saved on your site, but not announced: the discovery service did not answer. With the Go CLI, polis unfollow $1 announces it." >&2
+    fi
+}
+
 # Command: polis unfollow <author-url>
 cmd_unfollow() {
     local author_url="$1"
@@ -6403,7 +6658,7 @@ cmd_unfollow() {
 
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        json_error "unfollow" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "unfollow" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Get blessed comment URLs from this author
@@ -6433,6 +6688,7 @@ cmd_unfollow() {
 
     if [ "$url_count" -eq 0 ]; then
         remove_from_following_json "$author_url"
+        _announce_unfollow "$author_url"
 
         if [ "$JSON_MODE" = true ]; then
             local result=$(jq -n \
@@ -6475,7 +6731,7 @@ cmd_unfollow() {
             # We need the target_url (in_reply_to) for the relationship-update.
             # Query the relationship record to get it.
             local encoded_url=$(jq -rn --arg url "$comment_url" '$url | @uri')
-            local rel_response=$(curl -s \
+            local rel_response=$(_ds_curl \
                 "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&source_url=${encoded_url}" 2>/dev/null)
 
             local target_url=$(echo "$rel_response" | jq -r '.records[0].target_url // empty' 2>/dev/null)
@@ -6507,10 +6763,11 @@ cmd_unfollow() {
                 --arg source_url "$comment_url" \
                 --arg target_url "$target_url" \
                 --arg action "deny" \
+                --arg ts "$timestamp" \
                 --arg sig "$signature" \
-                '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, signature: $sig}')
+                '{type: $type, source_url: $source_url, target_url: $target_url, action: $action, timestamp: $ts, signature: $sig}')
 
-            local response=$(curl -s -w "\n%{http_code}" \
+            local response=$(_ds_curl -w "\n%{http_code}" \
                 --location --request POST "$POLIS_RELATIONSHIP_UPDATE_ENDPOINT" \
                 --header 'Content-Type: application/json' \
                 --data "$payload")
@@ -6531,9 +6788,7 @@ cmd_unfollow() {
     # Remove from following.json
     remove_from_following_json "$author_url"
 
-    # Emit unfollow event to discovery stream (non-fatal, matches Go CLI)
-    local target_domain=$(extract_domain_from_url "$author_url")
-    _emit_stream_event "pub.polis.follow.removed" "$(jq -n -c --arg target_domain "$target_domain" '{target_domain: $target_domain}')"
+    _announce_unfollow "$author_url"
 
     # Output results
     if [ "$JSON_MODE" = true ]; then
@@ -6619,6 +6874,13 @@ cmd_post() {
                 explicit_title="$2"
                 shift 2
                 ;;
+            --json) # global: honoured wherever it is typed
+                JSON_MODE=true
+                shift
+                ;;
+            -?*)
+                refuse_argument "post" "$1"
+                ;;
             *)
                 positional_args+=("$1")
                 shift
@@ -6628,6 +6890,8 @@ cmd_post() {
 
     # Restore positional arguments
     set -- "${positional_args[@]}"
+
+    [ $# -gt 1 ] && refuse_argument "post" "$2"
 
     local input_file="$1"
 
@@ -6645,7 +6909,7 @@ cmd_post() {
     fi
 
     if [ ! -f "$KEYS_DIR/id_ed25519" ]; then
-        json_error "post" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "post" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     # Check for stdin mode
@@ -6839,7 +7103,7 @@ signature: $signature
         local canonical_abs=$(realpath "$canonical_path" 2>/dev/null || readlink -f "$canonical_path" 2>/dev/null || echo "$canonical_path")
         if [ "$input_file" != "$canonical_abs" ]; then
             rm -f "$original_file"
-            success_human "Moved original file into posts/"
+            success_human "Moved original file into the site"
         fi
     fi
 
@@ -6934,7 +7198,7 @@ register_display_sites() {
     if [[ "$host" == www.* ]]; then twin="${host#www.}"; else twin="www.$host"; fi
     local h resp code body found=""
     for h in "$host" "$twin"; do
-        resp=$(curl -s --max-time 10 -w "\n%{http_code}" -G "${DISCOVERY_SERVICE_URL}/v1/projections" \
+        resp=$(_ds_curl -w "\n%{http_code}" -G "${DISCOVERY_SERVICE_URL}/v1/projections" \
             --data-urlencode "display=https://$h" 2>/dev/null) || return 1
         code=$(echo "$resp" | tail -n 1)
         body=$(echo "$resp" | sed '$d')
@@ -6975,6 +7239,7 @@ register_display_check() {
         info "Registration cancelled. Nothing was registered."
         exit 0
     fi
+    _DS_SINCE=$SECONDS # the time spent deciding is not the service's
 }
 
 cmd_register() {
@@ -6989,9 +7254,9 @@ cmd_register() {
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
         if [ "$JSON_MODE" = true ]; then
-            json_error "register" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+            json_error "register" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
         else
-            error "Polis not initialized. Run 'polis init' first."
+            error "polis not initialized. Run 'polis init' first."
         fi
     fi
 
@@ -7027,13 +7292,16 @@ cmd_register() {
 
     # Check if already registered via sites/check endpoint
     local check_endpoint="${DISCOVERY_SERVICE_URL}/v1/sites/check?domain=$domain"
-    local check_response=$(curl -s -w "\n%{http_code}" \
+    local check_response=$(_ds_curl -w "\n%{http_code}" \
         --location --request GET "$check_endpoint" \
         --header 'Content-Type: application/json' 2>&1)
 
     local check_http_code=$(echo "$check_response" | tail -n 1)
     local check_body=$(echo "$check_response" | sed '$d')
 
+    if _ds_no_answer "$check_http_code"; then
+        json_error "register" "SERVICE_ERROR" "The discovery service did not answer, so the site was not registered. Once it answers, run: polis register"
+    fi
     if [ "$check_http_code" != "200" ]; then
         if [ "$JSON_MODE" = true ]; then
             json_error "register" "SERVICE_ERROR" "Failed to check registration status: HTTP $check_http_code"
@@ -7056,7 +7324,7 @@ cmd_register() {
         if [ -n "$service_attestation" ] && [ "$service_attestation" != "null" ]; then
             # Fetch discovery service public key
             local pubkey_endpoint="${DISCOVERY_SERVICE_URL}/v1/sites/public-key"
-            local pubkey_response=$(curl -s -w "\n%{http_code}" \
+            local pubkey_response=$(_ds_curl -w "\n%{http_code}" \
                 --location --request GET "$pubkey_endpoint" 2>&1)
 
             local pubkey_http_code=$(echo "$pubkey_response" | tail -n 1)
@@ -7178,13 +7446,16 @@ cmd_register() {
 
     # Call sites register endpoint
     local register_endpoint="${DISCOVERY_SERVICE_URL}/v1/sites"
-    local response=$(curl -s -w "\n%{http_code}" \
+    local response=$(_ds_curl -w "\n%{http_code}" \
         --location --request POST "$register_endpoint" \
         --header 'Content-Type: application/json' \
         --data "$final_payload" 2>&1)
 
     local http_code=$(echo "$response" | tail -n 1)
     local response_body=$(echo "$response" | sed '$d')
+    if _ds_no_answer "$http_code"; then
+        json_error "register" "SERVICE_ERROR" "The discovery service did not answer, so the site may not be registered. Once it answers, run: polis register"
+    fi
 
     if [ "$http_code" = "201" ] || [ "$http_code" = "200" ]; then
         local registry_url=$(echo "$response_body" | jq -r '.registry_url // "unknown"')
@@ -7237,9 +7508,9 @@ cmd_unregister() {
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
         if [ "$JSON_MODE" = true ]; then
-            json_error "unregister" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+            json_error "unregister" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
         else
-            error "Polis not initialized. Run 'polis init' first."
+            error "polis not initialized. Run 'polis init' first."
         fi
     fi
 
@@ -7295,13 +7566,16 @@ cmd_unregister() {
     info_human "Checking registration status for $domain..."
 
     local check_endpoint="${DISCOVERY_SERVICE_URL}/v1/sites/check?domain=$domain"
-    local check_response=$(curl -s -w "\n%{http_code}" \
+    local check_response=$(_ds_curl -w "\n%{http_code}" \
         --location --request GET "$check_endpoint" \
         --header 'Content-Type: application/json' 2>&1)
 
     local check_http_code=$(echo "$check_response" | tail -n 1)
     local check_body=$(echo "$check_response" | sed '$d')
 
+    if _ds_no_answer "$check_http_code"; then
+        json_error "unregister" "SERVICE_ERROR" "The discovery service did not answer, so the site was not unregistered. Once it answers, run: polis unregister"
+    fi
     if [ "$check_http_code" != "200" ]; then
         if [ "$JSON_MODE" = true ]; then
             json_error "unregister" "SERVICE_ERROR" "Failed to check registration status: HTTP $check_http_code"
@@ -7338,14 +7612,18 @@ cmd_unregister() {
         fi
     fi
 
+    # The time spent deciding is not the service's.
+    [ "$force" = true ] || _DS_SINCE=$SECONDS
     info_human "Unregistering $domain..."
 
     # Build canonical payload (must be compact JSON to match server-side verification)
+    local timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     local unregister_payload=$(jq -cn \
         --argjson ver 1 \
         --arg act "unregister" \
         --arg dom "$domain" \
-        '{version: $ver, action: $act, domain: $dom}')
+        --arg ts "$timestamp" \
+        '{version: $ver, action: $act, domain: $dom, timestamp: $ts}')
 
     # Sign the payload
     local temp_file=$(mktemp)
@@ -7370,18 +7648,22 @@ cmd_unregister() {
         --argjson ver 1 \
         --arg act "unregister" \
         --arg dom "$domain" \
+        --arg ts "$timestamp" \
         --arg sig "$signature" \
-        '{version: $ver, action: $act, domain: $dom, signature: $sig}')
+        '{version: $ver, action: $act, domain: $dom, timestamp: $ts, signature: $sig}')
 
     # Call sites unregister endpoint
     local unregister_endpoint="${DISCOVERY_SERVICE_URL}/v1/sites/unregister"
-    local response=$(curl -s -w "\n%{http_code}" \
+    local response=$(_ds_curl -w "\n%{http_code}" \
         --location --request POST "$unregister_endpoint" \
         --header 'Content-Type: application/json' \
         --data "$final_payload" 2>&1)
 
     local http_code=$(echo "$response" | tail -n 1)
     local response_body=$(echo "$response" | sed '$d')
+    if _ds_no_answer "$http_code"; then
+        json_error "unregister" "SERVICE_ERROR" "The discovery service did not answer, so the site may not be unregistered. Once it answers, run: polis unregister"
+    fi
 
     if [ "$http_code" = "200" ]; then
         # Success — remove local registration marker
@@ -7524,7 +7806,7 @@ cmd_notifications_list() {
 cmd_notifications() {
     # Check initialization
     if [ ! -f "$WELL_KNOWN_DIR/polis" ]; then
-        json_error "notifications" "INVALID_STATE" "Polis not initialized. Run 'polis init' first."
+        json_error "notifications" "INVALID_STATE" "polis not initialized. Run 'polis init' first."
     fi
 
     local subcommand="${1:-}"
@@ -9839,7 +10121,7 @@ main() {
             cmd_tag "$@"
             ;;
         *)
-            echo "Polis - Decentralized Social Network CLI"
+            echo "polis - Decentralized Social Network CLI"
             echo ""
             echo "Usage:"
             echo "  polis [--json] <command> [options]"
@@ -9895,7 +10177,7 @@ main() {
             echo "  polis clone <url> --diff        Only download new/changed content (default if previously cloned)"
             echo ""
             echo "Commands related to local configuration management:"
-            echo "  polis init [options]            Initialize Polis directory structure"
+            echo "  polis init [options]            Initialize polis directory structure"
             echo "    --site-title <title>          Site display name (stored in manifest.json)"
             echo "    --keys-dir <path>             Custom keys directory (default: .polis/keys)"
             echo "    --posts-dir <path>            Custom posts directory (default: posts)"
@@ -9910,14 +10192,14 @@ main() {
             echo "  polis rotate-key"
             echo "                                  Generate new keypair and re-sign all content"
             echo ""
-            echo "Polis includes support for stdin:"
+            echo "polis includes support for stdin:"
             echo "  Pipe content directly without creating temporary files:"
             echo "    echo '# My Post' | polis post -"
             echo "    echo '# Reply' | polis comment - https://example.com/post.md"
             echo "    curl -s https://example.com/draft.md | polis post - --filename final.md"
             echo "    polis post - --title 'My Title' --filename custom.md < content.txt"
             echo ""
-            echo "Polis commands can output results as JSON for scripting and testing:"
+            echo "polis commands can output results as JSON for scripting and testing:"
             echo "  When --json is enabled:"
             echo "    - Output is valid JSON to stdout (success) or stderr (errors)"
             echo "    - Interactive prompts are auto-skipped with logged defaults"

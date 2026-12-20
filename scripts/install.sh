@@ -1,6 +1,6 @@
 #!/bin/bash
 # Polis CLI Installer
-# Usage: curl -fsSL https://raw.githubusercontent.com/vdibart/polis-cli/main/scripts/install.sh | bash
+# Usage: curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
 #
 # It verifies what it installs: the release's checksums.txt must carry a valid
 # signature (checksums.txt.sig) by the polis release key pinned below, and the
@@ -15,7 +15,7 @@
 
 set -e
 
-REPO="vdibart/polis-cli"
+REPO="polis-sites/polis"
 INSTALL_DIR="${POLIS_INSTALL_DIR:-$HOME/.local/bin}"
 ALLOW_UNSIGNED="${POLIS_ALLOW_UNSIGNED:-}"
 

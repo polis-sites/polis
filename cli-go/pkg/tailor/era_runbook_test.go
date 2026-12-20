@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor_test
 
 import (
@@ -13,7 +15,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/tailor"
+	"github.com/polis-sites/polis/cli-go/pkg/tailor"
 )
 
 // THE HAND RECIPES AGAINST TAILOR, on a site an old release built.

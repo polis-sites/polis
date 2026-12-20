@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package serve
 
 import (
@@ -8,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
 )
 
 // The licence's file-based surfaces are the ones a static self-hoster can

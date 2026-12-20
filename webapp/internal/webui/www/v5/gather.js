@@ -28,6 +28,19 @@
     comment: 'all comments from all polis',
     event: 'all activity from all polis',
   };
+  // ⭐ The owner's own posts and comments are in the latest from my network
+  // too, in date order with everyone else's (Vincent, 2026-12-07: a new post
+  // that is missing from where the owner reads everyone else's reads as a
+  // failed publish). Gather asks for them beside its network sentences.
+  // ⛔ "my network" itself is unchanged and never names the owner: that is
+  // the sentence's meaning everywhere else (PQL, webhooks, agents), and the
+  // server strips the owner's items from it (R20-4), which is also what keeps
+  // an own comment from showing twice. Own items are never new: new is about
+  // what the network wrote.
+  var MINE = {
+    post: 'all posts from me',
+    comment: 'all comments from me',
+  };
   var SCOPES = ['network', 'polis', 'manage', 'search'];
   var SCOPE_LABEL = { network: 'latest from my network', polis: 'latest from all polis', manage: 'manage my network', search: 'search all polis' };
   // sentences is each kind's sentence in a scope.
@@ -79,6 +92,20 @@
     var all = [].concat.apply([], lists);
     var at = function (it) { var t = Date.parse(it.published); return isNaN(t) ? -Infinity : t; };
     return all.sort(function (a, b) { return at(b) - at(a); });
+  }
+
+  // withMine is a kind's network list with the owner's own items of that
+  // kind, newest first, each item once (known by its id, else its address),
+  // and no longer than limit: what the view shows is the newest of both.
+  function withMine(network, mine, limit) {
+    var seen = {};
+    var all = merge([network || [], mine || []]).filter(function (it) {
+      var k = it.id || it.url || '';
+      if (k && seen[k]) return false;
+      seen[k] = true;
+      return true;
+    });
+    return limit ? all.slice(0, limit) : all;
   }
 
   // kindOfItem is which filter an item answers to.
@@ -196,9 +223,18 @@
     return out;
   }
 
+  // emptyView is what an empty gather says, and the one thing to do next:
+  // the whole list again, or someone to follow (spec, Empty and failed views).
+  function emptyView(s) {
+    if (s.newOn) return { text: 'Nothing new since you were last here.', button: 'Show everything', act: 'everything' };
+    if (s.scope === 'polis') return { text: 'Nothing here yet. What anyone on polis writes shows here, once your site can reach the polis directory.', button: 'Find people to follow', act: 'manage' };
+    return { text: 'Nothing here yet. Follow people, and what they write shows here.', button: 'Find people to follow', act: 'manage' };
+  }
+
   var model = {
+    emptyView: emptyView,
     followIntent: followIntent, orderSites: orderSites, standing: standing, shortDate: shortDate, manageList: manageList, handleOf: handleOf,
-    ORDER: ORDER, KINDS: KINDS, POLIS: POLIS, SCOPES: SCOPES, SCOPE_LABEL: SCOPE_LABEL, COUNTS: COUNTS, arrivals: arrivals,
+    ORDER: ORDER, KINDS: KINDS, MINE: MINE, POLIS: POLIS, withMine: withMine, SCOPES: SCOPES, SCOPE_LABEL: SCOPE_LABEL, COUNTS: COUNTS, arrivals: arrivals,
     kindOf: kindOf, viewOf: viewOf, sentences: sentences, counts: counts, label: label, merge: merge, kindOfItem: kindOfItem,
     isAddress: isAddress, siteOf: siteOf, followLabel: followLabel, threadSentence: threadSentence, followed: followed,
   };
@@ -238,7 +274,7 @@
     var site = (ctx.state && ctx.state.site) || {};
     return Card.hostOf(site.base_url) || root.location.host;
   }
-  function cardCtx() { return { me: me(), base: ((ctx.state && ctx.state.site) || {}).base_url || root.location.origin }; }
+  function cardCtx() { return { section: 'gather', me: me(), base: ((ctx.state && ctx.state.site) || {}).base_url || root.location.origin }; }
 
   // markFor is a site's mark: its own avatar where the item carries one.
   function markFor(item) {
@@ -285,8 +321,11 @@
     var items = shown();
     draw(list, items);
     if (!items.length) {
-      list.innerHTML = '<p class="cm-none"></p>';
-      list.firstChild.textContent = st.newOn ? 'Nothing new since you were last here.' : 'Nothing here yet.';
+      var e0 = emptyView(st);
+      Card.empty(list, e0.text, e0.button, function () {
+        if (e0.act === 'everything') pick('new');
+        else setScope('manage');
+      });
     }
     watchPast();
   }
@@ -309,6 +348,8 @@
   // an unblessed comment is a comment). Without it a network post carries no
   // count at all, and its card says 0.
   var COUNTED = 'spa';
+  // VIEW_LIMIT is how many of each kind the latest from my network shows.
+  var VIEW_LIMIT = 30;
 
   // ── loading: each sentence once for its list and count, once kept to new ──
   async function load() {
@@ -317,21 +358,29 @@
     st.drawnScope = st.scope === 'polis' && !st.adhoc ? 'polis' : 'network';
     if (st.drawnScope === 'polis') { loadPolis(mine); return; }
     ORDER.forEach(function (k) {
-      var o = { new_for: 'gather', limit: 30, counts: COUNTS[k], surface: COUNTED };
+      var o = { new_for: 'gather', limit: VIEW_LIMIT, counts: COUNTS[k], surface: COUNTED };
       asks.push(ctx.api.query(KINDS[k], o));
       asks.push(ctx.api.query(KINDS[k], { new_for: 'gather', only_new: 1, limit: 100 }));
+    });
+    // The owner's own, after the network's asks (MINE, above).
+    var ownKinds = ORDER.filter(function (k) { return MINE[k]; });
+    ownKinds.forEach(function (k) {
+      asks.push(ctx.api.query(MINE[k], { limit: VIEW_LIMIT, counts: COUNTS[k], surface: COUNTED }));
     });
     if (st.adhoc) asks.push(ctx.api.query(st.adhoc, { new_for: 'gather', limit: 50, surface: COUNTED }));
     var got = await Promise.all(asks);
     if (mine !== st.loading) return;
     var bad = got.filter(function (r) { return !r.ok; })[0];
     if (bad) { list.innerHTML = '<p class="cm-none"></p>'; list.firstChild.textContent = bad.error; return; }
+    var own = {};
+    ownKinds.forEach(function (k, i) { own[k] = got[ORDER.length * 2 + i]; });
+    var count = function (r, k) { var c = r.counts && r.counts[COUNTS[k]]; return typeof c === 'number' ? c : r.items.length; };
+    var capped = function (r, k) { return (r.counts_capped || []).indexOf(COUNTS[k]) >= 0; };
     ORDER.forEach(function (k, i) {
-      var all = got[i * 2], fresh = got[i * 2 + 1];
-      st.items[k] = all.items;
-      var c = all.counts[COUNTS[k]];
-      st.totals[k] = typeof c === 'number' ? c : all.items.length;
-      st.atLeast[k] = (all.counts_capped || []).indexOf(COUNTS[k]) >= 0;
+      var all = got[i * 2], fresh = got[i * 2 + 1], o = own[k];
+      st.items[k] = o ? withMine(all.items, o.items, VIEW_LIMIT) : all.items;
+      st.totals[k] = count(all, k) + (o ? count(o, k) : 0);
+      st.atLeast[k] = capped(all, k) || (!!o && capped(o, k));
       st.freshItems[k] = fresh.items;
       st.fresh[k] = fresh.items.length;
     });
@@ -438,6 +487,12 @@
       if (!st.adhoc && (!st.picked.length || st.picked.indexOf(k) >= 0)) added = added.concat(a);
     });
     paintFilters();
+    putOnTop(added);
+  }
+
+  // putOnTop draws cards that were not drawn yet at the top of the list, in
+  // date order, the reader's place held.
+  function putOnTop(added) {
     if (!added.length) return;
     if (!list.querySelector('.item')) { repaint(); return; }
     added = merge([added]);
@@ -458,6 +513,22 @@
       if (Math.abs(moved) > 1) root.scrollBy(0, moved);
     }
     watchPast();
+  }
+
+  // addMine puts what the owner just wrote in gather (a reply) into the
+  // latest from my network at once, as load would on the next visit: not new
+  // (no dot), only counted and drawn.
+  async function addMine(k) {
+    if (!MINE[k] || st.drawnScope !== 'network') return;
+    var mine = st.loading;
+    var r = await ctx.api.query(MINE[k], { limit: 5, surface: COUNTED });
+    if (!r.ok || mine !== st.loading || st.drawnScope !== 'network') return;
+    var a = arrivals(st.items, ORDER.map(function (o) { return o === k ? r.items : null; }))[k] || [];
+    if (!a.length) return;
+    st.items[k] = withMine(st.items[k], a);
+    st.totals[k] = (st.totals[k] || 0) + a.length;
+    paintFilters();
+    if (!st.adhoc && !st.newOn && (!st.picked.length || st.picked.indexOf(k) >= 0)) putOnTop(a);
   }
 
   // seen clears the menu dot once every card that arrived here has been in
@@ -490,7 +561,7 @@
     if (!r.ok) { ctx.hint(r.error); return; }
     st.following[fi.site] = true;
     paintFollows(pane);
-    ctx.hint('Following ' + fi.site + '. What they write will gather here.');
+    ctx.hint('Following ' + fi.site + '. What they write will gather here.' + (Sheet.untold(r.data) ? Sheet.UNTOLD : ''));
   }
 
   async function loadFollowing() {
@@ -552,7 +623,7 @@
     b.classList.add('pulse');
     setTimeout(function () { b.classList.remove('pulse'); }, 400);
     // gather keeps its hint after following, unlike the public site (3.4).
-    ctx.hint(on ? 'Unfollowed ' + site + '.' : 'Following ' + site + '. What they write will gather here.');
+    ctx.hint((on ? 'Unfollowed ' + site + '.' : 'Following ' + site + '. What they write will gather here.') + (Sheet.untold(r.data) ? Sheet.UNTOLD : ''));
   }
 
   // ── a post's thread, opened under its card (2.2, 1.5) ──
@@ -663,8 +734,9 @@
       var r = await ctx.api.post(q.path, q.body);
       if (!r.ok) { err.textContent = r.error; err.hidden = false; go.disabled = false; return; }
       endReply(card, false);
-      ctx.hint('Your reply is published on your site.');
+      ctx.hint(Sheet.doneNote('reply', r.data));
       loadThread(card, inner);
+      addMine('comment');
     };
     setTimeout(function () { t.focus({ preventScroll: true }); }, 200);
   }
@@ -721,8 +793,12 @@
     var q = mfind.value.trim();
     var items = orderSites(manageList(q, st.manage.network, q ? st.manage.found : [], me()), st.manage.ord);
     if (!items.length) {
-      mlist.innerHTML = '<p class="cm-none"></p>';
-      mlist.firstChild.textContent = q ? 'No handle on polis holds \u201c' + q + '\u201d.' : 'You don\u2019t follow anyone yet, and no one follows you. Search for a handle above.';
+      if (q) {
+        mlist.innerHTML = '<p class="cm-none"></p>';
+        mlist.firstChild.textContent = 'No handle on polis holds \u201c' + q + '\u201d.';
+      } else {
+        Card.empty(mlist, 'You don\u2019t follow anyone yet, and no one follows you. Search for someone by their handle, or see what everyone on polis is writing.', 'See all of polis', function () { setScope('polis'); });
+      }
       return;
     }
     mlist.innerHTML = items.map(siteCard).join('');
@@ -854,6 +930,7 @@
         api: ctx.api, hint: ctx.hint, button: sq, plusLabel: 'choose what gather shows',
         onPublished: function () {
           pane.querySelectorAll('.item.talk').forEach(function (card) { loadThread(card, card.querySelector('.thread-in')); });
+          addMine('comment');
         },
       });
       // The sheet's own listener runs first, and closes it when it is open.

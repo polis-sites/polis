@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -8,7 +10,7 @@ import (
 // A commenter with a confirmed display website is shown by it, its polis site
 // one click away; without a host's lookup, or without one, by its polis domain.
 func TestACommenterIsShownByItsDisplayWebsite(t *testing.T) {
-	if got := v5CommentAuthor("bob.polis.pub"); got != `<a href="https://bob.polis.pub" rel="noopener">bob.polis.pub</a>` {
+	if got := v5CommentAuthor("bob.polis.pub", false); got != `<a href="https://bob.polis.pub" rel="noopener nofollow ugc">bob.polis.pub</a>` {
 		t.Errorf("no lookup: %s", got)
 	}
 	DisplayOf = func(d string) string {
@@ -21,12 +23,12 @@ func TestACommenterIsShownByItsDisplayWebsite(t *testing.T) {
 		return ""
 	}
 	t.Cleanup(func() { DisplayOf = nil })
-	got := v5CommentAuthor("dana.polis.pub")
+	got := v5CommentAuthor("dana.polis.pub", false)
 	if !strings.Contains(got, `href="https://www.danawrites.com"`) || !strings.Contains(got, `>www.danawrites.com</a>`) ||
 		!strings.Contains(got, `href="https://dana.polis.pub"`) {
 		t.Errorf("display: %s", got)
 	}
-	if got := v5CommentAuthor("evil.polis.pub"); strings.Contains(got, "script") || !strings.Contains(got, ">evil.polis.pub</a>") {
+	if got := v5CommentAuthor("evil.polis.pub", false); strings.Contains(got, "script") || !strings.Contains(got, ">evil.polis.pub</a>") {
 		t.Errorf("a malformed origin was used: %s", got)
 	}
 }

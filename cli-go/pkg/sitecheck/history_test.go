@@ -1,20 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// SIGNET epic 31 — the chain has a reader.
+// The chain has a reader.
 //
-// ⛔ These are the tests whose absence let the defect survive epic 16: every
+// ⛔ These are the tests whose absence let the defect survive the chain itself: every
 // rotation test proved the CHAIN verified, and none proved a POST signed before
 // the rotation still did. Every fixture here ACTUALLY ROTATES through
 // site.RecordKeyRotation, the seam all three rotation paths call.
@@ -98,7 +100,7 @@ func (f rotatedFixture) chain(t *testing.T, domain string) *site.KeyHistoryBlock
 	return chain
 }
 
-// ⭐ THE DONE-WHEN: a post signed before a rotation verifies after it.
+// ⭐ THE POINT: a post signed before a rotation verifies after it.
 func TestAPostSignedBeforeARotationVerifiesAfterIt(t *testing.T) {
 	f := rotatedSite(t, "alice.polis.pub", true)
 
@@ -126,7 +128,7 @@ func TestAPostSignedBeforeARotationVerifiesAfterIt(t *testing.T) {
 	}
 }
 
-// D4, in what a human reads: `polis validate <dir>` passes, and says a retired
+// In what a human reads: `polis validate <dir>` passes, and says a retired
 // key did it.
 func TestValidateLocalNamesAPostVerifiedByARetiredKey(t *testing.T) {
 	f := rotatedSite(t, "alice.polis.pub", true)
@@ -177,7 +179,7 @@ func TestValidateRemoteNamesAPostVerifiedByARetiredKey(t *testing.T) {
 	}
 }
 
-// D2: the key the site publishes now is tried first, and a pass there is a
+// The key the site publishes now is tried first, and a pass there is a
 // current-key pass even when the artifact claims a time in an older window.
 func TestTheCurrentKeyIsTriedFirst(t *testing.T) {
 	f := rotatedSite(t, "alice.polis.pub", true)
@@ -202,7 +204,7 @@ func TestTheCurrentKeyIsTriedFirst(t *testing.T) {
 	}
 }
 
-// ⭐ THE OTHER DONE-WHEN: the window is enforced even though the claim inside it
+// ⭐ THE OTHER POINT: the window is enforced even though the claim inside it
 // is not checkable.
 func TestARetiredKeyOutsideItsWindowFails(t *testing.T) {
 	f := rotatedSite(t, "alice.polis.pub", true)
@@ -213,7 +215,6 @@ func TestARetiredKeyOutsideItsWindowFails(t *testing.T) {
 	}{
 		{"after the key was retired", "2026-10-01T00:00:00Z", "falls inside the current key's window"},
 		{"before the site existed", "2026-01-01T00:00:00Z", "outside every key's window"},
-		{"the instant it was retired", rotatedAt, "falls inside the current key's window"},
 		{"in a form the history cannot be compared with", "2026-05-01", "not in the key history's timestamp form"},
 		{"claiming no time at all", "", "claims no signing time"},
 	}
@@ -233,6 +234,18 @@ func TestARetiredKeyOutsideItsWindowFails(t *testing.T) {
 	edge := signedAt(t, f.k0.priv, "Last moment.\n", "2026-09-15T10:22:02Z", false)
 	if res := VerifyContentWithHistory(edge, []byte(f.k1.pub), chain, signing.TypePost); res.Signature != SigValid {
 		t.Errorf("the second before retirement is inside the window: %v", res.SigError)
+	}
+
+	// ⭐ The boundary second belongs to both keys: a signature made in the
+	// rotation's own second claims the time that ends k0's window.
+	boundary := signedAt(t, f.k0.priv, "Signed as the key changed.\n", rotatedAt, false)
+	if res := VerifyContentWithHistory(boundary, []byte(f.k1.pub), chain, signing.TypePost); res.Signature != SigValid || res.Key.Epoch == nil || *res.Key.Epoch != 0 {
+		t.Errorf("the instant it was retired: the boundary second must resolve the retired key too, got %s %v", res.Signature, res.SigError)
+	}
+	// One second later it is outside k0's window.
+	after := signedAt(t, f.k0.priv, "Too late.\n", "2026-09-15T10:22:04Z", false)
+	if res := VerifyContentWithHistory(after, []byte(f.k1.pub), chain, signing.TypePost); res.Signature != SigInvalid {
+		t.Errorf("the second after the boundary is outside the retired key's window, got %s", res.Signature)
 	}
 }
 

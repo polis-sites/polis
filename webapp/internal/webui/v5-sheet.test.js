@@ -19,6 +19,21 @@ test('the publish button names what it does (1.14)', () => {
     assert.strictEqual(sheet.label('reply'), 'Publish reply');
 });
 
+test('what is done is said, and what polis is still to be told', () => {
+    const told = { discovery: 'registered' };
+    assert.strictEqual(sheet.doneNote('new', told), 'Published, signed with your key.');
+    assert.strictEqual(sheet.doneNote('unpublish', { discovery: 'unpublished' }), 'Unpublished. Its text is in your drafts.');
+    assert.match(sheet.doneNote('reply', { discovery: 'pending' }), /published on your site\. .*not reached the post’s author\. Your site keeps trying/);
+    assert.match(sheet.doneNote('unpublish', { discovery: 'pending' }), /drafts\. .*may still be listed there\. Your site keeps trying/);
+    assert.match(sheet.doneNote('edit', { discovery: 'failed: the discovery service did not answer in time' }), /Your site keeps trying/);
+    for (const d of ['skipped', 'registered', undefined, 'failed: stream publish failed with status 403: no']) {
+        assert.strictEqual(sheet.untold({ discovery: d }), false, String(d));
+    }
+    for (const d of ['pending', 'failed: register: upstream (status 502): x', 'failed: rate limited (status 429)']) {
+        assert.strictEqual(sheet.untold({ discovery: d }), true, d);
+    }
+});
+
 test('formatting wraps the selection, or marks the line, in markdown', () => {
     assert.deepStrictEqual(sheet.format('a word here', 2, 6, 'bold'), { value: 'a **word** here', a: 4, z: 8 });
     assert.deepStrictEqual(sheet.format('a word here', 2, 6, 'italic'), { value: 'a _word_ here', a: 3, z: 7 });

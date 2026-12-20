@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package sitelatest keeps each polis site's latest post AS THE SITE SAYS, in a
 // cache that strangers' reads come from.
 //

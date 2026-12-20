@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
@@ -7,7 +9,7 @@ import (
 	"testing"
 )
 
-// Signet epic 37 D2. checkIndexRebuild used to early-return when the posts
+// checkIndexRebuild used to early-return when the posts
 // directory was absent, so a site holding only tags or attestations — the
 // operator site is one — never had them indexed and never self-healed.
 func TestCheckIndexRebuild_IndexesASiteWithNoPosts(t *testing.T) {

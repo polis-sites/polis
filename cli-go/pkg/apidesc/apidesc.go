@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package apidesc describes a site's public API: what each operation does,
 // what it takes, who may call it and whether it changes anything, and writes
 // that as an OpenAPI 3.1 document.
@@ -27,7 +29,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 )
 
 // Version is the API version the description documents.
@@ -212,6 +214,9 @@ type Operation struct {
 	// the ones a caller must send.
 	QueryParams   map[string]string
 	RequiredQuery []string
+	// QueryTypes gives a query parameter a JSON Schema of its own (Integer
+	// for a limit); one not named here is a string.
+	QueryTypes map[string]map[string]any
 
 	Auth  Auth
 	Scope string // for AuthOwner
@@ -243,6 +248,14 @@ type Operation struct {
 	Output     map[string]any
 	OutputType string
 	Status     int
+
+	// Conflict is when the operation answers 409 (code conflict): the site's
+	// state does not allow it as it stands, said for a caller. "" for an
+	// operation that never answers 409, which then states no 409 at all. ⛔
+	// Declared on exactly the operations whose handler can answer 409, and a
+	// census of the handlers holds it to that (the webapp's
+	// TestAnOperationStates409ExactlyWhenItsHandlerCanAnswerIt).
+	Conflict string
 }
 
 // SuccessStatus is the code an operation answers when it succeeds.
@@ -377,6 +390,8 @@ func Describe(ops []Operation, manual []ManualEntry, c capability.Set, o Options
 		"info":    info,
 		"paths":   paths,
 		"components": map[string]any{
+			"schemas":   map[string]any{"Error": ErrorEnvelope},
+			"responses": errorResponses(),
 			"securitySchemes": map[string]any{
 				"token": map[string]any{
 					"type": "http", "scheme": "bearer",
@@ -460,7 +475,7 @@ func operationObject(op Operation) map[string]any {
 		}
 		params = append(params, map[string]any{
 			"name": name, "in": "query", "required": required,
-			"description": op.QueryParams[name], "schema": map[string]any{"type": "string"},
+			"description": op.QueryParams[name], "schema": querySchema(op, name),
 		})
 	}
 	if len(params) > 0 {
@@ -481,17 +496,63 @@ func operationObject(op Operation) map[string]any {
 	case op.Output != nil:
 		success["content"] = map[string]any{"application/json": map[string]any{"schema": op.Output}}
 	}
-	errAnswer := func(desc string) map[string]any {
-		return map[string]any{"description": desc, "content": map[string]any{"application/json": map[string]any{"schema": ErrorEnvelope}}}
+	responses := map[string]any{strconv.Itoa(op.SuccessStatus()): success}
+	for code, name := range map[string]string{
+		"400": "BadRequest", "401": "Unauthorized", "403": "Forbidden", "429": "RateLimited", "default": "Error",
+	} {
+		responses[code] = responseRef(name)
 	}
-	obj["responses"] = map[string]any{
-		strconv.Itoa(op.SuccessStatus()): success,
-		"400":                            errAnswer("The request was not valid; error.message says why."),
-		"401":                            errAnswer("A credential is needed, or the one given is not valid."),
-		"403":                            errAnswer("The credential is valid but does not allow this."),
-		"default":                        errAnswer("Any other error, in the same envelope."),
+	// An operation that names a thing in its path can find it missing.
+	if strings.Contains(op.Path, "{") {
+		responses["404"] = responseRef("NotFound")
 	}
+	// An operation that can conflict with the site's state says when.
+	if op.Conflict != "" {
+		c := responseRef("Conflict")
+		c["description"] = op.Conflict
+		responses["409"] = c
+	}
+	obj["responses"] = responses
 	return obj
+}
+
+// querySchema is a query parameter's schema: the one the operation declares,
+// else a string.
+func querySchema(op Operation, name string) map[string]any {
+	if s, ok := op.QueryTypes[name]; ok {
+		return s
+	}
+	return map[string]any{"type": "string"}
+}
+
+func responseRef(name string) map[string]any {
+	return map[string]any{"$ref": "#/components/responses/" + name}
+}
+
+// errorResponses are the error answers every operation shares, each the one
+// envelope (components.schemas.Error).
+func errorResponses() map[string]any {
+	out := map[string]any{}
+	for name, desc := range map[string]string{
+		"BadRequest":   "The request was not valid; error.message says why.",
+		"Unauthorized": "A credential is needed, or the one given is not valid.",
+		"Forbidden":    "The credential is valid but does not allow this.",
+		"NotFound":     "Nothing by that name here (code not_found).",
+		"RateLimited":  "Too many requests in the window (code rate_limited); the Retry-After header says when to try again.",
+		"Conflict":     "The site's state does not allow this as it stands (code conflict); the operation's own 409 says when.",
+		"Error":        "Any other error, in the same envelope; its code names it (internal_error, unavailable, too_large, …).",
+	} {
+		out[name] = map[string]any{
+			"description": desc,
+			"content":     map[string]any{"application/json": map[string]any{"schema": map[string]any{"$ref": "#/components/schemas/Error"}}},
+		}
+	}
+	return out
+}
+
+// Integer is a JSON Schema integer between min and max.
+func Integer(min, max int) map[string]any {
+	return map[string]any{"type": "integer", "minimum": min, "maximum": max}
 }
 
 // ErrorEnvelope is every /v1 error's body: branch on code, show message.

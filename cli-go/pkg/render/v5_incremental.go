@@ -1,9 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 // ⭐ v5 RENDERS INCREMENTALLY after a post is published, republished or
 // unpublished: the post's own page, the pages whose stream shows it (up to
 // three newer and three older, more at an edge), the home page, the sitemap,
-// and the licence surfaces only when the post's terms differ from the site's.
+// the feed, and the licence surfaces only when the post's terms differ from
+// the site's.
 // The work per change does not grow with the number of posts.
 //
 // How it knows what changed: every render records, per post page, the inputs
@@ -33,12 +36,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 // v5ManifestKey is the record: private, derived, and rebuilt by every full render.
@@ -118,7 +121,8 @@ func (r *PageRenderer) v5SiteKey() string {
 	h := sha256.Sum256([]byte(strings.Join([]string{
 		bundle.V5ShapeVersion, WidgetVersion, r.themeName, r.config.BaseURL,
 		r.getSiteTitle(), r.getAuthorDomain(), r.getAuthorName(),
-		theme.V5FontsHref(r.v5theme), r.v5Mark(), license.ContentUsage(terms),
+		r.v5FontsTags(), r.v5WidgetTag(), fmt.Sprint(r.v5ThirdParty().FollowingLatest),
+		r.v5Mark(), license.ContentUsage(terms), strings.Join(r.v5DisplayOrigins(), " "),
 		PayloadDigest(r.config.Site),
 	}, "\x00")))
 	return hex.EncodeToString(h[:])
@@ -333,6 +337,9 @@ func (r *PageRenderer) RenderV5Change(postSource string) (*RenderStats, bool, er
 		return r.v5SourceMod(key)
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "[!] sitemap rebuild failed: %v\n", err)
+	}
+	if err := r.writeV5Feed(posts); err != nil {
+		fmt.Fprintf(os.Stderr, "[!] feed rebuild failed: %v\n", err)
 	}
 	if recheckTerms {
 		if err := r.RenderLicenseSurfaces(); err != nil {

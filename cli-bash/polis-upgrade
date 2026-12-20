@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# polis-upgrade - Upgrade script for Polis CLI/TUI
+# polis-upgrade - Upgrade script for polis CLI/TUI
 #
 # Handles version migrations and binary updates via CURL (no git dependency).
 # Fetches migration scripts from GitHub (tag-pinned) and verifies them before
@@ -44,7 +44,7 @@ set -euo pipefail
 # ============================================================================
 
 UPGRADE_VERSION="0.1.0"
-GITHUB_REPO="vdibart/polis-cli"
+GITHUB_REPO="polis-sites/polis"
 GITHUB_RAW_BASE="https://raw.githubusercontent.com/${GITHUB_REPO}"
 GITHUB_RELEASE_BASE="https://github.com/${GITHUB_REPO}/releases/download"
 
@@ -362,7 +362,7 @@ resolve_polis_path() {
     # 1. --polis-path flag (already set)
     if [[ -n "${POLIS_PATH:-}" ]]; then
         if [[ ! -f "$POLIS_PATH" ]]; then
-            error "Polis script not found at: $POLIS_PATH"
+            error "polis script not found at: $POLIS_PATH"
             exit 1
         fi
         return 0
@@ -397,7 +397,7 @@ read_polis_version() {
 # LATEST VERSION
 # ============================================================================
 
-# Print the version of the latest published release of polis-cli (the tag
+# Print the version of the latest published release of polis-sites/polis (the tag
 # vMAJOR.MINOR.PATCH, without the "v"). The release is the source of truth:
 # the scripts and manifests this tool downloads are pinned to its tag.
 # Usage: latest_release_version COMPONENT
@@ -552,7 +552,7 @@ download_migration() {
 # ============================================================================
 
 show_help() {
-    echo "polis-upgrade ${UPGRADE_VERSION} - Upgrade Polis CLI/TUI"
+    echo "polis-upgrade ${UPGRADE_VERSION} - Upgrade polis CLI/TUI"
     echo ""
     echo "Usage: polis-upgrade [OPTIONS]"
     echo ""

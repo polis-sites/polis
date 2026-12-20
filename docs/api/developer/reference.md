@@ -87,6 +87,9 @@ connection's. Your full key acts as you, unmarked.
 same handler. Any other query parameter passes through as one of PQL's transport parameters.
 
 ```bash
+# On your own machine, start the server with POLIS_BASE_URL set (in .env, say): a site with no address can't tell
+# whose posts you mean, and answers 400 "expected 'from', 'about' or 'on'".
+
 # Public content: no credential
 curl "https://mysite.example.com/v1/query?pql=all+posts+by+date"
 
@@ -104,7 +107,8 @@ sites it follows; `all profiles from my network` lists the owner's followers too
 
 `all activity about me` is the owner's own activity, newest first, from the site's notifications: who followed or
 unfollowed them, who commented on their posts or asked for a blessing, and who blessed or turned away their
-comments. A followed author publishing is in `all posts from my network` instead. It needs the `notify` scope.
+comments. The site's own sync records these from the discovery service's events as they arrive, and keeps the
+newest 500. A followed author publishing is in `all posts from my network` instead. It needs the `notify` scope.
 Any other `about` is served by the discovery service's own `/pql/`.
 
 When a request needs several scopes (a counts list, `new_for`), the token must carry every one of them.
@@ -265,9 +269,13 @@ own account, the embeddable widget) is listed with its reason in
 ## Quick Start
 
 ```bash
-# Make a token on your own sign-in: POST /v1/agents/tokens {"name": "my-script", "scopes": ["full"]}
-# (sign-in only: no token can make one), or by hand (see Authentication below). The owner app's
-# enhance → Agents → Tokens → Make a token makes a scoped one.
+# Make a token. On your own machine, in the site's folder, while `polis serve` runs:
+curl -X POST http://localhost:8765/v1/agents/tokens \
+  -H "X-Polis-Launch-Secret: $(cat .polis/serve/launch-secret)" \
+  -H "Content-Type: application/json" \
+  -d '{"name": "my-script", "scopes": ["full"]}'      # the answer's "token" is shown this once
+# Anywhere else, use the owner app: enhance → Agents → Tokens → Make a token, which makes a scoped one.
+# No token can make another.
 KEY="polis_..."                   # the token, shown once
 
 # List posts (public, no auth needed)
@@ -293,7 +301,7 @@ Authorization: Bearer <api-key>
 
 An API key is a token whose **SHA-256 hash** is recorded in `.polis/api-keys.json`; the server hashes the presented Bearer token and compares it against the stored hashes. Only the hash is ever stored.
 
-**The owner's own sign-in.** The site's own interface calls `/v1` with no token, on the owner's sign-in: on `polis.pub` the owner's session, on a laptop the loopback listener, on a remote instance a signed-in session. Such a request is the owner, exactly as the owner's full-access key is: every scope, the owner-only operations included, and no grant or marker. ⛔ It holds only for a request from the site's own page: one whose `Origin` is another site's (`null` included), or whose `Sec-Fetch-Site` is anything but `same-origin` or `none`, is not the owner whatever it carries, reads included. ⭐ A request that presents a token is judged by its token alone, even while the owner is signed in, so an agent running in the owner's browser is still the agent.
+**The owner's own sign-in.** The site's own interface calls `/v1` with no token, on the owner's sign-in: on `polis.pub` the owner's session, on a laptop the loopback listener with the secret `polis serve` made at its start (its one-time link's cookie, or a script's `X-Polis-Launch-Secret` header holding `.polis/serve/launch-secret`), on a remote instance a signed-in session. Such a request is the owner, exactly as the owner's full-access key is: every scope, the owner-only operations included, and no grant or marker. ⛔ It holds only for a request from the site's own page: one whose `Origin` is another site's (`null` included), or whose `Sec-Fetch-Site` is anything but `same-origin` or `none`, is not the owner whatever it carries, reads included. ⭐ A request that presents a token is judged by its token alone, even while the owner is signed in, so an agent running in the owner's browser is still the agent.
 
 **Minting a key.** The site's owner mints and revokes keys on their own sign-in, with `agent.make_token` (`POST /v1/agents/tokens`, sign-in only: no token can make another), `agent.list_tokens` and `agent.revoke_token`, which work the same on a laptop and on a remote instance whose files are not on the owner's disk (the `/api/keys` routes they replaced are gone):
 
@@ -379,7 +387,7 @@ does not show `bound`. ⚠️ Like scopes, a build older than binding ignores it
 **Rate limits.** Past a limit the answer is `429` with the error code `rate_limited` and a `Retry-After` header:
 - each token other than the owner's full-access one may make **200 writes an hour**, of which at most **50 deletes**
   (reads are not counted), so an agent caught in a loop stops there;
-- a call with no token is limited to **600 an hour per address**.
+- a call with no token is limited to **600 an hour per address** (an IPv6 caller is counted by its /64).
 
 The counters are kept in memory by each server process.
 
@@ -491,7 +499,8 @@ a post is rendered when it is published, and the whole site by `POST /v1/site/re
 `400 unsupported_action`, and none is in the description. Unpublishing takes the post off the
 site and the discovery service, removes its page, its earlier versions and its index entry, and puts its
 text back in the drafts, without its signature. It cannot be undone: publishing the draft again is a new
-post. `/v1/openapi.json` is the authoritative list.
+post. `discovery` in the answer says what became of telling the discovery service (*What became of it at the
+discovery service*, below), with `unpublished` for done. `/v1/openapi.json` is the authoritative list.
 
 **Create post request:**
 ```json
@@ -556,24 +565,57 @@ query operation and `…/comment/source`), `revoke` (taking a blessing back is `
 syncs its blessings itself, in the background). Each answers `400 unsupported_action`, and none is in the
 description.
 
-**Create (beseech) request:**
+**Create request** (write a comment; `POST /v1/content/comment`):
 ```json
 {
-  "comment_id": "abc123"
+  "in_reply_to": "https://bob.example/content/pub.polis.core/post/20260301/hello.md",
+  "markdown": "Nice post."
 }
 ```
 
-**Create (beseech) response** (200):
+`in_reply_to` is the post's or comment's signed source. `root_post` names the post a thread started from, when you reply
+to a comment. The site needs an address (`POLIS_BASE_URL`); without one the answer is `503 not_configured`.
+
+**Create response** (201):
+```json
+{
+  "comment": {
+    "id": "pub-post-20260301",
+    "comment_url": "https://alice.example/content/pub.polis.core/comment/20260302/pub-post-20260301.md",
+    "in_reply_to": "https://bob.example/content/pub.polis.core/post/20260301/hello.md",
+    "root_post": "https://bob.example/content/pub.polis.core/post/20260301/hello.md",
+    "author": "alice.example",
+    "status": "pending"
+  },
+  "sent": true,
+  "discovery": "registered"
+}
+```
+
+(The `comment` also carries its `title`, `comment_version`, `timestamp` and `version_history`.) The comment is signed and
+on your site whatever `sent` says. When it is `false`, the post's author hasn't been told, and `send_error` says why: for
+example, the site isn't registered with a discovery service.
+
+**Send again** a comment your site already has, with the same route and only its id:
+```json
+{
+  "comment_id": "pub-post-20260301"
+}
+```
+
+**Send-again response** (200):
 ```json
 {
   "success": true,
   "status": "pending",
   "message": "Comment sent to discovery service",
-  "auto_blessed": false
+  "auto_blessed": false,
+  "sent": true,
+  "discovery": "registered"
 }
 ```
 
-A new comment is always pending: the post author's own site decides it later, so the commenter learns the outcome asynchronously. `auto_blessed` is `true` only when the comment had already been blessed and was re-registered. `message` is the discovery service's message, or a local note when the site is not registered with one.
+A new comment is always pending: the post author's own site decides it later, so the commenter learns the outcome asynchronously. `auto_blessed` is `true` only when the comment had already been blessed and was re-registered. `message` is the discovery service's message, or a local note when the site is not registered with one. When `discovery` is `pending`, `sent` and `success` are `false`, there is no `status`, and `message` says what is still to happen: the comment is on the site and the site goes on sending it.
 
 **Update (republish) request** — `{id}` in the path is not used; the comment is named by `path`:
 ```json
@@ -592,11 +634,28 @@ A new comment is always pending: the post author's own site decides it later, so
   "signature": "...",
   "blessing_state": "blessed",
   "rebeseeched": false,
-  "deferred": false
+  "deferred": false,
+  "discovery": "registered"
 }
 ```
 
 Signs a new version of an already-published comment and re-registers it; a granted or denied blessing is preserved. `blessing_state` is `pending`, `blessed` or `denied`; `rebeseeched` is `true` when a pending comment was re-sent for blessing; `deferred` is `true` when the discovery service was skipped because the site is not registered.
+
+#### What became of it at the discovery service
+
+A post, comment, follow or unpublish is done on the site first, and the discovery service is told after. The answer
+never waits long for it, and says what became of that as `discovery`:
+
+| `discovery` | Meaning |
+|---|---|
+| `registered` (`unpublished` for an unpublish) | The service has it |
+| `pending` | The service has not answered within about three seconds. The site goes on trying in the background, and again at its next sync if that fails. Do not repeat the call |
+| `skipped` | There is no discovery service, or the site is not registered with it |
+| `failed: <why>` | It could not be told. Unless the service refused it, the site tries again later |
+
+What the site sends later is how things stand then: a follow undone meanwhile is not announced, and a post
+published again is not taken down. If an agent made the follow and its grant has been withdrawn since, the follow
+is still announced, but no waiting comment is blessed or denied because of it.
 
 ### pub.polis.follow
 
@@ -605,6 +664,9 @@ Signs a new version of an already-published comment and re-registers it; a grant
 | List following | `GET /v1/content/follow` | Implemented |
 | Follow | `POST /v1/content/follow` (`{"url": …}`) | Implemented |
 | Unfollow | `POST /v1/content/follow/actions/delete` (`{"url": …}`) | Implemented |
+
+Both writes answer with `discovery` (above). While it is `pending`, the counts of comments blessed or denied are not
+known yet and read `0`.
 
 **List following response** (200):
 ```json
@@ -647,7 +709,7 @@ unsigned list as broken misreads the common case.
 |--------|---------------|--------|
 | List conversations | `GET /v1/content/dm` | Implemented |
 | Get conversation | `GET /v1/content/dm/{conv_id}` | Implemented |
-| Send DM | `POST /v1/content/dm` | Implemented |
+| Send DM | `POST /v1/content/dm/actions/send` | Implemented |
 | Delete conversation | `DELETE /v1/content/dm/{conv_id}` | Implemented |
 | Deliver (receive) | `POST /v1/content/dm/actions/deliver` | Implemented (site-to-site, signed request) |
 | Protection status | `POST /v1/content/dm/actions/protection_status` | Implemented (site-to-site, signed request) |
@@ -937,7 +999,7 @@ A site that has stated no terms returns `"stated": false` with `"terms": null` �
 
 ### `pub.polis.attestation` · `pub.polis.actor`
 
-Declared by the core bundle but not served by this API: every action answers `400 unsupported_action`, and `/v1/bundles` lists their `actions` as `null`. Read attestations from the site's `index.jsonl` and actor registries by the `actor_registry` pointer in `.well-known/polis`.
+Declared by the core bundle but not served by this API: every action answers `400 unsupported_action`, and `/v1/bundles` lists their `actions` as `null`. Read attestations from the site's `index.jsonl` and actor registries by the `actor_registry` pointer in `.well-known/polis`. They are signed public files: anyone can read and verify them without asking the site, so an API would add nothing a reader could trust more.
 
 ## Custom Bundles
 
@@ -999,7 +1061,11 @@ All content routes dispatch through `Engine.Dispatch()`:
 states its shape in `/v1/openapi.json`: the schema of its `2xx` response. A shape is open: an operation may
 add a field, so read the fields you know and ignore the rest. The code is `201` for a create, `200`
 otherwise, unless the operation says differently: making a token is `201`, revoking one `204` with no body,
-following a site `200`, and the site download is a zip, not JSON.
+following a site `200`, and the site download is a zip, not JSON. Every operation also states its error answers, each the one
+error envelope declared once under `components` (`components.schemas.Error`, and `components.responses`): `400`,
+`401`, `403`, `429` (a request can meet a rate limit, *Rate limits* above), `404` for an operation that names
+something in its path, `409` (code `conflict`) on exactly the operations that can answer it, each saying when, and
+`default` for the rest. A success answer's shape is stated inline, per operation. A query parameter is a string unless stated otherwise: `limit` is an integer.
 
 ⚠️ **A `2xx` can still say something did not fully happen**, and the operation's answer says so: a comment
 signed but not sent is `201` with `"sent": false` and `send_error`; a message saved but not delivered is `202`
@@ -1036,7 +1102,7 @@ server-side with the request id.
 | 403 | `sign_in_only` | An operation only the owner, signed in, may do; no token can |
 | 404 | `not_found` | Unknown content type, content not found |
 | 405 | `method_not_allowed` | Wrong HTTP method for this route |
-| 409 | `conflict` | The thing changed meanwhile (a keyring revision, for one); read it again and retry |
+| 409 | `conflict` | The site's state does not allow it as it stands: the messages keyring changed meanwhile (read it again and retry), the site has no key here to sign with, a rotation is pending, a webhook awaits the owner's confirmation. Only an operation whose description states `409` answers it, and its `409` says when |
 | 413 | `too_large` | The body is over the limit |
 | 429 | `rate_limited` | A limit was reached; wait for `Retry-After` |
 | 500 | `internal_error` | Unexpected server error |

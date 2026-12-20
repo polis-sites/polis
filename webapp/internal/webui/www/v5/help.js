@@ -191,7 +191,7 @@
         "How your site looks, whose comments appear, the agents you connect, and taking everything with you."
       ]
     ],
-    "else": "Curious how it works underneath? The whole design is written up for developers <a href=\"https://github.com/vdibart/polis-cli/blob/main/docs/README.md\" target=\"_blank\" rel=\"noopener\">on GitHub</a>.",
+    "else": "Curious how it works underneath? The whole design is written up for developers <a href=\"https://github.com/polis-sites/polis/blob/main/docs/README.md\" target=\"_blank\" rel=\"noopener\">on GitHub</a>.",
     "topics": [
       [
         "What does signed mean?",

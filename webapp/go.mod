@@ -1,15 +1,15 @@
-module github.com/vdibart/polis-cli/webapp
+module github.com/polis-sites/polis/webapp
 
 go 1.27.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/modelcontextprotocol/go-sdk v1.8.0
-	github.com/vdibart/polis-cli/cli-go v0.0.0
+	github.com/polis-sites/polis/cli-go v0.0.0
 	github.com/vercel/go-bridge v0.0.0-20260827232521-cfc76d26d554
-	golang.org/x/crypto v0.59.0
+	golang.org/x/crypto v0.60.0
 )
 
 require (
@@ -33,7 +33,7 @@ require (
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/goldmark v1.7.17 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/oauth2 v0.38.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
@@ -41,4 +41,4 @@ require (
 	golang.org/x/time v0.15.0 // indirect
 )
 
-replace github.com/vdibart/polis-cli/cli-go => ../cli-go
+replace github.com/polis-sites/polis/cli-go => ../cli-go

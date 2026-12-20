@@ -1,18 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
 	"context"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	followingpkg "github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/resolve"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	followingpkg "github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // newTestEngine creates an Engine with a temporary site directory for testing.
@@ -345,7 +347,7 @@ func TestListFollowingWithEntries(t *testing.T) {
 		t.Errorf("expected count 2, got %d", count)
 	}
 
-	// SIGNET epic 02: this fixture is hand-written JSON with no signature —
+	// This fixture is hand-written JSON with no signature —
 	// i.e. exactly a pre-signing follow file. It must report "unsigned", and
 	// the entries must come back in full regardless.
 	sig := result.Data["signature"].(map[string]any)
@@ -357,7 +359,7 @@ func TestListFollowingWithEntries(t *testing.T) {
 // TestListFollowingReportsSignature covers the three states a caller has to
 // tell apart, and asserts the roster is returned in EVERY one of them. The
 // signature is a fact travelling with the answer, never a gate on it (Law 2 /
-// D4) — withholding someone's follow list over a signature would cut them off
+// (Law 2) — withholding someone's follow list over a signature would cut them off
 // from their own network.
 func TestListFollowingReportsSignature(t *testing.T) {
 	sample := func() *followingpkg.FollowingFile {

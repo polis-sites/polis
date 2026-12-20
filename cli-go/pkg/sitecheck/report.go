@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // The five check families `polis validate` reports under. They are the
-// families the command reference has always promised; before epic 20 only two
+// families the command reference has always promised; at one time only two
 // of them existed in code.
 const (
 	FamilyContent  = "signed-content-integrity"
@@ -45,6 +47,10 @@ const (
 	// author, and the author usually cannot edit a managed robots.txt and often
 	// should not want to. A hard failure there would be an alert whose subject
 	// cannot act on it; silence would be worse.
+	//
+	// The second case is a published key history holding a zero-width window
+	// (ZeroWidthNote): true of the site, but a chain is never rebuilt, so its
+	// owner has nothing to fix and the chain is still valid.
 	//
 	// ⛔ So it must NEVER become the soft landing for a real defect. If the site
 	// itself is wrong and its owner can fix it, that is OutcomeFailed.
@@ -99,6 +105,9 @@ type Report struct {
 	// Errors holds a fatal problem that stopped the run before any check could
 	// be attempted (an unreadable directory, an unreachable host).
 	FatalError string `json:"fatal_error,omitempty"`
+	// Refused is set when FatalError is a rate limit (429): the server declined
+	// to answer this run, which says nothing about the site.
+	Refused bool `json:"refused,omitempty"`
 	// RedirectedFrom is the address asked when it redirected to Target (a
 	// display website's bare domain to its www, or the reverse): the report is
 	// about Target, never about the address asked.
@@ -106,9 +115,13 @@ type Report struct {
 	// Sources are the reports of the polis sites a display website displays,
 	// each validated as a whole. Only a display website's report has any.
 	Sources []*Report `json:"sources,omitempty"`
+	// PostToCheck is the address of one post a site-level run did not check
+	// (the newest its index lists), so a reader of the result can check an item
+	// in one step. Only a site-only remote run sets it.
+	PostToCheck string `json:"post_to_check,omitempty"`
 
-	// dsKeys is where witness signatures get their discovery-service keys
-	// (SIGNET epic 32 D8). Carried on the run so the checks that need it do not
+	// dsKeys is where witness signatures get their discovery-service keys.
+	// Carried on the run so the checks that need it do not
 	// all grow a parameter; never serialized.
 	dsKeys DSKeyLookup
 	// dsRecords is where the published key history is compared with a
@@ -170,7 +183,7 @@ func (r *Report) fail(id, family, detail string, examined int, findings ...strin
 }
 
 // passNoting records a passed check that still carries lines a reader must
-// see. Its one use is a retired-key verification (SIGNET epic 31 D4): it passed,
+// see. Its one use is a retired-key verification: it passed,
 // and it is a weaker claim than a current-key pass, so it must not be silent.
 func (r *Report) passNoting(id, family, detail string, examined int, notes ...string) {
 	r.add(Check{ID: id, Family: family, Outcome: OutcomePassed, Detail: detail, Examined: examined, Findings: notes})
@@ -216,7 +229,7 @@ func (r *Report) fromStatus(id, family string, st CheckStatus) {
 // unrecognised is the fetched document's unrecognised-member list. On the
 // `valid` row it is the SECOND half of the answer and must not be dropped: the
 // signature verified over the fields this build knows, and these were not among
-// them (SIGNET epic 47, row 2 of the table). On the `unknown` row the detail
+// them. On the `unknown` row the detail
 // already carries the reason.
 func (r *Report) signatureOutcome(id, family, artifact string, status string, detail string, unrecognised []string) {
 	switch status {
@@ -227,7 +240,7 @@ func (r *Report) signatureOutcome(id, family, artifact string, status string, de
 		}
 		r.pass(id, family, msg, 1)
 	case "unsigned":
-		r.pass(id, family, artifact+": unsigned — nothing to verify, which is a legal state", 1)
+		r.pass(id, family, artifact+": not signed, which is allowed; there is no signature to check", 1)
 	case "invalid":
 		r.fail(id, family, artifact+": signature does NOT verify", 1, detail)
 	default:

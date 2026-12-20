@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package apidesc
 
 import (
 	"regexp"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agentguide"
+	"github.com/polis-sites/polis/cli-go/pkg/agentguide"
 )
 
 // A prompt that names a workflow guide names one every MCP server serves; and

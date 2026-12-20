@@ -139,8 +139,8 @@ re-baselined or alerted on by any actor. Check it from outside, the way anyone e
 `polis validate https://judge.polis.pub`.
 
 **Three operator actors sign with tenant private keys.** Chaplain does so at five call sites
-(registration, and post, comment, tag and follow repair). Medic does so at one: publishing the DM messages
-key when it provisions the epoch-0 keyring. Tailor does the same on a self-hosted site. **They carry no
+(registration, and post, comment, tag and follow repair). Medic does so at two: publishing the DM messages
+key when it provisions the epoch-0 keyring, and finishing a registration a signup could not complete. Tailor does the same on a self-hosted site. **They carry no
 marker, by design**, because they restore or complete what the tenant already did. ⚠️ **A tenant still
 cannot see what these did in their name on the wire.** Making that legible in the published artifact is
 design work, and [the operator's guide](../../ops/admin/operator-guide.md) has the shape.
@@ -154,8 +154,8 @@ with the connection's grant. The hosted service's default-grant pass signs a gra
 ⭐ **What DOES exist now is the audit trail on the operator's side: events for an act that signs name which
 identity signed.** Chaplain's events carry `attribution: as-tenant` without exception, because that is
 what Chaplain does. Judge's publishing events and the custody declarations carry `as-self`; projecting an
-actor's key signs nothing, so its event carries no attribution. Medic's one signing act, provisioning a tenant's DM keyring and publishing the messages key it
-signs, carries `attribution: as-tenant` on its `medic.provision` event; Medic's keyless provisions carry
+actor's key signs nothing, so its event carries no attribution. Medic's two signing acts, provisioning a tenant's DM keyring (it publishes the messages key it
+signs) and finishing an owed registration, carry `attribution: as-tenant` on `medic.provision` and `medic.registration`; Medic's keyless provisions carry
 none. Before actors had identities of their own there was one possible answer to *"whose key signed
 this"*, so nothing recorded it. There are now two, and an event that does not say which is not an audit
 trail.
@@ -277,7 +277,7 @@ Patrol  ──detects──▶  Medic  ──heals──▶  (tenant fixed)
   │
   └──detects──▶  (alerts surfaced, human reviews)
 
-Judge  ──verifies──▶  (independent trust audit, no downstream actor)
+Judge  ──verifies──▶  (polis.pub's own trust checks, no downstream actor)
 
 Clerk  ──detects──▶  Chaplain  ──reconciles──▶  (tenant fixed)
 
@@ -431,6 +431,14 @@ protocol rule, and a site that fails one still verifies. Each fails the check:
 - Root-level SSH/shell artifacts (`.ssh/`, shell rc and profile files, shell and REPL histories)
 - Policy validation: every rule parses, and no rule duplicates or contradicts another
 
+**Likely spam** (polis.pub only): each sweep reads what every site says and links to, and reports to the
+operator the sites that look like commercial spam, when they first appear and whenever they change. The
+signals are about content and links, never about being new: a site with no posts, or one made an hour
+ago, is not reported for that. The scan's only write is its own baseline, outside every tenant. What
+happens next is the operator's decision, made by hand: polis.pub does not take a site down by default,
+and what it may decline to do is promote one (list it in the directory and gather). Which signals it uses
+is operational detail and is not documented publicly.
+
 **Special:** monitors the discover.polis.pub quip supply and warns when unpublished quips drop below a
 threshold.
 
@@ -438,6 +446,8 @@ threshold.
 
 - **It repairs nothing.** Detection only; Medic heals what is safe to heal, and everything else goes to a
   person.
+- **It never acts on a spam finding.** It does not unlist, mute, suspend, delete or change a site it
+  reports, and no other actor acts on the report either: the report goes to a person.
 - **It never logs key content**, only file paths and pass/fail results.
 - **It makes no network calls.** Everything it checks is on the local filesystem.
 - **It does not check registration parity with the discovery service.** That moved to Clerk and Chaplain:
@@ -618,6 +628,15 @@ repaired**: moving the file does not un-expose the key.
   shapes and themes because a deploy changed them (so a site's pages and its `/stream.js` follow a shape change in
   the same sweep, not at the owner's next publish), and when Chaplain asks after changing `blessed.json`
 
+**Owed registrations:**
+- A hosted signup makes one short attempt to register the new site with the discovery service and does
+  not wait for it. What it could not do is recorded on the site as owed
+  (`.polis/ds/<ds>/registration_owed.json`). Each hourly sweep finishes what is owed: it registers the
+  site, then the records that waited on that registration (the site's own, such as its default Rosie
+  grant, and the operator's custody declaration about it). Posts, comments, tags and follows made
+  meanwhile are announced by Chaplain's next daily pass
+- ⛔ **Only what is owed.** A site that is simply not registered is never registered
+
 ### What it does NOT do
 
 - **It never writes `license.json`**, and never heals a licence whose signature fails (see above).
@@ -634,8 +653,9 @@ repaired**: moving the file does not un-expose the key.
 - **It never overwrites a policy file holding the site's own rules**, or one that does not parse. It
   reports either (`medic.report`, `report_kind` `policy_authored` or `policy_unparseable`) and leaves the
   file byte for byte as it is.
-- **It no longer registers tenants with the discovery service.** Registration repair moved to
-  Clerk/Chaplain, where cross-boundary consistency belongs.
+- **It does not repair registration parity with the discovery service.** That is Clerk's and Chaplain's. A
+  site with no registration on either side is in parity, and Medic leaves it alone too, unless the site
+  records that its registration is owed (above).
 - **It never forces a fix it isn't confident about.** Non-correctable issues are counted and skipped.
 
 ### Key design decisions
@@ -646,14 +666,13 @@ repaired**: moving the file does not un-expose the key.
 - **Medic is the only actor that renders without being asked**, and it has the only renderer. It
   re-renders an entire site after removing stale theme files or upgrading the active shape, and when
   Chaplain asks after changing `blessed.json`. Rendering signs nothing, so it is Medic's work.
-- The hourly heal's only network call is the key-history guard: asking the discovery service how many
-  keys it has witnessed, for a tenant that publishes no chain. The daily cache upkeep is network work
+- The hourly heal makes two kinds of network call, both to the discovery service: the key-history guard
+  (how many keys it has witnessed, for a tenant that publishes no chain) and finishing an owed
+  registration. The daily cache upkeep is network work
   throughout.
 
 ### Known gaps
 
-- **Its one signing act is not yet attributed.** Publishing the DM messages key signs with the tenant's
-  key, and the event recording it does not yet say which identity signed (see §2).
 - **A tenant cannot see on the wire what Medic signed in their name.** That is true of every operator
   actor that signs with a tenant key; see §2.
 
@@ -779,8 +798,8 @@ attestations.*
 | 4 | **Policy snapshot verification** | Local FS | Hashes the tenant's policy files and alerts once on any change. It compares hashes and knows nothing about blessings |
 | 5 | **Index consistency** | Local FS | Verifies `index.jsonl` entries match real signed files — detects orphans, phantoms, hash mismatches — for **every entry type: post, comment, tag, attestation**. Each type is hashed by its own rule (a markdown body hash, or the canonical signing JSON), declared in one table. A clean result **names what it checked** (*"34 entries checked (attestation 2, comment 23, post 8, tag 1)"*); an entry of a type with no rule is counted as **NOT checked**. Same predicate as `polis validate <dir>` |
 | 6 | **Cross-site comment verification** | External HTTP | Verifies every comment file in the tenant's own comment directory against the key of the author it names. ⚠️ **Those are the tenant's own comments**: a commenter publishes on their own site, and another author's copy there is quarantined. So the author is normally the tenant itself; the name predates the comment cache. Key order: ⭐ **current key first, then the key the author's published history resolves for the comment's claimed signing time**, read from the same `.well-known/polis` fetch. A retired-key pass is named in the message. A comment whose author's key could not be read is **disclosed** (*"n of m signed comments verified, k could not be checked"*), never counted as checked and never a failure. ⚠️ Uses the **comment** signing base, which excludes the `author:` line written after signing; applying the post base here reports every valid comment as invalid, which is exactly how the blessed-comment cache once starved |
-| 7 | **Well-known snapshot verification** | Local FS | Keeps the previous `.well-known/polis` and classifies a change member by member. **Cosmetic** members (`author_name`, `avatar`, `site_title`, `version`, and the removal of a legacy member) are accepted at once and recorded. The **key** members (`public_key`, `public_key_history`, `public_key_messages`) are left to checks 3, 8, 13 and 14. A **trust pointer** (`license`, `agents`, `witnesses`, `actor_registry`, `operator`, `api`) is accepted only when it is what polis itself writes for the site, on its own origin. **Anything else** is held pending and alerts. ⚠️ **Report-only for now**: it never moves a site's health, so Judge publishes nothing because of it, until the classifier has been watched in production |
-| 8 | **Messages-key signature verification** | Local FS | Verifies every `public_key_messages` entry carries a valid identity-key signature, detecting a forged or unsigned DM messages key (an operator or man-in-the-middle key swap). Stateless (no baseline): verifies against the current `public_key`, so an identity rotation that re-signs the block passes with no re-baseline; an absent block (pre-DM-encryption or mid-upgrade) is not an alarm |
+| 7 | **Well-known snapshot verification** | Local FS | Keeps the previous `.well-known/polis` and classifies a change member by member. **Cosmetic** members (`author_name`, `avatar`, `language`, `site_title`, `version`, and the removal of a legacy member) are accepted at once and recorded. The **key** members (`public_key`, `public_key_history`, `public_key_messages`) are left to checks 3, 8, 13 and 14. A **trust pointer** (`license`, `agents`, `witnesses`, `actor_registry`, `operator`, `api`) is accepted only when it is what polis itself writes for the site, on its own origin. **Anything else** is held pending and alerts. ⚠️ **Report-only for now**: it never moves a site's health, so Judge publishes nothing because of it, until the classifier has been watched in production |
+| 8 | **Messages-key signature verification** | Local FS | Verifies every `public_key_messages` entry carries a valid identity-key signature, detecting a forged or unsigned DM messages key (a swap by someone without the identity key). It cannot see a swap by whoever holds the identity key, the operator included, because that key's signature is valid ([dm-encryption](../security/dm-encryption.md#key-substitution)). Stateless (no baseline): verifies against the current `public_key`, so an identity rotation that re-signs the block passes with no re-baseline; an absent block (pre-DM-encryption or mid-upgrade) is not an alarm |
 | 9 | **Follow-file signature verification** | Local FS | Verifies `content/pub.polis.core/follow/following.json` against the identity key published in `.well-known/polis`. The follow graph is what the trust layer weights by, so an unsigned-and-editable roster is a hole under every attestation. Stateless, like check 8. ⚠️ **An unsigned follow file reports OK**: signing happens on the tenant's next follow or unfollow, so unsigned is the expected majority state and is a fact, not a defect. Only a *present-and-failing* signature is a finding. The file carries no signing time, so it is checked against the current key only; the tenant's key rotation re-signs it, but only if it verified under the old key, so a rotation neither raises this check nor silences it |
 | 10 | **Blessing-list signature verification** | Local FS | Verifies `content/pub.polis.core/comment/blessed.json` against the identity key published in `.well-known/polis`. The blessing list is what a site says it has admitted onto its own pages, so an unsigned-and-editable list is a way to put words on someone's site under their name. Stateless, like checks 8 and 9. ⚠️ **An unsigned blessing list reports OK**: signing happens on the tenant's next bless or unbless, so unsigned is the expected majority state for a long while and is a fact, not a defect. Only a *present-and-failing* signature is a finding. Re-signed by the tenant's key rotation on the same terms as check 9 |
 | 11 | **Served-artifact verification** | Local loopback | Fetches `.well-known/did.json`, `.well-known/polis`, `robots.txt`, `rsl.xml` and the licence type's mount over loopback and compares each to the file it must have come from. Writing a file and serving a file are different things that can disagree: `robots.txt` was generated correctly for weeks while the handler refused it, every unit test green throughout. ⚠️ **Absence means different things for different artifacts.** `did.json` and `.well-known/polis` are DERIVED and provisioned for everyone, so absent is a finding; the licence surfaces are AUTHORED-CONDITIONAL and exist only for a tenant who stated terms, so absent is the normal state and only a disk/serve disagreement is a finding. ⛔ **Loopback only**: see [*What Judge does NOT check*](#what-judge-does-not-check) |
@@ -1030,6 +1049,8 @@ witnessed more than one, which is the same guard Medic refuses to write past.
 | Registration marker missing | DS has a registration record but the local marker is absent | Re-registers with the DS, writes the local marker |
 | Follow announcement drift | `following.json` has more targets than the DS's durable followed set | Reads the durable followed set (computed over live **and** archived events) and re-announces only the local follows absent from it, never a follow whose announcement merely aged out of the live stream |
 | Post registration drift | Post files on disk with no active row in the DS's durable content metadata | Re-registers the missing posts |
+| Post the site could not announce | None needed: the site keeps its own list (`.polis/ds/<ds>/posts_owed.json`) of posts whose registration failed or never finished when they were published. It is also the only sign of an edited post the DS still holds at its earlier version | Registers each one as it stands now, and takes it off the list. The site itself tries sooner, whenever it next syncs |
+| Comment, follow, unfollow or unpublish the site could not announce | None needed: the site keeps its own list (`.polis/ds/<ds>/announcements_owed.json`). It is the only sign of a missed unfollow or unpublish, which leave nothing on the site to compare | Sends each as the site stands now, before the repairs above and below, and takes it off the list. The site itself tries sooner, whenever it next syncs |
 | Comment registration drift | Authored comment files on disk with no active row in the DS's durable content metadata | Re-registers the missing authored comments as `pub.polis.comment`, skipping any older than the DS's served window (archived, not missing) |
 | Tag registration drift | Tag files on disk whose targets aren't all announced | `tag.SyncTag()`, which idempotently registers every target of every tag file |
 | ⛔ **Key-history drift** | The published chain does not match the witnessed one | ⛔ **NOTHING. Deliberately, and permanently.** The entries that would need writing carry signatures made by private keys that no longer exist, so no repair is possible even in principle, and an operator assembling a chain from DS rows would be asserting successions the author never attested from their own site. Detection only |

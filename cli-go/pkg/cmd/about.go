@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -8,17 +10,18 @@ import (
 	"path"
 	"path/filepath"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 func handleAbout(args []string) {
+	plainArgs("about", args, noArgs, "")
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load .well-known/polis
@@ -32,15 +35,15 @@ func handleAbout(args []string) {
 
 	// Get environment config
 	baseURL := os.Getenv("POLIS_BASE_URL")
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
-	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
-	}
+	discoveryURL := resolvedDiscoveryURL()
 
 	// Check discovery service registration
 	var registrationStatus string
 	var registeredAt string
-	if baseURL != "" {
+	if discoveryURL == "" {
+		// DISCOVERY_SERVICE_URL=none: nothing to ask, and nothing asked.
+		registrationStatus = "off"
+	} else if baseURL != "" {
 		client := discovery.NewClient(discoveryURL)
 		domain := extractDomain(baseURL)
 		if domain != "" {
@@ -119,7 +122,7 @@ func handleAbout(args []string) {
 		})
 	} else {
 		fmt.Println()
-		fmt.Printf("[i] Polis CLI version: %s\n", Version)
+		fmt.Printf("[i] polis CLI version: %s\n", Version)
 		fmt.Println()
 
 		fmt.Println("=== Site Information ===")
@@ -150,7 +153,11 @@ func handleAbout(args []string) {
 		fmt.Println()
 
 		fmt.Println("=== Discovery Service ===")
-		fmt.Printf("  URL: %s\n", discoveryURL)
+		if discoveryURL == "" {
+			fmt.Printf("  URL: none (%s=%s)\n", discovery.EnvVar, discovery.NoneValue)
+		} else {
+			fmt.Printf("  URL: %s\n", discoveryURL)
+		}
 		fmt.Printf("  Status: %s\n", registrationStatus)
 		if registeredAt != "" {
 			fmt.Printf("  Registered: %s\n", registeredAt)

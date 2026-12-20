@@ -12,10 +12,10 @@
 //               (docs/handbook/foreign-site-widget.md)
 //
 // Pull the thread:
-//   https://github.com/vdibart/polis-cli/blob/main/docs/general/concepts/shapes.md       (why)
-//   https://github.com/vdibart/polis-cli/blob/main/docs/general/reference/pql.md         (spec)
-//   https://github.com/vdibart/polis-cli/blob/main/docs/ds/developer/pql-json-api.md     (the JSON)
-//   https://github.com/vdibart/polis-cli/blob/main/AGENTS.md                             (map)
+//   https://github.com/polis-sites/polis/blob/main/docs/general/concepts/shapes.md       (why)
+//   https://github.com/polis-sites/polis/blob/main/docs/general/reference/pql.md         (spec)
+//   https://github.com/polis-sites/polis/blob/main/docs/ds/developer/pql-json-api.md     (the JSON)
+//   https://github.com/polis-sites/polis/blob/main/AGENTS.md                             (map)
 // =============================================================================
 
 /*
@@ -83,7 +83,7 @@
     const when = it.published ? '<time datetime="' + esc(it.published) + '">' + esc(date) + '</time>' : esc(date);
     return '<article class="item still" data-path="' + esc(it.url) + '"><div class="hd">' + (mark || '')
       + '<a class="hdt perma" href="' + esc(it.url) + '">' + when + '</a></div>'
-      + (it.title ? '<h3><a class="perma" href="' + esc(it.url) + '">' + esc(it.title) + '</a></h3>' : '')
+      + (it.title ? '<h2><a class="perma" href="' + esc(it.url) + '">' + esc(it.title) + '</a></h2>' : '')
       + '<div class="ex"><p>' + esc(it.excerpt || '') + '</p></div></article>';
   }
 
@@ -226,12 +226,24 @@
     card.removeAttribute('data-focus');
     card.setAttribute('data-neighbour', '');
     card.querySelectorAll('h1').forEach((h) => {
-      const to = document.createElement(h.classList.contains('on') ? 'div' : 'h3');
+      const to = document.createElement(h.classList.contains('on') ? 'div' : 'h2');
       [...h.attributes].forEach((a) => to.setAttribute(a.name, a.value));
       to.innerHTML = h.innerHTML;
       h.replaceWith(to);
     });
     card.querySelectorAll('[rel="license"]').forEach((a) => a.removeAttribute('rel'));
+    return card;
+  }
+
+  // A card above the item on an item's page carries its title as words (div.ttl, drawn as its heading is), as
+  // the server draws one (render's v5TitleAsWords).
+  function titleAsWords(card) {
+    card.querySelectorAll(':scope > h2').forEach((h) => {
+      const to = document.createElement('div');
+      to.className = ('ttl ' + h.className).trim();
+      to.innerHTML = h.innerHTML;
+      h.replaceWith(to);
+    });
     return card;
   }
 
@@ -476,7 +488,9 @@
     const items = (page.items || []).filter((it) => !(own(it) && known(it)));
     const built = await Promise.all(items.map((it) => (fromPage(it) ? foldedCard(it) : Promise.reject(new Error('not from its page'))).catch(() => plainCard(it))));
     if (n !== drawing) return;
-    // Items arrive oldest first; each goes on top in turn, so the newest ends at the top.
+    // Items arrive oldest first; each goes on top in turn, so the newest ends at the top. Above the item, a
+    // card's title is words, not a heading: the item's h1 stays the page's first heading.
+    built.forEach(titleAsWords);
     keepPlace(() => built.forEach((card) => col.insertBefore(card, col.firstElementChild)));
     markFits(col);
     up.busy = false;
@@ -684,7 +698,7 @@
         domain: esc(d), initial: mark ? '' : esc(name.charAt(0).toUpperCase()),
         site_url: esc(shown || 'https://' + d), name: esc(name),
         name_title: shown ? ' title="' + esc(name) + ', the website of ' + esc(d) + '"' : '',
-        polis_link: shown ? ' <a class="hp" href="https://' + esc(d) + '" rel="noopener" title="' + esc(d) + ', where this site is signed">polis</a>' : '',
+        polis_link: shown ? ' <a class="hp" href="https://' + esc(d) + '" rel="noopener nofollow ugc" title="' + esc(d) + ', where this site is signed">polis</a>' : '',
         mark_style: esc(mark),
         post_url: p ? esc(p.u) : '', post_title: p ? esc(p.t || 'untitled') : '', post_date: p ? esc(dayOf(p.d)) : '',
         post_hidden: p ? '' : ' hidden', none_hidden: e && e.none ? '' : ' hidden',
@@ -699,7 +713,10 @@
 
     // Ask the sites whose answer is missing or stale, a few at a time. The rows near the screen go first
     // (they are watched, and jump the queue as they come into view); the rest follow in the background.
+    // ⛔ Not when the owner said the page asks no other site anything (data-following-latest="off"):
+    // each question tells a followed site that someone is reading this page.
     const box = col.querySelector('.rows');
+    if (document.body.dataset.followingLatest === 'off') return;
     const due = sites.filter((d) => !stillGood(latestKept[d]));
     if (!box || !due.length) return;
     const elOf = (d) => [...box.querySelectorAll('.rowp')].find((el) => el.dataset.s === d);
@@ -808,7 +825,7 @@
       // but hidden, and a hidden element measures 0x0 at the window's top, which
       // read as "scrolled under the menu" and pinned the card mid-page.
       // An untitled card's heading is its first row (its mark and date).
-      const head = (card.classList.contains('untitled') && card.querySelector('.hd')) || [...card.querySelectorAll('h1:not(:empty), h3:not(:empty), .on, .bio, .rows, .ex')].find((h) => h.getClientRects().length) || card;
+      const head = (card.classList.contains('untitled') && card.querySelector('.hd')) || [...card.querySelectorAll('h1:not(:empty), h2:not(:empty), h3:not(:empty), .ttl:not(:empty), .on, .bio, .rows, .ex')].find((h) => h.getClientRects().length) || card;
       const stuck = head.getBoundingClientRect().bottom < line && card.getBoundingClientRect().bottom > line + 90;
       card.classList.toggle('stuck', stuck);
     });

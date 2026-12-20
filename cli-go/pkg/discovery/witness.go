@@ -1,6 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -12,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // A witness is a discovery service's countersignature over something it
-// observed — SIGNET epic 32.
+// observed.
 //
 // It says: "at WitnessedAt, a party who could sign as this domain presented me
 // these exact values, and the signature verified against the key the domain
@@ -41,8 +44,8 @@ import (
 const (
 	WitnessActionContent     = "content-registration"
 	WitnessActionKeyRotation = "key-rotation"
-	// WitnessActionRelationship is a blessing decision the post author signed
-	// (SIGNET epic 45 D7). Decision is the request's action (grant/deny); the
+	// WitnessActionRelationship is a blessing decision the post author signed.
+	// Decision is the request's action (grant/deny); the
 	// marker fields and grant_state are present only for a user agent's act.
 	WitnessActionRelationship = "relationship-update"
 	// WitnessActionSiteBranched is a site announcing it branched from another
@@ -323,11 +326,16 @@ func MergeWitnesses(existing []Witness, add ...Witness) ([]Witness, bool) {
 // requestID, when non-empty, is sent as X-Request-Id: the fetch crosses into the
 // DS, and the baseline is that a correlation id travels across every boundary.
 func FetchDSPublicKey(hc *http.Client, dsURL, keyID, requestID string) (string, error) {
+	return fetchDSPublicKey(hc, dsURL, keyID, requestID, "")
+}
+
+// fetchDSPublicKey is FetchDSPublicKey for a named role (its User-Agent).
+func fetchDSPublicKey(hc *http.Client, dsURL, keyID, requestID, role string) (string, error) {
 	if hc == nil {
 		hc = &http.Client{Timeout: 10 * time.Second}
 	}
 	endpoint := strings.TrimRight(dsURL, "/") + "/v1/sites/public-key?key_id=" + url.QueryEscape(keyID)
-	req, err := http.NewRequest(http.MethodGet, endpoint, nil)
+	req, err := NewRequestAs(context.Background(), role, http.MethodGet, endpoint, nil)
 	if err != nil {
 		return "", err
 	}
@@ -339,6 +347,9 @@ func FetchDSPublicKey(hc *http.Client, dsURL, keyID, requestID string) (string, 
 		return "", err
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable {
+		return "", fmt.Errorf("%w: HTTP %d from %s", ErrRateLimited, resp.StatusCode, endpoint)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return "", fmt.Errorf("HTTP %d from %s", resp.StatusCode, endpoint)
 	}

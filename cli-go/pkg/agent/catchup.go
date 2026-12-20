@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package agent
 
 import (
@@ -5,12 +7,12 @@ import (
 	"encoding/json"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// The catch-up record (epic 11 D13).
+// The catch-up record.
 //
 // When Rosie becomes live for a user she makes ONE pass over blessing requests
 // still pending, because the sync cursor already passed over requests that

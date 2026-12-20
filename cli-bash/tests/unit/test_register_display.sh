@@ -13,7 +13,7 @@
 start_fake_ds() {
     local dir="$1" origin="$2" source="$3"
     cat > "$dir/fake_ds.py" <<'PY'
-import http.server, json, os, sys, urllib.parse
+import http.server, json, os, sys, threading, urllib.parse
 d, origin, source, projections_up = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] == "1"
 class H(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -40,10 +40,14 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send(404, {})
 s = http.server.HTTPServer(("127.0.0.1", 0), H)
 with open(os.path.join(d, "port"), "w") as f: f.write(str(s.server_address[1]))
+# A test that never stops this server must not leave it running: it exits by itself.
+threading.Timer(120, os._exit, [0]).start()
 s.serve_forever()
 PY
     python3 "$dir/fake_ds.py" "$dir" "$origin" "$source" "${4:-1}" > /dev/null 2>&1 &
-    FAKE_DS_PID=$!
+    # This runs inside $(...), a subshell, so a variable would never reach the test: the
+    # test reads the pid from the file (stop_fake_ds).
+    echo $! > "$dir/pid"
     local i
     for i in $(seq 1 50); do
         [ -s "$dir/port" ] && break
@@ -51,6 +55,8 @@ PY
     done
     echo "http://127.0.0.1:$(cat "$dir/port")"
 }
+
+stop_fake_ds() { [ -f "$1/pid" ] && kill "$(cat "$1/pid")" 2>/dev/null; return 0; }
 
 registers_in() { [ -f "$1/registers" ] && wc -l < "$1/registers" | tr -d ' ' || echo 0; }
 
@@ -65,7 +71,7 @@ test_register_display_website_needs_the_flag() {
     # The www twin of the domain is the display website of dana.polis.pub.
     export DISCOVERY_SERVICE_URL
     DISCOVERY_SERVICE_URL=$(start_fake_ds "$ds_dir" "https://www.danawrites.com" "dana.polis.pub")
-    trap 'kill $FAKE_DS_PID 2>/dev/null; rm -rf "$ds_dir"; teardown_test_env' EXIT
+    trap 'stop_fake_ds "$ds_dir"; rm -rf "$ds_dir"; teardown_test_env' EXIT
 
     export POLIS_BASE_URL="https://danawrites.com"
     "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
@@ -110,7 +116,7 @@ test_register_goes_ahead_when_no_projection_names_the_domain() {
     ds_dir=$(mktemp -d)
     export DISCOVERY_SERVICE_URL
     DISCOVERY_SERVICE_URL=$(start_fake_ds "$ds_dir" "https://other.example" "bob.polis.pub")
-    trap 'kill $FAKE_DS_PID 2>/dev/null; rm -rf "$ds_dir"; teardown_test_env' EXIT
+    trap 'stop_fake_ds "$ds_dir"; rm -rf "$ds_dir"; teardown_test_env' EXIT
 
     export POLIS_BASE_URL="https://test.example.com"
     "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
@@ -134,7 +140,7 @@ test_register_goes_ahead_when_the_check_cannot_run() {
     ds_dir=$(mktemp -d)
     export DISCOVERY_SERVICE_URL
     DISCOVERY_SERVICE_URL=$(start_fake_ds "$ds_dir" "https://www.danawrites.com" "dana.polis.pub" 0)
-    trap 'kill $FAKE_DS_PID 2>/dev/null; rm -rf "$ds_dir"; teardown_test_env' EXIT
+    trap 'stop_fake_ds "$ds_dir"; rm -rf "$ds_dir"; teardown_test_env' EXIT
 
     export POLIS_BASE_URL="https://danawrites.com"
     "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1

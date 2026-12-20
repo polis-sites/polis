@@ -1,18 +1,20 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io"
 	"os"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// Close-out F15: `polis index` dropped lines it could not parse and reported
+// `polis index` dropped lines it could not parse and reported
 // the rest as the whole index.
 func TestIndexCommand_ReportsSkippedLines(t *testing.T) {
 	dir := t.TempDir()

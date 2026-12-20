@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cache
 
 import (
@@ -9,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
-	"github.com/vdibart/polis-cli/cli-go/pkg/verify"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/verify"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // KindBlessed is the cache kind for blessed comments authored by another tenant

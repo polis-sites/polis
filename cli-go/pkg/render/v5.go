@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 // ⭐ THE v5 SHAPE: the public site as cards under the site's own menu.
@@ -34,23 +36,24 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 	"html"
 	"net/url"
 	"os"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitemap"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/template"
-	"github.com/vdibart/polis-cli/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitemap"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/template"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 // v5Sections is the site's menu, in its order (spec 3.8), each item with
@@ -80,7 +83,8 @@ type v5Comment struct {
 }
 
 // renderV5All renders a v5 site: every item's page, the default view, the
-// profile, the stylesheet and the controller, then the sitemap and the terms.
+// profile, the stylesheet and the controller, then the sitemap, the feed and
+// the terms.
 func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 	stats := &RenderStats{}
 	if err := theme.CopyV5CSS(r.config.Site, r.themeName); err != nil {
@@ -88,6 +92,12 @@ func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 	}
 	if err := theme.CopyV5Controller(r.config.Site); err != nil {
 		return nil, fmt.Errorf("write v5 controller: %w", err)
+	}
+	if err := r.installV5Fonts(); err != nil {
+		return nil, fmt.Errorf("write v5 fonts: %w", err)
+	}
+	if err := writeShareCard(r.config.Site); err != nil {
+		return nil, err
 	}
 	// The theme's values, with the site's own over them, reach the pages too:
 	// the fonts' address, and the site's mark in the theme's colours. A
@@ -183,6 +193,9 @@ func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 	}); err != nil {
 		fmt.Fprintf(os.Stderr, "[!] sitemap rebuild failed: %v\n", err)
 	}
+	if err := r.writeV5Feed(posts); err != nil {
+		fmt.Fprintf(os.Stderr, "[!] feed rebuild failed: %v\n", err)
+	}
 	if err := r.RenderLicenseSurfaces(); err != nil {
 		return nil, fmt.Errorf("failed to render licence surfaces: %w", err)
 	}
@@ -255,11 +268,18 @@ func (r *PageRenderer) v5PostCard(p v5Post, open bool) (string, string, error) {
 		lead = MarkdownToPlainText(body, 90)
 	}
 	vars["lead"] = html.EscapeString(lead)
+	// Its microformats: a post the page draws untitled has no name, as an
+	// IndieWeb note has none; its words are its content open, its summary folded.
+	vars["name_class"] = ` class="p-name"`
 	if title == "" || TitleStartsFirstSentence(title, body) {
 		vars["title_class"] = " untitled"
+		vars["name_class"] = ""
 	}
-	vars["body"] = bodyHTML
+	vars["author_card"] = r.v5AuthorCard()
+	vars["content_class"] = " e-content"
+	vars["body"] = v5OwnLinks(bodyHTML) // the owner's own words: their links pass credit
 	if !open {
+		vars["content_class"] = " p-summary"
 		vars["body"] = V5FoldedOpening(string(src), false) // a neighbour carries its opening lines, never its full words (4.2, SEO rule 3)
 	}
 	vars["terms"] = v5TermsLink(license.ParseBlock(string(src)), open)
@@ -275,8 +295,9 @@ func (r *PageRenderer) v5PostCard(p v5Post, open bool) (string, string, error) {
 		for _, c := range blessed {
 			// The date links to the comment on its writer's own site: a blessed
 			// comment shown here is a copy, and the copy points to the original (4.1).
-			fmt.Fprintf(&t, `<div class="cm">%s<div class="cm-meta">%s<a class="cm-d" href="%s" rel="noopener" target="_blank">%s</a></div><div class="cm-x">%s</div></div>`,
-				c.AuthorAvatarHTML, v5CommentAuthor(c.AuthorDomain), html.EscapeString(V5CommentPage(c.URL)), html.EscapeString(v5Date(c.Published)), c.Content)
+			own := r.v5IsOwner(c.AuthorDomain)
+			fmt.Fprintf(&t, `<div class="cm">%s<div class="cm-meta">%s<a class="cm-d" href="%s" rel="%s" target="_blank">%s</a></div><div class="cm-x">%s</div></div>`,
+				c.AuthorAvatarHTML, v5CommentAuthor(c.AuthorDomain, own), html.EscapeString(V5CommentPage(c.URL)), v5LinkRel(own), html.EscapeString(v5Date(c.Published)), v5CommentersWords(c.Content, own))
 		}
 		if len(blessed) == 0 {
 			t.WriteString(`<div class="cm-none">No comments yet.</div>`)
@@ -286,7 +307,7 @@ func (r *PageRenderer) v5PostCard(p v5Post, open bool) (string, string, error) {
 		// which covers it when it loads. Without script it says where to go.
 		domain := html.EscapeString(r.getAuthorDomain())
 		vars["reply"] = fmt.Sprintf(`<div data-polis-widget="reply" data-page-type="post" data-post-url="%s" data-author="%s">`+
-			`<p class="reply-fallback"><a href="https://polis.pub/?intent=comment&amp;author=%s" rel="nofollow">Reply from your own polis site</a></p></div>`,
+			`<p class="reply-fallback"><a href="https://polis.pub/?intent=comment&amp;author=%s" rel="noopener nofollow ugc">Reply from your own polis site</a></p></div>`,
 			html.EscapeString(r.buildURL(strings.TrimPrefix(p.page, "/"))), domain, domain)
 	}
 	card, err := r.renderV5("post", vars)
@@ -303,6 +324,7 @@ func (r *PageRenderer) v5PostCard(p v5Post, open bool) (string, string, error) {
 	head, err := r.v5Head(v5HeadData{
 		title: title, description: buildOGDescription(body), canonical: r.buildURL(p.page),
 		terms: terms, jsonld: "post", published: p.published, modified: fm["updated"], licenseURL: licenseURL,
+		source: p.source,
 	})
 	return card, head, err
 }
@@ -342,8 +364,17 @@ func (r *PageRenderer) v5CommentCard(c v5Comment, open bool) (string, string, st
 	vars["reply_url"] = replyPage
 	vars["reply_title"] = html.EscapeString(title)
 	vars["reply_site"] = html.EscapeString(domain)
-	vars["body"] = bodyHTML
+	if replyURL != "" {
+		vars["reply_class"] = " u-in-reply-to"
+	}
+	vars["author_card"] = r.v5AuthorCard()
+	vars["content_class"] = " e-content"
+	// A comment's images load only when a reader asks. Its links are the
+	// owner's own, as a post's are: every comment in the site's index is one
+	// the site signed.
+	vars["body"] = v5ImagesAsLinks(v5OwnLinks(bodyHTML), true)
 	if !open {
+		vars["content_class"] = " p-summary"
 		vars["body"] = V5FoldedOpening(string(src), true)
 	}
 	vars["terms"] = v5TermsLink(license.ParseBlock(string(src)), open)
@@ -368,6 +399,7 @@ func (r *PageRenderer) v5CommentCard(c v5Comment, open bool) (string, string, st
 		title: "A reply to “" + title + "”", description: buildOGDescription(stripFrontmatter(string(src))),
 		canonical: r.buildURL(c.page), terms: terms,
 		jsonld: "comment", published: c.published, about: replyURL, licenseURL: licenseURL,
+		source: c.source,
 	})
 	// The page's own name is what it is: a reply to the other site's post, as
 	// its Open Graph title says, never that post's title alone.
@@ -422,17 +454,21 @@ func (r *PageRenderer) v5ItemVars(page, published string, open bool) map[string]
 		"open": "",
 		// Every variable a card template names has a value, empty when the
 		// card has none: an unset name would be left in the page as written.
-		"title_class": "",
-		"thread":      "",
-		"terms":       "",
-		"blessed":     "",
-		"agent":       "",
-		"hx":          "h3",
-		"on_tag":      "div",
-		"role":        ` data-neighbour`,
-		"site_out":    html.EscapeString(r.getAuthorDomain()),
-		"shown":       "",
-		"reply":       "",
+		"title_class":   "",
+		"thread":        "",
+		"terms":         "",
+		"blessed":       "",
+		"agent":         "",
+		"hx":            "h2",
+		"on_tag":        "div",
+		"role":          ` data-neighbour`,
+		"site_out":      html.EscapeString(r.getAuthorDomain()),
+		"shown":         "",
+		"reply":         "",
+		"name_class":    "",
+		"content_class": "",
+		"author_card":   "",
+		"reply_class":   "",
 	}
 	if open {
 		// The page's own item: its heading is the page's one h1 (4.2, SEO rule 2).
@@ -463,20 +499,21 @@ func (r *PageRenderer) writeV5Page(page, section string, single bool, cards, tit
 		pageTitle = title + " — " + site
 	}
 	vars := map[string]string{
-		"page_title":     html.EscapeString(pageTitle),
-		"site_domain":    html.EscapeString(r.getAuthorDomain()),
-		"mark":           r.v5Mark(),
-		"section":        section,
-		"body_class":     "",
-		"body_attrs":     "",
-		"cards":          cards,
-		"canonical_url":  html.EscapeString(r.buildURL(v5Address(page))),
-		"v5_version":     bundle.V5ShapeVersion,
-		"fonts_href":     html.EscapeString(theme.V5FontsHref(r.v5theme)),
-		"widget_version": WidgetVersion,
-		"templates":      templates,
-		"head":           head,
-		"site_h1":        "",
+		"page_title":    html.EscapeString(pageTitle),
+		"site_domain":   html.EscapeString(r.getAuthorDomain()),
+		"mark":          r.v5Mark(),
+		"section":       section,
+		"body_class":    "",
+		"body_attrs":    "",
+		"cards":         cards,
+		"canonical_url": html.EscapeString(r.buildURL(v5Address(page))),
+		"v5_version":    bundle.V5ShapeVersion,
+		"fonts":         r.v5FontsTags(),
+		"widget":        r.v5WidgetTag(),
+		"templates":     templates,
+		"head":          head + r.v5RelMe(),
+		"site_h1":       "",
+		"lang":          html.EscapeString(r.getSiteLanguage()),
 	}
 	if page == "index.html" {
 		// The home page's one h1 is the site's name (4.2, SEO rule 2): its cards
@@ -498,6 +535,9 @@ func (r *PageRenderer) writeV5Page(page, section string, single bool, cards, tit
 	// script then fills cards from the query, never from a post page.
 	if r.postPagesElsewhere() {
 		vars["body_attrs"] = ` data-posts-elsewhere="1"`
+	}
+	if !r.v5ThirdParty().FollowingLatest {
+		vars["body_attrs"] += ` data-following-latest="off"`
 	}
 	out, err := r.renderV5("frame", vars)
 	if err != nil {
@@ -541,7 +581,7 @@ func v5Menu(current, domain, tools string) string {
 			class += " on"
 			current = ` aria-current="page"`
 		}
-		return fmt.Sprintf(`<a class="%s" href="%s" data-way="%s" title="%s"%s><svg viewBox="0 0 24 24" aria-hidden="true">%s</svg><span class="lbl">%s</span></a>`, class, href, key, label, current, icon, label)
+		return fmt.Sprintf(`<a class="%s" href="%s" data-way="%s" title="%s" aria-label="%s"%s><svg viewBox="0 0 24 24" aria-hidden="true">%s</svg><span class="lbl">%s</span></a>`, class, href, key, label, label, current, icon, label)
 	}
 	var b strings.Builder
 	b.WriteString(`<div class="box">`)
@@ -561,7 +601,7 @@ func v5Menu(current, domain, tools string) string {
 	// by the stylesheet unless the page's body carries pn-owner, which the
 	// visitor nav sets only for the site's own author. The page stays the
 	// same for everyone and names no reader.
-	b.WriteString(`<a class="way own-only" href="/_/" data-way="home" title="home"><svg viewBox="0 0 24 24" aria-hidden="true">` + v5HomeIcon + `</svg><span class="lbl">home</span></a>`)
+	b.WriteString(`<a class="way own-only" href="/_/" data-way="home" title="home" aria-label="home"><svg viewBox="0 0 24 24" aria-hidden="true">` + v5HomeIcon + `</svg><span class="lbl">home</span></a>`)
 	b.WriteString(`</div>`)
 	return b.String()
 }
@@ -779,11 +819,13 @@ type v5HeadData struct {
 	about                         string         // a comment's: the address of what it answers
 	published, modified           string
 	licenseURL                    string
+	source                        string // the item's signed source, site-relative: linked as its text/markdown alternate
 }
 
 // v5Head is a page's head beyond its title and canonical link, as v4's is:
-// the description, the sitemap, Open Graph and Twitter cards, JSON-LD, and
-// the licence (<link rel="license"> and the AIPREF content-usage meta).
+// the description, the sitemap, the feed, Open Graph and Twitter cards,
+// JSON-LD, and the licence (<link rel="license"> and the AIPREF content-usage
+// meta).
 // Every value is escaped here, because the template engine substitutes raw.
 // ⛔ A page with no stated terms carries no licence tags: absent means
 // unstated, and an empty assertion would be worse than silence.
@@ -795,17 +837,27 @@ func (r *PageRenderer) v5Head(d v5HeadData) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, `<meta name="description" content="%s">`+"\n", attrEscape(desc))
 	b.WriteString(`<link rel="sitemap" type="application/xml" title="Sitemap" href="/sitemap.xml">` + "\n")
+	b.WriteString(v5FeedLink + "\n")
+	if d.source != "" {
+		// The bytes the signature covers, for a reader that has only the page.
+		fmt.Fprintf(&b, `<link rel="alternate" type="text/markdown" href="%s">`+"\n", attrEscape(r.buildURL(d.source)))
+	}
 	ogType := "website"
 	if d.jsonld == "post" {
 		ogType = "article"
 	}
-	image := attrEscape(r.buildURL("favicon.svg"))
+	// The preview image is the site's og.png (sharecard.go), a PNG: most
+	// platforms render no SVG preview, so favicon.svg showed nothing.
+	image := attrEscape(r.buildURL(ShareCardKey))
 	fmt.Fprintf(&b, `<meta property="og:title" content="%s">`+"\n", attrEscape(d.title))
 	fmt.Fprintf(&b, `<meta property="og:description" content="%s">`+"\n", attrEscape(desc))
 	fmt.Fprintf(&b, `<meta property="og:url" content="%s">`+"\n", attrEscape(d.canonical))
 	fmt.Fprintf(&b, `<meta property="og:type" content="%s">`+"\n", ogType)
 	fmt.Fprintf(&b, `<meta property="og:image" content="%s">`+"\n", image)
-	b.WriteString(`<meta name="twitter:card" content="summary">` + "\n")
+	b.WriteString(`<meta property="og:image:type" content="image/png">` + "\n")
+	b.WriteString(`<meta property="og:image:width" content="1200">` + "\n")
+	b.WriteString(`<meta property="og:image:height" content="630">` + "\n")
+	b.WriteString(`<meta name="twitter:card" content="summary_large_image">` + "\n")
 	fmt.Fprintf(&b, `<meta name="twitter:title" content="%s">`+"\n", attrEscape(d.title))
 	fmt.Fprintf(&b, `<meta name="twitter:description" content="%s">`+"\n", attrEscape(desc))
 	fmt.Fprintf(&b, `<meta name="twitter:image" content="%s">`+"\n", image)
@@ -974,17 +1026,59 @@ func v5Neighbours(n, i int) (above, below []int) {
 
 // v5Stream is an item's page: its folded neighbours above, the item open, and
 // its folded neighbours below.
+//
+// ⭐ The item's h1 is the page's first heading: a neighbour above it carries
+// its title as words, not as a heading, so a reader moving by heading meets
+// the page's own item first, then the neighbours below it. And no neighbour
+// is an h-entry: the page's one entry is its own item, the one an IndieWeb
+// reader takes from it.
 func v5Stream(folded []string, i int, open string) string {
 	above, below := v5Neighbours(len(folded), i)
 	var b strings.Builder
 	for _, k := range above {
-		b.WriteString(folded[k])
+		b.WriteString(v5TitleAsWords(v5NotAnEntry(folded[k])))
 	}
 	b.WriteString(open)
 	for _, k := range below {
-		b.WriteString(folded[k])
+		b.WriteString(v5NotAnEntry(folded[k]))
 	}
 	return b.String()
+}
+
+// v5CardTitle is a folded card's title heading: an h2 holding the link to the
+// card's page (the post template's, with its optional class).
+var v5CardTitle = regexp.MustCompile(`<h2(?: class="([^"]*)")?>(<a class="perma" [^>]*>[^<]*</a>)</h2>`)
+
+// v5TitleAsWords is a folded card with its title as words (a div.ttl, drawn as
+// the heading is), for a card above the item on an item's own page.
+func v5TitleAsWords(card string) string {
+	done := false
+	return v5CardTitle.ReplaceAllStringFunc(card, func(h string) string {
+		if done {
+			return h
+		}
+		done = true
+		m := v5CardTitle.FindStringSubmatch(h)
+		class := "ttl"
+		if m[1] != "" {
+			class += " " + m[1]
+		}
+		return `<div class="` + class + `">` + m[2] + `</div>`
+	})
+}
+
+// v5NotAnEntry is a folded card (a post or a comment) that is not an h-entry: its root class
+// and its author card go, and the properties left have no entry to belong to.
+// The root class is the article's (the card's first tag, after its template's
+// comment); the author card is
+// the card's own, which is a fixed string, never a commenter's words.
+func v5NotAnEntry(card string) string {
+	if a := strings.Index(card, "<article "); a >= 0 {
+		if i := strings.Index(card[a:], ">"); i > 0 {
+			card = card[:a] + strings.Replace(card[a:a+i], " h-entry", "", 1) + card[a+i:]
+		}
+	}
+	return v5AuthorCardTag.ReplaceAllString(card, "")
 }
 
 // V5FoldedOpening is the words a folded v5 card shows for one of the site's own
@@ -1112,16 +1206,167 @@ func (r *PageRenderer) removeV5PostPage(page string) {
 // rendered again.
 var DisplayOf func(domain string) string
 
+// v5UGCLinks marks the links inside another site's comment as user content:
+// the sanitizer already gives each link out rel="nofollow", and a link a
+// commenter wrote is "ugc" as well, like every other link on a v5 page that
+// leaves for another site.
+func v5UGCLinks(content string) string {
+	return strings.ReplaceAll(content, ` rel="nofollow"`, ` rel="nofollow ugc"`)
+}
+
+// v5IsOwner reports whether a comment's author is the site's own owner: the
+// domain the comment was published at is this site's. ⛔ Decided by the domain
+// alone, never by anything the comment says of itself.
+func (r *PageRenderer) v5IsOwner(authorDomain string) bool {
+	own := r.getAuthorDomain()
+	return own != "" && strings.EqualFold(authorDomain, own)
+}
+
+// v5LinkRel is the rel of a comment's link out: the owner's own passes credit,
+// anyone else's is user content the site does not vouch for.
+func v5LinkRel(own bool) string {
+	if own {
+		return "noopener"
+	}
+	return "noopener nofollow ugc"
+}
+
 // v5CommentAuthor is a comment's author line: its site, by its display
-// website when it has one.
-func v5CommentAuthor(domain string) string {
-	d := html.EscapeString(domain)
+// website when it has one. own: the author is the site's owner.
+func v5CommentAuthor(domain string, own bool) string {
+	d, rel := html.EscapeString(domain), v5LinkRel(own)
 	if DisplayOf != nil {
 		if o := DisplayOf(domain); strings.HasPrefix(o, "https://") && !strings.ContainsAny(o[len("https://"):], "/?#\"\\ <>") {
 			name := html.EscapeString(strings.TrimPrefix(o, "https://"))
-			return `<a href="` + html.EscapeString(o) + `" rel="noopener" title="` + name + `, the website of ` + d + `">` + name + `</a>` +
-				`<a class="cm-hp" href="https://` + d + `" rel="noopener" title="` + d + `, where this site is signed">polis</a>`
+			return `<a href="` + html.EscapeString(o) + `" rel="` + rel + `" title="` + name + `, the website of ` + d + `">` + name + `</a>` +
+				`<a class="cm-hp" href="https://` + d + `" rel="` + rel + `" title="` + d + `, where this site is signed">polis</a>`
 		}
 	}
-	return `<a href="https://` + d + `" rel="noopener">` + d + `</a>`
+	return `<a href="https://` + d + `" rel="` + rel + `">` + d + `</a>`
+}
+
+// v5OwnLinks is the site owner's own words with their links as written: the
+// sanitizer gives every link rel="nofollow", which is right for words the
+// site does not vouch for and wrong for the owner's, who chose each link. A
+// post's body is the owner's, and so are the owner's own comments; anyone
+// else's words keep theirs (v5UGCLinks).
+func v5OwnLinks(bodyHTML string) string {
+	return strings.ReplaceAll(bodyHTML, ` rel="nofollow"`, "")
+}
+
+var (
+	v5ImageOrAnchor = regexp.MustCompile(`<img\b[^>]*>|<a\b[^>]*>|</a>`)
+	v5ImgSrc        = regexp.MustCompile(`\ssrc="([^"]*)"`)
+	v5ImgAlt        = regexp.MustCompile(`\salt="([^"]*)"`)
+)
+
+// v5ImagesAsLinks draws each image in a comment's words as a link to it, so a
+// reader's browser asks the commenter's server for nothing until the reader
+// chooses to: an image that loaded with the page would tell its server who
+// read it, and when. The link says what the image is ("image: " and its
+// description, or its address). An image that was itself a link's content
+// becomes that link's words, never a link inside a link.
+//
+// own: the words are the site owner's, so the link passes credit.
+//
+// content is the sanitizer's output, whose attribute values are escaped and
+// never hold a raw '>', so its tags can be read by pattern.
+func v5ImagesAsLinks(content string, own bool) string {
+	inLink := 0
+	return v5ImageOrAnchor.ReplaceAllStringFunc(content, func(tag string) string {
+		switch {
+		case strings.HasPrefix(tag, "</a"):
+			if inLink > 0 {
+				inLink--
+			}
+			return tag
+		case strings.HasPrefix(tag, "<a"):
+			inLink++
+			return tag
+		}
+		src := ""
+		if m := v5ImgSrc.FindStringSubmatch(tag); m != nil {
+			src = m[1]
+		}
+		alt := ""
+		if m := v5ImgAlt.FindStringSubmatch(tag); m != nil {
+			alt = strings.TrimSpace(m[1])
+		}
+		where := html.UnescapeString(src)
+		where = strings.TrimPrefix(strings.TrimPrefix(where, "https://"), "http://")
+		label := "image: " + html.EscapeString(where)
+		if alt != "" {
+			label = "image: " + alt + ` <span class="img-at">(` + html.EscapeString(where) + `)</span>`
+		}
+		if inLink > 0 || src == "" {
+			return `<span class="img-link">` + label + `</span>`
+		}
+		return `<a class="img-link" href="` + src + `" rel="` + v5LinkRel(own) + `" target="_blank">` + label + `</a>`
+	})
+}
+
+// v5AuthorCardTag finds the author card v5AuthorCard draws.
+var v5AuthorCardTag = regexp.MustCompile(`<a class="p-author h-card" href="/" hidden>[^<]*</a>`)
+
+// v5AuthorCard is the author of one of the site's items as microformats2 reads one: an h-card
+// naming the site's owner, at the site's address. Hidden: the top bar already
+// shows whose site this is, and this says it to software.
+func (r *PageRenderer) v5AuthorCard() string {
+	return `<a class="p-author h-card" href="/" hidden>` + html.EscapeString(v5Or(r.getAuthorName(), r.getAuthorDomain())) + `</a>`
+}
+
+// v5DisplayOrigins are the display websites the site has authorised (its live
+// projection records), sorted. A record is issued only once the website's own
+// confirmation names the site, so each is a link both halves made.
+func (r *PageRenderer) v5DisplayOrigins() []string {
+	return attestation.LiveDisplayOrigins(r.config.Site)
+}
+
+// v5RelMe links the site to its display websites with rel="me", one link each
+// way being how the IndieWeb checks that two sites are one person's: the
+// website links back to the site (the SDK's relMeLink), and its confirmation
+// file names it.
+func (r *PageRenderer) v5RelMe() string {
+	var b strings.Builder
+	for _, o := range r.v5DisplayOrigins() {
+		fmt.Fprintf(&b, `<link rel="me" href="%s">`+"\n", attrEscape(o))
+	}
+	return b.String()
+}
+
+// v5Microformat is a class a microformats2 reader acts on: a root (h-) or a
+// property (p-, u-, dt-, e-).
+var v5Microformat = regexp.MustCompile(`^(h|p|u|dt|e)-`)
+
+var v5ClassAttr = regexp.MustCompile(`\sclass="([^"]*)"`)
+
+// v5NoMicroformats takes the microformats2 classes out of a commenter's words:
+// a comment is drawn inside the owner's post, and a class written there would
+// otherwise read as part of the owner's entry (another name, another author).
+func v5NoMicroformats(content string) string {
+	return v5ClassAttr.ReplaceAllStringFunc(content, func(attr string) string {
+		m := v5ClassAttr.FindStringSubmatch(attr)
+		var keep []string
+		for _, c := range strings.Fields(m[1]) {
+			if !v5Microformat.MatchString(c) {
+				keep = append(keep, c)
+			}
+		}
+		if len(keep) == 0 {
+			return ""
+		}
+		return ` class="` + strings.Join(keep, " ") + `"`
+	})
+}
+
+// v5CommentersWords is a blessed comment's words, as a v5 page draws them
+// inside the owner's post: no microformats of their own, images as links, and
+// links marked as user content. own: the owner commented on their own post,
+// and their links pass credit.
+func v5CommentersWords(content string, own bool) string {
+	words := v5ImagesAsLinks(v5NoMicroformats(content), own)
+	if own {
+		return v5OwnLinks(words)
+	}
+	return v5UGCLinks(words)
 }

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -12,11 +14,11 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"golang.org/x/term"
 )
 
@@ -35,7 +37,7 @@ func handleDMPublishKey(create bool) {
 	dir := getDataDir()
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("cannot read identity private key: %v", err)
+		exitErrorCode(codeNotReady, "cannot read identity private key: %v", err)
 	}
 	created, err := publishMessagesKey(getSite(), privKey, create)
 	if err != nil {
@@ -88,8 +90,7 @@ func publishMessagesKey(st storage.Site, privKey []byte, create bool) (created b
 
 func handleDM(args []string) {
 	if len(args) < 1 {
-		printDMUsage()
-		os.Exit(1)
+		exitUsage("", printDMUsage)
 	}
 
 	subcommand := args[0]
@@ -100,53 +101,49 @@ func handleDM(args []string) {
 	// directory that is not a site gained a .polis tree and the command said
 	// nothing was wrong.
 	if subcommand != "decrypt" && !isPolisSite(getDataDir()) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	switch subcommand {
 	case "list":
+		plainArgs("dm list", subArgs, noArgs, "")
 		handleDMList()
 	case "read":
-		if len(subArgs) < 1 {
-			exitError("Usage: polis dm read <conversation_id>")
-		}
+		subArgs = plainArgs("dm read", subArgs, exactly(1), "<conversation_id>")
 		handleDMRead(subArgs[0])
 	case "send":
-		if len(subArgs) < 2 {
-			exitError("Usage: polis dm send <recipient_url> <message>")
-		}
+		subArgs = plainArgs("dm send", subArgs, atLeast(2), "<recipient_url> <message>")
 		message := strings.Join(subArgs[1:], " ")
 		handleDMSend(subArgs[0], message)
 	case "retry":
 		convID := ""
-		if len(subArgs) > 0 {
+		if subArgs = plainArgs("dm retry", subArgs, between(0, 1), "[conversation_id]"); len(subArgs) > 0 {
 			convID = subArgs[0]
 		}
 		handleDMRetry(convID)
+	case "key":
+		subArgs = plainArgs("dm key", subArgs, exactly(1), "<recipient_url>")
+		handleDMKey(subArgs[0])
+	case "accept-key":
+		subArgs = plainArgs("dm accept-key", subArgs, atLeast(2), "<recipient_url> <fingerprint>")
+		handleDMAcceptKey(subArgs[0], strings.Join(subArgs[1:], " "))
 	case "config":
+		plainArgs("dm config", subArgs, noArgs, "")
 		handleDMConfig()
 	case "decrypt":
 		handleDMDecrypt(subArgs)
 	case "publish-key":
-		create := false
-		for _, a := range subArgs {
-			switch a {
-			case "--create":
-				create = true
-			default:
-				exitError("Unknown option for 'dm publish-key': %s", a)
-			}
-		}
-		handleDMPublishKey(create)
+		fs := newFlagSet("dm publish-key")
+		create := fs.Bool("create", false, "Make the keyring even though a messages key is already published")
+		parseArgs(fs, subArgs, noArgs, "[--create]")
+		handleDMPublishKey(*create)
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown dm subcommand: %s\n", subcommand)
-		printDMUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown dm subcommand: %s", subcommand), printDMUsage)
 	}
 }
 
 func printDMUsage() {
-	fmt.Print(`Polis DM - Direct Messages
+	fmt.Print(`polis DM - Direct Messages
 
 Usage:
   polis dm <subcommand> [options]
@@ -155,7 +152,12 @@ Subcommands:
   list                    List DM conversations
   read <conversation_id>  Read messages in a conversation
   send <url> <message>    Send a DM to a recipient
-  retry [conversation_id] Retry delivering unsent messages
+  retry [conversation_id] List messages that were not delivered (it resends nothing)
+  key <url>               Show a recipient's messages-key fingerprint beside your own,
+                          to compare with them by another route
+  accept-key <url> <fingerprint>
+                          Accept a recipient's new messages key once you have compared
+                          its fingerprint (a send to a changed key is refused until then)
   config                  Show DM acceptance policy
   decrypt [options]       Decrypt and print your messages from a local/exported site
   publish-key [--create]  Publish your DM messages key into .well-known/polis,
@@ -236,22 +238,14 @@ func handleDMList() {
 // runs locally with golang.org/x/crypto (Argon2id + NaCl), byte-for-byte the same
 // wrap the browser produced. The DataDir is the (possibly read-only) export dir.
 func handleDMDecrypt(args []string) {
-	usePhrase := false
-	convFilter := ""
-	for i := 0; i < len(args); i++ {
-		switch args[i] {
-		case "--phrase", "--recovery":
-			usePhrase = true
-		case "--conversation", "-c":
-			if i+1 >= len(args) {
-				exitError("--conversation needs a conversation id")
-			}
-			convFilter = args[i+1] //nolint:gosec // G602: bounds-checked on the line above
-			i++
-		default:
-			exitError("Unknown option for 'dm decrypt': %s", args[i])
-		}
-	}
+	var usePhrase bool
+	var convFilter string
+	flags := newFlagSet("dm decrypt")
+	flags.BoolVar(&usePhrase, "phrase", false, "Unlock with your recovery phrase instead of your password")
+	flags.BoolVar(&usePhrase, "recovery", false, "Same as --phrase")
+	flags.StringVar(&convFilter, "conversation", "", "Limit output to one conversation")
+	flags.StringVar(&convFilter, "c", "", "Same as --conversation")
+	parseArgs(flags, args, noArgs, "[--phrase] [--conversation <id>]")
 
 	dataDir := getDataDir()
 	site := storage.At(dataDir)
@@ -262,7 +256,7 @@ func handleDMDecrypt(args []string) {
 	kr, err := dm.LoadKeyring(site)
 	if err != nil {
 		if errors.Is(err, fs.ErrNotExist) {
-			exitError("No DM keyring at %s — is this an unzipped polis site export?", dmDir)
+			exitErrorCode(codeNotFound, "No DM keyring at %s — is this an unzipped polis site export?", dmDir)
 		}
 		exitError("Load keyring: %v", err)
 	}
@@ -283,7 +277,7 @@ func handleDMDecrypt(args []string) {
 	if len(pwEpochs) > 0 {
 		secret := promptDMSecret(usePhrase)
 		if secret == "" {
-			exitError("No %s entered.", secretLabel(usePhrase))
+			exitErrorCode(codeInvalidRequest, "No %s entered.", secretLabel(usePhrase))
 		}
 		for _, id := range pwEpochs {
 			var d []byte
@@ -321,6 +315,8 @@ func handleDMDecrypt(args []string) {
 		At       string `json:"timestamp"`
 		KeyEpoch int    `json:"key_epoch"`
 		Locked   bool   `json:"locked"`
+		// Undecryptable: the key is here and the stored copy does not open.
+		Undecryptable bool `json:"undecryptable"`
 	}
 	type outConv struct {
 		ID       string   `json:"id"`
@@ -328,7 +324,7 @@ func handleDMDecrypt(args []string) {
 		Messages []outMsg `json:"messages"`
 	}
 
-	var convs []outConv
+	convs := []outConv{} // [] when there are none, never null
 	for _, e := range entries {
 		id := dm.ComputeConversationID(self, e.Peer)
 		if convFilter != "" && convFilter != id {
@@ -338,11 +334,11 @@ func handleDMDecrypt(args []string) {
 		if err != nil {
 			exitError("Read conversation with %s: %v", e.Peer, err)
 		}
-		oc := outConv{ID: id, Peer: e.Peer}
+		oc := outConv{ID: id, Peer: e.Peer, Messages: []outMsg{}}
 		for _, m := range msgs {
 			oc.Messages = append(oc.Messages, outMsg{
 				ID: m.ID, From: m.From, To: m.To, Content: m.Plaintext,
-				At: m.At, KeyEpoch: m.KeyEpoch, Locked: m.Locked,
+				At: m.At, KeyEpoch: m.KeyEpoch, Locked: m.Locked, Undecryptable: m.Undecryptable,
 			})
 		}
 		convs = append(convs, oc)
@@ -414,7 +410,7 @@ func handleDMRead(convID string) {
 		exitError("Resolve conversation: %v", err)
 	}
 	if !ok {
-		exitError("Conversation not found: %s", convID)
+		exitErrorCode(codeNotFound, "Conversation not found: %s", convID)
 	}
 	msgs, err := mb.ReadConversation(peer, deks)
 	if err != nil {
@@ -425,14 +421,15 @@ func handleDMRead(convID string) {
 		msgMaps := make([]map[string]interface{}, 0, len(msgs))
 		for _, msg := range msgs {
 			msgMaps = append(msgMaps, map[string]interface{}{
-				"id":        msg.ID,
-				"from":      msg.From,
-				"to":        msg.To,
-				"content":   msg.Plaintext,
-				"timestamp": msg.At,
-				"status":    msg.Status,
-				"key_epoch": msg.KeyEpoch,
-				"locked":    msg.Locked,
+				"id":            msg.ID,
+				"from":          msg.From,
+				"to":            msg.To,
+				"content":       msg.Plaintext,
+				"timestamp":     msg.At,
+				"status":        msg.Status,
+				"key_epoch":     msg.KeyEpoch,
+				"locked":        msg.Locked,
+				"undecryptable": msg.Undecryptable,
 			})
 		}
 		outputJSON(map[string]interface{}{
@@ -473,16 +470,16 @@ func handleDMSend(recipientURL, content string) {
 	dmCtx := context.Background()
 	privPEM, err := dmStore.Get(dmCtx, ".polis/keys/id_ed25519")
 	if err != nil {
-		exitError("Cannot read private key: %v", err)
+		exitErrorCode(codeNotReady, "Cannot read private key: %v", err)
 	}
 	pubSSH, err := dmStore.Get(dmCtx, ".polis/keys/id_ed25519.pub")
 	if err != nil {
-		exitError("Cannot read public key: %v", err)
+		exitErrorCode(codeNotReady, "Cannot read public key: %v", err)
 	}
 
 	domain := baseURL
 	if domain == "" {
-		exitError("POLIS_BASE_URL must be set to send DMs")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL must be set to send DMs")
 	}
 
 	// ⭐ The one implementation of sending a message (ops.SendDM). The CLI
@@ -492,30 +489,37 @@ func handleDMSend(recipientURL, content string) {
 		AllowPrivateRecipients: true,
 	}, recipientURL, content, "")
 
+	// A changed messages key: nothing was sent, and the owner compares
+	// fingerprints before accepting the new key.
+	var changed *dm.KeyChangedError
+	if errors.As(err, &changed) {
+		if jsonOutput {
+			exitErrorCode(codeRefused, "%v (compare: polis dm key %s; then: polis dm accept-key %s %q)",
+				changed, recipientURL, recipientURL, changed.CurrentFingerprint)
+		}
+		fmt.Fprintf(os.Stderr, "[!] %v\n", changed)
+		fmt.Fprintf(os.Stderr, "    Compare: polis dm key %s\n", recipientURL)
+		fmt.Fprintf(os.Stderr, "    Then:    polis dm accept-key %s %q\n", recipientURL, changed.CurrentFingerprint)
+		os.Exit(1)
+	}
+	if err != nil {
+		// Nothing was sent or kept: an error, under --json too.
+		exitError("Send failed: %v", err)
+	}
 	if jsonOutput {
-		data := map[string]interface{}{
-			"status":  "success",
-			"command": "dm send",
+		// Saved and not delivered is still an answer: the message is kept (polis
+		// dm retry lists it), and error says why it was not delivered.
+		d := map[string]interface{}{"message_id": sent.MessageID, "status": sent.Status}
+		if sent.Reason != nil {
+			d["error"] = sent.Reason.Error()
 		}
-		if err == nil {
-			d := map[string]interface{}{"message_id": sent.MessageID, "status": sent.Status}
-			if sent.Reason != nil {
-				d["error"] = sent.Reason.Error()
-			}
-			data["data"] = d
-		} else {
-			data["data"] = map[string]interface{}{"error": err.Error()}
-		}
-		outputJSON(data)
+		outputSuccess(d)
 		return
 	}
 
-	if err != nil {
-		exitError("Send failed: %v", err)
-	}
 	if !sent.Delivered {
 		fmt.Printf("[!] Message saved but delivery failed: %v\n", sent.Reason)
-		fmt.Printf("    Use 'polis dm retry' to redeliver\n")
+		fmt.Printf("    Nothing resends it: send it again with 'polis dm send'. 'polis dm retry' lists what was not delivered\n")
 		return
 	}
 

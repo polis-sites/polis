@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -11,16 +13,16 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
 // CheckStatus is the result of a single check. Patrol and Judge both alias this
@@ -156,7 +158,7 @@ type IndexEntryRule struct {
 	VersionMatches func(data []byte, version string) (bool, error)
 }
 
-// ⛔ indexEntryRules IS THE RULE — data, not a branch (Signet epic 42 D2).
+// ⛔ indexEntryRules IS THE RULE — data, not a branch.
 //
 // A post's and a comment's current_version is the sha256 of the canonicalised
 // markdown BODY; a tag's and an attestation's is the sha256 of the CANONICAL
@@ -213,7 +215,7 @@ func attestationVersionMatches(data []byte, version string) (bool, error) {
 // mismatches between an entry's current_version and the file's bytes — for
 // every entry type indexEntryRules declares.
 //
-// ⭐ A clean result NAMES what it examined (epic 20 D8): "I checked and it was
+// ⭐ A clean result NAMES what it examined: "I checked and it was
 // fine", never "I did not check". Entries of a type with no rule are counted
 // and named in the message, never silently skipped.
 func IndexConsistency(siteDir string) CheckStatus {
@@ -226,7 +228,7 @@ func IndexConsistency(siteDir string) CheckStatus {
 func IndexConsistencyAt(siteDir, indexKey string) CheckStatus {
 	// ⭐ ReadPublicIndex, not LoadPublicIndex: a line that does not parse is a
 	// finding here, never a silent skip — otherwise a half-garbage index reads
-	// as clean over the half that parses (Signet epic 44 C1, close-out E2).
+	// as clean over the half that parses.
 	// ⚠️ storage.At at the boundary — see the note in publish: this package
 	// still holds a path and converts later.
 	entries, report, err := metadata.ReadPublicIndexAt(storage.At(siteDir), indexKey)
@@ -518,7 +520,7 @@ func isContradiction(a, b string) bool {
 
 // LicenseUncheckable prefixes the Message of a LicenseIntegrity result that
 // could not be checked at all — today, a licence signed over a field set this
-// build does not declare (SIGNET epic 47).
+// build does not declare.
 //
 // ⚠️ It is a sentinel rather than a third CheckStatus state because CheckStatus
 // is a published JSON shape that Patrol and Medic both read; widening it for
@@ -550,8 +552,8 @@ func LicenseIntegrity(siteDir string, pubKey []byte) CheckStatus {
 
 // LicenseIntegrityWithHistory is LicenseIntegrity for a site that may have
 // rotated: the current key first, then the retired key the site's published
-// history resolves for the licence's claimed signing time, `updated` (SIGNET
-// epic 44 E5). chain must come from ResolvingChain; nil is LicenseIntegrity.
+// history resolves for the licence's claimed signing time, `updated`.
+// chain must come from ResolvingChain; nil is LicenseIntegrity.
 //
 // ⚠️ pkg/license cannot import pkg/site (site imports license), so the history is
 // consulted here, around license.Verify, rather than inside the package.
@@ -632,7 +634,7 @@ func LicenseIntegrityWithHistory(siteDir string, pubKey []byte, chain *site.KeyH
 // history resolves for its `updated`? LicenseIntegrityWithHistory and Judge's
 // licence-signature check both ask it here, so they cannot disagree.
 //
-// SIGNET epic 47 — the tolerance rule goes through the package's own decision
+// The tolerance rule goes through the package's own decision
 // point. The walk has to live out here (pkg/license cannot import pkg/site)
 // but the RULE must not: license.Status is the one place this type maps an
 // outcome onto a status. why explains an unknown; err an invalid.

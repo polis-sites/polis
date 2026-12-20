@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
@@ -124,8 +126,8 @@ func TestCheckIndexRebuild_ActionPayloadsUnchanged(t *testing.T) {
 	}
 }
 
-// Done when #3: a rebuilt index passes the site's own F6 content-integrity
-// check. Before this epic it failed on every line — the rebuild emitted
+// A rebuilt index passes the site's own F6 content-integrity
+// check. It once failed on every line — the rebuild emitted
 // url/hash and F6 requires type/path/published/current_version.
 func TestRebuiltIndexPassesF6(t *testing.T) {
 	siteDir, _ := seedSiteWithBlessedComment(t)

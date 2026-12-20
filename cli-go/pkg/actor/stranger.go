@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
@@ -7,10 +9,10 @@ import (
 	"net/url"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 // The stranger's check — docs/signet/spec/custody.md §7, as code.
@@ -173,7 +175,7 @@ func CheckAction(rec *attestation.Record, source, givenOperator string, fetch Fe
 	if signerWK.PublicKey == "" {
 		return c.stop(1, StepUnknown, "", "https://"+signer+"/.well-known/polis publishes no public_key")
 	}
-	// ⭐ The foreign-issuer verifier (close-out F4c): the signer's current key,
+	// ⭐ The foreign-issuer verifier: the signer's current key,
 	// then the key its own published history resolves for the action's
 	// `asserted` — so an action signed before the signer rotated still verifies.
 	switch v := sitecheck.VerifyIssuedAttestation(rec, sitecheck.IssuerFetch(fetch)); v.Status {
@@ -219,7 +221,7 @@ func CheckAction(rec *attestation.Record, source, givenOperator string, fetch Fe
 		// own `operator` field is defined for ACTOR sites only (custody.md §6), so
 		// it is absent here — and reading that absence as "names no operator"
 		// would make every operator's own actions uncheckable. custody.md is
-		// silent on this case; epic 33 escalates it.
+		// silent on this case.
 		operator = signer
 		c.OperatorSource = "self"
 	default:
@@ -254,7 +256,7 @@ func CheckAction(rec *attestation.Record, source, givenOperator string, fetch Fe
 
 	// ---- step 3: the registry, verified against the operator's key — current
 	// first, then the key the operator's own published history resolves for the
-	// registry's `asserted` (E4): a registry signed before the operator rotated
+	// registry's `asserted`: a registry signed before the operator rotated
 	// is still the operator's statement.
 	if opWK.PublicKey == "" {
 		return c.stop(3, StepUnknown, "", "https://"+operator+"/.well-known/polis publishes no public_key")
@@ -313,7 +315,7 @@ func CheckAction(rec *attestation.Record, source, givenOperator string, fetch Fe
 
 	// ---- step 5: the actor's countersignature, against step 1's key — then,
 	// if that fails, against the retired keys the actor's own trusted history
-	// names (E4).
+	// names.
 	signerKeys := identityKeys(fetch, signer, signerWK.PublicKey)
 	switch status, verr := VerifyCountersignature(reg, entry, []byte(signerWK.PublicKey)); status {
 	case StatusValid:
@@ -332,8 +334,8 @@ func CheckAction(rec *attestation.Record, source, givenOperator string, fetch Fe
 			// ⛔ WEAKER, NEVER A PLAIN PASS. A countersignature signs no time
 			// (EntryCanonicalJSON excludes `asserted` on purpose), so nothing
 			// places it inside the retired key's window — the one constraint
-			// that stops a retired key speaking after it was retired (epic 31
-			// D4). Weaker is exactly the standing of NO countersignature, so a
+			// that stops a retired key speaking after it was retired.
+			// Weaker is exactly the standing of NO countersignature, so a
 			// retired key compromised later buys a forger nothing.
 			epoch := old.Epoch
 			c.stepKey(5, StepWeaker, withUncovered(fmt.Sprintf("the countersignature verifies against a RETIRED key of %s (epoch %d, current %s → %s), "+
@@ -383,7 +385,7 @@ func (c *StrangerCheck) stepKey(n int, o StepOutcome, detail string, used *sitec
 	}
 }
 
-// withUncovered appends the epic-47 row-2 sentence when a `valid` signature
+// withUncovered appends the uncovered-fields sentence when a `valid` signature
 // left members this build does not model uncovered — the MUST on
 // UnrecognisedFields. Unchanged when there are none.
 func withUncovered(detail string, unrecognised []string) string {
@@ -444,7 +446,7 @@ func identityKeys(fetch Fetcher, domain, publicKey string) *sitecheck.IssuerKeys
 // its current key, then the key its trusted history resolves for the
 // registry's `asserted` — the registry's own claimed signing time, inside the
 // operator's signature. retired is the history entry that verified it; nil for
-// the current key. The epic-47 tolerance rule applies after the walk.
+// the current key. The tolerance rule applies after the walk.
 func verifyRegistryWithHistory(reg *Registry, keys *sitecheck.IssuerKeys) (SignatureStatus, *site.KeyHistoryEntry, error) {
 	if reg.Signature == "" {
 		return StatusUnsigned, nil, nil

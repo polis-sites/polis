@@ -1,16 +1,16 @@
-# Polis CLI - Complete Usage Guide
+# polis CLI - Complete Usage Guide
 
 *For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [CLI](../README.md) — *Code* [`cli-go/pkg/cmd`](../../../cli-go/pkg/cmd)
 
-> **Note:** This reference covers both CLIs. The **Go CLI** is the recommended choice: it ships as a single binary and has every command below. The **Bash CLI** is feature-frozen (its release version tracks the Go CLI's), has a subset of the commands, and differs in a few shared ones — each section says where. The full record of divergence is [implementation-parity.md](../implementation-parity.md). For the webapp (local web interface), see [../../webapp/user/user-manual.md](../../webapp/user/user-manual.md).
+> **Note:** This reference covers both CLIs. The **Go CLI** is the recommended choice: it ships as a single binary and has every command below. The **Bash CLI** is a maintained subset of the Go CLI (its release version tracks the Go CLI's): it has some of the commands, and differs in a few shared ones — each section says where. The full record of divergence is [implementation-parity.md](../implementation-parity.md). For the webapp (local web interface), see [../../webapp/user/user-manual.md](../../webapp/user/user-manual.md).
 
 Command-line tool for managing decentralized social content with cryptographic signing and version control.
 
 ## Overview
 
-The Polis CLI enables authors to:
+The polis CLI enables authors to:
 - Create and sign posts and comments using Ed25519 cryptography
-- Keep a version history of every published file (`.versions/`), independent of git
+- Keep a version history of every published file (`.versions/`), independent of git ([one limit](#polis-extract-file-version-hash))
 - Publish content as static files with frontmatter metadata
 - Render markdown to static HTML with customizable templates
 - Request blessings from discovery services for authenticated comment discovery
@@ -22,15 +22,24 @@ The **Go CLI** is the recommended CLI for new users. It implements all commands 
 `diff` and `patch`, `cli-go/pkg/version/history.go`; `polis serve` is in the bundled `polis-full` binary only.)
 
 - Same `--json` flag for machine-readable output (the JSON shapes are not always the same as bash's — see [json-mode.md](json-mode.md))
-- Same directory structure and file formats — a site written by one CLI is readable and writable by the other
-- Download pre-built binaries from the releases page, or build from source: `cd cli-go && go build -o polis ./cmd/polis`
+- **Flags and arguments in any order**: `polis post a.md --license open` is `polis post --license open a.md`. `--` ends the flags, so an argument that starts with `-` goes after it: `polis dm send <url> -- "-5 degrees here"`. ⭐ **Nothing typed is ignored:** an unknown flag, a flag without its value, or an argument the command does not take is an error, exit `1`, with nothing done. `polis help <command>` is `polis <command> --help`
+- The same signed file formats as the bash CLI: either one verifies what the other signed. The rest of a site differs. A bash-made site has only the old blog shape (v3), and Go's `polis validate` reports the parts bash doesn't write
+- Download a pre-built binary from the [releases page](https://github.com/polis-sites/polis/releases), or build one from source ([how](../developer/packages.md))
 - ⭐ **The same operations as the site's API.** `post`/`publish`, `republish`, `tag`, `follow`, `unfollow`, `comment` (signing) and `dm send` run the very operations a site's `/v1` API serves ([the reference](../../api/developer/reference.md)), in process on the local site, with no server: the same signed files, the same rendering, the same events (to `POLIS_LOG_FILE`, when it is set). They run no post-publish hook
 
 ⚠️ **The two CLIs do not have the same commands.** `actor`, `attest`, `branch`, `did`, `dm`, `license`, `mcp`, `recover`, `serve`, `site` and `validate` are Go only. Among the shared commands, `comment`, `init`, `post` (reading from stdin), `index --json`, `notifications`, `render` and `discover --since` differ; each section below says how.
 
-## Installation (Bash CLI)
+## Installation
 
-> The sections below are specific to the **Bash CLI**. If you're using the Go CLI, you only need the single `polis` binary.
+The Go CLI is one file. Download the archive for your system from the
+[releases page](https://github.com/polis-sites/polis/releases) ([how to check it](../../general/security/SECURITY.md)),
+unpack it, put `polis` somewhere on your `PATH`, and run `polis version`. `polis-full`, on the same page, is the same CLI
+with `polis serve`, the web app, included.
+
+## Installing the Bash CLI
+
+> You don't need this for the Go CLI. ⚠️ The bash CLI makes only old-style (v3) sites, and can't render one until you give
+> it a theme; start a new site with the Go CLI. What else it lacks is in [implementation parity](../implementation-parity.md).
 
 ### Prerequisites
 
@@ -53,7 +62,7 @@ brew install openssh jq curl coreutils git
 brew install pandoc  # Optional: for polis render
 ```
 
-### Install Polis CLI
+### Install polis CLI
 
 ```bash
 # Option 1: Add the directory holding the polis script to PATH (quick start)
@@ -100,7 +109,17 @@ cp /path/to/polis-upgrade ./bin/
 
 ## Quick Start
 
-For a quick introduction, see the [README](../README.md). This guide covers detailed usage.
+```bash
+mkdir my-site && cd my-site
+export POLIS_BASE_URL="https://your.domain"   # where the site will live
+polis init                                    # makes your key and the site's files, here
+echo "# Hello World" > hello.md
+polis post hello.md                           # signs it and moves it into the site
+polis render                                  # makes the web pages
+```
+
+Then upload the folder to your host, without `.polis/` (it holds your private key) and `.env`, and run
+`polis validate https://your.domain`. The rest of this page is the detail.
 
 ## Directory Structure
 
@@ -140,7 +159,11 @@ After running `polis init`, your directory will contain:
 ├── styles.css                   # Active theme's stylesheet (written on render)
 ├── v5.js                        # The v5 shape's page script
 ├── sitemap.xml
+├── feed.xml                     # The v5 shape's Atom feed: the newest 50 posts, in full (written on render)
 ├── favicon.svg
+├── .gitignore                   # Keeps .polis/ and .env* out of git
+├── .nojekyll                    # Empty: GitHub Pages publishes dot-directories (.well-known/, .versions/)
+├── .env                         # Private — your settings (POLIS_BASE_URL); never published
 └── .polis/                      # Private — never published (init adds it to .gitignore)
     ├── keys/
     │   ├── id_ed25519           # Private signing key (keep secret!)
@@ -162,7 +185,7 @@ Content directories and public mounts come from `content/pub.polis.core/bundle.j
 
 ### `polis init`
 
-Initialize a new Polis directory with keys and metadata.
+Initialize a new polis directory with keys and metadata.
 
 ```bash
 polis init
@@ -174,7 +197,7 @@ Registering with the discovery service is a separate step, once the site is depl
 
 **Options (Go CLI):**
 - `--site-title <title>` - Set a custom site title for branding (optional)
-- `--author <name>` - Author name
+- `--author <name>` - Your name, as readers see it (omit it to be asked)
 - `--email <address>` - Email address (optional)
 - `--theme <name>` - Initial theme (default: one is picked at random, never the reserved `sols` or `stardust`)
 - `--license reserved|open|none` - State terms without being asked (see [`polis license`](#polis-license))
@@ -190,7 +213,16 @@ Registering with the discovery service is a separate step, once the site is depl
 - `.well-known/polis` - Public identity document (includes a default avatar and the genesis entry of your key history)
 - `policies/rules.jsonl` - Default inbound policy
 - `site/snippets/about.md` - An example snippet
-- `.gitignore` - keeps `.polis/` and `.env*` out of git
+- `.gitignore` - keeps `.polis/` and `.env*` out of git (if you already have one, those lines are added to it)
+- `.nojekyll` (Go CLI) - an empty file that stops GitHub Pages running Jekyll, which would drop `.well-known/`
+  and every `.versions/` directory
+- `.env` (Go CLI, when `POLIS_BASE_URL` is set and the site has none) - records the address for later shells
+
+**Your name (Go CLI, interactive only):** without `--author`, `polis init` asks for the name readers will see,
+and uses it as the site's title too unless `--site-title` gives one. Nothing is pre-filled: pressing enter
+states no name, and `polis site set author-name "Your Name"` adds one later. A non-interactive run states the
+`--author` it was given, or none; it never takes a name from the machine (it used to publish git's
+`user.name`, often the owner's login).
 
 **Terms (Go CLI, interactive only):** `polis init` also asks which terms your posts are offered under.
 Nothing is pre-selected: pressing enter states no terms and prints how to state some later. A
@@ -221,8 +253,8 @@ polis post --filename hello my-post.md        # Go CLI: choose the published fil
 polis post --license open my-post.md          # Go CLI: terms for this post only
 ```
 
-⚠️ **Go CLI: flags go before the file.** The Go CLI stops reading flags at the first argument that is not
-one, so `polis post my-post.md --filename hello` publishes under the default name and ignores the flag.
+Flags go on either side of the file: `polis post my-post.md --license open` is the same command. ⚠️ **The bash
+CLI has no `--license`**: it refuses one, publishes nothing, and points here.
 
 **What it does:**
 1. Computes the SHA-256 hash of the canonicalized body (`current-version`)
@@ -232,9 +264,14 @@ one, so `polis post my-post.md --filename hello` publishes under the default nam
 5. Appends an entry to `content/pub.polis.core/index.jsonl`
 6. Registers the post with the discovery service, when one is configured
 
+**If the discovery service does not answer**, `post` and `republish` stop waiting after 10 seconds. The post is
+published on your site either way, and they say it is not announced. With the Go CLI,
+[`polis register`](#polis-register) announces it; with bash, republishing it with a change does.
+
 **Example output (Go CLI):**
 ```
-[✓] Moved original file into posts/
+[✓] Moved hello.md into the site, signed, as content/pub.polis.core/post/20260106/hello.md (it is no longer at hello.md; change it with: polis republish content/pub.polis.core/post/20260106/hello.md)
+[i] The site has no address yet (POLIS_BASE_URL is not set): skipped registering the post with the discovery service. Once the site is deployed, set it in .env and run: polis register
 Published: content/pub.polis.core/post/20260106/hello.md
 Title: Hello
 Version: sha256:282b4e19...
@@ -261,6 +298,7 @@ polis republish posts/20260106/my-post.md      # Go CLI also accepts the public 
 3. Updates the frontmatter with the new version hash and version history
 4. Re-signs the file
 5. Updates the file's entry in `index.jsonl` (no duplicate entry)
+6. Registers the new version with the discovery service, as [`polis post`](#polis-post-file) does
 
 **Version history:**
 - Stored in a `.versions/` subdirectory beside the content file
@@ -382,7 +420,9 @@ polis comment my-reply.md --reply-to https://alice.example.com/posts/20260106/he
 What it does:
 1. Adds `in-reply-to` frontmatter (with `url` and `root-post` fields)
 2. Signs the comment and writes it to `content/pub.polis.core/comment/YYYYMMDD/`
-3. Registers it with the discovery service and requests a blessing from the post's author
+3. Registers it with the discovery service and requests a blessing from the post's author. If the service does not
+   answer, the command stops waiting after 10 seconds and says the author has not been sent it; republishing the
+   comment with a change sends it
 
 **Nested threads:** When replying to a comment (instead of a post), bash detects this and fetches the original post URL (`root-post`) from the discovery service.
 
@@ -399,9 +439,10 @@ polis comment sync               # check the blessing status of pending comments
 
 `comment sign` does what the web app and the API do when you write a reply: it signs the comment (it moves
 to `comments/pending/`), publishes it on your site, and registers it with the discovery service with its
-blessing request. If the send fails (the service is unreachable, say) or your site is not registered with
-the discovery service yet, the comment stays signed in pending and the command exits `1`, naming
-`polis comment send <id>` to send it again (after `polis register`, for an unregistered site).
+blessing request. If the send fails (the service is unreachable, or does not answer within 10 seconds) or your
+site is not registered with the discovery service yet, the comment stays signed in pending and the command exits
+`1`, naming `polis comment send <id>` to send it again (after `polis register`, for an unregistered site).
+[`polis register`](#polis-register) also sends every comment the service did not answer about.
 
 `comment sync` only checks: it asks the discovery service whether each pending comment has been blessed or
 denied, and files it accordingly. It sends nothing. Once a comment is published,
@@ -587,7 +628,8 @@ polis index --json | jq -r '.posts[].title'
 
 ### `polis extract <file> <version-hash>`
 
-Reconstruct a specific version of a file from version history.
+Print an earlier version of a file from its version history. ⚠️ Only the **first** version and the **current** one can be
+relied on today: see the known defect below.
 
 ```bash
 # Get specific version
@@ -598,12 +640,12 @@ polis extract content/pub.polis.core/post/20260106/my-post.md sha256:abc123... >
 ```
 
 ⚠️ **Known defect (Go CLI):** when a file is edited in place and then republished, the Go CLI records an
-empty diff for the new version, so extracting an *intermediate* version returns later text. The first
-version and the current version extract correctly.
+empty diff for the new version, so asking for a version in between prints **later text**, with no error and exit `0`.
+To be sure of what you got, compare its hash with the one you asked for.
 
 ### Starting Fresh
 
-To completely reset your Polis installation and start over, move or remove the following files/directories, then run `polis init`:
+To completely reset your polis installation and start over, move or remove the following files/directories, then run `polis init`:
 
 - `.polis/` - Configuration and signing keys
 - `.well-known/` - Public identity
@@ -643,7 +685,7 @@ polis --json about
 
 **Example output (Go CLI):**
 ```
-[i] Polis CLI version: <version>
+[i] polis CLI version: <version>
 
 === Site Information ===
   Author: alice
@@ -694,6 +736,8 @@ Go CLI registers again every time, so it checks every time.)
 - **Idempotent** (Bash CLI) - Running on an already-registered site shows current status
 - **Attestation verification** (Bash CLI) - Verifies the discovery service's signature on your registration
 - **Automatic metadata** - Sends the author name from `.well-known/polis` if set; your email is never sent
+- **Announces what is waiting** (Go CLI) - Announces the posts, comments, follows and unpublishes that could not be when they were made, because the discovery service did not answer. Each is sent as your site stands now: a follow you have undone since is not announced. Safe to run again
+- **Does not wait for a service that never answers** - `register` and `unregister` stop within 15 seconds and say so; run them again
 
 **Example output (new registration):**
 ```
@@ -790,7 +834,7 @@ polis render --no-markers
 2. Converts each post and comment to HTML — with pandoc in the Bash CLI, built in to the Go CLI (which also refreshes the installed shapes and themes first; a shipped file you edited is copied to `.polis/render-backup/<timestamp>/` before it is replaced, and the command says so)
 3. Applies the active shape's templates and the active theme's CSS
 4. Writes each page under the type's public mount (`posts/YYYYMMDD/my-post.html`, `comments/YYYYMMDD/reply.html`)
-5. Writes `styles.css` and `index.html` at the site root (the v5 shape also writes `about.html`, `v5.js` and `sitemap.xml`; the stream shape its scripts and a sitemap)
+5. Writes `styles.css` and `index.html` at the site root (the v5 shape also writes `about.html`, `v5.js`, `sitemap.xml` and `feed.xml`, the site's Atom feed of its newest 50 posts, which every page links; the stream shape its scripts and a sitemap)
 6. Skips files whose HTML is newer than the source (unless `--force`)
 
 **Requires (Bash CLI only):** pandoc (install with `apt install pandoc` or `brew install pandoc`)
@@ -803,11 +847,11 @@ Generated index.html
 
 #### Themes
 
-Polis installs its themes into `.polis/bundles/pub.polis.core/themes/`; the list, including the two reserved for
-polis's own pages, is in [Themes → What ships today](../../general/concepts/themes.md#what-ships-today). To change themes:
+polis installs its themes into `.polis/bundles/pub.polis.core/themes/`; the list (twelve ship; four are reserved for
+polis's own pages, so eight can be chosen) is in [Themes → What ships today](../../general/concepts/themes.md#what-ships-today). To change themes:
 
 - **Webapp**: in the owner app, **enhance › Your site › Theme**, click **Change** and choose one (or **Randomise**). The site re-renders.
-- **CLI**: set `active_theme` in `.polis/bundles/registry.json` to the fully-qualified name (for example `pub.polis.themes.vice`), then run `polis render --force`. The Go CLI's `polis init --theme <name>` sets it at creation.
+- **CLI**: `polis site set theme <name>` (Go CLI) switches and re-renders; a name it refuses lists the themes that may be chosen ([`polis site`](#polis-site)). There is no `polis theme` command. With the bash CLI, set `active_theme` in `.polis/bundles/registry.json` to the fully-qualified name (for example `pub.polis.themes.vice`), then run `polis render --force`. The Go CLI's `polis init --theme <name>` sets it at creation.
 
 A theme picked at random (by `init` or a first render) is never one of the reserved two while any other theme is installed (the bash CLI falls back to them only when nothing else is).
 
@@ -982,6 +1026,10 @@ polis follow https://alice.example.com
    the site is registered
 4. Future comments from this author match `bless pub.polis.comment from following` — decided by your own site when Rosie runs there (the web app); a CLI-only site decides nothing automatically
 
+**If the discovery service does not answer**, `follow` and `unfollow` stop waiting within 15 seconds. The change is
+saved on your site either way, and they say it is not announced. With the Go CLI,
+[`polis register`](#polis-register) announces it, and blesses or denies the comments that were waiting then.
+
 ⚠️ **The Bash CLI does not consult your policies:** it blesses every pending or denied comment from the author,
 whatever your rules say. See [implementation parity](../implementation-parity.md).
 
@@ -1027,11 +1075,14 @@ polis notifications list --type version_pending
 polis --json notifications
 ```
 
-The two CLIs keep notifications in different places. The Go CLI (and the web app) reads the state it
-syncs from the discovery service, `.polis/ds/<discovery-domain>/pub.polis.core/state/pub.polis.notification.jsonl`;
-which events become notifications is set by the `notifications` rules in `.polis/bundles/registry.json`
-(new posts from authors you follow, comments and blessing requests on your posts, blessings of your
-comments, new and lost followers). The Bash CLI reads `.polis/notifications.jsonl`, where the only
+The two CLIs keep notifications in different places. The Go CLI (and the web app) reads
+`.polis/ds/<discovery-domain>/pub.polis.core/state/pub.polis.notification.jsonl`, which the web app's sync
+writes (on polis.pub, and wherever `polis serve` runs) from the discovery service's events. It records the
+activity about you: comments and blessing requests on your posts, blessings and refusals of your comments,
+and new and lost followers, each once, keeping the newest 500. The `notifications` rules in
+`.polis/bundles/registry.json` set the wording and which of those are recorded; a new post from an author
+you follow is not recorded, because it is already in your network's feed. A site that only ever uses the
+CLI runs no sync, so its list stays empty. The Bash CLI reads `.polis/notifications.jsonl`, where the only
 notification it records itself is `version_pending` (the CLI was upgraded and metadata files need `polis rebuild`). Marking notifications
 read happens in the web app; neither CLI has a command for it.
 
@@ -1067,10 +1118,10 @@ When you have blessed a comment from an author, their future comments *on the sa
 
 ```
 Example:
-1. Bob comments on your "Intro to Polis" post
+1. Bob comments on your "Intro to polis" post
 2. You bless Bob's comment (polis blessing grant sha256:…)
-3. Bob comments again on "Intro to Polis" → blessed by your site
-4. Bob comments on your "Advanced Polis" post → NOT blessed (different post)
+3. Bob comments again on "Intro to polis" → blessed by your site
+4. Bob comments on your "Advanced polis" post → NOT blessed (different post)
 ```
 
 **Precedence:** Global trust (following) takes priority. If you follow someone, thread-specific trust is irrelevant - they're trusted everywhere.
@@ -1092,7 +1143,9 @@ polis dm <subcommand> [options]
 | `list` | `polis dm list` | List DM conversations with unread counts |
 | `read` | `polis dm read <conversation_id>` | Read messages in a conversation (marks as read) |
 | `send` | `polis dm send <recipient_url> <message>` | Send a DM to a recipient |
-| `retry` | `polis dm retry [conversation_id]` | Retry delivering unsent messages |
+| `retry` | `polis dm retry [conversation_id]` | List the messages that were not delivered. It resends nothing: send the message again |
+| `key` | `polis dm key <recipient_url> [--json]` | Show the recipient's messages-key fingerprint beside your own, and whether it is the key you have been writing to. See [Comparing messages keys](../../general/security/dm-encryption.md#comparing-keys) |
+| `accept-key` | `polis dm accept-key <recipient_url> <fingerprint>` | Accept a recipient's changed messages key, once you have compared its fingerprint with them. Until then `send` refuses: the first key you send to is stored, and a different one is refused |
 | `config` | `polis dm config` | Show the DM rules in your public and private policy files |
 | `decrypt` | `polis dm decrypt [--phrase] [--conversation <id>] [--json]` | Decrypt and print your messages from a local or exported site |
 | `publish-key` | `polis dm publish-key [--create]` | Publish your DM messages key into `.well-known/polis`. A site with no DM keyring (one created before encrypted DMs) gets one first; an existing keyring is never replaced. If the site already publishes a messages key but its keyring is not here, it refuses: restore that keyring, or pass `--create` to make a new one and replace the published key |
@@ -1109,7 +1162,7 @@ polis dm read f8e7d6c5b4a3f2e1
 # Send a DM
 polis dm send https://bob.example.com "Hello Bob!"
 
-# Retry failed deliveries
+# See which messages were not delivered
 polis dm retry
 
 # Show DM policy configuration
@@ -1121,7 +1174,7 @@ polis dm decrypt --phrase          # unlock with your recovery phrase instead
 polis dm decrypt --conversation f8e7d6c5b4a3f2e1 --json
 ```
 
-**Sending:** Fetches the recipient's public key from `.well-known/polis`, encrypts the message with NaCl box (X25519 + XSalsa20-Poly1305), and POSTs to the recipient's `/v1/content/dm/actions/deliver` endpoint. On delivery failure, the message is saved locally as "unsent" and retryable via `polis dm retry`.
+**Sending:** Fetches the recipient's public key from `.well-known/polis`, encrypts the message with NaCl box (X25519 + XSalsa20-Poly1305), and POSTs to the recipient's `/v1/content/dm/actions/deliver` endpoint. On delivery failure, the message is saved locally as "unsent". `polis dm retry` lists unsent messages; nothing resends them, so send the message again.
 
 **Receiving:** Requires running the webapp or headless API server. CLI-only users can send DMs but cannot receive them (no server to accept incoming deliveries).
 
@@ -1145,7 +1198,7 @@ polis tag <subcommand> [options]
 |------------|-------|-------------|
 | `list` | `polis tag list` | List your tags, with how many targets each has |
 | `show` | `polis tag show <name>` | Show all content tagged with a specific tag |
-| `apply` | `polis tag apply <name> <target-url>` | Apply a tag to a target URL |
+| `apply` | `polis tag apply <name> <target-url>` | Apply a tag to a target URL. A tag name keeps only lowercase letters, digits and hyphens; if the name given has to change, the command says the name it stored |
 | `remove` | `polis tag remove <name> <target-url>` | Remove a tag from a target URL |
 | `delete` | `polis tag delete <name>` | Delete a tag and all its associations |
 
@@ -1188,7 +1241,7 @@ polis clone --full https://alice.polis.pub        # re-download all content
 polis clone --diff https://alice.polis.pub        # only download changes (default after first clone)
 ```
 
-⚠️ **Go CLI: flags go before the URL.** After the URL, `--full` is read as the target directory.
+Flags go on either side of the URL.
 
 **Flags:**
 - `--full` — re-download all content, ignore cached state
@@ -1241,8 +1294,8 @@ authority to the next. Anyone can walk that chain from your current key back to 
 a post you signed two years ago to the key that was current when you signed it, and verify it — **with
 no service to ask.** The same walk resolves an attestation by its `asserted` time and a tag file or
 licence by its `updated` time. ⚠️ **The exceptions are your follow file and your blessing list:** they
-carry no signing time, so they verify against the current key only, and read as not verifying until your
-next follow/unfollow or blessing decision re-signs them.
+carry no signing time, so they verify against the current key only. `polis rotate-key` re-signs both with the new
+key, provided each verified under the old one.
 
 Nothing to do to enable it. `polis init` writes the first entry; each rotation appends one.
 
@@ -1519,7 +1572,7 @@ polis license none                     # withdraw: publish no terms from here on
 
 A profile is a **name for a selection** from other people's vocabularies — IETF AIPREF for the
 preference layer (`train-ai`, `search`), RSL for the licence-terms layer (`ai-input`, `attribution`).
-Polis writes no licence text of its own.
+polis writes no licence text of its own.
 
 ⚠️ **Terms are not retroactive.** Posts already published keep the terms they were signed with —
 stating or withdrawing terms applies from here on. Nothing rewrites your archive, and nothing should:
@@ -1531,15 +1584,17 @@ site starts: `polis init` **asks** but pre-selects nothing, so pressing enter st
 tells you how to state some later. A non-interactive `polis init` with no `--license` states nothing,
 and a site created by hosted signup on polis.pub states nothing until its author chooses.
 
-After stating terms, run `polis render` to regenerate `robots.txt`, `rsl.xml`, and your public terms
-page from the signed source. Those surfaces are always **generated** from `license.json` and never
-authored beside it.
+**The site is rendered as part of the change**, so every page that states your site's terms states the
+new ones at once: `robots.txt`, `rsl.xml`, your public terms page and, on a v5 site, the home page,
+the about page and the feed. Those surfaces are always **generated** from `license.json` and never
+authored beside it. If the render fails, the terms still stand and the command says to run `polis render`.
 
 **`polis license none` cleans up after itself.** Withdrawing removes the signed licence, the pointer
-to it, *and* the surfaces generated from it — `robots.txt`, `rsl.xml`, and the terms page. Afterwards
+to it, *and* the surfaces generated from it — `robots.txt`, `rsl.xml`, and the terms page — and the
+site is rendered again, so its home page, about page and feed stop stating them too. Afterwards
 your site is indistinguishable from one that never stated terms, which is the point: an empty
 `robots.txt` would be a statement of its own, and a terms page left standing would go on asserting
-terms you no longer state. No re-render is needed. Anything of your own in the terms directory is left
+terms you no longer state. Anything of your own in the terms directory is left
 alone.
 
 **JSON mode:** `polis --json license` and `polis --json license <profile>` both emit the resulting
@@ -1791,7 +1846,7 @@ supplies the `operator` origin a verifier fetches.
 
 ### `polis did`
 
-Show the site's `did:web` identifier and DID Document. Polis publishes the site's public key twice —
+Show the site's `did:web` identifier and DID Document. polis publishes the site's public key twice —
 as an OpenSSH line in `.well-known/polis`, and as a W3C DID Document at `.well-known/did.json` — so a
 polis site is also a resolvable `did:web` identity that anyone can look up or issue a credential to.
 
@@ -1845,8 +1900,10 @@ marked as an agent's (`agent:` and `grant:`):
 
 Each finding names the file and what failed. An act it cannot decide (an unreadable signed time, a
 withdrawal whose time is not on the site, or a post older than the act log's newest 2,000 entries) is
-listed as not decided, never as a failure. It cannot see an agent that used your full key. A clone or a
-remote site has no act log, so the check comes back NOT CHECKED there.
+listed as not decided, never as a failure. It cannot see an agent that used your full key. A
+site checked by its address has no act log to read, so the check comes back NOT CHECKED. ⚠️ **In a clone it fails
+instead:** the act log is private and isn't cloned, and the check reports every marked act as missing from it. Check the
+site's address rather than the clone.
 
 **Two forms, and neither one writes anything:**
 
@@ -2021,7 +2078,7 @@ is a fact about your surroundings. Only **failed** is a defect in the site.
 
 ### `polis discover`
 
-Interact with the discovery service to find new content or sync state for the people you follow.
+List new posts from the people you follow.
 
 **Usage:**
 ```bash
@@ -2034,7 +2091,16 @@ polis discover --json
 - `--author <url>` — limit discovery to one specific author
 - `--since <date>` — **Bash CLI only**: show items since a date instead of since the last check
 
-Uses `DISCOVERY_SERVICE_URL` (default `https://ds.polis.pub`). Reads `following.json` to determine who to query.
+Reads `following.json` to determine who to check. **Go CLI:** with a discovery service
+(`DISCOVERY_SERVICE_URL`, default `https://ds.polis.pub`) it reads that service's stream of the followed
+sites' posts and comments. With `DISCOVERY_SERVICE_URL=none`, or when the discovery service does not
+answer, it reads each followed site's own public index (`content/pub.polis.core/index.jsonl`), which a
+polis server and a static host both serve, and lists the posts it has not shown before. Each site is read
+at most once every five minutes and at most twenty sites per run; a site that does not answer is said,
+keeps what was already read from it, and is tried again later. Under `--json`, `data.source` is
+`discovery` or `sites`. **Bash CLI:** always reads each followed site directly (its `.well-known/polis`,
+then its index), with no discovery service. See [What works without a discovery
+service](../../general/concepts/without-a-discovery-service.md).
 
 ### `polis unpublish <path>`
 
@@ -2056,31 +2122,54 @@ polis unpublish --url <discovery-service-url>        # Go CLI: remove one discov
 
 **What it does (Go CLI):** tells the discovery service, removes the file, its earlier versions, its index entry and its page, and saves its text, stripped of signature and versions, as a draft (the path is printed, and under `--json` it is `draft_path`). For a post this is the same code the API's owner-only `post.unpublish` runs.
 
+**If the discovery service does not answer**, the command stops waiting after 10 seconds. The post is off your site
+either way, and it says the service may still list it. With the Go CLI, [`polis register`](#polis-register) tells
+it; after the Bash CLI's `unpublish`, use the Go CLI's `polis unpublish --url <url>`.
+
 **Semantics:** Post unpublish cascades blessing state in the DS (blessed → orphaned, pending → denied). Comment unpublish resets the comment's blessing to `pending`. Republishing later is treated as a brand-new publication — orphaned blessings are NOT restored. See [Unpublish Lifecycle](../../ds/developer/unpublish-lifecycle.md) for full state transition rules.
 
 ### `polis site`
 
 > **Go CLI only.**
 
-Edit your site's identity document, switch its theme, and recover a signed file a newer polis wrote.
+Edit your site's identity document, switch its theme, choose what its pages ask of third parties, and recover a signed file a newer polis wrote.
 
 ```bash
 polis site set author-name "Alice Example"
+polis site set language pt-BR
 polis site set avatar --bg '#8766aa' --fg '#ffffff' --pattern rings
 polis site set avatar --clear
 polis site set theme vice
+polis site set fonts site
+polis site set widget off
+polis site set following-latest off
 polis site rewrite-unsigned content/pub.polis.core/follow/following.json
 ```
 
 - `site set author-name` and `site set avatar` change `.well-known/polis` and keep every other member of it
   (avatar flags: `--bg`, `--fg`, `--border`, `--border-w 0-3`, `--pattern none|rings|cross|grid|dots|stripes|diamond|halves`,
   `--pattern-color`, `--clear`).
+- `site set language <tag>` states the language the site is written in, as a BCP 47 tag (`fr`, `pt-BR`,
+  `zh-Hant-TW`), stored as `language` in `.well-known/polis`. Every page of a v5 site then says it in
+  `<html lang>` (run `polis render`); `""` removes it, and a site that states none says English (`en`), as every
+  page did before. Only the tag's shape is checked. With `--json` the envelope's `data` is `{"language": …}`.
+  ⚠️ A post cannot yet state a language of its own, and the unsupported blog (v3) and stream (v4) shapes keep
+  saying `en`.
 - `site set theme <name>` makes another of the site's themes the active one, writes its stylesheet and renders the
   site with it. It is the same switch the API's `site.set_theme` (`POST /v1/site/theme`) runs, so it refuses what
   that refuses: a reserved theme (`sols`, `stardust`, `elwood-signal`, `elwood-noise`), a theme the site does not have, and one the site's
   shape cannot draw. A refusal names the themes that may be chosen. If the render fails the theme stays switched;
   run `polis render`. With `--json` the envelope's `data` is `{"theme": …, "rendered": true|false}`. There is no command to
   change the shape.
+- `site set fonts <google|site|system>`, `site set widget <on|off>` and `site set following-latest <on|off>` choose
+  what the site's public pages ask of anyone else: where their fonts come from (Google Fonts, the default; the site's
+  own copy, written into `/fonts/`; or none, the reader's own), whether they load polis.pub's comment and follow
+  widget (default on), and whether the following page asks each followed site for its latest post (default on).
+  Each records the choice in `.polis/bundles/registry.json` (`fonts`, `widget`, `following_latest`; a default is
+  stored as absent) and renders the site. With all three away from their defaults a page fetches nothing from
+  any other origin. What each sends, and to whom: [What your pages ask of others](../../general/security/registration-and-privacy.md#what-your-pages-ask-of-others).
+  With `--json` the envelope's `data` is `{"setting": …, "value": …, "rendered": true|false}`. ⚠️ Only the v5
+  shape reads them; the unsupported blog (v3) and stream (v4) shapes render as before.
 - `site rewrite-unsigned <path>` is the escape hatch for a signed file carrying a field this version of polis
   does not recognise. Every command that would rewrite such a file refuses rather than drop the field and re-sign.
   This one rewrites it, drops what it cannot read, and leaves the file **unsigned** — it never signs. See
@@ -2121,7 +2210,11 @@ polis serve --help                     # show all options
 | `--mirror` | Serve a read-only clone (data tenancy); default is `--owner` |
 | `--reader` | Reader surface; default is `--editor` for `--owner` |
 
-**Reading an exported archive offline:** unzip your `.polis` export, run `polis serve` inside it, open the printed localhost URL, and enter your message password to read your DMs in the same web UI you use hosted — no network, no CLI crypto. (For a scriptable extract, see [`polis dm decrypt`](#polis-dm) above.)
+**Where things are.** `polis serve` prints your site's address (`http://localhost:<port>/`, its public front page, as on polis.pub) and a one-time link to your app at `/_/`, which your browser opens. `--reader` serves the public site alone, with no app.
+
+**What the local server trusts.** Loopback alone is not the owner. A request is the owner when it reaches the localhost listener and presents this start's secret: the HttpOnly cookie the one-time link sets (the link works once; restart for another), or the header `X-Polis-Launch-Secret` holding the contents of `.polis/serve/launch-secret` (written at each start, readable by your account only) for a script. Everything else that can reach the port (another account, a container, a forwarded port) gets the public site only. ⚠️ A program running as your own account can read that file and your private key, so it is out of scope. The CLI's own commands don't go through the server and need no secret. Details: [Webapp User Manual, Security](../../webapp/user/user-manual.md#security).
+
+**Reading an exported archive offline:** unzip your `.polis` export, run `polis serve` inside it, open the one-time link it prints, and enter your message password to read your DMs in the same web UI you use hosted — no network, no CLI crypto. (For a scriptable extract, see [`polis dm decrypt`](#polis-dm) above.)
 
 **Localhost messages are read-only by default.** Direct messages are a networked feature (a message is sealed in your browser and delivered point-to-point to the recipient's running instance), and a served export is offline. So on plain localhost the messages view renders read-only: the conversation list and threads display (and password epochs unlock with your password or recovery phrase, exactly as hosted), but the composer, send, mark-read sync, and recipient-protection checks are disabled, with a *"Reading only — sending is disabled on localhost"* banner and a matching note in **Settings → Messages**. Setting or changing your message password still works offline. The `--dev` flag re-enables the compose/send UI for development and testing (delivery to a real peer still requires a reachable network). The signal is the instance's capability descriptor (`/api/capabilities`): `--dev` runs the server as a reachable instance, so the messaging UI turns on, while the owner is still recognised the way a laptop always is. There is no separate "archive" mode or per-site toggle.
 
@@ -2163,13 +2256,16 @@ in-reply-to:
 - `signature` is stored **unarmored** (bare base64 of an SSHSIG); see [Signature Verification](#signature-verification).
 - Which of these fields the signature covers is defined, per type, by the
   [signing-base spec](../../signet/spec/signing-base.md) — not by this page.
+- Every field, which are required, and the `author` form (a bare domain) are specified in
+  [post and comment frontmatter](../../spec/frontmatter.md); the one address to reply to is
+  [object identity](../../spec/object-identity.md).
 
 ## Version History
 
 Every published file has a sibling history file at `.versions/<filename>` in the same directory, created
 by the **first** `polis post` and appended to by each `polis republish`. The first version is stored in
-full; each later one as a unified diff of the body against its parent. `polis extract` reconstructs any
-version from it.
+full; each later one as a unified diff of the body against its parent. `polis extract` prints
+the first or the current version from it; versions in between are [not reliable yet](#polis-extract-file-version-hash).
 
 **Example** (captured from a post published once and republished once):
 ```
@@ -2213,7 +2309,7 @@ not already set, then fall back to **built-in defaults**. Directory layout is fi
 # Your site's URL — needed by publishing, blessing, following, rendering and anything that names your domain
 export POLIS_BASE_URL="https://yourdomain.com"
 
-# Discovery service (optional — defaults to https://ds.polis.pub)
+# Discovery service (optional — defaults to https://ds.polis.pub; "none" switches it off)
 export DISCOVERY_SERVICE_URL="https://ds.polis.pub"
 ```
 
@@ -2227,6 +2323,47 @@ export VERSIONS_DIR_NAME=".versions"
 ```
 
 Add to `~/.bashrc` or `~/.zshrc` for persistence.
+
+### Running with no discovery service
+
+A discovery service is optional. Set `DISCOVERY_SERVICE_URL=none` (in the environment or the site's `.env`;
+any case) and the CLI talks to no discovery service at all: unset still means `https://ds.polis.pub`, so
+nothing changes for a site that sets nothing.
+
+```bash
+echo 'DISCOVERY_SERVICE_URL=none' >> .env
+```
+
+With it off, every command does its local part and says in one line on stderr what it skipped, for example:
+
+```
+[i] Discovery service is off (DISCOVERY_SERVICE_URL=none): skipped registering the post with the discovery service
+```
+
+**Still works, entirely on your own site:** publishing, republishing and unpublishing posts; writing,
+signing and publishing comments (published here, not sent for blessing); following and unfollowing (the
+signed follow list is yours); tags, attestations, the licence and key rotation (the rotation is recorded in
+your own key history); rendering and serving; `polis validate` and verifying signatures through each site's
+key history; `polis about` (it shows `URL: none`); and your own site's PQL.
+
+**Left out**, because each goes through a discovery service today. [What works without a discovery
+service](../../general/concepts/without-a-discovery-service.md) says which need one for now, until comments
+can travel without one, and which need one by nature:
+
+| Feature | What happens with `none` |
+|---|---|
+| Registering your site (`register`, `unregister`) | refused, saying the discovery service is off |
+| Telling the network about a post, comment, tag, follow, attestation or key rotation | skipped, and said |
+| Sending a comment to a post's author for blessing; blessing requests (`blessing requests/grant/deny/sync`, `comment sync`) | the comment is published here only; the blessing commands refuse |
+| Re-checking blessings against your rules when you follow or unfollow | skipped, and said |
+| Pending blessing requests in `notifications` | not fetched; local notifications are still listed |
+| Reading the posts of the sites you follow (`discover`) | read from each site's own index instead of the discovery service's stream; comments are not listed |
+| Witness countersignatures, and comparing your key history with a discovery service's record (`validate`) | not checked (reported as not checked) |
+| `polis branch announce`, `polis attest register` | refused |
+| `polis actor verify --custody` | the custody declarations and grants are checked; your events are not read (pass `--ds <url>` to read them from one) |
+
+⚠️ **The bash CLI honours `none` too, but says less:** it sends nothing to a discovery service, and its
+discovery-service steps report "Discovery service not configured" rather than the line above.
 
 ### Using a `.env` File
 
@@ -2243,7 +2380,9 @@ mkdir -p ~/.polis
 echo 'DISCOVERY_SERVICE_URL=https://ds.polis.pub' > ~/.polis/.env
 ```
 
-The bash CLI's `init` also writes a `.env.example` template; the Go CLI does not.
+The Go CLI's `init` writes the site's `.env` itself when `POLIS_BASE_URL` is set and the site has none
+(`POLIS_BASE_URL=…`, mode `0600`), so a later shell in the site directory still knows the address. An
+existing `.env` is never touched. The bash CLI's `init` writes a `.env.example` template instead.
 
 Example `.env`:
 ```bash
@@ -2251,8 +2390,9 @@ POLIS_BASE_URL=https://alice.example.com
 DISCOVERY_SERVICE_URL=https://ds.polis.pub
 ```
 
-**Security Note:** Never commit `.env` files containing secrets. The `.gitignore` that `polis init` writes
-ignores `.env*` — including the bash CLI's `.env.example` — and all of `.polis/`.
+**Security Note:** Never commit or upload `.env` files. The `.gitignore` that `polis init` writes
+ignores `.env*` — including the bash CLI's `.env.example` — and all of `.polis/`; any other way of deploying
+must leave them out too (see [Deploying](#deploying-never-upload-polis-or-env)).
 
 ### Site Title
 
@@ -2284,7 +2424,7 @@ fixed paths, so a site initialised with them is not portable.
 Commands support `--json` for machine-readable output. The response shapes differ between the CLIs:
 
 ```bash
-polis --json post my-post.md | jq -r '.version'             # Go CLI
+polis --json post my-post.md | jq -r '.data.version'        # Go CLI
 polis --json post my-post.md | jq -r '.data.content_hash'   # Bash CLI
 ```
 
@@ -2309,15 +2449,39 @@ git add .
 git commit -m "Add: my-thoughts.md"
 ```
 
+`git add .` honours the `.gitignore` that `polis init` wrote, so `.polis/` (your private key) and `.env`
+stay out of the repository. Never `git add -f` them.
+
 ### 4. Push to Static Host
 ```bash
 git push origin main
 ```
 
-### 5. Blessings (if commenting)
+The first time, point the repository at your host's repository and push with `-u`:
 
-With the bash CLI, `polis comment` sends the blessing request. With the Go CLI it does not — see
-[`polis comment`](#polis-comment). To look after requests on **your own** posts:
+```bash
+git branch -M main
+git remote add origin https://github.com/YOUR-NAME/YOUR-REPO.git
+git push -u origin main
+```
+
+Deploying some other way (rsync, an object store, an upload)? See
+[Deploying](#deploying-never-upload-polis-or-env): it must leave `.polis/` and `.env*` out.
+
+### 5. Check what the world sees
+```bash
+polis validate https://example.com
+```
+
+Run it after every change to how you deploy. It fetches the site from outside and fails
+`identity.private_files_served` if the host serves your key or any other private file
+([details](#does-the-site-serve-anything-private)).
+
+### 6. Blessings (if commenting)
+
+
+Both CLIs send the blessing request when the comment is signed: the bash CLI's `polis comment`, and the
+Go CLI's `polis comment sign` (see [`polis comment`](#polis-comment)). To look after requests on **your own** posts:
 
 ```bash
 polis blessing requests           # pending requests on your posts
@@ -2369,7 +2533,7 @@ polis republish content/pub.polis.core/post/20260106/my-post.md
 # Every version of the file
 cat content/pub.polis.core/post/20260106/.versions/my-post.md
 
-# Reconstruct a specific version
+# Print the first version (versions in between are not reliable yet)
 polis extract content/pub.polis.core/post/20260106/my-post.md sha256:abc123...
 ```
 
@@ -2379,6 +2543,31 @@ polis extract content/pub.polis.core/post/20260106/my-post.md sha256:abc123...
 - **Never commit `.polis/keys/id_ed25519`** (private key)
 - The `.gitignore` that `polis init` writes already ignores all of `.polis/`; keep it that way
 - Public key (`.polis/keys/id_ed25519.pub`) is safe to share — it is published in `.well-known/polis`
+
+### Deploying: never upload `.polis/` or `.env`
+
+Your site directory is both what you publish and where your private key lives (`.polis/keys/id_ed25519`,
+beside your private rules, drafts and logs; `.env` holds your settings). A static host serves whatever
+it is given, so a deploy that copies the whole directory publishes the key, and anyone who downloads it
+can sign as you. **Every deploy leaves `.polis/` and `.env*` out:**
+
+```bash
+# git: the generated .gitignore already does it
+git add . && git commit -m "Publish" && git push
+
+# rsync to your own server
+rsync -av --delete --exclude '.polis/' --exclude '.env*' --exclude '.git/' ./ you@example.com:/var/www/example.com/
+
+# an object store (here the AWS CLI)
+aws s3 sync . s3://your-bucket --exclude '.polis/*' --exclude '.env*' --exclude '.git/*'
+```
+
+Do upload `.well-known/` (your identity) and every `.versions/` directory (post history): both are public
+by design. On GitHub Pages keep `.nojekyll`, or Pages drops them.
+
+Then check from outside: `polis validate https://example.com` fails `identity.private_files_served` if
+anything private is served ([details](#does-the-site-serve-anything-private)). If the key was served, fix
+the deploy first, then `polis rotate-key`.
 
 ### Signature Verification
 
@@ -2479,21 +2668,24 @@ report `content.posts … signature does not verify`.)
 
 ### What Happens If You Change POLIS_BASE_URL
 
-⚠️ **Neither CLI has a command for moving a site to a new domain.** There is no `polis migrate`.
+⚠️ **Changing the variable does not move a site.** To continue a site at a new address, use
+[`polis branch`](#polis-branch), which makes a new key there and has the old one sign the handover. What follows is what
+you get if you only change the variable.
 
 A post's canonical URL is **not stored in the file** — it is `POLIS_BASE_URL` + the file's path, and
 `index.jsonl` and `blessed.json` record paths, not URLs. So after a change:
 
 | What | Status | Why |
 |------|--------|-----|
-| Signatures and content hashes on your posts | ✅ Still valid | no URL of your own is inside them |
+| Signatures and content hashes on your posts | ✅ Still valid | a signature doesn't depend on where the file is served. ⚠️ A post that states terms carries `terms:` and `contact:` links to your old address, inside the signature, and they stay |
 | Rendered HTML, `sitemap.xml`, `.well-known/did.json` | ⚠️ Stale | they name the old host — run `polis render` and `polis did --write` |
 | Your key history, if you have ever rotated | ❌ Does not verify under the new domain | each handover signature is made over the domain (`site.VerifyChain`) |
 | Discovery service records | ❌ Stale | registered under the old domain |
 | Other people's links, and their comments' `in-reply-to` | ❌ Broken | they point at the old URLs, inside *their* signatures |
 
 **Bottom line:** your content stays cryptographically valid, but the network still knows you by the old
-domain, and nothing in polis moves it for you.
+domain. `polis branch` carries your content and the proof that the new site continues the old one; your followers still
+have to follow the new address, and old links still point at the old one.
 
 ## Terminal User Interface (polis-tui)
 
@@ -2507,7 +2699,7 @@ domain, and nothing in polis moves it for you.
 
 ## Shell Completion
 
-Polis includes tab completion scripts for bash and zsh. After setup, you can type `polis i<tab>` to complete to `init`.
+polis includes tab completion scripts for bash and zsh. After setup, you can type `polis i<tab>` to complete to `init`.
 
 ### Bash
 
@@ -2548,15 +2740,11 @@ autoload -Uz compinit && compinit
 
 ### What's Completed
 
-- 25 top-level commands (`about` … `version`)
-- Subcommands for `blessing`, `dm`, `notifications` and `tag`
+- Every top-level command, and the subcommands of those that have them
 - Per-command flags, and the global `--json` flag
 
-⚠️ **The completion scripts lag the CLI** (`completions/polis.bash`, `completions/polis.zsh`). They do not
-offer `actor`, `attest`, `did`, `license` or `site`, nor `dm decrypt` / `dm publish-key`; and they still
-offer flags neither CLI accepts — `follow`/`unfollow --announce`, `rotate-key --delete-old-key`,
-`init --register` — plus bash-only flags (`init --posts-dir` and friends, `discover --since`) that the
-Go CLI rejects or ignores.
+The scripts offer the **Go CLI's** commands and flags, and none it refuses. A flag only the bash CLI has (`post --title`,
+`init --posts-dir` and friends, `discover --since`, `notifications list --type`) is not offered; type it in full.
 
 ## Troubleshooting
 
@@ -2581,7 +2769,8 @@ If one is missing, the file was not published through polis, or its history was 
 
 ## Next Steps
 
-- Deploy your content to GitHub Pages, Netlify, or any static host
+- Deploy your content to GitHub Pages, Netlify, or any static host, leaving `.polis/` and `.env*` out
+  ([how](#deploying-never-upload-polis-or-env)), then check it with `polis validate https://example.com`
 - Read [security-model.md](../../general/security/security-model.md) for the full cryptographic model and threat analysis
 - Template syntax for themes: [templating.md](templating.md)
 - Try the [webapp](../../webapp/user/user-manual.md) for a visual interface

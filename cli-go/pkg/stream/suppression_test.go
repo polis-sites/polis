@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package stream
 
 import (
@@ -160,5 +162,43 @@ func TestLogSuppressedEmit_ContextDoesNotOverrideReserved(t *testing.T) {
 	}
 	if rec["tag"] != "design" {
 		t.Errorf("non-colliding context field should pass through; got %v", rec["tag"])
+	}
+}
+
+// With the discovery service switched off (an empty URL) the reason says so,
+// and the service is not listed as a missing setting; only a missing site
+// address is config_missing.
+func TestConfigReasonSaysWhenTheDiscoveryServiceIsOff(t *testing.T) {
+	for _, c := range []struct {
+		ds, base, reason, missing string
+	}{
+		{"", "https://alice.example", ReasonDSOff, ""},
+		{"", "", ReasonDSOff, ""},
+		{"https://ds.example", "", ReasonConfigMissing, "POLIS_BASE_URL"},
+	} {
+		reason, missing := ConfigReason(c.ds, c.base)
+		if reason != c.reason || missing != c.missing {
+			t.Errorf("ConfigReason(%q, %q) = %q, %q; want %q, %q", c.ds, c.base, reason, missing, c.reason, c.missing)
+		}
+	}
+}
+
+// With a sink set (the CLI sets one), a suppression record goes to it and
+// nothing reaches stderr, the user's terminal.
+func TestASuppressionSinkKeepsTheRecordOffStderr(t *testing.T) {
+	var gotAction string
+	var gotFields map[string]interface{}
+	SetSuppressionSink(func(action string, fields map[string]interface{}) {
+		gotAction, gotFields = action, fields
+	})
+	t.Cleanup(func() { SetSuppressionSink(nil) })
+	out := captureStderr(t, func() {
+		LogSuppressedEmit("pub.polis.post.published", ReasonDSOff, "alice.example", nil)
+	})
+	if out != "" {
+		t.Errorf("stderr = %q, want nothing", out)
+	}
+	if gotAction != "pub.polis.emit.suppressed" || gotFields["reason"] != ReasonDSOff || gotFields["event_type"] != "pub.polis.post.published" || gotFields["actor"] != "alice.example" {
+		t.Errorf("sink got %q %v", gotAction, gotFields)
 	}
 }

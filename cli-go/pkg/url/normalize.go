@@ -1,9 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package url provides URL utilities for polis.
 package url
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // NormalizeToHTML converts .md URLs to .html format. Inverse of
@@ -31,6 +36,7 @@ func NormalizeToHTML(rawURL string) string {
 // NormalizeToMD converts .html URLs to .md format.
 // Polis stores all content URLs with .md extension.
 // This matches the bash CLI's normalize_url_to_md function.
+// ⭐ Letters of any script come out written, never percent-encoded.
 func NormalizeToMD(rawURL string) string {
 	if rawURL == "" {
 		return rawURL
@@ -49,7 +55,29 @@ func NormalizeToMD(rawURL string) string {
 		parsed.Path = strings.TrimSuffix(parsed.Path, ".html") + ".md"
 	}
 
-	return parsed.String()
+	return writeOutLetters(parsed.String())
+}
+
+var escapedRun = regexp.MustCompile(`(?:%[89A-Fa-f][0-9A-Fa-f])+`)
+
+// writeOutLetters turns percent-encoded letters of any script back into the
+// letters, so https://a.example/caf%C3%A9.md and …/café.md are one address.
+// url.URL.String encodes them; the address a site signs, indexes and registers
+// is written out. Anything else that is encoded (a space, a separator, an
+// invisible character) stays as it was.
+func writeOutLetters(s string) string {
+	return escapedRun.ReplaceAllStringFunc(s, func(run string) string {
+		dec, err := url.PathUnescape(run)
+		if err != nil || !utf8.ValidString(dec) {
+			return run
+		}
+		for _, r := range dec {
+			if !unicode.IsLetter(r) && !unicode.IsMark(r) && !unicode.IsDigit(r) {
+				return run
+			}
+		}
+		return dec
+	})
 }
 
 // commentMountSeg / commentSrcSeg are the two URL shapes a comment can take.

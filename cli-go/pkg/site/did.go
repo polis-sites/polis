@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
@@ -7,11 +9,11 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // DIDDocumentKey is where a did:web DID Document must live for the no-path
@@ -35,7 +37,7 @@ const DIDDocumentKey = ".well-known/did.json"
 // disagree, this reflects the published one and the disagreement stays exactly
 // where Patrol reports it instead of being quietly resolved here.
 //
-// ⭐ Since SIGNET epic 16 it also projects the site's KEY HISTORY: every retired
+// ⭐ It also projects the site's KEY HISTORY: every retired
 // key becomes a verificationMethod (so a signature it made stays checkable
 // through the DID) and stays out of assertionMethod (so it no longer speaks for
 // this identity). The source is public_key_history in the same document — this
@@ -61,15 +63,33 @@ func BuildDIDDocument(site storage.Site, host string) ([]byte, error) {
 	}
 
 	epoch, retired := didKeyHistory(site, wk.PublicKey)
-	return did.BuildWithHistory(host, pub, epoch, retired)
+	var aliases []string
+	if DisplayAliases != nil {
+		aliases = DisplayAliases(site)
+	}
+	return did.BuildWithAliases(host, pub, epoch, retired, aliases)
 }
+
+// DisplayAliases is the site's display websites, for did.json's alsoKnownAs:
+// the https origins its live projection records name, sorted. Each record is
+// the site's half of a link made both ways, issued only after the website's
+// confirmation file named the site, so the document says nothing the two
+// sites have not both said. A site with none publishes the document it always
+// did, byte for byte.
+//
+// ⚠️ Set by pkg/attestation when it loads (the records are its, and it imports
+// this package, so this package cannot call it). Every program that writes
+// did.json (the CLI, polis serve, polis.pub, Medic) links pkg/attestation, so
+// each writes the same bytes; TestDIDDocumentNamesAConfirmedDisplayWebsite
+// pins that it is set.
+var DisplayAliases func(storage.Site) []string
 
 // didKeyHistory projects a site's published chain into the shape pkg/did wants:
 // the current key's epoch, and every retired key oldest-first.
 //
 // ⚠️ IT IS DELIBERATELY FORGIVING. A site with no chain (not yet provisioned)
 // gets epoch 0 and no retired keys — exactly the single-key document polis has
-// published since epic 09, byte for byte. A chain whose HEAD does not match the
+// always published, byte for byte. A chain whose HEAD does not match the
 // key the site publishes is ignored entirely rather than half-applied: the two
 // disagreeing is a real finding, and Judge's head-agreement check is where it
 // gets reported. Building a document from a chain the site's own public_key

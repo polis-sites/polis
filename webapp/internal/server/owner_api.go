@@ -1,17 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
 	"io"
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // The owner-only actions as /v1 operations (v5 spec 1.2, part 5): rotating
@@ -54,6 +56,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 				"history. Owner only, on the owner's own sign-in: no token can do it.",
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
 			Write: true, Signs: true,
+			Conflict: "Nothing was changed: the key on disk is not the one the site publishes, an earlier rotation is pending or cannot be finished, or the discovery service holds neither this site's key nor the staged one. error.message says which.",
 		}, Serve: forward(s.handleRotateKey, http.MethodPost, "/api/rotate-key")},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.site", Action: "set_policy", Method: "POST", Path: sitePath + "/policy",
@@ -105,6 +108,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			}, "required": []string{"name", "scopes"}},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
 			Write: true, Signs: true,
+			Conflict: "A scoped token needs a signed grant, and this site has no key or address yet to sign one.",
 		}, Serve: forward(s.handleAPIKeys, http.MethodPost, "/api/keys")},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.agent", Action: "revoke_token", Method: "POST", Path: agentsPath + "/tokens/revoke",
@@ -128,6 +132,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Input: apidesc.Object(map[string]any{"grant_id": str("The connection's grant, from agent.list_connections.")}, "grant_id"),
 			Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true,
 			Write: true, Destructive: true, Signs: true,
+			Conflict: "This site has no key here, so it cannot sign the withdrawal.",
 		}, Serve: forward(s.handleConnectionOff, http.MethodPost, "/api/connections/off")},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.agent", Action: "change", Method: "POST", Path: agentsPath + "/connections/change",
@@ -142,6 +147,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			}, "grant_id", "scopes"),
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true,
 			Write: true, Signs: true,
+			Conflict: "This site has no key here, so it cannot sign the new grant; or the connection already has exactly those scopes.",
 		}, Serve: s.handleConnectionChange},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.agent", Action: "rosie", Method: "GET", Path: agentsPath + "/rosie",
@@ -177,6 +183,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Input: map[string]any{"type": "object", "description": "As the owner's app builds it: public_key_messages, the wrapped key and its KDF parameters, the recovery wrap and its KDF parameters, and the keyring's revision."},
 			Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
 			Write: true, Signs: true,
+			Conflict: "The messages are already under a password (change it with dm.change_password), or the keyring changed meanwhile: read it again and retry.",
 		}, Serve: forward(s.handleDMSetPassword, http.MethodPost, "/api/dm/password")},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.dm", Action: "change_password", Method: "POST", Path: messagesPath + "/password/change",
@@ -185,7 +192,8 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 				"phrase. The key itself is unchanged, so nothing is published. Owner only.",
 			Input: map[string]any{"type": "object", "description": "As the owner's app builds it: wrapped_dek and kdf, and/or wrapped_dek_recovery and recovery_kdf."},
 			Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
-			Write: true,
+			Write:    true,
+			Conflict: "The keyring changed meanwhile: read it again and retry.",
 		}, Serve: forward(s.handleDMRewrapPassword, http.MethodPost, "/api/dm/password/rewrap")},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.dm", Action: "new_key", Method: "POST", Path: messagesPath + "/key/new",
@@ -197,6 +205,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Input: map[string]any{"type": "object", "description": "As the owner's app builds it: public_key_messages, wrapped_dek and kdf, wrapped_dek_recovery and recovery_kdf."},
 			Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
 			Write: true, Signs: true,
+			Conflict: "The keyring changed meanwhile: read it again and retry.",
 		}, Serve: s.handleDMNewKey},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.dm", Action: "rewrap_earlier", Method: "POST", Path: messagesPath + "/key/earlier",
@@ -206,7 +215,8 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 				"changes; its recovery phrase still opens it. Owner only, on the owner's own sign-in.",
 			Input: map[string]any{"type": "object", "description": "epoch (the earlier key's id, from dm.keyring), wrapped_dek and kdf."},
 			Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
-			Write: true,
+			Write:    true,
+			Conflict: "The keyring changed meanwhile: read it again and retry.",
 		}, Serve: s.handleDMRewrapEarlier},
 	}
 	// ⛔ On polis.pub the download is the verified export, an account action

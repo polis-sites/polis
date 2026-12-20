@@ -114,7 +114,7 @@ so it can no longer be used to claim anything new. Also covered in
 | ✅ An identity that works immediately | no issuer, no account, no approval, no waiting |
 | ✅ Readable two ways from one source | polis-native and `did:web`, the second computed from the first |
 | ✅ Checkable by anyone, with no service | two HTTPS fetches; the trust comes from DNS and the web PKI |
-| ✅ Nobody can revoke it | there is no issuer, so there is nothing to revoke |
+| ✅ No polis authority can revoke it | there is no issuer. Whoever controls the domain name still can: see the next row |
 | ⛔ **The identifier IS the domain** | lose the domain and you lose the name. Renewal lapses, a registrar dispute, a seized name — the identity goes with it |
 | ⛔ **Nobody can recover it for you** | the same property. There is no support queue, because there is no account |
 | ⛔ **It says nothing about who you are** | it binds a key to a name, and nothing further. Reputation is [somebody else's claim about you](01-make-a-claim.md) |

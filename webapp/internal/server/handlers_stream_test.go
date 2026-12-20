@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,13 +15,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/cache"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/cache"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
 )
 
 // TestMain swaps render.DefaultHTTPClient for a stub that errors on all
@@ -598,70 +600,27 @@ func TestStreamItems_BadCursor(t *testing.T) {
 	}
 }
 
-// TestStreamItems_CORSAndOptions exercises the publicContentMiddleware
-// CORS surface: GET responses carry Access-Control-Allow-Origin: *;
-// preflight OPTIONS returns 204 with the headers.
+// TestStreamItems_CORSAndOptions exercises publicReadMiddleware: GET
+// responses carry Access-Control-Allow-Origin: *; preflight OPTIONS returns
+// 204 with the headers.
 func TestStreamItems_CORSAndOptions(t *testing.T) {
 	s := newConfiguredServer(t)
 
-	// GET should set CORS *
 	req := httptest.NewRequest(http.MethodGet, "/api/v1/stream/items?type=posts&time=24h", nil)
 	w := httptest.NewRecorder()
-	publicContentMiddleware(sharedPublicContentLimiter, ProxyNone, s.handleStreamItems)(w, req)
+	publicReadMiddleware(s.handleStreamItems)(w, req)
 	if got := w.Header().Get("Access-Control-Allow-Origin"); got != "*" {
 		t.Errorf("GET CORS: expected '*', got %q", got)
 	}
 
-	// OPTIONS preflight returns 204 with headers
-	preflightLimiter := newPublicContentLimiter(publicContentRateLimit, publicContentRateWindow)
 	req = httptest.NewRequest(http.MethodOptions, "/api/v1/stream/items", nil)
 	w = httptest.NewRecorder()
-	publicContentMiddleware(preflightLimiter, ProxyNone, s.handleStreamItems)(w, req)
+	publicReadMiddleware(s.handleStreamItems)(w, req)
 	if w.Code != http.StatusNoContent {
 		t.Errorf("OPTIONS: expected 204, got %d", w.Code)
 	}
 	if got := w.Header().Get("Access-Control-Allow-Methods"); got != "GET, OPTIONS" {
 		t.Errorf("OPTIONS Allow-Methods: expected 'GET, OPTIONS', got %q", got)
-	}
-}
-
-// TestStreamItems_RateLimitTriggers429 confirms the per-IP rate limiter
-// returns 429 + Retry-After when an IP exceeds the cap. Uses a tiny
-// dedicated limiter (rate=2) to avoid burning through the production
-// 1000/hr in the test.
-func TestStreamItems_RateLimitTriggers429(t *testing.T) {
-	s := newConfiguredServer(t)
-	tinyLimiter := newPublicContentLimiter(2, time.Hour)
-
-	for i := 0; i < 2; i++ {
-		req := httptest.NewRequest(http.MethodGet, "/api/v1/stream/items?type=posts&time=24h", nil)
-		req.RemoteAddr = "203.0.113.42:54321"
-		w := httptest.NewRecorder()
-		publicContentMiddleware(tinyLimiter, ProxyNone, s.handleStreamItems)(w, req)
-		if w.Code != http.StatusOK {
-			t.Fatalf("request %d under cap: expected 200, got %d", i+1, w.Code)
-		}
-	}
-
-	// Third request from same IP: 429 + Retry-After
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/stream/items?type=posts&time=24h", nil)
-	req.RemoteAddr = "203.0.113.42:54321"
-	w := httptest.NewRecorder()
-	publicContentMiddleware(tinyLimiter, ProxyNone, s.handleStreamItems)(w, req)
-	if w.Code != http.StatusTooManyRequests {
-		t.Errorf("third request: expected 429, got %d", w.Code)
-	}
-	if got := w.Header().Get("Retry-After"); got == "" {
-		t.Error("third request: missing Retry-After header")
-	}
-
-	// Different IP: not affected
-	req = httptest.NewRequest(http.MethodGet, "/api/v1/stream/items?type=posts&time=24h", nil)
-	req.RemoteAddr = "198.51.100.7:54321"
-	w = httptest.NewRecorder()
-	publicContentMiddleware(tinyLimiter, ProxyNone, s.handleStreamItems)(w, req)
-	if w.Code != http.StatusOK {
-		t.Errorf("different IP: expected 200, got %d", w.Code)
 	}
 }
 

@@ -32,6 +32,7 @@
   },
   "created": "2026-09-03T21:42:24Z",
   "email": "alice@example.com",
+  "language": "en-GB",
   "license": "/content/pub.polis.core/license/license.json",
   "operator": "polis.polis.pub",
   "public_key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGoldenRotationKeyGoldenRotationKeyGold polis@golden",

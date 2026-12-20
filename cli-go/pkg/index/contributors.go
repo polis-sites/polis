@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index
 
 import (
@@ -5,7 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
-	versionhist "github.com/vdibart/polis-cli/cli-go/pkg/version"
+	versionhist "github.com/polis-sites/polis/cli-go/pkg/version"
 	"os"
 	"path"
 	"path/filepath"
@@ -13,17 +15,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⛔ This package does NOT import pkg/attestation or pkg/tag, and must not.
 //
-// Signet epic 37 D1: `attestation.Issue` and the tag writers refresh their own
+// `attestation.Issue` and the tag writers refresh their own
 // index entries AT WRITE TIME by calling RebuildContentIndex, so they import
 // this package — and an import back would be a cycle. The two contributors
 // below therefore read the few JSON fields an entry needs through local
@@ -121,7 +123,7 @@ func ContributorFor(entryType string) (Contributor, bool) {
 // bundle.json declares each type's `dir`. Both are user-configurable, so a
 // hardcoded content/pub.polis.core would be wrong on any site that moved one.
 //
-// Same shape as clone's dirResolver (epic 20), for the same reason.
+// Same shape as clone's dirResolver, for the same reason.
 //
 // ⭐ Everything it returns is a KEY, read through the site's store, so a
 // rebuild runs the same on a site with no filesystem.
@@ -346,7 +348,7 @@ func markdownEntries(d *siteDirs, entryType, dir string, withReply bool) ([]meta
 		data, err := d.read(key)
 		if err != nil {
 			// Walked and not indexed: counted like every other skip, never
-			// dropped in silence (close-out F15).
+			// dropped in silence.
 			skipped++
 			return
 		}
@@ -405,7 +407,7 @@ func markdownEntries(d *siteDirs, entryType, dir string, withReply bool) ([]meta
 
 // tagEntries indexes the signed tag files.
 //
-// D4 — tag and attestation are content types under the same bundle with the
+// Tag and attestation are content types under the same bundle with the
 // same path/published/current_version shape, and index.jsonl already carries a
 // `type` field and already serves two types. A sibling manifest would be a
 // second thing to discover, a second thing to keep in sync, and a second thing
@@ -492,7 +494,7 @@ func (d *siteDirs) readJSON(key string, v any) bool {
 // `current_version` that starts `sha256:`.
 //
 // ⛔ Patrol fails the WHOLE SITE on the first line it rejects, not the line.
-// Since epic 37 these entries are written on every issue and healed by Medic
+// These entries are written on every issue and healed by Medic
 // across the fleet, so one hand-edited record with `asserted: yesterday` must
 // cost one skipped entry — reported in the rebuild's skip count — and never a
 // site-wide integrity failure. Our own writers always produce valid values;

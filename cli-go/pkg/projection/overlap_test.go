@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package projection
 
 import (
@@ -8,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 )
 
 // fakeDS answers /v1/sites/check from registered (domains) and

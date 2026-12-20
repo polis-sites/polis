@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package signing_test
 
 import (
@@ -5,11 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // specPath is the public specification of the signing base. It is THE
-// DELIVERABLE of Signet epic 08, not a write-up of one: the acceptance test for
+// DELIVERABLE, not a write-up of one: the acceptance test for
 // this format is that a competent stranger can produce bytes that verify
 // against ours WITHOUT READING THIS GO.
 const specPath = "../../../docs/signet/spec/signing-base.md"
@@ -86,7 +88,7 @@ func TestSpecStatesWhatIsNotSigned(t *testing.T) {
 	}
 }
 
-// TestSpecStatesTheFieldOrderRule. This is the finding the epic turns on: the
+// TestSpecStatesTheFieldOrderRule. This is the finding the specification turns on: the
 // order is a fixed sequence and is invisible from the artifact, so a
 // reimplementer who sorts keys — as every canonical-JSON convention does —
 // produces different bytes and concludes our signatures are invalid.

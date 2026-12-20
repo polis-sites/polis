@@ -1,4 +1,4 @@
-# Bash completion for polis CLI
+# Bash completion for polis CLI: the Go CLI's commands and flags
 # Source this file in your ~/.bashrc:
 #   source /path/to/polis/completions/polis.bash
 #
@@ -18,7 +18,7 @@ _polis_completion() {
 
     # Subcommands for specific commands
     local blessing_subcommands="beseech deny grant requests sync"
-    local dm_subcommands="list read send retry config decrypt publish-key"
+    local dm_subcommands="list read send retry key accept-key config decrypt publish-key"
     local attest_subcommands="issue list show verify withdraw register"
     local projection_subcommands="check add list remove"
     local actor_subcommands="register withdraw list verify announce declare-operator"
@@ -28,21 +28,22 @@ _polis_completion() {
     local tag_subcommands="list show apply remove delete"
 
     # Options for specific commands
-    local notifications_list_opts="--type --json"
-    local follow_opts="--announce --json"
-    local unfollow_opts="--announce --json"
-    local render_opts="--force --init-templates --json"
+    local notifications_list_opts="--all -a --json"
+    local follow_opts="--json"
+    local unfollow_opts="--json"
+    local render_opts="--force --json"
     local rebuild_opts="--posts --comments --tags --attestations --all --json"
-    local init_opts="--site-title --register --posts-dir --comments-dir --keys-dir --snippets-dir --versions-dir --themes-dir --json"
+    local init_opts="--site-title --author --email --theme --license --json"
     local unregister_opts="--force --json"
     local clone_opts="--full --diff --json"
-    local discover_opts="--author --since --json"
+    local discover_opts="--author --json"
     local rotate_key_opts="--json"
     local attest_issue_opts="--predicate --subject --subject-type --subject-version --payload --asserted --json"
     local branch_opts="--to --out --archive --from-domain --without-private --recovery-key --custody"
     local site_avatar_opts="--bg --fg --border --border-w --pattern --pattern-color --clear"
-    local post_opts="--filename --title --json"
-    local comment_opts="--filename --title --json"
+    local post_opts="--filename --license --path --json"
+    local republish_opts="--path --json"
+    local comment_opts="--json"
     local serve_opts="--data-dir -d"
     local validate_opts="--json"
 
@@ -134,7 +135,8 @@ _polis_completion() {
                 post|republish)
                     # Complete flags if typing flag, otherwise fall back to file completion
                     if [[ "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "$post_opts" -- "$cur"))
+                        [[ "$actual_cmd" == "post" ]] && COMPREPLY=($(compgen -W "$post_opts" -- "$cur"))
+                        [[ "$actual_cmd" == "republish" ]] && COMPREPLY=($(compgen -W "$republish_opts" -- "$cur"))
                     fi
                     # Empty COMPREPLY + "-o default" = file completion
                     ;;

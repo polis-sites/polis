@@ -11,7 +11,7 @@ written — the fuller argument, and what a first-degree reputation query actual
 
 ## Why edges are signed
 
-Polis has always signed **nouns**: a post, a comment, a licence. Each carries its author's signature,
+polis has always signed **nouns**: a post, a comment, a licence. Each carries its author's signature,
 so anyone can check that the thing they are reading is the thing that was written.
 
 It did not sign **edges** — the statements about *relationships between* people. The most important

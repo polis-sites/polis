@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package remote_test
 
 import (
@@ -7,7 +9,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
 )
 
 // The message is relied on by anything that was matching the fmt.Errorf this

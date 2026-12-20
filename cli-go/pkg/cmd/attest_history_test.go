@@ -1,21 +1,23 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
-// SIGNET epic 44 C4 — `polis attest verify` checked records against the current
+// `polis attest verify` checked records against the current
 // key only, so after a rotation it called a record invalid that `polis validate`
 // passed. It now uses the same resolving predicate.
 func TestAttestVerifyResolvesARecordSignedBeforeARotation(t *testing.T) {
@@ -68,7 +70,7 @@ func TestAttestVerifyResolvesARecordSignedBeforeARotation(t *testing.T) {
 	}
 
 	// Only meaningful if the history is needed: the current key alone rejects it.
-	// ⚠️ Signet epic 11 review F1 made attestation.VerifyRecord resolve retired
+	// ⚠️ attestation.VerifyRecord resolves retired
 	// keys too, so this guard checks the current key directly rather than
 	// through VerifyRecord, which used to be the current-key-only path.
 	if s, _ := attestation.Verify(r, []byte(k1pub)); s != attestation.StatusInvalid {

@@ -1,20 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index_test
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
-// ⛔ Signet epic 37 D1 — the guard, written before the write path.
+// ⛔ The guard, written before the write path.
 //
 // Tags and attestations used to reach index.jsonl ONLY when somebody ran
 // `polis rebuild`, so a site's answer to "what have you attested?" was
@@ -24,7 +26,7 @@ import (
 // Writing an entry at write time is only safe if the write and the rebuild
 // agree about every byte: the hosted service validates every line of the file
 // and fails the WHOLE SITE on the first one it rejects (asserted where that
-// check lives), and epic 25 already found one
+// check lives), and there has already been one
 // write path that disagreed with the rebuild. So the assertion is not "the
 // entry appears" but "a rebuild afterwards has nothing to change".
 func TestWritesProduceTheIndexARebuildWould(t *testing.T) {

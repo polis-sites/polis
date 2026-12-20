@@ -126,14 +126,19 @@ construction ([projection §4](projection.md#4-the-trust-triangle)).
 
 ## 4 Walking it
 
-**Outward from a site, everything is reachable and all of it is by pointer.** Start from an identity
-document and follow what it names — never an assumed path, because a site's layout is configurable.
+**Outward from a site, everything is reachable — by pointer where one exists, and at a fixed address where
+none does yet.** Start from an identity document and follow what it names; never assume a path a pointer
+gives you, because a site's layout is configurable. ⚠️ Five documents have no pointer today and are found
+at fixed addresses: the index, the follow file, the blessing list, the inbound policy and `did.json`. The
+[identity-document spec](../../spec/well-known-polis.md#4-addresses-that-are-fixed-not-pointed-to) lists
+them, and until a pointer exists for one, its address is the specification.
 
 ```text
 https://alice.example/.well-known/polis
   ├─ public_key, public_key_history   → the keys that sign everything below
-  ├─ bundles["pub.polis.core"].path   → bundle manifest; index.jsonl sits beside it
-  │     └─ index.jsonl                → every post, comment, tag and attestation the site indexed
+  ├─ bundles["pub.polis.core"].path   → bundle manifest
+  ├─ (fixed) /content/pub.polis.core/index.jsonl
+  │     └─ each line                  → every post, comment, tag and attestation the site indexed
   │           └─ each attestation     → its subject: an identity URL, or a record URL (+ pin)
   ├─ license                          → the site's signed terms
   ├─ witnesses                        → discovery-service witnesses for its records

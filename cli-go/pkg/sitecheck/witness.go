@@ -1,49 +1,50 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/url"
 	"strings"
-	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// The witness axis — SIGNET epic 32, D8.
+// The witness axis.
 //
 // A discovery service countersigns what it saw registered, and the site
 // publishes those countersignatures. This file answers, for one artifact or one
 // rotation: did a witness see these exact bytes, and when?
 //
-// ⛔ FOUR VALUES, AND EXACTLY ONE OF THEM IS A FAILURE (epic 32 E9).
+// ⛔ FOUR VALUES, AND EXACTLY ONE OF THEM IS A FAILURE.
 //
 //   - witnessed    — a witness names these bytes and its signature verifies
 //     against the key its DS publishes under the key id it names.
 //   - unwitnessed  — no witness names these bytes. The artifact still verifies
-//     on its own signature; its date is only its own claim. NEVER a failure (D1).
+//     on its own signature; its date is only its own claim. NEVER a failure.
 //   - unverifiable — a witness names these bytes but could not be checked (the
 //     DS key could not be fetched). A bonus claim went unexamined; nothing is
-//     wrong with the artifact. NEVER a failure (D8).
+//     wrong with the artifact. NEVER a failure.
 //   - invalid      — a witness names these bytes and its signature does NOT
 //     verify against the DS's key. ⛔ THIS FAILS. A published witness is the
 //     site ASSERTING that a third party testified; one that does not verify is a
-//     false claim about someone else. D1 says nothing may REQUIRE a witness — it
+//     false claim about someone else. Nothing may REQUIRE a witness — it
 //     does not make a fraudulent one harmless. Same rule as a badly signed
-//     following.json (epic 02): the test is whether something was ASSERTED.
+//     following.json: the test is whether something was ASSERTED.
 //
 // ⚠️ A witness of OTHER bytes (a superseded version) is not invalid and never
 // fails: true testimony about a different version is normal in a witness set.
 //
-// ⛔ D1: verifying the ARTIFACT never touches a discovery service. Verifying a
+// ⛔ Verifying the ARTIFACT never touches a discovery service. Verifying a
 // WITNESS may fetch the DS's key from the domain the record itself names — the
 // same trust root as a site's own .well-known/polis — and when that fetch fails
 // the answer is "unverifiable", never red. A caller that turns an unreachable DS
-// into OutcomeFailed has violated D1.
+// into OutcomeFailed has violated that.
 //
 // ⛔ The DS key is never taken from the record. A key sitting inside a record
 // anyone could have written is not evidence that it is the DS's key.
@@ -171,37 +172,33 @@ type DSKeyLookup func(ds, keyID string) (string, error)
 func NewDSKeyLookup(hc *http.Client, requestID string) DSKeyLookup {
 	if hc == nil {
 		// MaybeWrapTransport is a no-op unless POLIS_ORIGIN_OVERRIDES is set, which
-		// is test infrastructure only. It lets the recipe book's harness (Signet
-		// epic 33) serve a discovery service's key from a fixture, exactly as it
+		// is test infrastructure only. It lets the recipe book's harness
+		// serve a discovery service's key from a fixture, exactly as it
 		// already serves every site the CLI fetches.
 		hc = &http.Client{Timeout: 10 * time.Second, Transport: remote.MaybeWrapTransport(http.DefaultTransport)}
 	}
-	type entry struct {
-		key string
-		err error
-	}
-	var mu sync.Mutex
-	cache := map[string]entry{}
+	return DSKeyLookupFrom(discovery.NewDSKeys(hc, requestID))
+}
+
+// DSKeyLookupFrom is a witness lookup over a shared discovery.DSKeys, so the
+// witness checks and the registration checks of one run share one fetch per
+// DS key. A plain-http DS is refused, as in NewDSKeyLookup.
+func DSKeyLookupFrom(keys *discovery.DSKeys) DSKeyLookup {
 	return func(ds, keyID string) (string, error) {
 		u, err := url.Parse(ds)
 		if err != nil || u.Scheme != "https" || u.Host == "" {
 			return "", fmt.Errorf("the witness names %q, which is not an https discovery service, so its key cannot be fetched with any assurance", ds)
 		}
-		cacheKey := ds + "\x00" + keyID
-		mu.Lock()
-		if e, ok := cache[cacheKey]; ok {
-			mu.Unlock()
-			return e.key, e.err
+		if keyID == "" {
+			// A witness names the key that made it; the DS's current key is not a
+			// stand-in for one it did not name.
+			return "", fmt.Errorf("the witness from %s names no key id, so its key cannot be fetched", ds)
 		}
-		mu.Unlock()
-		key, ferr := discovery.FetchDSPublicKey(hc, ds, keyID, requestID)
+		key, ferr := keys.Key(ds, keyID)
 		if ferr != nil {
-			ferr = fmt.Errorf("could not fetch %s's key %q: %v", ds, keyID, ferr)
+			return "", fmt.Errorf("could not fetch %s's key %q: %v", ds, keyID, ferr)
 		}
-		mu.Lock()
-		cache[cacheKey] = entry{key, ferr}
-		mu.Unlock()
-		return key, ferr
+		return key, nil
 	}
 }
 
@@ -309,10 +306,10 @@ func witnessedBefore(a, b discovery.Witness) bool {
 	return a.WitnessedAt < b.WitnessedAt
 }
 
-// ContradictsClaimedTime reports, for a retired-key pass (epic 31), whether the
+// ContradictsClaimedTime reports, for a retired-key pass, whether the
 // earliest witness post-dates the retired key's window — evidence that the
 // artifact's claimed signing time is not when it was registered. A FACT for the
-// consumer, never a gate (D1, Law 2). "" when there is nothing to say.
+// consumer, never a gate (Law 2). "" when there is nothing to say.
 func (w *WitnessResult) ContradictsClaimedTime(key *KeyUsed) string {
 	if w == nil || w.State != WitnessWitnessed || key == nil || key.Source != KeyRetired || key.ValidUntil == "" {
 		return ""
@@ -349,15 +346,15 @@ const rotationWitnessSkew = 5 * time.Minute
 //     the only evidence that can show a rotation the chain OMITS, or a chain
 //     reordered: the comparison Clerk makes across the hosted fleet, made here
 //     for one site.
-//   - The rotation WITNESSES the chain itself carries (SIGNET epic 32): each
+//   - The rotation WITNESSES the chain itself carries: each
 //     verified one dates a rotation the chain records, from outside the site.
 //     It cannot show a rotation the chain leaves out — the site simply leaves
 //     that witness out too.
 //
 // ⛔ It fails on exactly two things: a record that disagrees with the chain, and
-// a published rotation witness that does not verify (E9). A service that cannot
+// a published rotation witness that does not verify. A service that cannot
 // be identified or reached, or has no record, is not applicable with the
-// reason, never a failure (D8).
+// reason, never a failure.
 func reportKeyHistoryWitness(r *Report, block *site.KeyHistoryBlock, domain string, set *site.WitnessFile, setNote string, lookup DSKeyLookup, records DSRecordLookup) {
 	const id = "identity.key_history_witness"
 	recs, unidentified := compareWithRecords(block, domain, set, setNote, records)
@@ -480,7 +477,7 @@ func summariseRotationWitnesses(block *site.KeyHistoryBlock, domain string, look
 					verified = &wc
 				}
 			case WitnessInvalid:
-				// ⛔ E9: the chain carries testimony for this rotation that does not
+				// ⛔ The chain carries testimony for this rotation that does not
 				// verify against the DS's key. A false claim — a failure, whatever
 				// else the entry carries.
 				s.invalid++
@@ -562,8 +559,8 @@ func urlPath(s string) string {
 
 // witnessCensus tallies the witness axis across a site's content and reports it
 // as content.witnesses. ⛔ It produces OutcomeFailed for ONE case only: a
-// published witness for an artifact's current bytes that does not verify (E9).
-// No witness (D1), an uncheckable one (D8) and one for other bytes never fail.
+// published witness for an artifact's current bytes that does not verify.
+// No witness, an uncheckable one and one for other bytes never fail.
 type witnessCensus struct {
 	index       map[string][]discovery.Witness // nil when no set could be read
 	unavailable string                         // why index is nil
@@ -653,7 +650,7 @@ func (c *witnessCensus) emit(r *Report, scope string) {
 
 // reportArtifactWitness answers the witness axis for ONE artifact as
 // content.witness. Fails only when a published witness for these bytes does not
-// verify (E9). scope is what the artifact's version hashes, so the detail says
+// verify. scope is what the artifact's version hashes, so the detail says
 // what a version-bound witness covers.
 func reportArtifactWitness(r *Report, f *site.WitnessFile, unavailable, artifactURL string, res ContentResult, scope VersionScope, lookup DSKeyLookup) {
 	const id = "content.witness"

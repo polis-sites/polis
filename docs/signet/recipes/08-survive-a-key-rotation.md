@@ -49,7 +49,7 @@ jq '{current_epoch: .public_key_history.current.epoch, keys_retired: (.public_ke
 cd "$(mktemp -d)"
 unset POLIS_BASE_URL
 polis --json validate https://alice.example \
-  | jq -c '.checks[] | select(.id == "identity.key_history" or .id == "content.posts") | {id, outcome}'
+  | jq -c '.data.checks[] | select(.id == "identity.key_history" or .id == "content.posts") | {id, outcome}'
 ```
 
 ```json output
@@ -81,7 +81,8 @@ the post's claimed signing time.
 
 ⛔ **A retired-key pass says the artifact verifies against the key that was current at its CLAIMED
 signing time. It does not say the artifact is authentic.** The signing time is the post's own
-`published:` field — the author's claim. Someone holding a retired key could sign something new and
+`updated:` (an edited post), else its last `version-history` entry, else its `published:` — the
+author's claim either way. Someone holding a retired key could sign something new and
 date it into that key's window, and this check alone could not tell.
 
 What bounds that is a **witness**: a discovery service's signature saying it saw those exact bytes at a
@@ -92,9 +93,10 @@ retirement.
 ## The boundary
 
 Signing times have **one-second precision**, and a key's window begins at the second of the rotation.
-An artifact claiming the same second as the rotation falls in the **new** key's window — so a post
-signed with the old key in that second does not resolve to it. In practice a rotation does not happen
-in the same second as a post; a script that publishes and rotates back to back should pause.
+That second belongs to **both** keys: an artifact claiming it resolves to the new key's window and is
+also tried against the key it retired, so a post signed with the old key just before the rotation, in
+the same second, still verifies. A rotation stamps its time at the next whole second and waits for it,
+so a script that publishes and rotates back to back needs no pause.
 
 ## What this proves — and what it does not
 

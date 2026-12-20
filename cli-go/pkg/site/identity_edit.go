@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"regexp"
 	"strings"
 )
@@ -55,6 +57,65 @@ func SetAuthorName(site storage.Site, name string) (string, error) {
 		return "", err
 	}
 	return name, nil
+}
+
+// DefaultLanguage is the language of a site that states none: English, which
+// every page said before a site could state one.
+const DefaultLanguage = "en"
+
+// languageTag is a well-formed BCP 47 tag in its common shape: a 2-3 letter
+// primary language (or 4-8 letters, which the registry reserves), then subtags
+// of 1-8 letters or digits ("en", "pt-BR", "zh-Hant-TW", "sr-Latn").
+var languageTag = regexp.MustCompile(`^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*$`)
+
+// MaxLanguageLen is the longest language tag accepted, in bytes.
+const MaxLanguageLen = 35
+
+// ValidateLanguage trims tag and checks it is a well-formed BCP 47 tag,
+// returning the value to store. An empty tag is valid: it means the site
+// states none, and its pages say English.
+//
+// ⛔ It checks the tag's SHAPE only, not that the language exists: the tag
+// goes into an HTML attribute, so the shape is what keeps the page safe, and
+// a reader's software is what decides what a subtag means.
+func ValidateLanguage(tag string) (string, error) {
+	tag = strings.TrimSpace(tag)
+	if tag == "" {
+		return "", nil
+	}
+	if len(tag) > MaxLanguageLen || !languageTag.MatchString(tag) {
+		return "", fmt.Errorf("invalid language %q: must be a BCP 47 tag such as en, fr or pt-BR", tag)
+	}
+	return tag, nil
+}
+
+// PageLanguage is the language a page of this site is in: the site's stated
+// language when it is well formed, else DefaultLanguage. Never the bytes as
+// written, so a hand-edited document cannot put markup into a page.
+func PageLanguage(stated string) string {
+	if tag, err := ValidateLanguage(stated); err == nil && tag != "" {
+		return tag
+	}
+	return DefaultLanguage
+}
+
+// SetLanguage sets language in .well-known/polis (an empty tag removes it, so
+// the site is English again), keeping every other member exactly as it was.
+// A cosmetic member: Judge accepts the change on the sweep that sees it.
+func SetLanguage(site storage.Site, tag string) (string, error) {
+	tag, err := ValidateLanguage(tag)
+	if err != nil {
+		return "", err
+	}
+	wk, err := LoadWellKnown(site)
+	if err != nil {
+		return "", fmt.Errorf("load .well-known/polis: %w", err)
+	}
+	wk.Language = tag
+	if err := SaveWellKnown(site, wk); err != nil {
+		return "", err
+	}
+	return tag, nil
 }
 
 // ValidateAvatar checks an avatar config. A nil config is valid: it means "no

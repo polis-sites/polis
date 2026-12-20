@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -86,7 +88,11 @@ func TestABrowserSealedMessageKeepsItsTransportNonce(t *testing.T) {
 	delivery, sent := box(), box()
 	var pub [32]byte
 	_, _ = rand.Read(pub[:])
-	msg, err := sender.SendSealed(srv.URL, 0, 0, base64.StdEncoding.EncodeToString(pub[:]), delivery, sent, "")
+	rk, err := sender.RecipientKeyStatus(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	msg, err := sender.SendSealed(srv.URL, 0, rk.Epoch, base64.StdEncoding.EncodeToString(pub[:]), rk.Key, delivery, sent, "")
 	if err != nil {
 		t.Fatal(err)
 	}

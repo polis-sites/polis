@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
@@ -73,7 +75,7 @@ func indexEntries(t *testing.T, dataDir string) []map[string]any {
 	return out
 }
 
-// D4 — tag and attestation are contributors to the same file. Closes R24-6's
+// Tag and attestation are contributors to the same file. Closes R24-6's
 // remaining half: three signed content types were published with nothing to
 // tell a third party they exist.
 func TestRebuildAll_IndexesEveryContentType(t *testing.T) {
@@ -172,7 +174,7 @@ func TestPartialRebuild_KeepsUnreadableAndUnknownLines(t *testing.T) {
 	}
 }
 
-// D7 — `dir` is user-configurable, so the walk follows the bundle rather than
+// `dir` is user-configurable, so the walk follows the bundle rather than
 // assuming content/pub.polis.core/post.
 func TestRebuild_ResolvesContentDirsFromTheBundlePointer(t *testing.T) {
 	dataDir := t.TempDir()

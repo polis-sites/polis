@@ -1,7 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package postpath
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"regexp"
+	"strings"
 	"testing"
 )
 
@@ -25,8 +32,8 @@ func TestNormalizeRefuses(t *testing.T) {
 		"writing/x", "//evil.example/x", "/", "/../x", "/a/../b", "/a/./b", "/a//b",
 		"/Writing/x", "/a b", "/a?b", "/a#b", "/a%2fb", `/a\b`,
 		"/posts/x", "/comments/x", "/content/x", "/_/x", "/pql/x", "/about", "/.well-known/x", "/.hidden",
-		"/v1/x", "/mcp", "/sitemap.xml", "/20261129/x", "/notes",
-		"/x.md", "/x.html", "/x.json", "/x.js", "/x.svg",
+		"/v1/x", "/mcp", "/sitemap.xml", "/base.css/x", "/styles.css/x", "/20261129/x", "/notes",
+		"/x.md", "/x.html", "/x.json", "/x.js", "/x.svg", "/notes/x.js", "/notes/x.svg", "/notes/x.xml",
 		"/" + string(make([]byte, 0)) + "-x",
 	} {
 		if _, err := Normalize(in); !errors.Is(err, ErrInvalid) {
@@ -39,6 +46,40 @@ func TestNormalizeRefuses(t *testing.T) {
 	}
 	if _, err := Normalize(long + "x"); err == nil {
 		t.Error("an over-long path was accepted")
+	}
+}
+
+// The bash CLI reserves the same first parts: a post one CLI publishes is
+// never at an address the other refuses.
+func TestTheBashCLIReservesTheSameAddresses(t *testing.T) {
+	list := regexp.MustCompile(`(?s)\nvalidate_post_path\(\) \{.*?\n\s+case "\$first" in\s+(\S+)\) return 1`)
+	var m [][]byte
+	for _, pattern := range []string{"../../../cli-bash/polis", "../../../cli-bash/*/polis"} { // released; in development
+		found, _ := filepath.Glob(pattern) // the pattern is well formed
+		for _, f := range found {
+			if script, err := os.ReadFile(f); err == nil && m == nil {
+				m = list.FindSubmatch(script)
+			}
+		}
+	}
+	if _, err := os.Stat("../../../cli-bash"); os.IsNotExist(err) {
+		t.Skip("the bash CLI is not beside this module")
+	}
+	if m == nil {
+		t.Fatal("the bash CLI's reserved list was not found in validate_post_path")
+	}
+	bash := map[string]bool{}
+	for _, name := range strings.Split(string(m[1]), "|") {
+		bash[name] = true
+	}
+	inGo := map[string]bool{}
+	for _, names := range []map[string]bool{reserved, reservedSince} {
+		for name := range names {
+			inGo[name] = true
+		}
+	}
+	if !reflect.DeepEqual(bash, inGo) {
+		t.Errorf("reserved addresses differ:\nbash %v\nGo   %v", bash, inGo)
 	}
 }
 
@@ -69,7 +110,16 @@ func TestIsPostSource(t *testing.T) {
 		"content/pub.polis.core/post/20261129/a-boogie.md":      true,
 		"content/pub.polis.core/post/writing/boogie-woogier.md": true,
 		"content/pub.polis.core/post/posts/x.md":                false,
+		"content/pub.polis.core/post/base.css/x.md":             true, // published before the name was reserved
 		"content/pub.polis.core/post/legacy-post.md":            true,
+		"content/pub.polis.core/post/20261129/café-notes.md":    true, // named from its title, in any script
+		"content/pub.polis.core/post/20261129/東京の夜.md":          true,
+		"content/pub.polis.core/post/20261129/हिन्दी.md":        true,
+		"content/pub.polis.core/post/écrits/x.md":               false, // a chosen path is ASCII
+		"content/pub.polis.core/post/20261129/a b.md":           false,
+		"content/pub.polis.core/post/20261129/caf%C3%A9.md":     false, // a key is written out
+		"content/pub.polis.core/post/20261129/a\u202eb.md":      false, // invisible
+		"content/pub.polis.core/post/20261129/a\uff0fb.md":      false, // looks like a separator
 		"content/pub.polis.core/post/writing/../x.md":           false,
 		"content/pub.polis.core/post/20261129/a/b.md":           false,
 		"content/pub.polis.core/comment/20261129/x.md":          false,
@@ -109,7 +159,18 @@ func TestPageAddressAndSourceKeyOfRoundTrip(t *testing.T) {
 			t.Errorf("SourceKeyOf(%q) = %q, %v; want %q", addr, got, ok, want)
 		}
 	}
-	for _, bad := range []string{"https://a.polis.pub/", "https://a.polis.pub/about", "https://a.polis.pub/_/write", "nonsense", "https://a.polis.pub/posts/../x.md"} {
+	accented := "content/pub.polis.core/post/20261129/café-notes.md"
+	for _, addr := range []string{
+		"https://a.polis.pub/" + accented,
+		"https://a.polis.pub/content/pub.polis.core/post/20261129/caf%C3%A9-notes.md",
+		"https://a.polis.pub/posts/20261129/café-notes.html",
+		"https://a.polis.pub/posts/20261129/caf%c3%a9-notes.html",
+	} {
+		if got, ok := SourceKeyOf(addr); !ok || got != accented {
+			t.Errorf("SourceKeyOf(%q) = %q, %v; want %q", addr, got, ok, accented)
+		}
+	}
+	for _, bad := range []string{"https://a.polis.pub/posts/20261129/%2e%2e/x.md", "https://a.polis.pub/posts/20261129/a%2fb.md", "https://a.polis.pub/posts/20261129/a%2541.md", "https://a.polis.pub/posts/20261129/a%zz.md", "https://a.polis.pub/", "https://a.polis.pub/about", "https://a.polis.pub/_/write", "nonsense", "https://a.polis.pub/posts/../x.md"} {
 		if got, ok := SourceKeyOf(bad); ok {
 			t.Errorf("SourceKeyOf(%q) = %q, want refused", bad, got)
 		}

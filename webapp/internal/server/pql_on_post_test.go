@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,9 +10,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/capability"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // threadDS answers a post's comments and its granted blessings, signed as a
@@ -212,5 +214,32 @@ func TestOwnPostRuleIgnoresATrailingDot(t *testing.T) {
 	}
 	if s.isOwnPost("https://other.example/posts/x.md") {
 		t.Error("another site's post taken for this site's")
+	}
+}
+
+// A thread is asked for by the post's one address, written out, whichever form
+// the sentence carried: the discovery service compares addresses as strings.
+func TestAThreadOnAPostInAnotherScriptIsAskedForWrittenOut(t *testing.T) {
+	var asked []string
+	ds := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if v := r.URL.Query().Get("metadata.in_reply_to"); v != "" {
+			asked = append(asked, v)
+		}
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(ds.Close)
+	s, h := queryRoutes(t)
+	s.DiscoveryURL = ds.URL
+	const want = "https://alice.example/content/pub.polis.core/post/20261113/café.md"
+	for _, form := range []string{"caf%C3%A9", "caf%25C3%25A9"} { // the letter, and its encoded form, each encoded once for the query
+		get(t, h, "/v1/query?pql=all+comments+on+https://alice.example/content/pub.polis.core/post/20261113/"+form+".md", "")
+	}
+	if len(asked) < 2 {
+		t.Fatalf("asked %q", asked)
+	}
+	for _, a := range asked {
+		if a != want {
+			t.Errorf("asked the discovery service for %q, want %q", a, want)
+		}
 	}
 }

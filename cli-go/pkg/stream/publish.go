@@ -1,13 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package stream
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"os"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // Discovery service configuration for stream event publishing.
@@ -37,6 +40,9 @@ type DiscoveryConfig struct {
 	// reason DefaultSite wins over the package's DataDir.
 	Site      storage.Site
 	Generator string // e.g. "polis-cli-go/0.59.0"
+	// Deadline is when to stop waiting for the discovery service; zero for
+	// the client's own limit.
+	Deadline time.Time
 }
 
 // PublishEvent publishes an event to the discovery stream.
@@ -53,6 +59,11 @@ func PublishEvent(eventType string, payload map[string]interface{}, privateKey [
 		baseURL = BaseURL
 	}
 
+	if dsURL == "" && discovery.IsNone(os.Getenv(discovery.EnvVar)) {
+		// The discovery service is switched off: there is nowhere to send
+		// the event, and the command that caused it says what it skipped.
+		return nil
+	}
 	if dsURL == "" || baseURL == "" {
 		var missing []string
 		if dsURL == "" {
@@ -61,7 +72,7 @@ func PublishEvent(eventType string, payload map[string]interface{}, privateKey [
 		if baseURL == "" {
 			missing = append(missing, "POLIS_BASE_URL")
 		}
-		fmt.Printf("[i] Stream event skipped: %s not set\n", strings.Join(missing, ", "))
+		fmt.Fprintf(os.Stderr, "[i] Stream event skipped: %s not set\n", strings.Join(missing, ", "))
 		return nil
 	}
 
@@ -88,7 +99,7 @@ func PublishEvent(eventType string, payload map[string]interface{}, privateKey [
 		return nil
 	}
 	if privateKey == nil {
-		fmt.Println("[i] Stream event skipped: no private key")
+		fmt.Fprintln(os.Stderr, "[i] Stream event skipped: no private key")
 		return nil
 	}
 
@@ -123,7 +134,11 @@ func PublishEvent(eventType string, payload map[string]interface{}, privateKey [
 		return fmt.Errorf("sign: %w", err)
 	}
 
-	client := discovery.NewClient(dsURL)
+	var deadline time.Time
+	if len(dsCfg) > 0 && dsCfg[0] != nil {
+		deadline = dsCfg[0].Deadline
+	}
+	client := discovery.NewClient(dsURL).Until(deadline)
 	if err := client.StreamPublish(eventType, actor, payload, sig); err != nil {
 		return fmt.Errorf("publish: %w", err)
 	}

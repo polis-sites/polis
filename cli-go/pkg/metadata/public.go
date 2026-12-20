@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package metadata provides management for polis public metadata files.
 package metadata
 
@@ -9,10 +11,10 @@ import (
 	"fmt"
 	"io/fs"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 const (
@@ -170,7 +172,7 @@ type IndexReadReport struct {
 //
 // ⚠️ A caller that reports on the index — a validator, a listing — must use
 // ReadPublicIndex instead, or a half-garbage file reads as a clean one over
-// the half that parses (Signet epic 44 C1).
+// the half that parses.
 func LoadPublicIndex(site storage.Site) ([]IndexEntry, error) {
 	entries, _, err := ReadPublicIndex(site)
 	return entries, err

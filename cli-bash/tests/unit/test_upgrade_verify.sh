@@ -21,15 +21,15 @@
 # local fixture tree laid out like raw.githubusercontent.com.
 
 UPGRADE_TEST_BIN="$(dirname "$POLIS_BIN")/polis-upgrade"
-UPGRADE_TEST_URL="https://raw.githubusercontent.com/vdibart/polis-cli/v9.9.9/cli-bash/polis"
+UPGRADE_TEST_URL="https://raw.githubusercontent.com/polis-sites/polis/v9.9.9/cli-bash/polis"
 
 # Build fixtures in the current test dir:
-#   served/vdibart/polis-cli/v9.9.9/cli-bash/polis[.sha256]
+#   served/polis-sites/polis/v9.9.9/cli-bash/polis[.sha256]
 #   installed/polis (the currently installed script) + installed/polis.orig
 # Usage: _upgrade_fixtures good|bad|missing
 _upgrade_fixtures() {
     local sum_mode="$1"
-    local served="served/vdibart/polis-cli/v9.9.9/cli-bash"
+    local served="served/polis-sites/polis/v9.9.9/cli-bash"
     mkdir -p "$served" installed
     printf '#!/usr/bin/env bash\nVERSION="9.9.9"\necho new\n' > "$served/polis"
     case "$sum_mode" in
@@ -70,7 +70,7 @@ _upgrade_call() {
             done
             local src="$FIXTURE_ROOT/served/${url#https://raw.githubusercontent.com/}"
             [[ "$url" == https://api.github.com/* ]] && src="$FIXTURE_ROOT/api/${url#https://api.github.com/}"
-            [[ "$url" == https://github.com/vdibart/polis-cli/releases/download/* ]] && src="$FIXTURE_ROOT/releases/${url#https://github.com/vdibart/polis-cli/releases/download/}"
+            [[ "$url" == https://github.com/polis-sites/polis/releases/download/* ]] && src="$FIXTURE_ROOT/releases/${url#https://github.com/polis-sites/polis/releases/download/}"
             [[ -f "$src" ]] || return 22
             cp "$src" "$out"
         }
@@ -100,7 +100,7 @@ test_upgrade_happy_path() {
     output=$(UPGRADE_ALLOW_UNSIGNED=1 _upgrade_call install_verified_script "$UPGRADE_TEST_URL" "$(pwd)/installed/polis" polis 2>&1) || exit_code=$?
     assert_exit_code 0 "$exit_code" || { echo "$output"; return 1; }
 
-    if cmp -s installed/polis served/vdibart/polis-cli/v9.9.9/cli-bash/polis; then
+    if cmp -s installed/polis served/polis-sites/polis/v9.9.9/cli-bash/polis; then
         log "  [OK] Verified script installed"
     else
         log_error "Installed file does not match the served script"
@@ -149,7 +149,7 @@ test_upgrade_refuses_http() {
     _upgrade_fixtures good
 
     local output exit_code=0
-    output=$(UPGRADE_ALLOW_UNSIGNED=1 _upgrade_call install_verified_script "http://raw.githubusercontent.com/vdibart/polis-cli/v9.9.9/cli-bash/polis" "$(pwd)/installed/polis" polis 2>&1) || exit_code=$?
+    output=$(UPGRADE_ALLOW_UNSIGNED=1 _upgrade_call install_verified_script "http://raw.githubusercontent.com/polis-sites/polis/v9.9.9/cli-bash/polis" "$(pwd)/installed/polis" polis 2>&1) || exit_code=$?
     if [[ "$exit_code" -eq 0 ]]; then
         log_error "An http URL was accepted"
         return 1
@@ -220,14 +220,14 @@ test_upgrade_no_self_update_path() {
     return 0
 }
 
-# Serve api.github.com/repos/vdibart/polis-cli/releases/latest with BODY,
+# Serve api.github.com/repos/polis-sites/polis/releases/latest with BODY,
 # or nothing (an unreachable API) when BODY is empty.
 _upgrade_latest_fixture() {
     local body="$1"
     : > curl.log
     if [[ -n "$body" ]]; then
-        mkdir -p api/repos/vdibart/polis-cli/releases
-        printf '%s' "$body" > api/repos/vdibart/polis-cli/releases/latest
+        mkdir -p api/repos/polis-sites/polis/releases
+        printf '%s' "$body" > api/repos/polis-sites/polis/releases/latest
     fi
 }
 
@@ -240,7 +240,7 @@ test_upgrade_latest_from_github_release() {
     output=$(_upgrade_call latest_release_version cli 2>&1) || exit_code=$?
     assert_exit_code 0 "$exit_code" || { echo "$output"; return 1; }
     [[ "$output" == "0.70.0" ]] || { log_error "Expected 0.70.0, got: $output"; return 1; }
-    grep -q -- "--proto =https --proto-redir =https .*https://api.github.com/repos/vdibart/polis-cli/releases/latest" curl.log \
+    grep -q -- "--proto =https --proto-redir =https .*https://api.github.com/repos/polis-sites/polis/releases/latest" curl.log \
         || { log_error "Latest release not fetched over pinned https: $(cat curl.log)"; return 1; }
     if grep -q "polis-version\|DISCOVERY_SERVICE_URL" "$UPGRADE_TEST_BIN"; then
         log_error "polis-upgrade still asks the discovery service"
@@ -284,7 +284,7 @@ test_upgrade_latest_failures_say_so() {
 #   tampered: checksums.txt changed after signing · nosig: no signature published · stale: the served script is
 #   not the one listed (signed checksums, swapped file)
 _upgrade_signed_release() {
-    local mode="$1" rel="releases/v9.9.9" raw="served/vdibart/polis-cli/v9.9.9"
+    local mode="$1" rel="releases/v9.9.9" raw="served/polis-sites/polis/v9.9.9"
     _upgrade_fixtures good
     mkdir -p "$rel" "$raw/migrations/cli"
     printf '{"component":"cli","migrations":[]}\n' > "$raw/migrations/cli/manifest.json"
@@ -311,7 +311,7 @@ test_upgrade_signed_release_installs() {
     key=$(_upgrade_signed_release good)
     output=$(UPGRADE_KEY="$key" UPGRADE_SIGNED_TAG=9.9.9 _upgrade_call install_verified_script "$UPGRADE_TEST_URL" "$(pwd)/installed/polis" polis 2>&1) || exit_code=$?
     assert_exit_code 0 "$exit_code" || { echo "$output"; return 1; }
-    cmp -s installed/polis served/vdibart/polis-cli/v9.9.9/cli-bash/polis || { log_error "Signed script not installed"; return 1; }
+    cmp -s installed/polis served/polis-sites/polis/v9.9.9/cli-bash/polis || { log_error "Signed script not installed"; return 1; }
     grep -q 'checksums.txt.sig' curl.log || { log_error "The signature was not fetched"; return 1; }
     if grep -q 'polis.sha256' curl.log; then log_error "The unsigned .sha256 was consulted for a signed release"; return 1; fi
     exit_code=0
@@ -350,7 +350,7 @@ test_upgrade_signed_release_refusals() {
     [[ "$exit_code" -ne 0 ]] && grep -q "not the file the release signed" <<<"$output" \
         || { log_error "A script that differs from the signed list was installed: $output"; return 1; }
     _upgrade_installed_unchanged || return 1
-    printf '{"component":"cli","migrations":[{"from":"0.0.1"}]}\n' > served/vdibart/polis-cli/v9.9.9/migrations/cli/manifest.json
+    printf '{"component":"cli","migrations":[{"from":"0.0.1"}]}\n' > served/polis-sites/polis/v9.9.9/migrations/cli/manifest.json
     exit_code=0
     UPGRADE_KEY="$key" UPGRADE_SIGNED_TAG=9.9.9 _upgrade_call fetch_manifest cli 9.9.9 >/dev/null 2>&1 || exit_code=$?
     [[ "$exit_code" -ne 0 ]] || { log_error "A manifest that differs from the signed list was accepted"; return 1; }

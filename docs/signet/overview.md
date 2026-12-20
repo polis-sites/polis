@@ -11,6 +11,10 @@ has not solved. Each section names the detailed page, and most show a live examp
 yourself. Where there is nothing live to point at, a short excerpt stands in and says where it comes
 from.
 
+**Signet, the name for these specs, is not a blockchain, and it is not Bitcoin's signet test network
+(BIP 325).** Its signatures are Ed25519 over files served from ordinary websites: nothing is mined, there
+is no ledger, and there is no token.
+
 > **Wanted the shorter way round?** The [illustrated guide](https://polis.pub/for/trust) covers the
 > same ground as a story — one person, seven short chapters — and assumes none of the vocabulary
 > this page takes for granted.
@@ -39,8 +43,9 @@ unreachable.
 ## An identity is a domain and a key
 
 A site publishes an Ed25519 public key at `/.well-known/polis`. The link between key and domain
-comes from DNS and the web PKI. polis adds no trust root of its own, and there is no issuer, account
-or revoker.
+comes from DNS and the web PKI. polis adds no trust root of its own, and no polis authority issues or
+revokes an identity. Whoever controls the domain name does control it: on your own domain, you and your
+registrar; at `name.polis.pub`, polis.pub.
 
 Every site also serves `did.json`, the same key as a `did:web` document. That document is computed
 from the site's published key history, in which every rotation is signed by the key it replaced.
@@ -200,7 +205,7 @@ check could not see is reported as not checked, so a clean result is never impli
 ```text
 signed-content-integrity
   ✓ content.attestations     3 attestations examined: 3 signature(s) verified, 0 unsigned
-  ✓ content.blessed          blessed.json: unsigned — nothing to verify, which is a legal state
+  ✓ content.blessed          blessed.json: not signed, which is allowed; there is no signature to check
   ✓ content.comments         24 comments examined: 24 signature(s) verified, 0 unsigned
   ✓ content.following        following.json: signature verifies
   ✓ content.license          the site's stated terms are intact and signed by its own key
@@ -298,8 +303,8 @@ witness                     the entry's discovery-service witnesses
 **Custody.** On a hosted deployment, the operator holds the key that signs your posts. A signature
 proves that *the key holder* signed. It can't tell you whether that was the author. polis makes
 custody visible rather than impossible: the actor registry, checks from outside, and the option to
-leave and self-host. The operator's per-tenant custody declaration is built but ships switched off, and
-polis.pub's discovery service holds none yet.
+leave and self-host. polis.pub publishes a signed declaration for each site whose key it
+holds; check yours with `polis actor verify --custody yourname.polis.pub --operator polis.polis.pub`.
 
 **A stolen key.** A rotation needs only the old key's signature, and there is no pre-rotation
 commitment. So whoever holds the current key can hand the identity to a key of their choosing, and a

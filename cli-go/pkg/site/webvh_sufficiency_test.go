@@ -1,19 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/did"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// SIGNET epic 32 D7 — TIER 1: the primitives are SUFFICIENT to project a
+// TIER 1: the primitives are SUFFICIENT to project a
 // did:webvh log.
 //
 // ⛔⛔ READ THIS BEFORE CITING THE TEST. Passing it does NOT mean polis supports
@@ -138,7 +140,7 @@ func TestTier1_EveryDidWebvhLogEntryFieldHasAPopulatedPolisSource(t *testing.T) 
 			fields = append(fields,
 				webvhField{"proof", "public_key_history[].transition_sig (the predecessor key over the handover)", sig,
 					"polis's proof is an SSHSIG over the rotation message; a did:webvh eddsa-jcs-2022 proof must be re-minted going forward"},
-				webvhField{"witness", "public_key_history[].witnesses (SIGNET epic 32 — the DS countersignature)", func() string {
+				webvhField{"witness", "public_key_history[].witnesses (the DS countersignature)", func() string {
 					for _, x := range e.Witnesses {
 						if x.VerifySignature(dsPub) == nil {
 							return x.WitnessedAt

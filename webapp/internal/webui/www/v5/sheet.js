@@ -470,7 +470,7 @@
       state.opened = '';
       changed();
       close();
-      if (opts.hint) opts.hint(mode === 'edit' ? 'Signed again and republished.' : mode === 'reply' ? 'Your reply is published on your site.' : 'Published, signed with your key.');
+      if (opts.hint) opts.hint(doneNote(mode, r.data));
       if (opts.onPublished) opts.onPublished(r.data, mode);
     });
 
@@ -490,11 +490,33 @@
       state.opened = '';
       changed();
       close();
-      if (opts.hint) opts.hint('Unpublished. Its text is in your drafts.');
+      if (opts.hint) opts.hint(doneNote('unpublish', r.data));
       if (opts.onPublished) opts.onPublished(r.data, 'unpublish');
     });
 
     return { open: open, close: close, isOpen: isOpen, saveNow: saveNow };
+  }
+
+  // doneNote is what the owner is told once it is done: and, where polis (the
+  // discovery service) has not been told yet, what is still to happen. The site
+  // goes on trying by itself, so it asks nothing of them.
+  function doneNote(mode, data) {
+    var said = { edit: 'Signed again and republished.', reply: 'Your reply is published on your site.', unpublish: 'Unpublished. Its text is in your drafts.' }[mode] ||
+      'Published, signed with your key.';
+    if (!untold(data)) return said;
+    if (mode === 'reply') return said + ' polis could not be told yet, so it has not reached the post’s author. Your site keeps trying.';
+    if (mode === 'unpublish') return said + ' polis could not be told yet, so it may still be listed there. Your site keeps trying.';
+    return said + UNTOLD;
+  }
+
+  // UNTOLD follows what was done when the discovery service is still to be told.
+  var UNTOLD = ' polis could not be told yet. Your site keeps trying.';
+
+  // untold is whether an answer says the discovery service is still to be told:
+  // it has not answered, or failed in a way the site tries again (not refused).
+  function untold(data) {
+    var d = String((data || {}).discovery || '');
+    return d === 'pending' || (d.indexOf('failed: ') === 0 && !/status 4(?!29|08)\d\d/.test(d));
   }
 
   // canUnpublish is whether the sheet offers to take its post down: only while
@@ -508,7 +530,7 @@
     return { method: 'POST', path: '/v1/content/post/actions/unpublish', body: { path: target.path } };
   }
 
-  var sheet = { label: label, field: field, editorAddress: editorAddress, format: format, republishable: republishable, request: request, create: create, canUnpublish: canUnpublish, unpublishRequest: unpublishRequest, pagePathOf: pagePathOf };
+  var sheet = { label: label, field: field, editorAddress: editorAddress, format: format, republishable: republishable, request: request, create: create, canUnpublish: canUnpublish, doneNote: doneNote, untold: untold, UNTOLD: UNTOLD, unpublishRequest: unpublishRequest, pagePathOf: pagePathOf };
   root.PolisV5Sheet = sheet;
   if (typeof module !== 'undefined' && module.exports) module.exports = sheet;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -1,5 +1,6 @@
-// Package agent is Rosie: the first USER agent (Signet epic 11, designed in
-// epic 46).
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Package agent is Rosie: the first USER agent.
 //
 // ⭐ Rosie is software polis provides that works for the user. She acts under
 // the user's own grant record, signs with the user's key, and marks every act —
@@ -12,7 +13,7 @@
 //
 // ⛔ ROSIE IS NOT AN OPERATOR ACTOR. She has no key, no site and no registry
 // entry. The cache upkeep that used to carry her name is operator work and left
-// her in epic 21.8: it is Medic's now, and runs in the hosted service.
+// her: it is Medic's now, and runs in the hosted service.
 package agent
 
 import (
@@ -31,7 +32,7 @@ const (
 	// RosieVersion is the current behaviour-set version.
 	//
 	// ⚠️ Bump it ONLY for a new behaviour or one that materially changes what she
-	// decides — never for a bug fix (epic 46 R15). A bump makes the hosted
+	// decides — never for a bug fix. A bump makes the hosted
 	// default pass issue a new grant to every tenant with Rosie active and no
 	// withdrawal ever.
 	//

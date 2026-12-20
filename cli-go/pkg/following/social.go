@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package following
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"os"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
 )
 
 // DataDir is the site data directory, used for registration checks.
@@ -29,6 +31,10 @@ type FollowResult struct {
 	// BlessedComments names each comment granted, by its URL: a grant is a
 	// signed decision in the user's name, so the caller can say which.
 	BlessedComments []string `json:"blessed_comments"`
+	// Discovery is what became of telling the discovery service: registered,
+	// pending (it goes on; the comment counts are not known yet), skipped or
+	// "failed: <why>". The follow is saved whichever it is.
+	Discovery string `json:"discovery"`
 }
 
 // UnfollowResult contains the result of an unfollow operation.
@@ -38,6 +44,8 @@ type UnfollowResult struct {
 	CommentsFailed int    `json:"comments_failed"`
 	CommentsFound  int    `json:"comments_found"`
 	WasFollowing   bool   `json:"was_following"`
+	// Discovery is as FollowResult's.
+	Discovery string `json:"discovery"`
 }
 
 // FollowWithBlessing adds an author to the following list and re-evaluates
@@ -62,6 +70,17 @@ type FollowConfig struct {
 	DataDir      string
 	DiscoveryURL string
 	BaseURL      string
+	// Announcer is how the discovery service is told (pkg/announce); nil waits
+	// for it however long.
+	Announcer *announce.Announcer
+}
+
+// announcer is the config's, when there is one.
+func announcer(cfg []*FollowConfig) *announce.Announcer {
+	if len(cfg) == 0 || cfg[0] == nil {
+		return nil
+	}
+	return cfg[0].Announcer
 }
 
 // streamConfig builds a per-tenant *stream.DiscoveryConfig from the optional
@@ -150,92 +169,41 @@ func FollowWithBlessingMarked(site storage.Site, authorURL string, discoveryClie
 		entry.AuthorName = remoteWK.Author
 	}
 
-	// SIGNET epic 02: sign after enrichment, so the signature covers the bytes
+	// Sign after enrichment, so the signature covers the bytes
 	// that actually land on disk.
 	if err := SaveSigned(site, f, privKey); err != nil {
 		return nil, err
 	}
 
-	// Build following set for policy evaluation (includes newly added author)
-	followingDomains := make(map[string]bool)
-	for _, entry := range f.Following {
-		d := discovery.ExtractDomainFromURL(entry.URL)
-		if d != "" {
-			followingDomains[d] = true
-		}
-	}
-
-	// DS operations: reads (queries) are always allowed, writes (grants, stream
-	// events) require registration. This lets unregistered sites follow authors
-	// locally and pull their feed, without announcing to the network.
+	// Writes to the discovery service (grants, the stream event) need a
+	// registration, and the comments waiting here are shown only to a site that
+	// has one. Without it the follow is local, and nothing is asked.
 	du := DiscoveryURL
 	if len(cfg) > 0 && cfg[0] != nil && cfg[0].DiscoveryURL != "" {
 		du = cfg[0].DiscoveryURL
 	}
-	registered := discovery.IsRegisteredLocally(registrationSite(site, cfg), du)
-
-	// Fetch pending/denied blessings and re-evaluate against policies (DS read — always allowed)
-	pendingResp, err := discoveryClient.QueryRelationships("pub.polis.comment.blessing", map[string]string{
-		"status": "pending",
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[!] Could not check pending blessings: %v\n", err)
+	result.Discovery = announce.Skipped
+	// No discovery service (DISCOVERY_SERVICE_URL=none, or no client): the
+	// follow is saved and signed above, and nothing is asked of any DS.
+	if discoveryClient == nil || discoveryClient.BaseURL == "" {
+		return result, nil
 	}
-	deniedResp, err := discoveryClient.QueryRelationships("pub.polis.comment.blessing", map[string]string{
-		"status": "denied",
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[!] Could not check denied blessings: %v\n", err)
+	target := discovery.ExtractDomainFromURL(authorURL)
+	if !discovery.IsRegisteredLocally(registrationSite(site, cfg), du) {
+		stream.LogSuppressedEmit("pub.polis.follow.announced", "not_registered_locally", "",
+			map[string]interface{}{"target_domain": target, "ds_url": du})
+		return result, nil
 	}
 
-	var allUnblessed []discovery.RelationshipRecord
-	if pendingResp != nil {
-		allUnblessed = append(allUnblessed, pendingResp.Records...)
-	}
-	if deniedResp != nil {
-		allUnblessed = append(allUnblessed, deniedResp.Records...)
-	}
-	result.CommentsFound = len(allUnblessed)
-
-	// Re-evaluate each unblessed comment against policies (DS write — requires registration)
-	if registered {
-		ctx := policy.EvalContext{
-			FollowingDomains: followingDomains,
-		}
-		for _, rel := range allUnblessed {
-			sourceDomain := discovery.ExtractDomainFromURL(rel.SourceURL)
-			evt := policy.Event{
-				Type:        "pub.polis.comment.blessing",
-				ActorDomain: sourceDomain,
-			}
-			decision, matched := policy.EvaluateExplicit(policies, evt, ctx)
-			if matched && (decision == policy.Bless || decision == policy.Allow || decision == policy.Emit) {
-				if err := discoveryClient.UpdateRelationshipMarked("pub.polis.comment.blessing", rel.SourceURL, rel.TargetURL, "grant", marker, privKey); err != nil {
-					result.CommentsFailed++
-					continue
-				}
-				result.CommentsBlessed++
-				result.BlessedComments = append(result.BlessedComments, rel.SourceURL)
-			}
-		}
-
-		// Emit follow event to discovery stream (DS write — non-fatal).
-		// Pass the per-tenant config so the announce uses this tenant's
-		// BaseURL/DataDir instead of the shared package globals (which are
-		// corrupted across tenants in the hosted process).
-		_ = stream.PublishEvent("pub.polis.follow.announced", map[string]interface{}{ // non-fatal, as above: the follow is already saved
-			"target_domain": discovery.ExtractDomainFromURL(authorURL),
-		}, privKey, streamConfig(site, cfg))
-	} else {
-		stream.LogSuppressedEmit("pub.polis.follow.announced", "not_registered_locally",
-			"",
-			map[string]interface{}{
-				"target_domain":   discovery.ExtractDomainFromURL(authorURL),
-				"unblessed_count": len(allUnblessed),
-				"ds_url":          du,
-			})
-	}
-
+	// The author's comments are judged again by the site's rules, and the
+	// follow is announced, as this tenant (the config's), never through the
+	// package globals, which are another tenant's in the hosted process.
+	act := &followAct{site: site, authors: target, followed: true, ds: discoveryClient, dsURL: du, key: privKey,
+		policies: policies, marker: marker, config: streamConfig(site, cfg)}
+	t, outcome := act.announce(announcer(cfg))
+	result.Discovery = outcome
+	result.CommentsFound, result.CommentsBlessed, result.CommentsFailed = t.found, t.done, t.failed
+	result.BlessedComments = append(result.BlessedComments, t.changed...)
 	return result, nil
 }
 
@@ -266,71 +234,30 @@ func UnfollowWithDenialMarked(site storage.Site, authorURL string, discoveryClie
 
 	result.WasFollowing = f.Remove(authorURL)
 
-	// SIGNET epic 02: unfollowing is authorship too — re-sign over the new roster.
+	// Unfollowing is authorship too — re-sign over the new roster.
 	if err := SaveSigned(site, f, privKey); err != nil {
 		return nil, err
 	}
 
-	// Build following set for policy evaluation (excludes removed author)
-	followingDomains := make(map[string]bool)
-	for _, entry := range f.Following {
-		d := discovery.ExtractDomainFromURL(entry.URL)
-		if d != "" {
-			followingDomains[d] = true
-		}
-	}
-
-	// DS operations: reads always allowed, writes require registration
 	du := DiscoveryURL
 	if len(cfg) > 0 && cfg[0] != nil && cfg[0].DiscoveryURL != "" {
 		du = cfg[0].DiscoveryURL
 	}
-	registered := discovery.IsRegisteredLocally(registrationSite(site, cfg), du)
-
-	// Fetch granted blessings and re-evaluate against policies (DS read — always allowed)
-	grantedResp, err := discoveryClient.QueryRelationships("pub.polis.comment.blessing", map[string]string{
-		"status": "granted",
-	})
-	if err != nil {
-		fmt.Fprintf(os.Stderr, "[!] Could not check granted blessings: %v\n", err)
+	result.Discovery = announce.Skipped
+	// No discovery service: the unfollow is saved and signed above.
+	if discoveryClient == nil || discoveryClient.BaseURL == "" {
+		return result, nil
 	}
-
-	if registered && grantedResp != nil {
-		ctx := policy.EvalContext{
-			FollowingDomains: followingDomains,
-		}
-		for _, rel := range grantedResp.Records {
-			sourceDomain := discovery.ExtractDomainFromURL(rel.SourceURL)
-			evt := policy.Event{
-				Type:        "pub.polis.comment.blessing",
-				ActorDomain: sourceDomain,
-			}
-			decision, matched := policy.EvaluateExplicit(policies, evt, ctx)
-			// If no emit/allow rule matches, deny the blessing
-			if !matched || decision == policy.Deny || decision == policy.Omit {
-				result.CommentsFound++
-				if err := discoveryClient.UpdateRelationshipMarked("pub.polis.comment.blessing", rel.SourceURL, rel.TargetURL, "deny", marker, privKey); err != nil {
-					result.CommentsFailed++
-					continue
-				}
-				result.CommentsDenied++
-			}
-		}
-
-		// Emit unfollow event to discovery stream (DS write — non-fatal).
-		// Per-tenant config (see FollowWithBlessing) keeps the announce off the
-		// shared package globals.
-		_ = stream.PublishEvent("pub.polis.follow.removed", map[string]interface{}{ // non-fatal, as above: the unfollow is already saved
-			"target_domain": discovery.ExtractDomainFromURL(authorURL),
-		}, privKey, streamConfig(site, cfg))
-	} else if !registered {
-		stream.LogSuppressedEmit("pub.polis.follow.removed", "not_registered_locally",
-			"",
-			map[string]interface{}{
-				"target_domain": discovery.ExtractDomainFromURL(authorURL),
-				"ds_url":        du,
-			})
+	target := discovery.ExtractDomainFromURL(authorURL)
+	if !discovery.IsRegisteredLocally(registrationSite(site, cfg), du) {
+		stream.LogSuppressedEmit("pub.polis.follow.removed", "not_registered_locally", "",
+			map[string]interface{}{"target_domain": target, "ds_url": du})
+		return result, nil
 	}
-
+	act := &followAct{site: site, authors: target, ds: discoveryClient, dsURL: du, key: privKey,
+		policies: policies, marker: marker, config: streamConfig(site, cfg)}
+	t, outcome := act.announce(announcer(cfg))
+	result.Discovery = outcome
+	result.CommentsFound, result.CommentsDenied, result.CommentsFailed = t.found, t.done, t.failed
 	return result, nil
 }

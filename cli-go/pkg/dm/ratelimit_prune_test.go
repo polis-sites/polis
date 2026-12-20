@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -23,11 +25,11 @@ func sendersLen(rl *RateLimiter) int {
 	return len(rl.senders)
 }
 
-// The receiver's limiter now lives for the life of the process (close-out
-// HOST 2), so its per-sender map is no longer thrown away with the request. It
+// The receiver's limiter now lives for the life of the process,
+// so its per-sender map is no longer thrown away with the request. It
 // was never swept: one entry per distinct sender domain per recipient site,
 // forever. Verification cost gates the growth, but a wildcard-DNS sender mints
-// subdomains for free (close-out R2-3).
+// subdomains for free.
 func TestRateLimiterSweepsExpiredSenderWindows(t *testing.T) {
 	rl := NewRateLimiter(0, 0)
 

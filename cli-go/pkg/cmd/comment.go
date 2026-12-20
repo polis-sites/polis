@@ -1,22 +1,25 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 func handleComment(args []string) {
 	if len(args) < 1 {
-		printCommentUsage()
-		os.Exit(1)
+		exitUsage("", printCommentUsage)
 	}
 
 	subcommand := args[0]
@@ -36,9 +39,7 @@ func handleComment(args []string) {
 	case "help", "--help", "-h":
 		printCommentUsage()
 	default:
-		fmt.Fprintf(os.Stderr, "Unknown comment subcommand: %s\n", subcommand)
-		printCommentUsage()
-		os.Exit(1)
+		exitUsage(fmt.Sprintf("Unknown comment subcommand: %s", subcommand), printCommentUsage)
 	}
 }
 
@@ -65,15 +66,13 @@ Examples:
 }
 
 func handleCommentDraft(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis comment draft <in-reply-to-url>")
-	}
+	args = plainArgs("comment draft", args, exactly(1), "<in-reply-to-url>")
 
 	inReplyTo := polisurl.NormalizeToMD(args[0])
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Create a new draft
@@ -88,8 +87,7 @@ func handleCommentDraft(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"success":     true,
+		outputSuccess(map[string]interface{}{
 			"id":          draft.ID,
 			"in_reply_to": draft.InReplyTo,
 		})
@@ -101,15 +99,13 @@ func handleCommentDraft(args []string) {
 }
 
 func handleCommentSign(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis comment sign <draft-id>")
-	}
+	args = plainArgs("comment sign", args, exactly(1), "<draft-id>")
 
 	draftID := args[0]
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load the draft
@@ -121,7 +117,7 @@ func handleCommentSign(args []string) {
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// Get author domain from .well-known/polis (domain is the public identity)
@@ -133,7 +129,7 @@ func handleCommentSign(args []string) {
 	// Get site URL from env
 	siteURL := os.Getenv("POLIS_BASE_URL")
 	if siteURL == "" {
-		exitError("POLIS_BASE_URL not set")
+		exitErrorCode(codeNotReady, "POLIS_BASE_URL not set")
 	}
 
 	_ = wk // the site must have one; the author is the site's domain
@@ -158,16 +154,14 @@ func handleCommentSign(args []string) {
 }
 
 func handleCommentSend(args []string) {
-	if len(args) < 1 {
-		exitError("Usage: polis comment send <comment-id>")
-	}
+	args = plainArgs("comment send", args, exactly(1), "<comment-id>")
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 	reportCommentSent(args[0], map[string]interface{}{"id": args[0]}, sendComment(dir, privKey, args[0]))
 }
@@ -207,22 +201,38 @@ func reportCommentSent(commentID string, out map[string]interface{}, sent commen
 	retry := fmt.Sprintf("polis comment send %s", commentID)
 	deferred := sent.Err == nil && sent.Status == "deferred"
 	reached := sent.Err == nil && !deferred
-	out["success"] = reached
+	off := errors.Is(sent.Err, discovery.ErrNoDiscoveryService)
 	out["sent"] = reached
 	if sent.Err != nil {
 		out["send_error"] = sent.Err.Error()
+		out["discovery"] = announce.Outcome(false, sent.Err, "")
+		if off {
+			out["discovery"] = announce.Skipped
+		}
 	} else {
 		out["status"] = sent.Status
 		out["message"] = sent.Message
 		out["auto_blessed"] = sent.AutoBlessed
+		out["discovery"] = announce.Registered
+		if deferred {
+			out["discovery"] = announce.Skipped
+		}
+	}
+	if off {
+		noteDSSkipped("sending it to the post's author for blessing")
 	}
 	if jsonOutput {
-		outputJSON(out)
+		outputSuccess(out)
 	} else {
 		switch {
+		case off:
+			fmt.Println("Published on this site.")
 		case sent.Err != nil:
 			fmt.Fprintf(os.Stderr, "[x] Not sent: %v\n", sent.Err)
-			fmt.Fprintf(os.Stderr, "The comment is signed and kept in pending. Send it again with: %s\n", retry)
+			fmt.Fprintf(os.Stderr, "The comment is signed, published on your site and kept in pending. To send it, run: %s\n", retry)
+			if announce.Retryable(sent.Err) {
+				fmt.Fprintln(os.Stderr, "Or, with anything else the discovery service has yet to be told: polis register")
+			}
 		case deferred:
 			fmt.Println("Published on this site, but not sent: the site is not registered with the discovery service.")
 			fmt.Printf("Run 'polis register', then: %s\n", retry)
@@ -232,12 +242,15 @@ func reportCommentSent(commentID string, out map[string]interface{}, sent commen
 			fmt.Println("Published and sent to the post's author for blessing. 'polis comment sync' checks for their answer.")
 		}
 	}
-	if !reached {
+	// ⭐ With the discovery service switched off, publishing here IS the whole
+	// job: there is nowhere to send it, so that is not a failure.
+	if !reached && !off {
 		os.Exit(1)
 	}
 }
 
 func handleCommentList(args []string) {
+	args = plainArgs("comment list", args, between(0, 1), "[drafts|pending|blessed|denied|all]")
 	status := "all"
 	if len(args) > 0 {
 		status = args[0]
@@ -246,10 +259,10 @@ func handleCommentList(args []string) {
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
-	var results []interface{}
+	results := []interface{}{}
 
 	switch status {
 	case "drafts", "draft":
@@ -315,11 +328,11 @@ func handleCommentList(args []string) {
 			})
 		}
 	default:
-		exitError("Unknown status: %s (use: drafts, pending, blessed, denied, all)", status)
+		exitErrorCode(codeInvalidRequest, "Unknown status: %s (use: drafts, pending, blessed, denied, all)", status)
 	}
 
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
+		outputSuccess(map[string]interface{}{
 			"comments": results,
 		})
 	} else {
@@ -341,16 +354,17 @@ func handleCommentList(args []string) {
 }
 
 func handleCommentSync(args []string) {
+	plainArgs("comment sync", args, noArgs, "")
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	// Load discovery config from env
-	discoveryURL := os.Getenv("DISCOVERY_SERVICE_URL")
+	discoveryURL := resolvedDiscoveryURL()
 	if discoveryURL == "" {
-		discoveryURL = "https://ds.polis.pub"
+		exitDSOff("syncing comment blessings")
 	}
 
 	baseURL := os.Getenv("POLIS_BASE_URL")
@@ -364,7 +378,7 @@ func handleCommentSync(args []string) {
 	}
 
 	if jsonOutput {
-		outputJSON(result)
+		outputSuccess(result)
 	} else {
 		fmt.Printf("Synced: %d blessed, %d denied, %d still pending\n",
 			len(result.Blessed), len(result.Denied), len(result.StillPending))

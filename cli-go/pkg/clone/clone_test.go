@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package clone
 
 import (
@@ -10,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
 )
 
 func TestNormalizeURL(t *testing.T) {

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
@@ -7,8 +9,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/theme"
 )
 
 // RenderLicenseSurfaces writes every generated licence surface: the site terms
@@ -38,6 +41,14 @@ func (r *PageRenderer) RenderLicenseSurfaces() error {
 	// The mount is user-configurable (bundle.json), so it is normalised to a
 	// key rather than assumed clean.
 	outDir := strings.Trim(filepath.ToSlash(mountDir), "/")
+
+	// The pages below link base.css (writeLicenseHTML). The other shapes'
+	// renders copy it for every page; on a v5 site only these pages use it.
+	if r.shapeName == "v5" {
+		if err := theme.CopyBaseCSS(r.config.Site, r.config.CLIThemesDir); err != nil {
+			return fmt.Errorf("copy the terms pages' base.css: %w", err)
+		}
+	}
 
 	if err := r.writeSiteTermsPage(outDir, mountDir, terms); err != nil {
 		return err
@@ -220,9 +231,19 @@ func (r *PageRenderer) writeLicenseHTML(outKey, mountDir, title, body string) er
 	up := strings.Repeat("../", depth)
 
 	siteTitle := r.getSiteTitle()
+	if siteTitle == "" && r.shapeName == "v5" { // as on its other pages; the older shapes' stay as they were
+		siteTitle = r.getAuthorDomain()
+	}
 	pageTitle := title
 	if siteTitle != "" {
 		pageTitle = title + " — " + siteTitle
+	}
+
+	// A v5 site's terms pages link its feed too, as its other pages do; the
+	// unsupported shapes' pages stay exactly as they were.
+	feedLink := ""
+	if r.shapeName == "v5" {
+		feedLink = "\n    " + v5FeedLink
 	}
 
 	page := `<!DOCTYPE html>
@@ -233,7 +254,7 @@ func (r *PageRenderer) writeLicenseHTML(outKey, mountDir, title, body string) er
     <title>` + html.EscapeString(pageTitle) + `</title>
     <link rel="stylesheet" href="` + up + `base.css">
     <link rel="stylesheet" href="` + up + `styles.css">
-    <link rel="icon" type="image/svg+xml" href="` + up + `favicon.svg">
+    <link rel="icon" type="image/svg+xml" href="` + up + `favicon.svg">` + feedLink + `
 </head>
 <body class="license-page">
     <div class="content-col">

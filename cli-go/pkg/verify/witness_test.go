@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package verify
 
 import (
@@ -8,18 +10,18 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
-// SIGNET epic 32 — the witness axis is OPT-IN on pkg/verify.
+// The witness axis is OPT-IN on pkg/verify.
 //
 // ⛔ The regression this guards: Rosie's blessed-comment cache and the webapp's
 // sync call verify.VerifyContent for every comment they ingest. If that function
 // evaluated witnesses, every ingest on the hosted fleet would fetch the site's
-// witness file and a discovery-service key — an actor behaviour change no epic
-// scoped. So VerifyContent must not touch the witness set; only
+// witness file and a discovery-service key — an actor behaviour change
+// nobody asked for. So VerifyContent must not touch the witness set; only
 // VerifyContentWitnessed (used by `polis preview`) does.
 func TestVerifyContentDoesNotTouchTheWitnessSetButTheWitnessedFormDoes(t *testing.T) {
 	priv, pubBytes, err := signing.GenerateKeypair()

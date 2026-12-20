@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
@@ -88,5 +90,114 @@ func TestInit_NoRegisterFlag(t *testing.T) {
 	}
 	if strings.Contains(initSection, "--register") {
 		t.Error("--register should NOT appear in init help section")
+	}
+}
+
+// A new shell does not carry the export the quick start began with, so init
+// records the address where every later command in the site directory reads
+// it: .env, which the generated .gitignore keeps out of a git deploy.
+func TestInitRecordsTheBaseURLInDotEnvForTheNextShell(t *testing.T) {
+	oldDataDir, oldJSON, oldBase := dataDir, jsonOutput, baseURL
+	defer func() { dataDir, jsonOutput, baseURL = oldDataDir, oldJSON, oldBase }()
+	jsonOutput = false
+
+	run := func(dir, base string) string {
+		dataDir, baseURL = dir, base
+		old := os.Stdout
+		r, w, _ := os.Pipe()
+		os.Stdout = w
+		handleInit([]string{"--license", "none"})
+		w.Close()
+		os.Stdout = old
+		var buf bytes.Buffer
+		buf.ReadFrom(r)
+		return buf.String()
+	}
+
+	dir := t.TempDir()
+	out := run(dir, "https://example.com")
+	data, err := os.ReadFile(filepath.Join(dir, ".env"))
+	if err != nil {
+		t.Fatalf(".env not written: %v", err)
+	}
+	if !strings.Contains(string(data), "POLIS_BASE_URL=https://example.com\n") {
+		t.Errorf(".env = %q, want it to set POLIS_BASE_URL", data)
+	}
+	if fi, _ := os.Stat(filepath.Join(dir, ".env")); fi.Mode().Perm() != 0o600 {
+		t.Errorf(".env mode = %v, want 0600", fi.Mode().Perm())
+	}
+	if strings.Contains(out, "Set POLIS_BASE_URL in .env file") {
+		t.Errorf("init still tells the user to do what it just did:\n%s", out)
+	}
+
+	// An existing .env is the user's, and is left alone.
+	mine := t.TempDir()
+	if err := os.WriteFile(filepath.Join(mine, ".env"), []byte("POLIS_BASE_URL=https://mine.example\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	run(mine, "https://example.com")
+	if data, _ := os.ReadFile(filepath.Join(mine, ".env")); string(data) != "POLIS_BASE_URL=https://mine.example\n" {
+		t.Errorf("an existing .env was changed: %q", data)
+	}
+
+	// No address, nothing to record: the next step says to set one.
+	none := t.TempDir()
+	out = run(none, "")
+	if _, err := os.Stat(filepath.Join(none, ".env")); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("init wrote .env with no address to record (%v)", err)
+	}
+	if !strings.Contains(out, "POLIS_BASE_URL") {
+		t.Errorf("with no address, init should say to set POLIS_BASE_URL:\n%s", out)
+	}
+}
+
+// init names the discovery service the site will use and how to run without
+// one, in one line, and asks nothing about it.
+func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
+	oldDataDir, oldJSON, oldDS := dataDir, jsonOutput, discoveryURL
+	defer func() { dataDir, jsonOutput, discoveryURL = oldDataDir, oldJSON, oldDS }()
+	jsonOutput = false
+
+	run := func(ds string) string {
+		dataDir, discoveryURL = t.TempDir(), ds
+		oldIn, oldOut := os.Stdin, os.Stdout
+		// An empty stdin: a prompt would read EOF, and the test would see its text.
+		in, _ := os.Open(os.DevNull)
+		defer in.Close()
+		r, w, _ := os.Pipe()
+		os.Stdin, os.Stdout = in, w
+		handleInit([]string{"--license", "none", "--author", "A"})
+		w.Close()
+		os.Stdin, os.Stdout = oldIn, oldOut
+		var buf bytes.Buffer
+		buf.ReadFrom(r)
+		return buf.String()
+	}
+	lines := func(out string) []string {
+		var got []string
+		for _, l := range strings.Split(out, "\n") {
+			if strings.Contains(l, "Discovery service") {
+				got = append(got, l)
+			}
+		}
+		return got
+	}
+
+	got := lines(run(DefaultDiscoveryServiceURL))
+	if len(got) != 1 || !strings.Contains(got[0], DefaultDiscoveryServiceURL) || !strings.Contains(got[0], "DISCOVERY_SERVICE_URL=none") {
+		t.Errorf("default DS: want one line naming %s and DISCOVERY_SERVICE_URL=none, got %q", DefaultDiscoveryServiceURL, got)
+	}
+	got = lines(run("https://ds.example.org"))
+	if len(got) != 1 || !strings.Contains(got[0], "https://ds.example.org") || !strings.Contains(got[0], "DISCOVERY_SERVICE_URL=none") {
+		t.Errorf("configured DS: want one line naming it and DISCOVERY_SERVICE_URL=none, got %q", got)
+	}
+	got = lines(run(""))
+	if len(got) != 1 || !strings.Contains(got[0], "none (DISCOVERY_SERVICE_URL=none)") {
+		t.Errorf("DS off: want one line saying the site runs without one, got %q", got)
+	}
+	for _, l := range got {
+		if strings.Contains(l, "?") {
+			t.Errorf("the discovery line asks a question: %q", l)
+		}
 	}
 }

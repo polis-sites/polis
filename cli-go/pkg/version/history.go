@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package version provides version history parsing and reconstruction.
 package version
 
@@ -12,7 +14,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // VersionEntry represents a version in the history file.
@@ -169,6 +171,9 @@ func (h *HistoryFile) GetVersion(hash string) *VersionEntry {
 	return nil
 }
 
+// ErrVersionNotFound is a version the file's history does not record.
+var ErrVersionNotFound = errors.New("version not found in history")
+
 // ReconstructVersion reconstructs the content of a specific version.
 func ReconstructVersion(canonicalFile, targetHash, versionsDir string) (string, error) {
 	versionsPath := GetVersionsFilePath(canonicalFile, versionsDir)
@@ -180,7 +185,7 @@ func ReconstructVersion(canonicalFile, targetHash, versionsDir string) (string, 
 
 	version := history.GetVersion(targetHash)
 	if version == nil {
-		return "", fmt.Errorf("version %s not found in history", targetHash)
+		return "", fmt.Errorf("%w: %s", ErrVersionNotFound, targetHash)
 	}
 
 	// If it's the base version, return full content

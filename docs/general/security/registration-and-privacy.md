@@ -6,33 +6,32 @@ This document explains how Discovery Service (DS) registration works in polis, w
 
 ## Core Promise
 
-**A polis site that has never registered is invisible to the polis network.** No other polis user can discover you, see your posts, know you exist, or know who you follow. The DS does not index you, does not serve your content to others, and does not announce your activity.
+**The discovery service does not list, index or announce a site that has never registered.** Nobody comes across it through the DS: not in a directory, a feed or a notification. That is the whole promise. The site is still a public website: anyone who has the address can read it, its posts and its follow list included.
 
-⚠️ **Unregistering later does not make a site invisible again.** It stops new writes, but what the DS already holds about the site stays — see [What Happens When You Unregister](#what-happens-when-you-unregister).
+⚠️ **Unregistering later does not undo a registration.** It stops new writes, but what the DS already holds about the site stays — see [What Happens When You Unregister](#what-happens-when-you-unregister).
 
-Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your IP address hits the DS like any HTTP client, and those requests appear in server logs. The privacy guarantee is about **network visibility to other humans**, not server-side observability.
+Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your IP address hits the DS like any HTTP client, and those requests appear in server logs. The promise is about **what the DS tells other people**, not about what its server can see.
 
 The discovery service's source is not published, so running your own is not yet an option (see [Self-Hosting a Discovery Service](#self-hosting-a-discovery-service) below).
 
 ## Reads vs Writes
 
-Polis draws a clear line between reading and writing:
+Everything you write is signed and saved on your own site, registered or not. Registering is what lets the DS tell anyone else about it:
 
-| Operation | Registration required? | What happens |
+| Operation | Works unregistered? | What happens |
 |-----------|:---------------------:|--------------|
-| Browse the feed | No | Pull content from the DS, see what registered authors publish |
-| Follow an author | No | Saved to your local `following.json`; the author is not notified |
-| Pull notifications | No | Read-only query to the DS |
-| Discover new authors | No | Browse public content indexes |
-| **Publish a post** | **Yes** | Your post is indexed by the DS and visible to the network |
-| **Comment on a post** | **Yes** | Your comment is sent to the post author for blessing |
-| **Bless/deny a comment** | **Yes** | Blessing decisions are recorded in the DS |
-| **Announce a follow** | **Yes** | The followed author sees a notification |
-| **Tag content** | **Yes** | Tags are synced to the DS |
-| Rotate your signing key | No | Local key rotation always works; DS is notified only if registered |
-| **Unpublish (DS removal)** | **Yes** | Tells the DS to stop indexing a post |
+| Browse the feed | Yes | Pull content from the DS, see what registered authors publish |
+| Follow an author | Yes | Saved in your signed, public follow list; the author is notified only if you are registered |
+| Pull notifications | Yes | Read-only query to the DS |
+| Discover new authors | Yes | Browse public content indexes |
+| Publish a post | Yes | Signed and on your site. The DS indexes and announces it only if you are registered |
+| **Comment on a post** | **In part** | Signed and on your site. It reaches the post's author only if you are registered |
+| **Bless or deny a comment** | **No** | The requests come from the DS, and the decision is recorded there |
+| Tag content | Yes | Signed and on your site; sent to the DS only if you are registered |
+| Rotate your signing key | Yes, with `polis rotate-key` | Recorded in your site's own key history; the DS is told only if you are registered |
+| Unpublish a post | Yes | Taken off your site; the DS has nothing of it to remove unless you were registered |
 
-In short: **you can read the entire network without registering.** You only need to register when you want to *participate* — publish, comment, bless, or be discoverable.
+In short: **you can read the network and publish your own site without registering.** Register when you want other sites to hear about it: to be found, to have your comments reach the people you reply to, and to receive theirs. What works with no discovery service at all is in [without a discovery service](../concepts/without-a-discovery-service.md).
 
 ## What Happens When You Register
 
@@ -41,8 +40,8 @@ In short: **you can read the entire network without registering.** You only need
 2. Your site's public key and domain are submitted to the DS with a cryptographic attestation.
 3. The DS verifies your `.well-known/polis` is publicly accessible and records your registration.
 4. A **local marker file** is written at `.polis/ds/{ds-domain}/registration.json`.
-5. From this point, all write operations (publish, comment, bless, etc.) are enabled.
-6. Your content is indexed by the DS and visible to other polis users.
+5. From this point, what you publish, comment, follow and bless is also sent to the DS.
+6. The DS indexes your content, and other polis users can come across it there.
 
 ## What Happens When You Unregister
 
@@ -50,7 +49,7 @@ In short: **you can read the entire network without registering.** You only need
    polis.pub cannot unregister.
 2. The DS removes your site's registration record, and with it the key history it holds for your domain.
 3. The local marker file is deleted.
-4. Write operations are blocked again. Your site returns to read-only mode.
+4. Nothing more you write is sent to the DS. You can go on publishing on your own site.
 
 ⚠️ **Today, unregistering a site that has published content fails.** The DS cannot remove the key history while records of your content still refer to it, so it refuses the request with a server error. Nothing is removed, the CLI or web app reports the failure, and your site stays registered. A site that never published anything unregisters as described above.
 
@@ -66,28 +65,62 @@ For normal usage (a single site pulling its feed every few minutes), these limit
 
 ## Local Registration State
 
-Polis tracks registration state locally using a marker file:
+polis tracks registration state locally using a marker file:
 
 ```
 .polis/ds/{ds-domain}/registration.json
 ```
 
-This file is the **local source of truth** for "is this site registered?" All write guards check this file — no network call is needed. The marker file is:
+This file is the **local source of truth** for "is this site registered?" Every step that would send something to the DS checks this file first; no network call is needed. The marker file is:
 
 - **Written** when `polis register` succeeds
 - **Deleted** when `polis unregister` succeeds
 
+## What your pages ask of others
+
+The discovery service is not the only party a site talks to. A reader's browser, opening a page of a v5 site,
+also asks three others for something unless the owner says not to. Each learns, from the request alone, the
+reader's IP address, their browser's user agent and (in its `Referer`, cut to the site's origin by default
+browser policy) which site they are reading.
+
+| What | Asked of | When | What it sends and does | Turn it off |
+|---|---|---|---|---|
+| **Fonts** | Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) | every page | the stylesheet and font files for the theme's fonts; Google sees every page view | `polis site set fonts site` (the site serves its own copy of Inter, Newsreader and JetBrains Mono, under the SIL Open Font License, from `/fonts/`; a theme's other fonts draw in their fallback) or `polis site set fonts system` (no web font) |
+| **The widget** | polis.pub (`/widget-<version>.js`) | every page | the script that draws Follow and the reply box. It reads who the reader is from this browser's own storage, never from the page. Beyond the script itself it asks polis.pub for nothing: a reader it knows has their **own site** asked whether they follow this one (its public `following.json`), a follow or a reply is made there, and polis.pub is only visited when the reader chooses to make a site | `polis site set widget off`: the page has no comment or follow buttons |
+| **Followed sites' latest posts** | each site the owner follows | the following page | one request per followed site, from the reader's browser, for its latest post (`/pql/all+posts+by+date?limit=1`, no cookies); each followed site learns someone is reading the list | `polis site set following-latest off`: the list shows the sites alone |
+
+⭐ **The widget is pinned.** Its tag carries an `integrity` hash, so a reader's browser runs it only if
+polis.pub serves exactly the bytes the page was rendered with; polis.pub cannot hand a self-hosted site's
+readers anything else. polis.pub keeps serving every version a page names with its hash, so an older page's
+widget keeps working after the widget changes.
+
+With all three off, no page makes a reader's browser fetch anything from another origin. Links are not
+fetches: *verify* (validate.polis.pub), *a polis site* (polis.pub) and a commenter's site are only visited if the
+reader follows them, and an image a post embeds is the author's own choice. ⚠️ The blog (v3) and stream (v4)
+shapes, which are no longer offered, do not read these settings.
+
+⭐ **The security policy follows the choices.** A self-hosted server (`polis serve`, or a remote instance's
+server) sends each public page a Content-Security-Policy that allows Google Fonts only while the site uses them,
+and polis.pub only while the widget or the following page's requests are on; with all three off it names no
+other origin at all. A v3 or v4 site keeps the full policy, since those shapes load both regardless. ⚠️ Pages a
+deployment serves as static files (a remote instance on Vercel) carry the full policy its routing was
+provisioned with.
+
+⭐ **Your own app asks no third party either.** The owner app (`/_/`) draws in Inter and Newsreader served by
+your own instance, under `/_/v5/fonts/`, on every instance, polis.pub included: opening it asks Google nothing.
+
 ## Self-Hosting a Discovery Service
 
-The discovery service is closed source for now, so running your own is not documented. A polis site works without registering: you can read the whole network unregistered, as described in [Reads vs Writes](#reads-vs-writes), and register only when you want to participate.
+The discovery service is closed source for now, so running your own is not documented. A polis site works without registering, as described in [Reads vs Writes](#reads-vs-writes).
 
 ## Technical Summary
 
 | Principle | Implementation |
 |-----------|---------------|
-| Unregistered = invisible to network | All DS write operations gated on local marker file |
+| Unregistered = not listed or announced | Everything sent to the DS is gated on the local marker file; writing to your own site is not |
 | Reads are always allowed | Feed sync, content queries, relationship queries work without registration |
-| Follow is split | Local `following.json` always updated; DS announcement only when registered |
+| Writes are split | The site's own signed files are always written; the DS is told only when registered |
 | Local marker, no network check | `.polis/ds/{domain}/registration.json` checked by filesystem stat |
 | Unregister removes the registration | DS deletes the registration record and its key history; content, relationship and stream records remain |
 | Rate-limited public reads | IP-based limits on all DS read endpoints |
+| Pages ask no third party, on request | `polis site set fonts site\|system`, `widget off`, `following-latest off` |

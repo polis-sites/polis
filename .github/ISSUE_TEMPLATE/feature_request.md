@@ -1,6 +1,6 @@
 ---
 name: Feature Request
-about: Suggest an idea for Polis CLI
+about: Suggest an idea for polis CLI
 title: '[FEATURE] '
 labels: enhancement
 assignees: ''
@@ -24,4 +24,4 @@ Add any other context, mockups, or examples about the feature request here.
 
 ## Checklist
 - [ ] I have searched existing issues to ensure this isn't a duplicate
-- [ ] I have considered how this fits with Polis's design principles (decentralized, file-based, standards-based)
+- [ ] I have considered how this fits with polis's design principles (decentralized, file-based, standards-based)

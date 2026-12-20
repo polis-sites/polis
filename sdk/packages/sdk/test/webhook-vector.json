@@ -1,0 +1,6 @@
+{
+  "body": "{\"id\":\"evt_vector\",\"event\":\"post.published\",\"site\":\"https://vdibart.polis.pub\",\"object\":{\"type\":\"pub.polis.post\",\"url\":\"https://vdibart.polis.pub/posts/20261201/x.html\",\"version\":\"sha256:1\"},\"at\":\"2026-12-01T12:00:00Z\"}",
+  "now_ms": 1796126400000,
+  "secret": "whsec_vector",
+  "signature": "t=1796126400,v1=bd1cf085f20f23237cf5509f65b9d7c21828e3456a336bd27b97e2f02f9fc8f3"
+}

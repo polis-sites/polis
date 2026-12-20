@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package agentguide carries the know-how an agent needs to work a polis site
 // well: suggesting a title, drafting a reply in the owner's voice, reviewing
 // comments waiting for a blessing, and treating other people's content as

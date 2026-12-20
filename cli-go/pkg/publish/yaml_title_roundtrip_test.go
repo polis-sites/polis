@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package publish
 
 import (
@@ -16,7 +18,7 @@ import (
 // author's apostrophes from `'Foo'` (which the escaper stores bare, since
 // apostrophes are legal unquoted YAML) and collapsed `\\` to `\` inside a
 // quoted value (which the escaper never escapes). Both renamed the post on
-// republish, the R3-1 symptom (close-out R4-1).
+// republish, the R3-1 symptom.
 func TestUnquoteIsTheExactInverseOfEscape(t *testing.T) {
 	handPicked := []string{
 		// The families that regressed.
@@ -55,7 +57,7 @@ func assertRoundTrip(t *testing.T, title string) {
 
 // ⚠️ WHAT IT CANNOT DO, stated as a test so the limit is not mistaken for a
 // bug later — and so the *"no-op on bash-published content"* claim cannot come
-// back (close-out R4-2).
+// back.
 //
 // The bash CLI writes `title: $title` with no escaping. So a bash post whose
 // author typed quotes stores them bare on the line, and our inverse — which

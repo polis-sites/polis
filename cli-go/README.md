@@ -1,11 +1,12 @@
-# Polis Go CLI
+# polis Go CLI
 
-Go implementation of the Polis CLI, providing the same features as the bash CLI
-with the added benefit of importable packages for the webapp.
+Go implementation of the polis CLI. It leads: the bash CLI is a maintained subset of the Go CLI, and the Go CLI has
+commands the bash one does not (listed in [implementation-parity.md](../docs/cli/implementation-parity.md)).
+Its packages are importable, and the webapp is built on them.
 
 ## Building
 
-**Prerequisites:** Go 1.21+
+**Prerequisites:** Go 1.26+ (the `go` line in `go.mod`; with `GOTOOLCHAIN=local` an older Go refuses to build)
 
 ```bash
 # Development build
@@ -68,9 +69,9 @@ commands**, not the Go functions.
 
 ```go
 import (
-    "github.com/vdibart/polis-cli/cli-go/pkg/render"
-    "github.com/vdibart/polis-cli/cli-go/pkg/storage"
-    "github.com/vdibart/polis-cli/cli-go/pkg/publish"
+    "github.com/polis-sites/polis/cli-go/pkg/render"
+    "github.com/polis-sites/polis/cli-go/pkg/storage"
+    "github.com/polis-sites/polis/cli-go/pkg/publish"
 )
 
 // A site handle: where the site is, and what it is stored on.
@@ -93,7 +94,7 @@ result, _ := publish.PublishPost(site, content, filename, privateKey)
 
 ## Commands
 
-The Go CLI implements all Polis commands (`init`, `post`, `comment`, `render`, `blessing`, `follow`, `clone`, `migrate`, etc.). See the [CLI Command Reference](../docs/cli/user/command-reference.md) for the full list.
+The Go CLI has every polis command (`init`, `post`, `comment`, `render`, `blessing`, `follow`, `clone`, `branch` and the rest). See the [CLI Command Reference](../docs/cli/user/command-reference.md) for the full list.
 
 ## Template System
 

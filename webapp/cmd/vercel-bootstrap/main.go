@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Command vercel-bootstrap is a polis instance as a Vercel function's
 // executable: the "bootstrap" a provided.al2023 function runs.
 //
@@ -15,7 +17,7 @@ import (
 
 	"github.com/vercel/go-bridge/go/bridge"
 
-	"github.com/vdibart/polis-cli/webapp/vercelentry"
+	"github.com/polis-sites/polis/webapp/vercelentry"
 )
 
 func main() {

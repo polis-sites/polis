@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package policy
 
 import "strings"
@@ -112,7 +114,7 @@ func matchesSource(source, actorDomain string, ctx EvalContext) bool {
 		return ctx.MyDomain != "" && strings.EqualFold(actorDomain, ctx.MyDomain)
 	case "thread-blessed":
 		// Resolved on the site owner's own instance from the owner's blessing
-		// list for this thread (Signet epic 45 D4). The discovery service used to
+		// list for this thread. The discovery service used to
 		// answer it from its relationship rows; it no longer decides.
 		return ctx.ThreadBlessedDomains[lowerActor]
 	default:

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -9,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/csp"
+	"github.com/polis-sites/polis/cli-go/pkg/csp"
 )
 
 // ⭐ Vercel as a Platform: the provisioner, scoped to the user's team, plus

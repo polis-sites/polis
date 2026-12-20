@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+
 package storage
 
 // SyncDir is a no-op on Windows. ⛔ os.Open gives a read-only handle to a

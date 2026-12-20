@@ -1,14 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // TestCanonicalBlessedJSON_HTMLEscaping pins Go's `encoding/json` HTML escaping into
-// the specification of the blessing list's signing base — Signet epic 08, D3.
+// the specification of the blessing list's signing base.
 //
 // ⛔ THIS BEHAVIOUR HAS NEVER RUN IN PRODUCTION. Swept 2026-09-04: not one
 // signed artifact on the fleet contains an escaped sequence, so the first

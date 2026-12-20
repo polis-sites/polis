@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -6,7 +8,10 @@ import (
 	"net/url"
 	"reflect"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 )
 
 const testKey = "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXktdjEAAAAA\n-----END OPENSSH PRIVATE KEY-----\n"
@@ -100,8 +105,11 @@ func TestProbePrivateNeverFollowsARedirect(t *testing.T) {
 
 func TestProbePrivateSendsTheHostHeader(t *testing.T) {
 	var hosts []string
+	var mu sync.Mutex // the probes run a few at a time
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		hosts = append(hosts, r.Host)
+		mu.Unlock()
 		http.NotFound(w, r)
 	}))
 	defer ts.Close()
@@ -174,11 +182,11 @@ func nonceShell(extra string) []byte {
 	return []byte(`<html><script type="importmap" nonce="` + testNonce() + `">{}</script>` + extra + `</html>`)
 }
 
-var nonceSeq int
+var nonceSeq atomic.Int64 // the probes run a few at a time
 
 func testNonce() string {
-	nonceSeq++
-	return strings.Repeat(string(rune('A'+nonceSeq%26)), 22) + "=="
+	n := nonceSeq.Add(1)
+	return strings.Repeat(string(rune('A'+n%26)), 22) + "=="
 }
 
 // ⭐ A fallback that differs from the home page ONLY by its nonce is the home
@@ -286,5 +294,50 @@ func TestProbePrivateStillReportsWhatIsNeitherHomeNorFallback(t *testing.T) {
 	}
 	if res.Asked != 3 {
 		t.Errorf("asked %d; the fallback request must not count as a probe target", res.Asked)
+	}
+}
+
+// The names are asked a few at a time, never all at once, and the report
+// lists them in the order they were asked, whatever order the answers came in.
+func TestProbePrivateAsksAFewAtATimeAndReportsInOrder(t *testing.T) {
+	var mu sync.Mutex
+	inFlight, most := 0, 0
+	targets := PrivateProbeTargets()
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		inFlight++
+		if inFlight > most {
+			most = inFlight
+		}
+		mu.Unlock()
+		defer func() { mu.Lock(); inFlight--; mu.Unlock() }()
+		if r.URL.Path == "/" {
+			w.Write([]byte("<html>home</html>"))
+			return
+		}
+		// Later names answer sooner, so arrival order is the reverse of asking.
+		for i, p := range targets {
+			if r.URL.RequestURI() == p || r.URL.Path == p {
+				time.Sleep(time.Duration(len(targets)-i) * time.Millisecond)
+			}
+		}
+		w.Write([]byte("served " + r.URL.Path))
+	}))
+	defer ts.Close()
+
+	res := ProbePrivate(ts.URL, "", nil, targets)
+	if most > probeConcurrency {
+		t.Errorf("%d requests at once; at most %d", most, probeConcurrency)
+	}
+	if most < 2 {
+		t.Errorf("the names were asked one at a time")
+	}
+	if len(res.Exposures) != len(targets) {
+		t.Fatalf("every name answered 200 with a body that is not the home page: %d of %d reported", len(res.Exposures), len(targets))
+	}
+	for i, e := range res.Exposures {
+		if want := ts.URL + targets[i]; e.URL != want {
+			t.Fatalf("exposure %d is %s, want %s: the report must keep the order asked", i, e.URL, want)
+		}
 	}
 }

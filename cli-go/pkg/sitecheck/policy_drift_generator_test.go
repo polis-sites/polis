@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
@@ -6,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
 )
 
 // A default-policy file written by an older build differs from today's default

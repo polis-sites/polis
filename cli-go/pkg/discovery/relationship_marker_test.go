@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
 import (
@@ -10,10 +12,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// Signet epic 11 — the agent marker in the relationship request.
+// The agent marker in the relationship request.
 
 func TestUnmarkedRelationshipCanonicalBytesAreUnchanged(t *testing.T) {
 	got, err := marshalCanonical(relationshipCanonicalPayload{
@@ -106,7 +108,7 @@ func TestUnmarkedRelationshipRequestCarriesNoMarkerKeys(t *testing.T) {
 }
 
 // TestRelationshipSignatureMatchesTheSharedContractFixture pins the client to the
-// fixture the DS verifies (Signet epic 45 D9): the Go client builds exactly the
+// fixture the DS verifies: the Go client builds exactly the
 // fixture's canonical bytes from each request, and the fixture's signatures —
 // made by this package's signer — verify over them. The DS side is
 // discovery-service/core/handlers/relationships.test.ts.

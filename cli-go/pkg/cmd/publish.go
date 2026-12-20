@@ -1,47 +1,47 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
 	"context"
-	"flag"
+	"errors"
 	"fmt"
+	iofs "io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/announce"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 func handlePublish(args []string) {
-	fs := flag.NewFlagSet("publish", flag.ExitOnError)
+	fs := newFlagSet("post")
 	filename := fs.String("filename", "", "Custom filename for the post (without .md)")
 	licenseFlag := fs.String("license", "", "Licence for this post: reserved, open, or none (default: the site's terms)")
 	pathFlag := fs.String("path", "", "The post's address on the site, e.g. /writing/my-post (default: /posts/<date>/<slug>.html)")
-	_ = fs.Parse(flagsFirst(fs, args)) // ExitOnError: a bad flag exits, so Parse never returns an error
-
-	remaining := fs.Args()
-	if len(remaining) < 1 {
-		exitError("Usage: polis post <file.md> [--filename <name>] [--path /writing/my-post]")
-	}
-
-	inputFile := remaining[0]
+	inputFile := parseArgs(fs, args, exactly(1), "<file.md> [--filename <name>] [--path /writing/my-post] [--license <reserved|open|none>]")[0]
 	dir := getDataDir()
 
 	// Verify it's a polis site
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory (no .well-known/polis found)")
+		exitErrorCode(codeNotReady, "Not a polis site directory (no .well-known/polis found)")
 	}
 
 	// NOT the storage interface: inputFile is the path the user typed on the
 	// command line and may be anywhere on their disk. The store addresses
 	// keys inside the site and refuses absolute paths by design.
 	content, err := os.ReadFile(inputFile) //nolint:gosec // G304: a path the user typed
+	if errors.Is(err, iofs.ErrNotExist) {
+		exitErrorCode(codeNotFound, "File not found: %s", inputFile)
+	}
 	if err != nil {
 		exitError("Failed to read file: %v", err)
 	}
@@ -49,7 +49,7 @@ func handlePublish(args []string) {
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// The author's per-work licence is the markdown's own `license:` line,
@@ -73,17 +73,26 @@ func handlePublish(args []string) {
 	if err1 == nil && err2 == nil && inputAbs != postAbs {
 		// NOT the storage interface: inputAbs is the user's original file,
 		// outside the site, being cleaned up after the post was copied in.
-		if err := os.Remove(inputAbs); err != nil {
+		if err := os.Remove(inputAbs); err != nil { //nolint:gosec // G703: the file the user named on their own command line
 			if !jsonOutput {
 				fmt.Fprintf(os.Stderr, "[!] Could not remove original file: %v\n", err)
 			}
 		} else if !jsonOutput {
-			fmt.Println("[✓] Moved original file into the site")
+			// Say what happened to the user's file: it was moved, not
+			// copied, so the path they typed is empty now.
+			fmt.Printf("[✓] Moved %s into the site, signed, as %s (it is no longer at %s; change it with: polis republish %s)\n",
+				inputFile, result.Path, inputFile, result.Path)
 		}
 	}
 
+	if dsOff() {
+		noteDSSkipped("registering the post with the discovery service")
+	} else if os.Getenv("POLIS_BASE_URL") == "" {
+		noteNoBaseURL("registering the post with the discovery service")
+	}
+	noteNotAnnounced(result.Discovery)
 	if jsonOutput {
-		outputJSON(postResultJSON(result))
+		outputSuccess(postResultJSON(result))
 	} else {
 		fmt.Printf("Published: %s\n", result.Path)
 		if result.PagePath != "" {
@@ -97,12 +106,12 @@ func handlePublish(args []string) {
 // postResultJSON is what post and republish print with --json.
 func postResultJSON(r postResult) map[string]interface{} {
 	out := map[string]interface{}{
-		"success":   r.Success,
 		"path":      r.Path,
 		"page_path": r.PagePath,
 		"title":     r.Title,
 		"version":   r.Version,
 		"signature": r.Signature,
+		"discovery": r.Discovery,
 	}
 	if r.PreviousPath != "" {
 		out["previous_path"] = r.PreviousPath
@@ -111,25 +120,20 @@ func postResultJSON(r postResult) map[string]interface{} {
 }
 
 func handleRepublish(args []string) {
-	fs := flag.NewFlagSet("republish", flag.ExitOnError)
+	fs := newFlagSet("republish")
 	pathFlag := fs.String("path", "", "Give the post a new address, e.g. /writing/my-post (\"default\" returns it to /posts/<date>/<slug>.html)")
-	_ = fs.Parse(flagsFirst(fs, args)) // ExitOnError: a bad flag exits, so Parse never returns an error
-
-	remaining := fs.Args()
-	if len(remaining) < 1 {
-		exitError("Usage: polis republish <path> [new-content.md] [--path /writing/my-post]\n" +
-			"  <path> may be the mount form (posts/YYYYMMDD/post.md), the\n" +
-			"  content path that `polis post` prints\n" +
-			"  (content/pub.polis.core/post/YYYYMMDD/post.md), or the post's address (/writing/my-post).\n" +
-			"  --path gives it a new address: a new signed version, its old address leading to the new one.")
-	}
+	remaining := parseArgs(fs, args, between(1, 2), "<path> [new-content.md] [--path /writing/my-post]\n"+
+		"  <path> may be the mount form (posts/YYYYMMDD/post.md), the\n"+
+		"  content path that `polis post` prints\n"+
+		"  (content/pub.polis.core/post/YYYYMMDD/post.md), or the post's address (/writing/my-post).\n"+
+		"  --path gives it a new address: a new signed version, its old address leading to the new one.")
 
 	postPath := remaining[0]
 	dir := getDataDir()
 
 	// Verify it's a polis site
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory (no .well-known/polis found)")
+		exitErrorCode(codeNotReady, "Not a polis site directory (no .well-known/polis found)")
 	}
 
 	// NORMALISE FIRST, AND ONLY ONCE. Accept either the mount form
@@ -171,13 +175,13 @@ func handleRepublish(args []string) {
 	// posts/ directory") pointed at the one directory where the .md is NOT —
 	// posts/ is the render mount and holds .html.
 	if present, _ := storage.NewPOSIX(dir).Exists(context.Background(), filepath.ToSlash(postPath)); !present {
-		exitError("Post not found at %s", postPath)
+		exitErrorCode(codeNotFound, "Post not found at %s", postPath)
 	}
 
 	// Load private key
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// Read the post content (either from second arg or from the post itself)
@@ -185,7 +189,10 @@ func handleRepublish(args []string) {
 	if len(remaining) > 1 {
 		// Read from provided file. NOT the storage interface: a path the
 		// user typed, which may be anywhere.
-		content, err := os.ReadFile(remaining[1])
+		content, err := os.ReadFile(remaining[1]) //nolint:gosec // G703: the file the user named on their own command line
+		if errors.Is(err, iofs.ErrNotExist) {
+			exitErrorCode(codeNotFound, "File not found: %s", remaining[1])
+		}
 		if err != nil {
 			exitError("Failed to read file: %v", err)
 		}
@@ -212,8 +219,14 @@ func handleRepublish(args []string) {
 	}
 	result := dispatchPost(dir, privKey, "update", payload)
 
+	if dsOff() {
+		noteDSSkipped("re-registering the post with the discovery service")
+	} else if os.Getenv("POLIS_BASE_URL") == "" {
+		noteNoBaseURL("re-registering the post with the discovery service")
+	}
+	noteNotAnnounced(result.Discovery)
 	if jsonOutput {
-		outputJSON(postResultJSON(result))
+		outputSuccess(postResultJSON(result))
 	} else {
 		fmt.Printf("Republished: %s\n", result.Path)
 		if result.PreviousPath != "" {
@@ -255,12 +268,12 @@ func handleRepublishComment(dir, rawPath string, remaining []string) {
 
 	commentKey := filepath.ToSlash(contentPath)
 	if present, _ := storage.NewPOSIX(dir).Exists(context.Background(), commentKey); !present {
-		exitError("Comment not found at %s", contentPath)
+		exitErrorCode(codeNotFound, "Comment not found at %s", contentPath)
 	}
 
 	privKey, err := loadPrivateKey(dir)
 	if err != nil {
-		exitError("Failed to load private key: %v", err)
+		exitErrorCode(codeNotReady, "Failed to load private key: %v", err)
 	}
 
 	// New body: from the optional second arg, else the existing comment's body.
@@ -268,7 +281,10 @@ func handleRepublishComment(dir, rawPath string, remaining []string) {
 	if len(remaining) > 1 {
 		// NOT the storage interface: a path the user typed, which may be
 		// anywhere on their disk.
-		content, err := os.ReadFile(remaining[1])
+		content, err := os.ReadFile(remaining[1]) //nolint:gosec // G703: the file the user named on their own command line
+		if errors.Is(err, iofs.ErrNotExist) {
+			exitErrorCode(codeNotFound, "File not found: %s", remaining[1])
+		}
 		if err != nil {
 			exitError("Failed to read file: %v", err)
 		}
@@ -281,8 +297,9 @@ func handleRepublishComment(dir, rawPath string, remaining []string) {
 		markdown = comment.StripFrontmatter(string(content))
 	}
 
-	// DS config comes from the comment package globals set in root.go Execute().
-	result, err := comment.RepublishComment(storage.At(dir), contentPath, markdown, privKey)
+	// The discovery service is the one root.go's Execute() set on the package.
+	result, err := comment.RepublishComment(storage.At(dir), contentPath, markdown, privKey, &comment.DiscoveryConfig{
+		DiscoveryURL: comment.DiscoveryURL, BaseURL: comment.BaseURL, Announcer: ops.Announcing(cliAnnouncer(), nil, "", nil)})
 	if err != nil {
 		exitError("Failed to republish comment: %v", err)
 	}
@@ -291,33 +308,35 @@ func handleRepublishComment(dir, rawPath string, remaining []string) {
 	// the feature is surfaced in the UI.
 
 	if jsonOutput {
-		outputJSON(map[string]interface{}{
-			"success":        true,
+		outputSuccess(map[string]interface{}{
 			"comment_id":     result.CommentID,
 			"path":           result.Path,
 			"version":        result.Version,
 			"blessing_state": result.BlessingState,
 			"rebeseeched":    result.Rebeseeched,
 			"deferred":       result.Deferred,
+			"discovery":      result.Discovery,
 		})
 	} else {
+		if dsOff() {
+			noteDSSkipped("re-registering the comment with the discovery service")
+		}
 		fmt.Printf("Republished comment: %s\n", result.Path)
 		fmt.Printf("Version: %s\n", result.Version)
 		fmt.Printf("Blessing: %s\n", result.BlessingState)
 		if result.Deferred {
 			fmt.Println("[i] Discovery contact deferred — site not registered.")
 		}
-		if result.RegisterError != "" {
-			fmt.Printf("[!] Discovery registration skipped: %s\n", result.RegisterError)
-		}
 	}
+	noteNotTold("The comment's new version is published on your site", result.Discovery,
+		!stillOwed(dir, comment.DiscoveryURL, announce.Comment, commentKey))
 }
 
 // postResult is what post.create and post.update answer.
 type postResult struct {
 	Success                              bool
 	Path, Title, Version, Signature, URL string
-	PagePath, PreviousPath               string
+	PagePath, PreviousPath, Discovery    string
 }
 
 // dispatchPost runs a post operation through the CLI's action layer and
@@ -335,7 +354,7 @@ func dispatchPost(dir string, privKey []byte, action string, payload map[string]
 	}
 	str := func(k string) string { v, _ := res.Data[k].(string); return v }
 	return postResult{Success: true, Path: str("path"), Title: str("title"), Version: str("version"), Signature: str("signature"), URL: str("url"),
-		PagePath: str("page_path"), PreviousPath: str("previous_path")}
+		PagePath: str("page_path"), PreviousPath: str("previous_path"), Discovery: str("discovery")}
 }
 
 // withLicenseLine sets the markdown's top-level `license:` line to profile,
@@ -418,39 +437,4 @@ func newCascadeRenderer(dir string) (*render.PageRenderer, error) {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 	})
-}
-
-// flagsFirst moves the flag set's own flags (with their values) ahead of the
-// positional arguments, so `polis post file.md --path /x` reads its flag the
-// way `polis post --path /x file.md` does: Go's flag parsing otherwise stops
-// at the first positional argument and leaves the rest unread.
-func flagsFirst(fs *flag.FlagSet, args []string) []string {
-	var flags, rest []string
-	for i := 0; i < len(args); i++ {
-		a := args[i]
-		if a == "--" {
-			rest = append(rest, args[i:]...)
-			break
-		}
-		name := strings.TrimLeft(a, "-")
-		if !strings.HasPrefix(a, "-") || name == "" {
-			rest = append(rest, a)
-			continue
-		}
-		name, _, hasValue := strings.Cut(name, "=")
-		f := fs.Lookup(name)
-		if f == nil {
-			rest = append(rest, a)
-			continue
-		}
-		flags = append(flags, a)
-		if bf, ok := f.Value.(interface{ IsBoolFlag() bool }); ok && bf.IsBoolFlag() {
-			continue
-		}
-		if !hasValue && i+1 < len(args) {
-			flags = append(flags, args[i+1])
-			i++
-		}
-	}
-	return append(flags, rest...)
 }

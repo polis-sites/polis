@@ -1,15 +1,17 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package metadata
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// Signet epic 11 — the agent marker on a blessing-list entry.
+// The agent marker on a blessing-list entry.
 
 const markerGrantURL = "https://alice.example/content/pub.polis.core/attestation/20260915T120000Z-0123456789abcdef.json"
 
@@ -42,8 +44,8 @@ func TestCanonicalBlessedJSON_MarkedVector(t *testing.T) {
 	assertSpecPublishes(t, goldenBlessedMarked)
 }
 
-// TestMarkedBlessedListRoundTripsThroughTheGoWriter is the landmine test from
-// epic 46 R6: every Go writer reloads and rewrites the list, so the marker must
+// TestMarkedBlessedListRoundTripsThroughTheGoWriter is the landmine
+// test: every Go writer reloads and rewrites the list, so the marker must
 // survive a load → add → sign cycle by the USER'S OWN later act, and the
 // signature must still verify.
 func TestMarkedBlessedListRoundTripsThroughTheGoWriter(t *testing.T) {
@@ -90,8 +92,7 @@ func TestMarkedBlessedListRoundTripsThroughTheGoWriter(t *testing.T) {
 	}
 }
 
-// TestUnsignedEchoWriteLeavesAMarkedListSigned pins the echo trap (epic 46 The
-// design §7): the sync's caching path writes the DS-stream echo of the agent's
+// TestUnsignedEchoWriteLeavesAMarkedListSigned pins the echo trap: the sync's caching path writes the DS-stream echo of the agent's
 // own grant UNSIGNED. It must find the URL already present and write nothing,
 // or it de-signs the list the agent just signed.
 func TestUnsignedEchoWriteLeavesAMarkedListSigned(t *testing.T) {

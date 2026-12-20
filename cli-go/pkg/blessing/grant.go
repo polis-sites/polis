@@ -1,13 +1,16 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package blessing
 
 import (
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"os"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/hooks"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/hooks"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 )
 
 // GrantResult contains the result of granting a blessing.
@@ -25,7 +28,7 @@ type GrantResult struct {
 //
 // ⚠️ Order is DS-then-local for failure reasons, NOT because the DS is
 // authoritative. blessed.json is AUTHORED: the author knows what they blessed,
-// and the DS is how the network learns it (SIGNET epic 14, D1/D4).
+// and the DS is how the network learns it.
 // 3. Optionally runs the post-comment hook
 func Grant(siteDir string, request *IncomingRequest, client *discovery.Client, hookConfig *hooks.HookConfig, privateKey []byte) (*GrantResult, error) {
 	return grant(storage.At(siteDir), request, client, hookConfig, privateKey, discovery.AgentMarker{})
@@ -48,17 +51,17 @@ func grant(site storage.Site, request *IncomingRequest, client *discovery.Client
 	blessedComment := metadata.BlessedComment{
 		URL:     request.CommentURL,
 		Version: request.CommentVersion,
-		// The marker rides on the entry INSIDE the list's signature (epic 11 D7).
+		// The marker rides on the entry INSIDE the list's signature.
 		Agent: marker.Agent,
 		Grant: marker.Grant,
 	}
 
-	// SIGNET epic 14 — SIGNED, because this is the author's own act. The blesser
+	// SIGNED, because this is the author's own act. The blesser
 	// decided; blessed.json records that decision and the DS learns afterward.
 	// A nil key falls through to an unsigned write, which is the safe direction.
 	if err := metadata.AddBlessedCommentSigned(site, postPath, blessedComment, privateKey); err != nil {
 		// Log warning but don't fail - the blessing was granted on discovery service
-		fmt.Printf("[warning] Failed to update blessed-comments.json: %v\n", err)
+		fmt.Fprintf(os.Stderr, "[warning] Failed to update blessed-comments.json: %v\n", err)
 	}
 
 	// Run post-comment hook if configured
@@ -72,7 +75,7 @@ func grant(site storage.Site, request *IncomingRequest, client *discovery.Client
 		}
 		if _, err := hooks.RunHook(site, hookConfig, payload); err != nil {
 			// Log warning but don't fail
-			fmt.Printf("[warning] post-comment hook failed: %v\n", err)
+			fmt.Fprintf(os.Stderr, "[warning] post-comment hook failed: %v\n", err)
 		}
 	}
 

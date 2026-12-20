@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -6,12 +8,12 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dispatch"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/projection"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/dispatch"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/webapp/internal/api"
 )
 
 // A site's webhook subscriptions as /v1 operations, over the event dispatcher
@@ -84,6 +86,7 @@ func (s *Server) webhookRoutes() []api.HostRoute {
 				"so the receiver can be checked before anything real is sent. Read the outcome in " +
 				"site.webhook_attempts. An agent may test only a subscription it added. Integrations scope.",
 			Input: idIn, Auth: apidesc.AuthOwner, Scope: apidesc.ScopeIntegrations, Write: true,
+			Conflict: "The webhook is waiting for the owner to confirm it (site.confirm_webhook), so it delivers nothing yet.",
 		}, Serve: s.handleWebhookPing},
 		{Op: apidesc.Operation{
 			Type: "pub.polis.site", Action: "webhook_attempts", Title: "See your webhooks' deliveries", Method: "GET", Path: webhooksPath + "/attempts",

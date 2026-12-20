@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 // PasskeyCeremony is the ceremony kind the passkey provider reports.

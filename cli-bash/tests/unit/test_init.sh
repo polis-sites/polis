@@ -51,6 +51,13 @@ test_init_basic() {
     assert_file_contains ".well-known/polis" '"version"' || return 1
     assert_file_contains ".well-known/polis" '"bundles"' || return 1
 
+    # GitHub Pages serves .well-known/ only with an (empty) .nojekyll
+    assert_file_exists ".nojekyll" || return 1
+    if [ -s ".nojekyll" ]; then
+        echo "  .nojekyll is not empty" >&2
+        return 1
+    fi
+
     return 0
 }
 
@@ -206,7 +213,65 @@ test_write_active_theme_accepts_both_forms() {
     return 0
 }
 
+# Init in a repository that already has a .gitignore: git must not stage the
+# private key or .env, the file keeps its own lines, and init says what it added.
+test_init_existing_gitignore() {
+    setup_test_env "init_existing_gitignore"
+    trap teardown_test_env EXIT
+
+    local i=0 body result staged
+    for body in 'node_modules' $'node_modules\n' $'.polis/\n.env*\n!.polis/\n' $'.env\r\n' ''; do
+        i=$((i + 1))
+        mkdir "repo$i" && cd "repo$i" || return 1
+        git init -q . || return 1
+        printf '%s' "$body" > .gitignore
+        result=$("$POLIS_BIN" init 2>&1) || { echo "  init failed: $result" >&2; return 1; }
+        echo "POLIS_BASE_URL=https://example.com" > .env
+        staged=$(git add -An . 2>&1)
+        if echo "$staged" | grep -qE "'(\.polis/|\.env)"; then
+            echo "  case $i: git would add: $staged" >&2
+            return 1
+        fi
+        if [ "$(head -c ${#body} .gitignore)" != "$(printf '%s' "$body")" ]; then
+            echo "  case $i: the owner's lines were changed" >&2
+            return 1
+        fi
+        echo "$result" | grep -q "Added to your .gitignore" || { echo "  case $i: init did not say what it added" >&2; return 1; }
+        cd .. || return 1
+    done
+
+    # Already complete: left alone.
+    mkdir complete && cd complete || return 1
+    printf '.env*\n/.polis\n' > .gitignore
+    "$POLIS_BIN" init >/dev/null 2>&1 || return 1
+    [ "$(cat .gitignore)" = $'.env*\n/.polis' ] || { echo "  a complete .gitignore was changed" >&2; return 1; }
+    cd .. || return 1
+
+    # git does not read a linked .gitignore: init must not claim it protects.
+    mkdir linked && cd linked || return 1
+    echo node_modules > ../shared-ignore
+    ln -s ../shared-ignore .gitignore
+    result=$("$POLIS_BIN" init 2>&1) || return 1
+    if echo "$result" | grep -q "not committed to git"; then
+        echo "  init claims git leaves the key out, and it does not" >&2
+        return 1
+    fi
+    echo "$result" | grep -q "does not keep your private key out of git" || return 1
+    cd .. || return 1
+
+    # A key folder of the owner's choosing is outside what init ignores.
+    mkdir elsewhere && cd elsewhere || return 1
+    result=$("$POLIS_BIN" init --keys-dir mykeys 2>&1) || return 1
+    if echo "$result" | grep -q "not committed to git"; then
+        echo "  init claims git leaves mykeys/ out, and it does not" >&2
+        return 1
+    fi
+    echo "$result" | grep -q "Add that folder to .gitignore" || return 1
+    return 0
+}
+
 # Run tests
+run_test "Init Keeps The Key Out Of An Existing Repository" test_init_existing_gitignore
 run_test "Write Active Theme Accepts Both Forms" test_write_active_theme_accepts_both_forms
 run_test "Random Theme Never Reserved" test_random_theme_never_reserved
 run_test "Init Basic" test_init_basic

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package comment provides comment management for polis.
 package comment
 
@@ -8,25 +10,26 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"io/fs"
+	"net/url"
 	pathpkg "path"
 	"regexp"
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/publish"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	// ⚠️ ALIASED: `site` is the parameter name throughout the site-handle
 	// migration, and an unaliased import of this package shadows it.
-	sitepkg "github.com/vdibart/polis-cli/cli-go/pkg/site"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 	// Aliased: "version" collides with the many local `version := fm[...]` vars.
-	verhist "github.com/vdibart/polis-cli/cli-go/pkg/version"
+	verhist "github.com/polis-sites/polis/cli-go/pkg/version"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 var (
@@ -102,6 +105,8 @@ type SignedComment struct {
 	Signature string       `json:"signature"`
 }
 
+var idUnsafe = regexp.MustCompile(`-?[^A-Za-z0-9._-]+-?`)
+
 // GenerateCommentID generates a unique comment ID from the target post and timestamp.
 func GenerateCommentID(inReplyTo string, timestamp time.Time) string {
 	// Extract domain and slug from in_reply_to URL
@@ -122,6 +127,13 @@ func GenerateCommentID(inReplyTo string, timestamp time.Time) string {
 	if domain == "" {
 		domain = "unknown"
 	}
+	// The id is the comment's own file name and part of its address, so it keeps
+	// plain letters only: a post's name may be in any script, and a browser
+	// copies it percent-encoded, which as a file name would never be served.
+	if dec, err := url.PathUnescape(slug); err == nil {
+		slug = dec
+	}
+	slug = strings.Trim(idUnsafe.ReplaceAllString(slug, "-"), "-.")
 	if slug == "" {
 		slug = "post"
 	}
@@ -936,8 +948,16 @@ func GetComment(site storage.Site, commentID, status string) (*SignedComment, er
 	}
 
 	fileContent := string(data)
+	return &SignedComment{
+		Meta:      metaOf(commentID, status, fileContent),
+		Content:   StripFrontmatter(fileContent),
+		Signature: ParseFrontmatter(fileContent)["signature"],
+	}, nil
+}
+
+// metaOf is what a signed comment's file says of it.
+func metaOf(commentID, status, fileContent string) *CommentMeta {
 	fm := ParseFrontmatter(fileContent)
-	content := StripFrontmatter(fileContent)
 
 	// Parse nested in-reply-to structure (CLI format)
 	inReplyToURL, rootPost := ParseNestedInReplyTo(fileContent)
@@ -960,7 +980,7 @@ func GetComment(site storage.Site, commentID, status string) (*SignedComment, er
 		version = fm["comment_version"]
 	}
 
-	meta := &CommentMeta{
+	return &CommentMeta{
 		ID:             commentID,
 		Title:          fm["title"],
 		CommentURL:     fm["comment_url"], // May be empty for CLI-created comments
@@ -972,12 +992,6 @@ func GetComment(site storage.Site, commentID, status string) (*SignedComment, er
 		Updated:        fm["updated"],
 		Status:         status,
 	}
-
-	return &SignedComment{
-		Meta:      meta,
-		Content:   content,
-		Signature: fm["signature"],
-	}, nil
 }
 
 // ParseFrontmatter extracts frontmatter fields from content.
@@ -1159,7 +1173,7 @@ func ReplyFields(content string) (inReplyTo, rootPost string) {
 // UnpublishedDraftContent builds the draft an unpublished comment returns to.
 //
 // ⛔ It must be the format SaveDraft writes and LoadDraft reads, because the
-// only thing a returned draft is FOR is being signed again. Until close-out E2
+// only thing a returned draft is FOR is being signed again. For a long time
 // the reply fields were written as an HTML comment that nothing read (and, for
 // a signed comment, were never even found: the nested block is invisible to a
 // flat frontmatter parse), so `polis comment sign` refused every unpublished
@@ -1176,7 +1190,7 @@ func ReplyFields(content string) (inReplyTo, rootPost string) {
 // is not (`escapeYAMLTitle` quotes anything containing ": ", and every
 // auto-generated title is `Re: <slug>`), so a caller that stripped with the raw
 // title matched nothing and this function then prepended a second identical
-// heading — one more per publish → unpublish cycle (close-out R2-1).
+// heading — one more per publish → unpublish cycle.
 func UnpublishedDraftContent(published, title, body string) string {
 	inReplyTo, rootPost := ReplyFields(published)
 	fm := ParseFrontmatter(published)
@@ -1215,7 +1229,7 @@ updated_at: %s
 //
 // ⭐ One implementation, shared with the post branches of both unpublish paths:
 // escapeYAMLTitle and publish.escapeYAMLString apply the same rule, so their
-// inverse is the same function (close-out R3-1). ⛔ That equivalence is the
+// inverse is the same function. ⛔ That equivalence is the
 // whole basis for sharing an inverse, so TestTheTwoEscapersAgree pins it — a
 // comment would let one escaper drift while this stayed green.
 func unquoteYAMLTitle(s string) string {

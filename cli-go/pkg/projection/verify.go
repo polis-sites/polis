@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package projection
 
 import (
@@ -10,8 +12,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 )
 
 // ⭐ AUTHORISED DISPLAY NEEDS BOTH HALVES, CHECKED BY THE READER. VerifyDisplay

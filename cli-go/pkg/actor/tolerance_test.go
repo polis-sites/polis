@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package actor
 
 import (
@@ -5,10 +7,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// SIGNET epic 47 — tolerant verifiers, over an operator's actor registry.
+// Tolerant verifiers, over an operator's actor registry.
 //
 // ⭐ THE TYPE WHOSE WHOLE POINT IS THAT STRANGERS READ IT. A registry is
 // published so OTHER operators can check what we say we run — which means the

@@ -80,8 +80,10 @@ and edges are, and which parts of any answer are facts and which are your judgme
 - **The examples use fixture domains** — `alice.example`, `bob.example` and so on — and a discovery
   service at `ds.example`. Use your own domains; on the public network the discovery service is
   `ds.polis.pub`.
-- **"Deploy your site"** means whatever you already do to put a site directory online at its domain.
-  Every command that fetches `https://…` assumes the site it names is live.
+- **"Deploy your site"** means whatever you already do to put a site directory online at its domain,
+  leaving `.polis/` (your private key) and `.env*` behind: a static host serves whatever it is given
+  ([how](../../cli/user/command-reference.md#deploying-never-upload-polis-or-env)). Every command that
+  fetches `https://…` assumes the site it names is live.
 - **`…` in an output** stands for a value that differs on every run — an id, a hash, a timestamp — or
   for text cut for length.
 - The commands need the polis CLI, `curl` and `jq`.

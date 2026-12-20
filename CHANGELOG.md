@@ -5,6 +5,76 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.0] - 2026-12-20
+
+A release about **what other people can rely on.** The formats a second implementation needs are written down, with byte-exact test vectors. A site can run with no discovery service at all. Every `--json` answer has one shape. Anyone can follow a v5 site from an ordinary feed reader. And the repository has a new home, `polis-sites/polis`, with licences that let other software reuse the signing code and the specs.
+
+### Upgrading: read this first
+
+- **The repository moved to `github.com/polis-sites/polis`**, and the Go modules with it: `github.com/polis-sites/polis/cli-go` and `github.com/polis-sites/polis/webapp`. GitHub redirects links and downloads from `vdibart/polis-cli`, so an installer or a `polis-upgrade` you already have keeps working. **If you import the Go packages, change your import paths**: Go does not follow the redirect for a module that declares a new path.
+- **Every `--json` answer from the Go CLI is one envelope, errors included.** A success is `{"status": "success", "command": …, "data": …}`; an error is `{"status": "error", "command": …, "error": {"code": …, "message": …}}`. Scripts that read the old flat answers break: read `.data.<field>` where you read `.<field>`, and `.status` and `.error.code` where you read `.success` and `.error`. The shapes, command by command, are in [JSON mode](docs/cli/user/json-mode.md).
+- **A command line polis does not understand is an error.** In the Go CLI and `polis-server`, an unknown option, an option without its value, or an argument the command does not take exits `1` with nothing done. In the bash CLI, `post`, `republish` and `comment` now refuse them too. They used to be ignored: `polis post a.md --license open` in bash published a post with no terms. An argument that starts with `-` goes after `--`.
+- **`polis serve` asks for more than being on the same machine.** Each start prints a one-time link to the owner app; opening it signs that browser in. A script sends the contents of `.polis/serve/launch-secret` in the `X-Polis-Launch-Secret` header. A request with neither is refused. `/` is now your site's front page; the owner app stays at `/_/`.
+- **A v5 site needs one render to get what is new on its pages** (the feed, the share image, the terms stylesheet). Run `polis render`, or `tailor --apply`, then deploy. See *Tailor*, below.
+- **A site on GitHub Pages made before this release needs an empty `.nojekyll`** at its root (`touch .nojekyll`), or Pages drops `.well-known/`, your site's identity.
+
+### Added
+
+- **[All] A site can run with no discovery service.** `DISCOVERY_SERVICE_URL=none` switches it off: publishing, following, tags, terms, key rotation and checking signatures all work, each command does its local part and says what it skipped, and `polis discover` reads the sites you follow directly. Comments reaching a post's author, blessing requests, comment counts and notifications still need one. [What works without a discovery service](docs/general/concepts/without-a-discovery-service.md) has the whole list.
+- **[All] `polis init` makes a site GitHub Pages can serve.** It writes an empty `.nojekyll`, and the Go CLI saves your site's address in `.env` (kept out of git) so a new shell still knows it.
+- **[CLI] `polis init` asks for the name readers will see**, with nothing filled in, and names the discovery service the site will use. It used to publish git's `user.name`.
+- **[All] A feed at `/feed.xml`.** A v5 site publishes an Atom feed of its newest 50 posts, in full, and every page links it. Like the pages, it is generated from the signed posts and is not signed itself; each entry links its signed source. Blog and stream sites are unchanged.
+- **[Docs] The formats are specified.** [docs/spec](docs/spec/README.md) is the index of what is normative: `.well-known/polis`, `index.jsonl`, post and comment frontmatter, the one address of a post, and [what is frozen and what may change](docs/spec/stability.md). [Test vectors](docs/signet/spec/test-vectors.json) give the exact bytes, keys and signatures for every signed type. The specs are also mirrored at [polis-sites/spec](https://github.com/polis-sites/spec).
+- **[All] Licences for reuse.** `cli-go/pkg/signing`, `cli-go/pkg/did`, `cli-go/pkg/storage` and the SDK packages are Apache-2.0. The specs and their test vectors are CC-BY-4.0. Everything else stays AGPL-3.0-only, and the source files carry SPDX lines that say which. [CONTRIBUTING.md](CONTRIBUTING.md#licensing) has the table.
+- **[All] The source of the JavaScript SDK**, for building your own website on a polis site, is in `sdk/`. Its packages, `@polis-pub/sdk` and `@polis-pub/next`, are not on npm yet.
+- **[All] A sender pins each recipient's messages key.** Your site keeps the key it first sealed a direct message to, and refuses a different one until you accept it. `polis dm key <url>` shows both fingerprints to compare, and `polis dm accept-key` accepts exactly the one you compared; the owner app has *compare keys*. On a hosted site the check runs on the host's code, so only a self-hosted sender is fully protected: [Comparing messages keys](docs/general/security/dm-encryption.md#comparing-keys).
+- **[CLI] A v5 site can ask nothing of third parties.** `polis site set fonts site` serves the fonts from your site (or `system`, for none), `site set widget off` leaves out the comment and follow widget, and `site set following-latest off` stops the following page asking each followed site for its latest post.
+- **[CLI] `polis site set language <tag>`** states the language your site is written in, and every v5 page says it.
+- **[All] A v5 site's pages speak to other software.** Each post's page links the signed markdown behind it, posts and comments carry IndieWeb microformats, and link previews show a 1200×630 share image.
+- **[All] A display website is linked both ways**: every v5 page links it with `rel="me"`, and the site's `did.json` names it in `alsoKnownAs`.
+- **[All] The discovery service publishes a signed history of its own keys**, and the Go verifiers check a witness's key through it.
+- **[All] The public repository runs its tests on every push**, and a pull request's commits must be signed off (`git commit -s`). [CONTRIBUTING.md](CONTRIBUTING.md) says how a pull request reaches a release.
+- **[Docs] The docs were checked against the code, and what was false is corrected.** The ones to know: leave polis.pub with `polis branch`, not `polis rotate-key` in the export; a direct-message conversation is private from operators once **both** people have set a password; publishing needs no registration; other bundles, shapes and content types can't be added yet; and polis has had no outside security audit. The bash CLI is described as what it is, a maintained subset of the Go CLI.
+- **[Docs] An [accessibility page](docs/general/accessibility.md)**: what polis checks, and the known gaps.
+
+### Changed
+
+- **[CLI] Options go anywhere in a command**, `--help` on any command prints help and does nothing else, and `polis help <command>` prints that command's help.
+- **[All] polis is written in lowercase**, in both CLIs' messages and the docs. A script that matches a message's exact text needs the new spelling.
+- **[All] A change of terms reaches every page that states them**, at once. It used to leave a v5 site's home page, about page and feed with the old terms until the next full render. Posts already published keep the terms they were signed with.
+- **[All] On a v5 site, links to other sites carry `rel="nofollow ugc"`**, except the links in the owner's own words.
+- **[CLI] A v5 site's widget tag carries its integrity hash**, so a reader's browser runs it only if it is the file the page was rendered with.
+- **[Webapp] The owner app says what to do next** when a section is empty, loads its fonts from your own server, and shows your own posts in gather's latest.
+- **[Webapp] The site API says what became of telling the discovery service**: `discovery` in the answer to a post, comment, follow or unpublish. Publishing answers with the signed source's address as `url`, which was empty.
+
+### Fixed
+
+- **[All] A post whose title has an accented or non-Latin letter can be replied to.** A reply to a post called "Café notes" was refused as not naming a post. It now works from both CLIs, the API and the widget, and the percent-encoded address a browser copies counts as the same address.
+- **[All] An edited post keeps verifying after your key is rotated again.** A post edited between two rotations was checked against the wrong key and failed. Verifiers now use the time it was last signed, and the bash CLI always records it.
+- **[All] Publishing, commenting, following and unpublishing no longer wait on a discovery service that never answers.** Each gives up within seconds, with your change saved on the site, and says what was not announced. The Go CLI and the web app keep a list and send it later; `polis register` sends it now.
+- **[Bash] `polis blessing grant`, `blessing deny` and `unregister` work again.** The discovery service refused them, because they did not send the timestamp it requires. The blessing changes `follow` and `unfollow` make were refused for the same reason.
+- **[Bash] `polis unpublish` takes the post down at the discovery service**, and says so only when it did. `republish` of a comment keeps its `root-post:`.
+- **[CLI] `--json` prints nothing but JSON.** A note such as "Registered with discovery service" could come first on stdout; notes now go to stderr.
+- **[CLI] `polis dm retry` is described as what it does**: it lists messages that were not delivered, and resends nothing.
+- **[CLI] `polis validate <address>` no longer calls a rate-limited site failing.** A `429` reads as not checked.
+- **[Webapp] The local server shows a new post at its own address**, and serves its signed source and the site's index.
+- **[Webapp] `polis notifications` and the owner app's activity list are filled again**, from the site's sync.
+- **[All] Headings, focus rings and terms pages on v5 sites are easier to read and to move through**, in every theme.
+
+### Security
+
+- **[Security] `polis init` in a folder that already had a `.gitignore` left your private key to be committed.** It added nothing to the file, so `git add .` staged `.polis/keys/id_ed25519` and `.env`, while init said git left them out. Both CLIs now add the missing lines, keep yours, and make the claim only when it is true. To check a site made earlier, run `git log --all --oneline -- .polis .env` in it: it should print nothing.
+- **[Security] Another program or account on your machine can no longer act as the owner of `polis serve`** by reaching its port (see *Upgrading*). A program running as you still can: it can read your key.
+- **[Security] An image in someone else's comment is a link on a v5 page**, loaded only when a reader asks, so it no longer tells the commenter's server who read the post.
+- **[Security] Every public route of a self-hosted server has a per-client limit.**
+- **[Security] The deploy instructions say what never to upload.** A site's directory holds its private key: copy it to a static host whole and the key is public. Every instruction now leaves out `.polis/` and `.env*`. Check your own site with `polis validate <url>`.
+- **[Security] The polis skill for AI agents may run only `git status`, `diff`, `add` and `commit`**, and never pushes.
+- **[Security] Built with Go 1.27.5**, which fixes standard-library vulnerabilities polis's code reaches.
+
+### Tailor
+
+**Self-hosters: update `tailor`.** It has no new checks, but this release's v5 templates reach your site through it. Install the new `polis` and `tailor` yourself (`tailor` does not download them), run `tailor` to see what it would change, then `tailor --apply`, which installs the templates and renders the site. It keeps a copy of any shipped file you edited in `.polis/tailor-backup/`. The guide is [upgrade a site](docs/cli/user/upgrade-a-site.md).
+
 ## [0.72.0] - 2026-12-06
 
 A release about **where your writing lives and who can show it.** A post can sit at an address its author chooses and move without breaking a link. A website you build can be authorised, provably, to display your site. And a site now tells other software what changed on it: an event log at `/v1/events`, and signed webhooks. `polis validate` checks more of what a site claims, including a display website and a key history compared with the discovery service's record.

@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/styleguide"
-	"github.com/vdibart/polis-cli/webapp/internal/serve"
+	"github.com/polis-sites/polis/cli-go/pkg/styleguide"
+	"github.com/polis-sites/polis/webapp/internal/serve"
 )
 
 // SetupRoutes registers every route the instance serves outside /v1 (which
@@ -26,6 +28,9 @@ import (
 //     (cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.js) calls
 //     these from every visitor's browser. They go when the v4 shape does.
 //
+// ⭐ A public route is charged to its budget by the owner gate, never here:
+// see publicAPIRoutes in ownergate.go.
+//
 // ⚠️ The hosted service answers some /api/ paths itself before a tenant's
 // server sees them (polis.pub's account and export routes, the visitor nav's
 // /api/nav/state, the widget token and signups): see hosted.go.
@@ -39,7 +44,7 @@ func SetupRoutes(mux *http.ServeMux, s *Server) {
 	// ⛔ Recovery: PUBLIC by necessity. You cannot authenticate to reach the
 	// thing that lets you authenticate, and a locked-out owner is refused by
 	// everything else. Safe because they accept only a signature over a
-	// challenge this instance just issued. Rate-limited in the handlers.
+	// challenge this instance just issued.
 	mux.HandleFunc(RecoveryChallengePath, s.handleRecoveryChallenge)
 	mux.HandleFunc(RecoveryVerifyPath, s.handleRecoveryVerify)
 
@@ -72,12 +77,12 @@ func SetupRoutes(mux *http.ServeMux, s *Server) {
 	// Kept: the v4 shape's public stream.js calls it for the read-focus card's
 	// latest comment; v4 is unsupported but still renders. Public comment
 	// content, already served to anonymous visitors.
-	mux.HandleFunc("/api/v1/stream/focus-comment", publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, s.handleStreamFocusComment))
+	mux.HandleFunc("/api/v1/stream/focus-comment", publicReadMiddleware(s.handleStreamFocusComment))
 	// Kept: the v4 shape's public stream.js calls it to show a cross-site
 	// post's whole body in place (its CSP blocks fetching the other origin);
 	// v4 is unsupported but still renders. The v5 app reads the same thing
 	// through /v1 (post.body).
-	mux.HandleFunc("/api/v1/stream/body", publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, s.handleStreamBody))
+	mux.HandleFunc("/api/v1/stream/body", publicReadMiddleware(s.handleStreamBody))
 
 	// ── Outside /api/ ──
 	// The owner's AI acts here with an API key; not under /api/, so the key is
@@ -85,10 +90,10 @@ func SetupRoutes(mux *http.ServeMux, s *Server) {
 	mux.HandleFunc("/mcp", limitBody(s.handleMCP, MaxDefaultBodySize))
 	// PQL-native data endpoint. GET /pql/<sentence> content-negotiates:
 	// Accept: application/json → versioned JSON envelope; else → the HTML
-	// infinity-stream shell. Public wrapper + per-IP limiter; owner-private
+	// infinity-stream shell. CORS for public scopes; owner-private
 	// scopes are refused by the owner gate (PQLRequiresOwner), never by this
 	// handler.
-	mux.HandleFunc("/pql/", publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, WithDisplays(s.displays, s.handleStreamPQL)))
+	mux.HandleFunc("/pql/", publicReadMiddleware(WithDisplays(s.displays, s.handleStreamPQL)))
 	// The v5 style guide, for an agent changing how a site looks.
 	mux.HandleFunc(styleguide.Path, s.handleStyleGuide)
 	// Serve generated favicon from data dir (avatar-based, overrides embedded fallback)
@@ -115,10 +120,10 @@ func SetupRoutes(mux *http.ServeMux, s *Server) {
 // route in this set.
 func SetupReaderRoutes(mux *http.ServeMux, s *Server) {
 	// Kept for the v4 shape's public stream.js, as in SetupRoutes (group 4).
-	mux.HandleFunc("/api/v1/stream/focus-comment", publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, s.handleStreamFocusComment))
-	mux.HandleFunc("/api/v1/stream/body", publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, s.handleStreamBody))
+	mux.HandleFunc("/api/v1/stream/focus-comment", publicReadMiddleware(s.handleStreamFocusComment))
+	mux.HandleFunc("/api/v1/stream/body", publicReadMiddleware(s.handleStreamBody))
 	// PQL-native data endpoint — same wrapper as in SetupRoutes.
-	mux.HandleFunc("/pql/", publicContentMiddleware(sharedPublicContentLimiter, s.Proxy, WithDisplays(s.displays, s.handleStreamPQL)))
+	mux.HandleFunc("/pql/", publicReadMiddleware(WithDisplays(s.displays, s.handleStreamPQL)))
 	// The v5 style guide, as in SetupRoutes.
 	mux.HandleFunc(styleguide.Path, s.handleStyleGuide)
 

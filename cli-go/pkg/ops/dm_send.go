@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
@@ -6,8 +8,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ SENDING A SERVER-SEALED MESSAGE HAS ONE IMPLEMENTATION.
@@ -75,14 +77,14 @@ func SendDM(c DMSender, recipientURL, content, replyToID string) (DMSent, error)
 		// The name was checked; so is every address it leads to, on connect.
 		hc = dm.PublicOnly(hc)
 	}
-	sender := dm.NewSenderWithHTTP(c.PrivateKey, c.PublicKey, domain, c.Site, hc)
-	if c.Emit != nil {
-		sender.Logger = dm.EventFunc(c.Emit)
-	}
+	sender := c.sender(domain, hc)
 	msg, err := sender.SendMessage(recipientURL, content, replyToID)
 	if err != nil && msg == nil {
 		site := dm.ExtractDomainFromURL(recipientURL)
+		var changed *dm.KeyChangedError
 		switch {
+		case errors.As(err, &changed):
+			return DMSent{}, changed
 		case errors.Is(err, dm.ErrRecipientUnreachable):
 			return DMSent{}, &RecipientError{Site: site, Unreachable: true}
 		case errors.Is(err, dm.ErrRecipientNoMessagesKey):
@@ -108,4 +110,95 @@ func (d DMSent) Fields() map[string]any {
 		f["warning"] = d.Reason.Error()
 	}
 	return f
+}
+
+// sender is the dm package's sender for this site.
+func (c DMSender) sender(domain string, hc *http.Client) *dm.Sender {
+	sender := dm.NewSenderWithHTTP(c.PrivateKey, c.PublicKey, domain, c.Site, hc)
+	if c.Emit != nil {
+		sender.Logger = dm.EventFunc(c.Emit)
+	}
+	return sender
+}
+
+// checked applies the outbound address rule (above) and builds the sender.
+func (c DMSender) checked(recipientURL string) (*dm.Sender, error) {
+	if recipientURL == "" {
+		return nil, fmt.Errorf("recipient_url required")
+	}
+	if !c.AllowPrivateRecipients {
+		if err := dm.ValidateRecipientURL(recipientURL); err != nil {
+			return nil, fmt.Errorf("invalid recipient_url: %w", err)
+		}
+	}
+	domain := dm.ExtractDomainFromURL(c.BaseURL)
+	if domain == "" {
+		return nil, fmt.Errorf("site base URL not configured")
+	}
+	hc := c.HTTPClient
+	if !c.AllowPrivateRecipients {
+		hc = dm.PublicOnly(hc)
+	}
+	return c.sender(domain, hc), nil
+}
+
+// recipientErr says a key lookup's failure in the recipient's terms.
+func recipientErr(recipientURL string, err error) error {
+	site := dm.ExtractDomainFromURL(recipientURL)
+	switch {
+	case errors.Is(err, dm.ErrRecipientUnreachable):
+		return &RecipientError{Site: site, Unreachable: true}
+	case errors.Is(err, dm.ErrRecipientNoMessagesKey):
+		return &RecipientError{Site: site}
+	}
+	return err
+}
+
+// ⭐ COMPARING MESSAGES KEYS HAS ONE IMPLEMENTATION, for the owner's app and
+// the CLI alike: the recipient's key and fingerprint beside the owner's own,
+// and accepting a changed key once its fingerprint has been compared.
+
+// DMKeys is a recipient's messages key as this site sees it, with the owner's
+// own fingerprint to read back to them.
+type DMKeys struct {
+	Recipient      dm.RecipientKey
+	OwnFingerprint string
+	OwnEpoch       int
+}
+
+// DMKeyStatus fetches and verifies a recipient's messages key and compares it
+// with the pin. It pins nothing.
+func DMKeyStatus(c DMSender, recipientURL string) (DMKeys, error) {
+	sender, err := c.checked(recipientURL)
+	if err != nil {
+		return DMKeys{}, err
+	}
+	rk, err := sender.RecipientKeyStatus(recipientURL)
+	if err != nil {
+		return DMKeys{}, recipientErr(recipientURL, err)
+	}
+	out := DMKeys{Recipient: rk}
+	// A site with no keyring yet has no key of its own to show.
+	out.OwnFingerprint, out.OwnEpoch, _ = dm.OwnMessagesKeyFingerprint(c.Site)
+	return out, nil
+}
+
+// AcceptDMKey pins the recipient's published messages key in place of the
+// one pinned before, if its fingerprint is the one given.
+func AcceptDMKey(c DMSender, recipientURL, fingerprint string) (dm.Pin, error) {
+	if strings.TrimSpace(fingerprint) == "" {
+		return dm.Pin{}, fmt.Errorf("fingerprint required")
+	}
+	sender, err := c.checked(recipientURL)
+	if err != nil {
+		return dm.Pin{}, err
+	}
+	p, err := sender.AcceptRecipientKey(recipientURL, fingerprint)
+	if err != nil {
+		if errors.Is(err, dm.ErrFingerprintMismatch) {
+			return dm.Pin{}, err
+		}
+		return dm.Pin{}, recipientErr(recipientURL, err)
+	}
+	return p, nil
 }

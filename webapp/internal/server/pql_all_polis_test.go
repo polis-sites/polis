@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -11,8 +13,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
 // polisDS answers the content registry and the event stream as a discovery
@@ -134,6 +136,33 @@ func TestLatestFromAllPolisReadsTheDiscoveryServiceNewestFirst(t *testing.T) {
 	q := mustQuery(t, streamAsk)
 	if q.Get("order") != "newest" || q.Get("type") == "" {
 		t.Errorf("stream asked %q, want order=newest and the event types", streamAsk)
+	}
+}
+
+// ⭐ All of polis is what the discovery service's operator lists: every read
+// "latest from all polis" makes asks for listing=listed, so a new or
+// unreviewed site is never put forward here (it is still on its own site).
+func TestLatestFromAllPolisAsksOnlyForListedSites(t *testing.T) {
+	ds, asked := polisDS(t, map[string]string{}, `{"events":[],"cursor":"0","has_more":false}`)
+	withFakeSites(t, nil)
+	s, h := queryRoutes(t)
+	s.DiscoveryURL = ds.URL
+	for _, sentence := range []string{"all+posts+from+all+polis", "all+comments+from+all+polis", "all+activity+from+all+polis"} {
+		readItems(t, h, "/v1/query?pql="+sentence)
+	}
+	readItems(t, h, "/v1/query?pql=all+posts+from+all+polis&per_site=1")
+	n := 0
+	for _, a := range asked() {
+		if !strings.HasPrefix(a, "/v1/content?") && !strings.HasPrefix(a, "/v1/stream?") {
+			continue
+		}
+		n++
+		if mustQuery(t, a).Get("listing") != "listed" {
+			t.Errorf("asked %q, want listing=listed", a)
+		}
+	}
+	if n < 4 {
+		t.Fatalf("the discovery service was asked %d times, want 4: %v", n, asked())
 	}
 }
 

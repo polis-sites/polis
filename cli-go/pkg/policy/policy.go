@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package policy provides a declarative rule system for controlling which
 // content and events are accepted by a polis site. Policies are stored as
 // JSONL files and evaluated client-side (CLI/webapp).
@@ -10,7 +12,7 @@ import (
 	"io"
 	"io/fs"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Policy is a single line from a rules.jsonl file.
@@ -65,8 +67,8 @@ type EvalContext struct {
 	FollowingDomains map[string]bool
 	FollowerDomains  map[string]bool
 	// ThreadBlessedDomains holds the (lowercase) domains with a comment the site
-	// owner has already blessed on the thread being evaluated (Signet epic 45
-	// D4). It is per request: the caller builds it for one thread from the
+	// owner has already blessed on the thread being evaluated.
+	// It is per request: the caller builds it for one thread from the
 	// owner's own blessing list. Nil means no thread, and `thread-blessed`
 	// matches nobody.
 	ThreadBlessedDomains map[string]bool

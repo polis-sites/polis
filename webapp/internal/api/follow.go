@@ -1,10 +1,12 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package api
 
 import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
 )
 
 // Following is how the host serves follow and unfollow to the API: the same
@@ -12,6 +14,14 @@ import (
 type Following struct {
 	Follow   func(r *http.Request, url string) (interface{}, int, error)
 	Unfollow func(r *http.Request, url string) (interface{}, int, error)
+}
+
+// followDiscovery is the answer's discovery field; does is what the owner
+// waits for while it is pending.
+func followDiscovery(does string) any {
+	return apidesc.String("What became of telling the discovery service: registered; pending (the service was slow to answer, so the counts here are " +
+		"not known yet, and the site goes on trying); skipped (no discovery service, or the site is not registered); or failed: <why>, and unless " +
+		"the service refused, the site tries again later. " + does + " on the site whichever it is.")
 }
 
 var siteURLField = apidesc.String("The site's address, e.g. https://alice.polis.pub.")
@@ -31,6 +41,7 @@ var followOperations = []apidesc.Operation{
 		// Served by the host, not the engine's create: 200, not 201.
 		Status: 200,
 		Output: apidesc.Out(map[string]any{
+			"discovery":  followDiscovery("The follow is saved"),
 			"author_url": apidesc.String("The site followed."), "author_email": apidesc.String("Its author's email, where it publishes one."),
 			"already_followed": apidesc.Bool("It was already followed."),
 			"comments_found":   apidesc.Num("Its comments on the owner's posts found waiting."),
@@ -47,6 +58,7 @@ var followOperations = []apidesc.Operation{
 		Auth:  apidesc.AuthOwner, Scope: apidesc.ScopeFollow,
 		Write: true, Signs: true,
 		Output: apidesc.Out(map[string]any{
+			"discovery":  followDiscovery("The unfollow is saved"),
 			"author_url": apidesc.String("The site unfollowed."), "was_following": apidesc.Bool("It was followed."),
 			"comments_found":  apidesc.Num("Its blessed comments on the owner's posts."),
 			"comments_denied": apidesc.Num("Of those, turned away by unfollowing."), "comments_failed": apidesc.Num("Of those, not turned away."),

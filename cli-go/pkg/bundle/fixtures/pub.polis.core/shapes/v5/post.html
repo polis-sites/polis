@@ -7,6 +7,13 @@
     to reply under them (the widget's); folded in a view, where the
     stylesheet shows its opening lines.
 
+    It is an h-entry (microformats2), so an IndieWeb reader finds the post
+    in the page: its name (p-name, absent when the post is untitled), its
+    address (u-url), its date (dt-published), its words (e-content open,
+    p-summary folded) and its author (author_card: a p-author h-card, hidden,
+    naming the site's owner and its address). A neighbour on another item's
+    page is not one: render takes both classes off it.
+
     edit (spec 1.5, 3.8) is the owner's only: hidden unless the page's body
     carries pn-owner, which the visitor nav sets for the site's own author.
 
@@ -16,15 +23,16 @@
     comments (the thread), apart from the body: on this page too. State
     rides on the article (data-path), never in its words.
 -->
-<article class="item post{{open}}{{title_class}}" data-path="{{path}}"{{role}}{{agent}}>
+<article class="item post h-entry{{open}}{{title_class}}" data-path="{{path}}"{{role}}{{agent}}>
   <div class="stick" aria-hidden="true"><div class="srow"><div class="sin">{{mark}}<span class="sdate">{{date}}</span><span class="sttl">{{lead}}</span><span class="stools"><button class="copy" type="button" data-path="{{path}}" tabindex="-1" aria-label="Copy the link" title="Copy the link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button></span></div></div></div>
-  <div class="hd">{{mark}}<a class="hdt perma" href="{{path}}"><time datetime="{{iso}}">{{date}}</time></a><a class="own-only edit" href="/_/write#edit:{{path}}">edit</a></div>
-  <{{hx}}><a class="perma" href="{{path}}">{{title}}</a></{{hx}}>
-  <div class="ex">{{body}}</div>
+  <div class="hd">{{mark}}<a class="hdt perma u-url" href="{{path}}"><time class="dt-published" datetime="{{iso}}">{{date}}</time></a><a class="own-only edit" href="/_/write#edit:{{path}}">edit</a></div>
+  <{{hx}}{{name_class}}><a class="perma" href="{{path}}">{{title}}</a></{{hx}}>
+  <div class="ex{{content_class}}">{{body}}</div>
   <div class="ifoot">
     <a class="n" href="{{path}}#comments"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 5h14v10H9l-4 4z"/></svg></span><b>{{comment_count}}</b> {{comment_noun}}</a>
     {{terms}}
     <button class="copy" type="button" data-path="{{path}}" aria-label="Copy the link" title="Copy the link"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg></button>
   </div>
   <div class="thread" id="comments">{{thread}}{{reply}}</div>
+  {{author_card}}
 </article>

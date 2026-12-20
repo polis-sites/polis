@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package projection
 
 import (
@@ -11,6 +13,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 // ⭐ ONE WEBSITE, TWO LISTINGS. A display website is not a polis site (see
@@ -100,7 +104,7 @@ func dsGet(ctx context.Context, client *http.Client, u string, into any) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, overlapTimeout)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+	req, err := discovery.NewRequest(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err
 	}

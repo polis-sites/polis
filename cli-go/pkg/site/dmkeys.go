@@ -1,12 +1,14 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package site
 
 import (
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
 )
 
 // ProvisionDMKeyring ensures the tenant has a DM keyring with at least the bootstrap

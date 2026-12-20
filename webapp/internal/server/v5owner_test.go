@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,12 +9,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/webapp/internal/webui"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/webapp/internal/webui"
 )
 
 // ⭐ Spec 3.9: every v5 place answers the shell, and every legacy address
-// goes to its v5 place, so every address keeps working (D3).
+// goes to its v5 place, so every address keeps working.
 func TestV5OwnerAddressesAndTheLegacyRedirects(t *testing.T) {
 	for _, c := range []struct{ path, query, want string }{
 		// The places: the shell answers them ("").

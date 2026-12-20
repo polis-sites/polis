@@ -1,6 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package discovery
 
-import "github.com/vdibart/polis-cli/cli-go/pkg/jsonextra"
+import "github.com/polis-sites/polis/cli-go/pkg/jsonextra"
 
 // Lossless JSON for a witness record. Declared members keep struct declaration
 // order, so a witness with nothing unmodelled encodes exactly as before.

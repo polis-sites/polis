@@ -1,20 +1,22 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package sitecheck
 
 import (
 	"encoding/json"
 	"errors"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// SIGNET epic 32 — the witness axis in `polis validate` and the verifier.
+// The witness axis in `polis validate` and the verifier.
 //
 // ⛔ EVERY TEST HERE MAKES NO NETWORK CALL. The discovery service's key is
 // pinned (StaticDSKeys), which is the real claim of "verifies offline": the
@@ -93,7 +95,7 @@ func pinned(ds kp, keyID string) DSKeyLookup {
 	return StaticDSKeys(map[string]string{testDS + "|" + keyID: ds.pub})
 }
 
-// ⭐ DONE-WHEN 1: a newly registered artifact carries a DS countersignature that
+// ⭐ A newly registered artifact carries a DS countersignature that
 // verifies OFFLINE against the DS's published key.
 func TestAWitnessedPostVerifiesOfflineAgainstThePinnedDSKey(t *testing.T) {
 	ds := genKey(t)
@@ -109,7 +111,7 @@ func TestAWitnessedPostVerifiesOfflineAgainstThePinnedDSKey(t *testing.T) {
 	}
 }
 
-// ⛔ DONE-WHEN 2 — D1, THE EPIC: an artifact with NO countersignature still
+// ⛔ THE POINT: an artifact with NO countersignature still
 // verifies, and nothing about the witness axis fails.
 func TestAnUncountersignedArtifactStillVerifies(t *testing.T) {
 	k := genKey(t)
@@ -144,7 +146,7 @@ func TestAnUncountersignedArtifactStillVerifies(t *testing.T) {
 	}
 }
 
-// DONE-WHEN 3: the result distinguishes witnessed from unwitnessed, in the API
+// The result distinguishes witnessed from unwitnessed, in the API
 // and in what a human sees.
 func TestTheResultDistinguishesWitnessedFromUnwitnessed(t *testing.T) {
 	ds := genKey(t)
@@ -166,7 +168,7 @@ func TestTheResultDistinguishesWitnessedFromUnwitnessed(t *testing.T) {
 	}
 }
 
-// ⭐ DONE-WHEN 4 — D4: a countersignature still verifies after the DS rotates
+// ⭐ A countersignature still verifies after the DS rotates
 // its key, because the record names the key it was made with.
 func TestAWitnessStillVerifiesAfterTheDSRotatesItsKey(t *testing.T) {
 	oldDS, newDS := genKey(t), genKey(t)
@@ -188,7 +190,7 @@ func TestAWitnessStillVerifiesAfterTheDSRotatesItsKey(t *testing.T) {
 	}
 }
 
-// ⛔ DONE-WHEN 6 — D6/E2: a tampered artifact whose countersignature is intact
+// ⛔ A tampered artifact whose countersignature is intact
 // is not witnessed. Covers the frontmatter, not just the body: the case the
 // body-only `version` would have missed.
 func TestATamperedArtifactWhoseWitnessIsIntactIsNotWitnessed(t *testing.T) {
@@ -231,7 +233,7 @@ func TestATamperedArtifactWhoseWitnessIsIntactIsNotWitnessed(t *testing.T) {
 	}
 }
 
-// ⛔ D1/D8: an unreachable DS turns a witness "unverifiable" — never red.
+// ⛔ An unreachable DS turns a witness "unverifiable" — never red.
 func TestAnUnreachableDSNeverFailsTheWitnessAxis(t *testing.T) {
 	ds := genKey(t)
 	dir, _, _ := witnessedSite(t, ds, "ds-2026")
@@ -254,8 +256,8 @@ func TestAnUnreachableDSNeverFailsTheWitnessAxis(t *testing.T) {
 	}
 }
 
-// ⛔ E9 (ruled by oversight): a published witness that does not verify against
-// its discovery service's key FAILS. D1 forbids REQUIRING a witness; it does not
+// ⛔ A published witness that does not verify against
+// its discovery service's key FAILS. The rule forbids REQUIRING a witness; it does not
 // make a fraudulent one harmless — the site is asserting third-party testimony
 // it does not have.
 func TestAForgedWitnessFails(t *testing.T) {
@@ -303,7 +305,7 @@ func TestAForgedWitnessBesideAValidOneStillFails(t *testing.T) {
 	}
 }
 
-// ⚠️ The case the E9 fix must NOT catch: a witness of a superseded version is
+// ⚠️ The case that check must NOT catch: a witness of a superseded version is
 // normal in a witness set and never fails.
 func TestAWitnessOfOtherBytesNeverFails(t *testing.T) {
 	ds, forger := genKey(t), genKey(t)
@@ -355,7 +357,7 @@ func TestAForgedRotationWitnessFailsTheKeyHistoryWitnessCheck(t *testing.T) {
 	}
 }
 
-// D2: a set, and a second DS's testimony is simply more of it.
+// A set, and a second DS's testimony is simply more of it.
 func TestASecondDSIsMoreTestimonyNotAConflict(t *testing.T) {
 	dsA, dsB := genKey(t), genKey(t)
 	k := genKey(t)
@@ -372,7 +374,7 @@ func TestASecondDSIsMoreTestimonyNotAConflict(t *testing.T) {
 	}
 }
 
-// ⭐ The backdating D3 could not bound: a retired key's signature, claiming a
+// ⭐ The backdating the window could not bound: a retired key's signature, claiming a
 // time inside its window, first witnessed after that window closed.
 func TestAWitnessAfterTheRetiredKeysWindowIsReportedAgainstTheClaim(t *testing.T) {
 	epoch := 0
@@ -391,7 +393,7 @@ func TestAWitnessAfterTheRetiredKeysWindowIsReportedAgainstTheClaim(t *testing.T
 	}
 }
 
-// ⭐ DONE-WHEN 5 + D8's free win: a rotation carries the DS's countersignature,
+// ⭐ A rotation carries the DS's countersignature,
 // and identity.key_history_witness is real for the first time.
 func TestAWitnessedRotationFillsTheKeyHistoryWitnessCheck(t *testing.T) {
 	ds := genKey(t)
@@ -464,7 +466,7 @@ func TestARotationWitnessFarFromValidFromIsReported(t *testing.T) {
 	}
 }
 
-// D8 over HTTP: the stranger's tool reads the published witness set.
+// Over HTTP: the stranger's tool reads the published witness set.
 func TestValidateRemoteReadsThePublishedWitnessSet(t *testing.T) {
 	ds := genKey(t)
 	dir, _, post := witnessedSite(t, ds, "ds-2026")
@@ -509,7 +511,7 @@ func TestValidateRemoteReadsThePublishedWitnessSet(t *testing.T) {
 	}
 	for _, c := range rep.Checks {
 		if strings.Contains(c.ID, "witness") && c.Outcome == OutcomeFailed {
-			t.Fatalf("no witness check may ever fail (D1): %+v", c)
+			t.Fatalf("no witness check may ever fail: %+v", c)
 		}
 	}
 }

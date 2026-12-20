@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 // The docs-vs-declaration check.
@@ -7,8 +9,8 @@ package main
 // canonical declaration — people copy it — so a name that lives only in the
 // example is a false statement about what a site's software does.
 //
-// This is the second time a declaration edit left docs behind: Signet epic 41
-// found five declared-and-never-emitted events, and close-out E1's removal of
+// This is the second time a declaration edit left docs behind: an
+// audit found five declared-and-never-emitted events, and the removal of
 // them was still contradicted by three pages afterwards.
 //
 // ⚠️ Scope, deliberately narrow: the arrays, not the prose. Docs legitimately
@@ -22,7 +24,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 )
 
 // emitsArray matches an `"emits": [ … ]` array, across lines, non-greedily to

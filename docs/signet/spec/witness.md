@@ -52,7 +52,7 @@ Every signature a polis DS makes — old and new — is the same envelope:
 | | |
 |---|---|
 | Algorithm | Ed25519 |
-| Encoding | OpenSSH SSHSIG (`-----BEGIN SSH SIGNATURE-----`), namespace **`file`**, hash **`sha512`** |
+| Encoding | OpenSSH SSHSIG (`-----BEGIN SSH SIGNATURE-----`), namespace **`file`**, hash **`sha512`**; ⚠️ the one exception is a key handover, namespace `pub.polis.ds.key-handover` (below) |
 | Signed bytes | a **canonical JSON** string, defined per signature below |
 | Signer | the DS's own key — never a site's |
 
@@ -75,20 +75,102 @@ one. That is what keeps a witness verifiable after the DS rotates.
 no evidence that it is the DS's key. The key comes from the DS's own domain over TLS — the same trust
 root as a site's own `.well-known/polis`.
 
-⚠️ **What a DS does not publish: the history of its own keys.** You can fetch any key a DS has held *by its
-id*, but there is no list of those keys and no signed handover from one to the next. A site publishes
-exactly that about itself ([key history](key-history.md)); a DS does not yet. So a retired DS key is trusted
-on the DS's word over TLS alone, the same as its current key, and nobody can audit the succession — for
-example, confirm that a key id was not added after the fact. A witness still verifies; what is missing is
-the evidence that the key that made it was the DS's key at the time.
+### The DS's own key history
 
-## 3 The four things a DS signs
+Fetching a key by id was always possible: `GET <ds>/v1/sites/public-key?key_id=<id>` serves retired keys
+too, so an old witness could be checked after the DS rotated. What that cannot give is **evidence**: a key
+fetched by id is the DS's word over TLS that the key was ever its own, and nobody could audit the
+succession, for example confirm that a key id was not added after the fact. A site solves the same problem
+with its [key history](key-history.md); a DS now publishes the same record about itself.
+
+`GET <ds>/.well-known/polis` carries `public_key_history` beside `public_key` and `key_id`:
+
+```json
+"public_key_history": {
+  "current": {
+    "epoch": 1, "key_id": "ds-2027-01", "key": "ssh-ed25519 AAAA…NEW",
+    "valid_from": "2027-01-15T12:00:00.000Z",
+    "transition_sig": "-----BEGIN SSH SIGNATURE-----\n…"
+  },
+  "history": [
+    { "epoch": 0, "key_id": "ds-2026-02", "key": "qohN5YV1…",
+      "valid_from": "2026-02-20T00:00:00.000Z", "valid_until": "2027-01-15T12:00:00.000Z",
+      "transition_sig": null }
+  ]
+}
+```
+
+| Field | Rule |
+|---|---|
+| `epoch` | Genesis is `0`; each handover adds one. |
+| `key_id` | The id signatures name in `ds_key_id`. ⛔ **Never reused**; unique across the chain. |
+| `key` | The key as the DS published it as `public_key` while it was current: `ssh-ed25519 …` or raw base64, as in §2. |
+| `valid_from` | When this key became current, **and the string inside the handover's signed message**, so it is carried byte-identical and never reformatted. |
+| `valid_until` | The next entry's `valid_from`. **Absent on `current`.** |
+| `transition_sig` | The **predecessor** key's signature over the handover below. **An explicit `null` on genesis.** |
+
+The rules a site's chain follows hold here too: `history` is oldest-first and `[]` (never absent) for a DS
+that has never rotated, nothing signs the document as a whole (it is read from the DS's own domain over TLS),
+and ⛔ **a chain is append-only and never rebuilt**, because each handover was made by a private key the DS no
+longer holds.
+
+**The handover.** Each entry after genesis carries an SSHSIG signature by the previous entry's key, ⛔ under
+namespace **`pub.polis.ds.key-handover`**, never `file`: a new signed format takes its own namespace, so no
+witness, signed response or site rotation can be presented as a handover, nor a handover as any of them. The
+signed bytes are canonical JSON, keys sorted, no whitespace, no HTML escaping:
+
+| Member | Value |
+|---|---|
+| `action` | `"ds-key-handover"` |
+| `ds` | the DS's base URL, no trailing slash: the address the history is read from |
+| `epoch` | the new entry's epoch (a JSON number) |
+| `old_key_id` · `old_key` | the previous entry's `key_id` and `key`, verbatim |
+| `new_key_id` · `new_key` | this entry's `key_id` and `key`, verbatim |
+| `valid_from` | this entry's `valid_from`, verbatim |
+
+Golden bytes, which the DS signer and the Go verifier both test against:
+
+```
+{"action":"ds-key-handover","ds":"https://ds.example","epoch":1,"new_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIE5dw6ofRdfVqNUZsNMfszLjYqRtO43ol32D1uPybOU","new_key_id":"ds-2027-01","old_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIIqI4910CfGV/VLbLTy6XXLKZwm/HZQSG/N0iAG0D29c","old_key_id":"ds-2026-02","valid_from":"2027-01-15T12:00:00.000Z"}
+```
+
+**How a DS writes it.** At its first boot with this feature the DS writes a genesis entry for the key it is
+running. To rotate, the operator first asks the **running** DS to sign a handover from its key to the new public
+key (`POST /v1/admin/ds-keys/handover`); the DS refuses unless the key it signs with is the chain's current
+key, and stores the entry **staged**, unpublished. The operator then installs the new key, and the boot that
+finds the DS running it publishes the entry. So the published head is always the key the DS signs with, and
+no second private key is ever handed to the DS. A DS that boots on a key its chain does not name, with no
+staged handover for it, logs the mismatch and changes nothing; the mismatch is the record.
+
+**How a verifier uses it.** Given a signature's `ds` and `ds_key_id`:
+
+1. Read `<ds>/.well-known/polis` and walk `public_key_history`: genesis at epoch `0` with a null
+   `transition_sig`; epochs counting up by one; no `key_id` repeated; each `valid_until` equal to the next
+   `valid_from`; each handover verifying against the previous entry's key over the bytes above; and the
+   `current` entry naming the `key_id` and key the document publishes.
+2. If the chain verifies and names `ds_key_id`, use **that** key: the chain is the evidence that the key was
+   the DS's own.
+3. Otherwise (no history, a chain that does not verify, or a key the chain does not name) fetch the key by id
+   as above. ⛔ **The history adds evidence and never withholds a key**, the same rule as §1: a verifier does
+   not fail a witness because its DS publishes no history.
+
+⚠️ **The windows are the DS's own claim**, inside its handover signatures; a verifier resolves a signature by
+the key id it names, never by date. ⚠️ **Keys retired before the history began have no handover**: their
+private keys were destroyed at rotation, so nothing can sign one now. They stay fetchable by id, on the DS's
+word over TLS, exactly as before; the chain starts at the key the DS was running when it began publishing.
+⚠️ **The operator holds every key in the chain**, so the history proves a consistent succession, not the
+operator's honesty (§8).
+
+Go: `cli-go/pkg/discovery/dskeyhistory.go` (`DSKeyHistory.Verify`, and `DSKeys`, which resolves through it).
+
+## 3 The five things a DS signs
 
 | Signature | Over | Canonical form | Survives as |
 |---|---|---|---|
 | **Site registration** (`service_attestation`) | the registration payload the site signed | `JSON.stringify({version, action, domain})` — **insertion order, not sorted** | the site's `.polis/ds/<ds>/registration.json` and the DS's `ds_registered_sites` row |
 | **Autobless decision** (`ds_attestation`) — ⚠️ **historical** | the DS's own blessing decision, from when a DS granted blessings itself | sorted: `{action:"autobless", comment_url, ds_key_id, policy_rule, policy_source, target_url, type:"pub.polis.comment.blessing"}` | `pub.polis.comment.blessing.granted` stream events written before the change |
 | **Signed response** (`ds_signature`) | a query **response**, minus `ds_signature` / `ds_key_id` | sorted keys at every level | nothing — a new one is minted per request |
+| **Key handover** (`transition_sig` in its key history) | its move from one signing key to the next | §2, *The DS's own key history*; namespace `pub.polis.ds.key-handover` | the DS's `.well-known/polis` |
 | ⭐ **Witness** | an **observation**: a content registration, a key rotation, a post author's blessing decision, or a site announcing it branched | §4 | carried by the site beside the thing witnessed (§5); a decision's, on its stream event (§4.1); a branch's, kept by the announcing site (§4.2) |
 
 ⚠️ **The autobless decision is no longer made.** A discovery service records blessing requests and decides
@@ -141,13 +223,13 @@ strings, read from one shared fixture
 **Content registration:**
 
 ```
-{"action":"content-registration","actor":"alice.polis.pub","artifact_hash":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","author":"alice.polis.pub","ds":"https://ds.example","ds_key_id":"ds-primary","public_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample","type":"pub.polis.post","url":"https://alice.polis.pub/content/pub.polis.core/post/20260913/hello.md","version":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","witnessed_at":"2026-09-13T12:00:00.123Z"}
+{"action":"content-registration","actor":"alice.polis.pub","artifact_hash":"sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","author":"alice.polis.pub","ds":"https://ds.example","ds_key_id":"ds-2026-02","public_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample","type":"pub.polis.post","url":"https://alice.polis.pub/content/pub.polis.core/post/20260913/hello.md","version":"sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","witnessed_at":"2026-09-13T12:00:00.123Z"}
 ```
 
 **Key rotation** (the `\n` sequences are the two-character JSON escapes inside `transition_sig`):
 
 ```
-{"action":"key-rotation","domain":"alice.polis.pub","ds":"https://ds.example","ds_key_id":"ds-primary","new_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINew","old_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOld","timestamp":"2026-09-13T12:00:00Z","transition_sig":"-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----","witnessed_at":"2026-09-13T12:00:00.456Z"}
+{"action":"key-rotation","domain":"alice.polis.pub","ds":"https://ds.example","ds_key_id":"ds-2026-02","new_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINew","old_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOld","timestamp":"2026-09-13T12:00:00Z","transition_sig":"-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----","witnessed_at":"2026-09-13T12:00:00.456Z"}
 ```
 
 ### 4.1 A blessing decision — `relationship-update`
@@ -172,7 +254,7 @@ The record is **returned in the response and carried on the `blessing.granted` /
 **Relationship update, by an agent:**
 
 ```
-{"action":"relationship-update","actor":"alice.polis.pub","agent":"rosie","decision":"grant","ds":"https://ds.example","ds_key_id":"ds-primary","grant":"https://alice.polis.pub/content/pub.polis.core/attestation/20260915T120000Z-0123456789abcdef.json","grant_state":"live","public_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample","source_url":"https://bob.polis.pub/content/pub.polis.core/comment/20260915/re.md","target_url":"https://alice.polis.pub/content/pub.polis.core/post/20260915/hello.md","timestamp":"2026-09-15T12:00:00Z","type":"pub.polis.comment.blessing","witnessed_at":"2026-09-15T12:00:00.789Z"}
+{"action":"relationship-update","actor":"alice.polis.pub","agent":"rosie","decision":"grant","ds":"https://ds.example","ds_key_id":"ds-2026-02","grant":"https://alice.polis.pub/content/pub.polis.core/attestation/20260915T120000Z-0123456789abcdef.json","grant_state":"live","public_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExample","source_url":"https://bob.polis.pub/content/pub.polis.core/comment/20260915/re.md","target_url":"https://alice.polis.pub/content/pub.polis.core/post/20260915/hello.md","timestamp":"2026-09-15T12:00:00Z","type":"pub.polis.comment.blessing","witnessed_at":"2026-09-15T12:00:00.789Z"}
 ```
 
 ### 4.2 A branch announcement — `site-branched`
@@ -204,7 +286,7 @@ signature, with `actor` the destination and the source in its payload.
 **Site branched:**
 
 ```
-{"action":"site-branched","domain":"polis-branch.vercel.app","ds":"https://ds.example","ds_key_id":"ds-primary","new_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINew","old_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOld","source_domain":"alice.polis.pub","timestamp":"2026-10-17T04:00:00Z","transition_sig":"-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----","witnessed_at":"2026-11-08T12:00:00.789Z"}
+{"action":"site-branched","domain":"polis-branch.vercel.app","ds":"https://ds.example","ds_key_id":"ds-2026-02","new_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINew","old_key":"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOld","source_domain":"alice.polis.pub","timestamp":"2026-10-17T04:00:00Z","transition_sig":"-----BEGIN SSH SIGNATURE-----\nU1NIU0lH\n-----END SSH SIGNATURE-----","witnessed_at":"2026-11-08T12:00:00.789Z"}
 ```
 
 ## 5 Where a site carries witnesses
@@ -226,7 +308,7 @@ current:
   "witnesses": [
     { "action": "key-rotation", "domain": "alice.polis.pub", "old_key": "…", "new_key": "…",
       "timestamp": "2026-09-15T10:22:03Z", "transition_sig": "…",
-      "ds": "https://ds.polis.pub", "ds_key_id": "ds-primary",
+      "ds": "https://ds.polis.pub", "ds_key_id": "ds-2026-02",
       "witnessed_at": "2026-09-15T10:22:03.417Z", "signature": "-----BEGIN SSH SIGNATURE-----\n…" }
   ]
 }
@@ -255,7 +337,7 @@ live in their own file:
     "https://alice.polis.pub/content/pub.polis.core/post/20260913/hello.md": [
       { "action": "content-registration", "type": "pub.polis.post", "url": "…", "version": "sha256:…",
         "author": "…", "actor": "alice.polis.pub", "public_key": "ssh-ed25519 …",
-        "artifact_hash": "sha256:…", "ds": "https://ds.polis.pub", "ds_key_id": "ds-primary",
+        "artifact_hash": "sha256:…", "ds": "https://ds.polis.pub", "ds_key_id": "ds-2026-02",
         "witnessed_at": "2026-09-13T12:00:01.500Z", "signature": "-----BEGIN SSH SIGNATURE-----\n…" }
     ]
   }
@@ -393,8 +475,10 @@ together:
 
 - **nothing fails** without a witness — an unwitnessed artifact is a weaker claim, not an invalid one;
 - **a self-hoster can register too** — witnessing is not a hosted privilege;
-- **multiple discovery services are possible** — the set is a list, so the gradient is not one
-  party's to control.
+- **the format allows more than one discovery service** — the set is a list, so in principle the
+  gradient is not one party's to control. ⚠️ In practice it is today: one DS exists
+  (`ds.polis.pub`), and a site registers with exactly one. Several are an aspiration with no
+  design yet; that needs people wanting it, and the DS's source being open.
 
 ### ⚠️ Custody: a witness does not protect you from the operator that issued it
 
@@ -405,7 +489,8 @@ operator's own DS constrains nothing the operator does.
 
 What a witness buys is the same thing custody buys: an honest operator is checkable, and a dishonest
 one leaves a record that can be contradicted. The mitigation is the one above — **more than one
-discovery service**, whose witnesses no single operator can issue.
+discovery service**, whose witnesses no single operator can issue. That mitigation does not exist
+yet: there is one DS, and a site registers with one.
 
 ## 9 What this is not
 
@@ -416,3 +501,8 @@ discovery service**, whose witnesses no single operator can issue.
   entry needs, and a test in the Go implementation asserts that sufficiency. That makes such a log
   projectable; it does not make polis a `did:webvh` implementation. See
   [projection](../concepts/projection.md).
+
+---
+
+<!-- SPDX-License-Identifier: CC-BY-4.0 -->
+*Licence:* this specification is licensed under [CC-BY-4.0](LICENSE). [NOTICE](NOTICE) has the copyright line.

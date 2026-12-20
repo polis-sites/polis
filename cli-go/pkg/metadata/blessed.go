@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package metadata provides management for polis public metadata files.
 package metadata
 
@@ -6,17 +8,17 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
 	"io/fs"
 	"os"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.
@@ -48,9 +50,9 @@ var blessedMu sync.Mutex
 // This file is the public index of comments that the site owner has blessed,
 // grouped by the post they're replying to.
 //
-// SIGNET epic 14 — the blessing list is signed. It is AUTHORED by the user (the
+// The blessing list is signed. It is AUTHORED by the user (the
 // blesser decides; the DS learns afterward), so it is a source, not a projection
-// of DS state, and signing it is exactly right under Law 1. See epic 14, D1/D2.
+// of DS state, and signing it is exactly right under Law 1.
 //
 // ⚠️ `Version` is NOT a version. It holds the GENERATOR string
 // ("polis-cli-go/0.67.0") — the same misnomer as following.json's field, kept
@@ -58,9 +60,9 @@ var blessedMu sync.Mutex
 // file, so renaming it breaks old readers for no functional gain.
 //
 // It is re-stamped by stampBlessedGenerator on every write, BEFORE signing.
-// Until this epic it was written only when the file was CREATED, so a
+// It used to be written only when the file was CREATED, so a
 // long-lived file's generator was frozen at whichever CLI first blessed
-// anything — the same defect epic 02 found in following.json.
+// anything — the same defect following.json had.
 type BlessedComments struct {
 	Version  string         `json:"version"`
 	Comments []PostComments `json:"comments"`
@@ -68,21 +70,20 @@ type BlessedComments struct {
 	// Signature is an SSH signature (ssh-keygen -Y compatible) over
 	// canonicalBlessedJSON(bc) — the {version, comments} pair, with Signature
 	// itself excluded. Empty means UNSIGNED, which is a FACT, not a defect:
-	// files written before epic 14, or by a path with no key, legitimately
+	// files written before signing, or by a path with no key, legitimately
 	// have none. Never treat absence as invalid (Signet Law 2).
 	Signature string `json:"signature,omitempty"`
 
 	// unrecognised are the JSON members of the parsed document that this build
-	// does not declare — captured by ParseBlessed, consulted by VerifyBlessed
-	// (SIGNET epic 47, tolerant verifiers).
+	// does not declare — captured by ParseBlessed, consulted by VerifyBlessed.
 	//
 	// ⚠️ Nil for a list this process built in memory, and that is correct
 	// rather than a gap: there were no foreign bytes to meet.
 	//
 	// ⛔ It is NOT written back out. Round-tripping an unknown member would mean
 	// this build re-signing a claim it cannot read — saveBlessedLocked rebuilds
-	// the file from the declared struct, which is exactly why the epic-11 marker
-	// fields had to be DECLARED here rather than tolerated (epic 46 R6).
+	// the file from the declared struct, which is exactly why the agent-marker
+	// fields had to be DECLARED here rather than tolerated.
 	unrecognised []string
 }
 
@@ -92,7 +93,7 @@ type BlessedComments struct {
 //
 // A caller that reports a `valid` status MUST also report this when it is
 // non-empty: the signature verified over the fields this build knows, and these
-// are NOT covered by it (SIGNET epic 47, row 2 of the table).
+// are NOT covered by it.
 func (bc *BlessedComments) UnrecognisedFields() []string {
 	if bc == nil {
 		return nil
@@ -142,7 +143,7 @@ type BlessedComment struct {
 	Version   string `json:"version"`
 	BlessedAt string `json:"blessed_at"`
 
-	// Agent and Grant are the MARKER (Signet epic 11): set only on an entry a
+	// Agent and Grant are the MARKER: set only on an entry a
 	// user agent added under the user's live grant. Agent is the user's name for
 	// it ("rosie"); Grant is the grant record's source URL, never a page.
 	//
@@ -153,7 +154,7 @@ type BlessedComment struct {
 	// ⛔ DECLARED HERE ON PURPOSE. Every Go writer reloads and rewrites the whole
 	// list through this struct, so a writer built without these fields drops
 	// every marker and then SIGNS the list with the user's key — turning an
-	// agent's blessings into the user's own (epic 46 R6).
+	// agent's blessings into the user's own.
 	// TestMarkedBlessedListRoundTripsThroughTheGoWriter.
 	Agent string `json:"agent,omitempty"`
 	Grant string `json:"grant,omitempty"`
@@ -358,7 +359,7 @@ func AddBlessedComment(site storage.Site, postPath string, comment BlessedCommen
 
 // AddBlessedCommentSigned adds a comment to the blessing list and signs the
 // result with the site's identity key. This is the path a user-initiated
-// blessing takes, which is why epic 14 needs no migration: anything the author
+// blessing takes, which is why signing needs no migration: anything the author
 // touches after this ships is signed BECAUSE THE AUTHOR ACTED.
 func AddBlessedCommentSigned(site storage.Site, postPath string, comment BlessedComment, privateKeyPEM []byte) error {
 	return addBlessedComment(site, postPath, comment, "", privateKeyPEM)

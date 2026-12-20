@@ -233,3 +233,31 @@ test('a post from all polis, one per site, says how many more its site has', () 
     assert.match(card.html(p, () => ''), /<a class="more" href="https:\/\/busy\.example\/"[^>]*>and 92 more from busy\.example<\/a>/);
     assert.strictEqual(card.parts({ type: 'post', author_domain: 'x.example', url: 'https://x.example/p.html' }, ctx).footer.find((x) => x.k === 'more'), undefined);
 });
+
+test('the latest from my network holds the owner\'s own posts and comments, in date order, each once', () => {
+  // "my network" keeps its meaning; gather asks for the owner's own beside it.
+  assert.deepStrictEqual(g.MINE, { post: 'all posts from me', comment: 'all comments from me' });
+  assert.strictEqual(g.KINDS.post, 'all posts from my network');
+  const net = [
+    { id: 'n2', published: '2026-12-10T10:00:00Z' },
+    { id: 'n1', published: '2026-12-08T10:00:00Z' },
+  ];
+  const mine = [
+    { id: 'm2', published: '2026-12-11T09:00:00Z' },
+    { id: 'm1', published: '2026-12-09T10:00:00Z' },
+    { id: 'n1', published: '2026-12-08T10:00:00Z' },   // also in the network's answer: shown once
+  ];
+  assert.deepStrictEqual(g.withMine(net, mine).map((it) => it.id), ['m2', 'n2', 'm1', 'n1']);
+  assert.deepStrictEqual(g.withMine(net, mine, 2).map((it) => it.id), ['m2', 'n2'], 'the newest of both, up to the limit');
+  assert.deepStrictEqual(g.withMine(net, []).map((it) => it.id), ['n2', 'n1']);
+  assert.deepStrictEqual(g.withMine(null, mine.slice(0, 1)).map((it) => it.id), ['m2']);
+});
+
+test('an empty gather says what to do next, with the one button that does it', () => {
+    const net = g.emptyView({ scope: 'network', newOn: false });
+    assert.strictEqual(net.button, 'Find people to follow');
+    assert.strictEqual(net.act, 'manage');
+    assert.match(net.text, /Follow people/);
+    assert.strictEqual(g.emptyView({ scope: 'network', newOn: true }).act, 'everything');
+    assert.strictEqual(g.emptyView({ scope: 'polis', newOn: false }).act, 'manage');
+});

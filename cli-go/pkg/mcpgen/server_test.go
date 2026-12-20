@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package mcpgen_test
 
 import (
@@ -9,9 +11,9 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/agentguide"
-	"github.com/vdibart/polis-cli/cli-go/pkg/mcpgen"
-	"github.com/vdibart/polis-cli/cli-go/pkg/styleguide"
+	"github.com/polis-sites/polis/cli-go/pkg/agentguide"
+	"github.com/polis-sites/polis/cli-go/pkg/mcpgen"
+	"github.com/polis-sites/polis/cli-go/pkg/styleguide"
 )
 
 // ⭐ Over the protocol: a client lists the generated tools with their hints

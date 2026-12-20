@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package main
 
 // The docs link check.
@@ -18,7 +20,7 @@ package main
 //     AGENTS.md, llms.txt) resolves. From public source it must resolve in the
 //     public tree; from closed source (present only in the private repo) it may
 //     also name internal docs.
-//   - L3: a github.com/vdibart/polis-cli/blob/main/… URL anywhere resolves,
+//   - L3: a github.com/polis-sites/polis/blob/main/… URL anywhere resolves,
 //     fragment included. These are the links polis.pub serves to strangers.
 //   - L4: every docs path published at v0.66.0 still exists, as a page or as a
 //     tombstone. Deleting a tombstone is how a signed post's link breaks.
@@ -62,7 +64,7 @@ const repoRoot = "../../.."
 
 // A page the release copies to the root (public.map: `generated <root> copy-of
 // <page>`) is read from two directories, so a relative link cannot resolve from
-// both. Decided: such a page links with absolute github.com/vdibart/polis-cli
+// both. Decided: such a page links with absolute github.com/polis-sites/polis
 // URLs, which L3 checks against the public tree and which also resolve for
 // anyone reading the raw file.
 
@@ -97,6 +99,20 @@ var publishedAtV0660 = []string{
 	"docs/webapp/designer/pages.md", "docs/webapp/designer/theme-system.md",
 	"docs/webapp/developer/development.md", "docs/webapp/developer/feed-architecture.md",
 	"docs/webapp/user/user-manual.md",
+}
+
+// signedPostsLinkTo are addresses published before v0.66.0 that signed posts on
+// why.polis.pub still link to. A signed post can't be edited, so each stays, as
+// a page that forwards to where its subject is now. Never remove an entry.
+var signedPostsLinkTo = []string{
+	"docs/general/architecture.md",
+	"docs/general/dm-encryption.md",
+	"docs/general/in-defense-of-bless.md",
+	"docs/general/pql.md",
+	"docs/general/registration-and-privacy.md",
+	"docs/general/security-model.md",
+	"docs/general/shapes.md",
+	"docs/general/snap-off-architecture.md",
 }
 
 // ---------------------------------------------------------------- the tree
@@ -525,7 +541,7 @@ func TestDocsRelativeLinksResolve(t *testing.T) {
 				switch {
 				case why == "":
 				case j > 0:
-					t.Errorf("%s:%d: link (%s) does not resolve from the root copy %s: %s — a page copied to the root links with absolute github.com/vdibart/polis-cli URLs",
+					t.Errorf("%s:%d: link (%s) does not resolve from the root copy %s: %s — a page copied to the root links with absolute github.com/polis-sites/polis URLs",
 						pg.Src, lines[i], target, rootCopies[pg.Src], why)
 				default:
 					t.Errorf("%s:%d: link (%s), read from %s/ in the public tree: %s", pg.Src, lines[i], target, dir, why)
@@ -540,7 +556,7 @@ func TestDocsRelativeLinksResolve(t *testing.T) {
 
 var (
 	docPathMention = regexp.MustCompile(`(?:^|[^A-Za-z0-9_./-])((?:\.\./)*docs/[A-Za-z0-9_.#/-]*)`)
-	githubURL      = regexp.MustCompile(`github\.com/vdibart/polis-cli/(?:blob|tree)/main/([A-Za-z0-9_.#/%-]+)`)
+	githubURL      = regexp.MustCompile(`github\.com/polis-sites/polis/(?:blob|tree)/main/([A-Za-z0-9_.#/%-]+)`)
 )
 
 // cleanMention trims the punctuation prose leaves on the end of a path.
@@ -679,7 +695,7 @@ func TestPublishedSourceNamesNoUnshippedPath(t *testing.T) {
 
 // TestPublishedDocPathsStillExist is L4.
 func TestPublishedDocPathsStillExist(t *testing.T) {
-	for _, p := range publishedAtV0660 {
+	for _, p := range append(append([]string{}, publishedAtV0660...), signedPostsLinkTo...) {
 		if !exists(p, true) {
 			t.Errorf("%s was published at v0.66.0 and no longer exists — a published path keeps a page or a tombstone, forever", p)
 		}
@@ -746,7 +762,7 @@ func TestDocsLinkCheckCatchesBreaks(t *testing.T) {
 		"[bash](../../cli-bash/bin/polis-upgrade)":                 "../../cli-bash/bin/polis-upgrade",
 		"the bash CLI (`polis`, in `cli-bash/`)":                   "",
 		"see docs/cli/implementation-parity.md, not X":             "",
-		"https://github.com/vdibart/polis-cli/blob/main/CLAUDE.md": "", // L3's
+		"https://github.com/polis-sites/polis/blob/main/CLAUDE.md": "", // L3's
 	} {
 		if got := strings.Join(unshippedMentions(line), " "); got != want {
 			t.Errorf("unshippedMentions(%q) = %q, want %q", line, got, want)

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package cache holds isolated, non-canonical local mirrors of foreign content.
 //
 // Phase 1 implements only the "blessed" kind: a verified local copy of a
@@ -23,14 +25,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/sitecheck"
+	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 	"io/fs"
 	neturl "net/url"
 	"strings"
 
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // BlessedSidecar is the provenance metadata written alongside each cached

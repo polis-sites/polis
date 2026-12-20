@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package dm
 
 import (
@@ -9,7 +11,7 @@ import (
 	"io"
 	"io/fs"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // storageSaltFile is the site-wide DM storage salt. The legacy seed-derived at-rest

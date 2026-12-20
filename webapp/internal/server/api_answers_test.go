@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -24,9 +26,25 @@ func TestEveryOperationStatesItsAnswer(t *testing.T) {
 			OperationID string                    `json:"operationId"`
 			Responses   map[string]map[string]any `json:"responses"`
 		} `json:"paths"`
+		Components struct {
+			Schemas   map[string]any            `json:"schemas"`
+			Responses map[string]map[string]any `json:"responses"`
+		} `json:"components"`
 	}
 	if err := json.Unmarshal(w.Body.Bytes(), &doc); err != nil {
 		t.Fatal(err)
+	}
+	// An error answer is a shared component; resolve it, and its schema, to
+	// what a caller reads.
+	resolve := func(r map[string]any) string {
+		if ref, ok := r["$ref"].(string); ok {
+			r = doc.Components.Responses[strings.TrimPrefix(ref, "#/components/responses/")]
+		}
+		out := mustJSON(r)
+		if strings.Contains(out, `"$ref":"#/components/schemas/Error"`) {
+			out += mustJSON(doc.Components.Schemas["Error"])
+		}
+		return out
 	}
 	checked := 0
 	for path, methods := range doc.Paths {
@@ -47,9 +65,9 @@ func TestEveryOperationStatesItsAnswer(t *testing.T) {
 				t.Errorf("%s %s (%s) answers %s with no stated shape: give it an Output (or OutputType, or Status 204)",
 					strings.ToUpper(method), path, op.OperationID, success)
 			}
-			for _, code := range []string{"400", "401", "403", "default"} {
+			for _, code := range []string{"400", "401", "403", "429", "default"} {
 				e, ok := op.Responses[code]
-				if !ok || !strings.Contains(mustJSON(e), `"enum":["error"]`) {
+				if !ok || !strings.Contains(resolve(e), `"enum":["error"]`) {
 					t.Errorf("%s %s: the %s answer is not the error envelope", strings.ToUpper(method), path, code)
 				}
 			}

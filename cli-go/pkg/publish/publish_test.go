@@ -1,11 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package publish
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestGetGenerator_UsesVersion(t *testing.T) {
@@ -142,5 +146,19 @@ func TestEnsureUniqueFilename_DraftCollision(t *testing.T) {
 	result := ensureUniqueFilename(storage.At(dataDir), dateDir, "hello-world")
 	if result != "hello-world-2" {
 		t.Errorf("expected 'hello-world-2', got %s", result)
+	}
+}
+
+// A long title in another script is cut between letters, never inside one, and
+// the name it gets is one a reply can point at.
+func TestSlugify_AnotherScriptIsCutBetweenLetters(t *testing.T) {
+	for _, title := range []string{"Café notes", strings.Repeat("東京", 30), "a" + strings.Repeat("é", 60), strings.Repeat("Привет ", 12)} {
+		slug := Slugify(title)
+		if !utf8.ValidString(slug) || len(slug) > 50 || slug == "" {
+			t.Errorf("Slugify(%q) = %q", title, slug)
+		}
+		if !postpath.IsPostSource("content/pub.polis.core/post/20261129/" + slug + ".md") {
+			t.Errorf("no reply can point at the name %q", slug)
+		}
 	}
 }

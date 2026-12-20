@@ -1,22 +1,24 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"flag"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/actor"
-	"github.com/vdibart/polis-cli/cli-go/pkg/attestation"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/license"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/tag"
+	"github.com/polis-sites/polis/cli-go/pkg/actor"
+	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/tag"
 )
 
 // handleSite is `polis site`: routine edits to the site's identity, and the
@@ -26,7 +28,7 @@ import (
 // surgery on .well-known/polis. These go through the one lossless writer.
 func handleSite(args []string) {
 	if len(args) == 0 {
-		exitError("Usage: polis site set author-name <name> | polis site set avatar [flags] | polis site set theme <name> | polis site rewrite-unsigned <path>")
+		exitErrorCode(codeInvalidRequest, "Usage: polis site set author-name <name> | polis site set language <tag> | polis site set avatar [flags] | polis site set theme <name> | polis site set fonts|widget|following-latest <value> | polis site rewrite-unsigned <path>")
 	}
 	switch args[0] {
 	case "set":
@@ -34,25 +36,23 @@ func handleSite(args []string) {
 	case "rewrite-unsigned":
 		handleSiteRewriteUnsigned(args[1:])
 	default:
-		exitError("Unknown site subcommand: %s", args[0])
+		exitErrorCode(codeInvalidRequest, "Unknown site subcommand: %s", args[0])
 	}
 }
 
 func handleSiteSet(args []string) {
 	if len(args) == 0 {
-		exitError("Usage: polis site set author-name <name> | polis site set avatar [flags] | polis site set theme <name>")
+		exitErrorCode(codeInvalidRequest, "Usage: polis site set author-name <name> | polis site set language <tag> | polis site set avatar [flags] | polis site set theme <name> | polis site set fonts|widget|following-latest <value>")
 	}
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	switch args[0] {
 	case "author-name":
-		if len(args) != 2 {
-			exitError("Usage: polis site set author-name <name>")
-		}
-		name, err := site.SetAuthorName(getSite(), args[1])
+		value := plainArgs("site set author-name", args[1:], exactly(1), "<name>")[0]
+		name, err := site.SetAuthorName(getSite(), value)
 		if err != nil {
 			exitError("Failed to set author name: %v", err)
 		}
@@ -67,8 +67,30 @@ func handleSiteSet(args []string) {
 		}
 		fmt.Printf("[✓] author_name set to %q in .well-known/polis\n", name)
 
+	case "language":
+		value := plainArgs("site set language", args[1:], exactly(1), "<tag>   (a BCP 47 tag such as fr or pt-BR; \"\" for English, the default)")[0]
+		lang, err := site.SetLanguage(getSite(), value)
+		if err != nil {
+			exitError("Failed to set language: %v", err)
+		}
+		logCLIAction("site.language_update", map[string]interface{}{"language": lang})
+		if jsonOutput {
+			outputJSON(map[string]interface{}{
+				"status":  "success",
+				"command": "site set language",
+				"data":    map[string]interface{}{"language": lang},
+			})
+			return
+		}
+		if lang == "" {
+			fmt.Println("[✓] language removed from .well-known/polis: pages say English (en)")
+		} else {
+			fmt.Printf("[✓] language set to %q in .well-known/polis\n", lang)
+		}
+		fmt.Println("    Run `polis render` to put it into every page.")
+
 	case "avatar":
-		fs := flag.NewFlagSet("site set avatar", flag.ExitOnError)
+		fs := newFlagSet("site set avatar")
 		bg := fs.String("bg", "", "Background colour (#RRGGBB)")
 		fg := fs.String("fg", "", "Foreground colour (#RRGGBB)")
 		border := fs.String("border", "", "Border colour (#RRGGBB)")
@@ -76,7 +98,7 @@ func handleSiteSet(args []string) {
 		pattern := fs.String("pattern", "", "Pattern: none, rings, cross, grid, dots, stripes, diamond, halves")
 		patternColor := fs.String("pattern-color", "", "Pattern colour (#RRGGBB)")
 		clearAvatar := fs.Bool("clear", false, "Remove the custom avatar")
-		_ = fs.Parse(args[1:]) // ExitOnError: a bad flag exits, so Parse never returns an error
+		parseArgs(fs, args[1:], noArgs, "[--bg C] [--fg C] [--border C] [--border-w N] [--pattern P] [--pattern-color C] | --clear")
 
 		var avatar *site.AvatarConfig
 		if !*clearAvatar {
@@ -115,6 +137,9 @@ func handleSiteSet(args []string) {
 			exitError("Failed to set avatar: %v", err)
 		}
 		logCLIAction("site.avatar_update", map[string]interface{}{"has_avatar": avatar != nil})
+		if faviconErr != nil {
+			fmt.Fprintf(os.Stderr, "[!] favicon.svg was not regenerated: %v\n", faviconErr)
+		}
 		if jsonOutput {
 			outputJSON(map[string]interface{}{
 				"status":  "success",
@@ -124,18 +149,66 @@ func handleSiteSet(args []string) {
 			return
 		}
 		fmt.Println("[✓] avatar updated in .well-known/polis")
-		if faviconErr != nil {
-			fmt.Fprintf(os.Stderr, "[!] favicon.svg was not regenerated: %v\n", faviconErr)
-		}
 
 	case "theme":
-		if len(args) != 2 {
-			exitError("Usage: polis site set theme <name>")
-		}
-		handleSiteSetTheme(dir, args[1])
+		value := plainArgs("site set theme", args[1:], exactly(1), "<name>")[0]
+		handleSiteSetTheme(dir, value)
+
+	case "fonts", "widget", "following-latest":
+		value := plainArgs("site set "+args[0], args[1:], exactly(1), "<"+strings.Join(thirdPartyValues(args[0]), "|")+">")[0]
+		handleSiteSetThirdParty(dir, args[0], value)
 
 	default:
-		exitError("Unknown site setting: %s (expected author-name, avatar or theme)", args[0])
+		exitErrorCode(codeInvalidRequest, "Unknown site setting: %s (expected author-name, language, avatar, theme, fonts, widget or following-latest)", args[0])
+	}
+}
+
+func thirdPartyValues(name string) []string {
+	for _, s := range bundle.ThirdPartySettings {
+		if s.Name == name {
+			return s.Values
+		}
+	}
+	return nil
+}
+
+// handleSiteSetThirdParty is `polis site set fonts|widget|following-latest
+// <value>`: what the site's public pages ask of anyone else (Google Fonts,
+// polis.pub's widget, the sites it follows). It records the choice in the
+// registry and renders the site with it.
+func handleSiteSetThirdParty(dir, name, value string) {
+	site := storage.At(dir)
+	if err := bundle.SetThirdParty(site, name, value); err != nil {
+		exitError("Failed to set %s: %v", name, err)
+	}
+	value = strings.ToLower(strings.TrimSpace(value))
+	logCLIAction("site.third_party_update", map[string]interface{}{"setting": name, "value": value})
+	rendered := false
+	var renderErr error
+	if r, err := newCascadeRenderer(dir); err != nil {
+		renderErr = err
+	} else if _, err := r.RenderAll(true); err != nil {
+		renderErr = err
+	} else {
+		rendered = true
+	}
+	if !rendered {
+		fmt.Fprintf(os.Stderr, "[!] the site was not rendered (%v); run 'polis render'\n", renderErr)
+	}
+	if jsonOutput {
+		outputJSON(map[string]interface{}{
+			"status":  "success",
+			"command": "site set " + name,
+			"data":    map[string]interface{}{"setting": name, "value": value, "rendered": rendered},
+		})
+		return
+	}
+	fmt.Printf("[✓] %s set to %s\n", name, value)
+	if shape, _ := bundle.GetActiveShapeName(site); shape != "" && shape != "v5" {
+		fmt.Fprintf(os.Stderr, "[!] this site is on the %s shape, which does not read this setting: only v5 pages do\n", shape)
+	}
+	if rendered {
+		fmt.Println("[✓] site rendered with it")
 	}
 }
 
@@ -180,20 +253,18 @@ func handleSiteSetTheme(dir, name string) {
 // without a signature, and says exactly what it dropped. The user asks for it
 // by name; nothing else calls it.
 func handleSiteRewriteUnsigned(args []string) {
-	if len(args) != 1 {
-		exitError("Usage: polis site rewrite-unsigned <path>")
-	}
+	args = plainArgs("site rewrite-unsigned", args, exactly(1), "<path>")
 	dir := getDataDir()
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 	path, err := filepath.Abs(args[0])
 	if err != nil {
-		exitError("Invalid path: %v", err)
+		exitErrorCode(codeInvalidRequest, "Invalid path: %v", err)
 	}
 	artifact, rewrite := unsignedRewriterFor(dir, path)
 	if rewrite == nil {
-		exitError("%s is not one of the signed files this command rewrites (blessed.json, following.json, a tag file, license.json, an attestation record, the actor registry)", args[0])
+		exitErrorCode(codeInvalidRequest, "%s is not one of the signed files this command rewrites (blessed.json, following.json, a tag file, license.json, an attestation record, the actor registry)", args[0])
 	}
 	dropped, err := rewrite()
 	if err != nil {
@@ -204,7 +275,7 @@ func handleSiteRewriteUnsigned(args []string) {
 		outputJSON(map[string]interface{}{
 			"status":  "success",
 			"command": "site rewrite-unsigned",
-			"data":    map[string]interface{}{"artifact": artifact, "path": path, "dropped": dropped, "signed": false},
+			"data":    map[string]interface{}{"artifact": artifact, "path": path, "dropped": append([]string{}, dropped...), "signed": false},
 		})
 		return
 	}

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package owner
 
 import (
@@ -7,7 +9,7 @@ import (
 	"path"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Where a provider keeps what it needs to recognise the owner later.
@@ -23,7 +25,7 @@ import (
 // Instance they are handed. A provider that wants to remember something writes
 // it here, keyed by its own name.
 //
-// ⭐⭐ THE BLOB IS OPAQUE, WHICH IS D7's REQUIREMENT AND NOT A SHRUG. A passkey
+// ⭐⭐ THE BLOB IS OPAQUE, WHICH IS A REQUIREMENT AND NOT A SHRUG. A passkey
 // credential, a password hash and an OAuth subject are all "the thing that
 // provider needs to recognise the owner later". Typing this record would mean
 // the seam knowing what a passkey is, and the next provider would need the seam

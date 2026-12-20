@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package index
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-// Close-out F15. A content file the rebuild could not READ was dropped with no
+// A content file the rebuild could not READ was dropped with no
 // count, where a file it could read but not index (no `published`) was counted.
 // Both are "a file the rebuild walked and did not index", and both are said.
 func TestRebuild_CountsAnUnreadableFileAsSkipped(t *testing.T) {

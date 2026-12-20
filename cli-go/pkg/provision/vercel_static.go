@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package provision
 
 import (
@@ -5,8 +7,8 @@ import (
 	"regexp"
 	"sort"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/publicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/publicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // ⭐⭐ THE SITE'S PUBLIC TREE IS THE DEPLOYMENT'S STATIC FILES. Every key in

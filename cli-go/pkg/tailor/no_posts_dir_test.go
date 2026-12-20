@@ -1,19 +1,21 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package tailor
 
 import (
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 )
 
-// Signet epic 25 E5, confirmed since: a site with NO posts
+// A site with NO posts
 // directory must still get every Tailor check, and its non-post content must
 // still be indexed. The early return this guards against lived in
-// checkIndexRebuild until epic 37 D2 removed it; this asserts the whole run,
+// checkIndexRebuild until it was removed; this asserts the whole run,
 // not just that one check, so a short-circuit anywhere is caught.
 func TestTailorRunsEveryCheckOnASiteWithNoPostsDirectory(t *testing.T) {
 	dir := t.TempDir()

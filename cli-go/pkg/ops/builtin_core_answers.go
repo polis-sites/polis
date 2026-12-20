@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package ops
 
 import (
 	"fmt"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/apidesc"
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
 )
 
 // ⭐ WHAT EACH ENGINE OPERATION ANSWERS ON SUCCESS, stated in the API's
@@ -27,19 +29,25 @@ var (
 // signedPost is the answer of a publish or a republish.
 var signedPost = ansOut(map[string]any{
 	"path": ansPath, "title": ansStr("The post's title."), "version": ansStr("The signed version, sha256:…."),
-	"signature": ansStr("The signature over the post."), "url": ansStr("The post's public address."),
+	"signature": ansStr("The signature over the post."), "url": ansStr("The post's canonical address: its signed markdown source, https://<site>/<path> (a .md file). The rendered page is a projection of it."),
 	"page_path":     ansStr("The post's address chosen by its author, e.g. /writing/my-post; \"\" for the system default."),
 	"previous_path": ansStr("When an edit moved the post: the source path it moved from (its old address now leads here)."),
+	"discovery": ansStr("What became of registering it with the discovery service: registered; pending (the service was slow to answer, and the " +
+		"site goes on trying); skipped (no discovery service, or the site is not registered); or failed: <why>, and the site tries again later. " +
+		"The post is published whichever it is."),
 })
 
 // commentWritten is comment.create's answer when it writes from text.
 var commentWritten = ansOut(map[string]any{
-	"comment":      ansObj("The signed comment: id, comment_url, comment_version, in_reply_to, root_post, author, timestamp, status, and its title and excerpt where it has them."),
-	"sent":         ansBool("Whether it reached the discovery service for the post's author to bless."),
+	"comment": ansObj("The signed comment: id, comment_url, comment_version, in_reply_to, root_post, author, timestamp, status, and its title and excerpt where it has them."),
+	"sent":    ansBool("Whether it reached the discovery service for the post's author to bless."),
+	"discovery": ansStr("What became of telling the discovery service: registered; pending (the service was slow to answer, so the post's author has " +
+		"not been sent it, and the site goes on trying); skipped (no discovery service, or the site is not registered); or failed: <why>. " +
+		"The comment is published on the site whichever it is."),
 	"status":       ansStr("When sent: the service's answer (pending, blessed, deferred)."),
-	"message":      ansStr("When sent: the service's message."),
+	"message":      ansStr("When sent, the service's message; when pending, what is still to happen."),
 	"auto_blessed": ansBool("When sent: the post's author had already blessed it."),
-	"send_error":   ansStr("When not sent: why. The comment is signed and kept; send it again by comment_id."),
+	"send_error":   ansStr("When not sent: why. The comment is signed and kept. Unless the service refused it, the site sends it again itself; it can also be sent again by comment_id."),
 	"success":      ansBool("When sending an earlier comment by comment_id: it was sent."),
 })
 
@@ -53,10 +61,12 @@ var coreAnswers = map[string]map[string]any{
 	"pub.polis.post.update":     signedPost,
 	"pub.polis.post.save_draft": ansOut(map[string]any{"id": ansStr("The draft's id; send it again to replace this draft.")}),
 	"pub.polis.post.unpublish": ansOut(map[string]any{
-		"path":      ansStr("The source path the post had."),
-		"url":       ansStr("Its address, as the discovery service knew it."),
-		"draft_id":  ansStr("The draft its text is now in."),
-		"discovery": ansStr("unpublished, skipped (no discovery service, or the site is not registered), or failed: <why>; the site's own unpublish stands either way."),
+		"path":     ansStr("The source path the post had."),
+		"url":      ansStr("Its address, as the discovery service knew it."),
+		"draft_id": ansStr("The draft its text is now in."),
+		"discovery": ansStr("What became of telling the discovery service: unpublished; pending (the service was slow to answer, and the site goes on " +
+			"trying: until then it still lists the post); skipped (no discovery service, or the site is not registered); or failed: <why>, and " +
+			"unless the service refused, the site tries again later. The site's own unpublish stands whichever it is."),
 	}),
 	"pub.polis.post.discard_draft": ansOut(map[string]any{"id": ansStr("The draft's id."), "discarded": ansBool("Always true.")}),
 	"pub.polis.comment.create":     commentWritten,
@@ -64,6 +74,8 @@ var coreAnswers = map[string]map[string]any{
 		"comment_id": ansStr("The comment's id."), "path": ansPath, "version": ansStr("The new signed version."),
 		"signature": ansStr("The signature over it."), "blessing_state": ansStr("Where its blessing stands."),
 		"rebeseeched": ansBool("It was sent again for blessing."), "deferred": ansBool("Sending it again was deferred."),
+		"discovery": ansStr("What became of registering the new version with the discovery service: registered; pending (the service was slow to " +
+			"answer, and the site goes on trying); skipped; or failed: <why>, and unless the service refused, the site tries again later."),
 	}),
 	"pub.polis.follow.list": ansOut(map[string]any{
 		"following": ansArr("The sites followed.", ansOut(map[string]any{
@@ -88,7 +100,7 @@ var coreAnswers = map[string]map[string]any{
 	}),
 	"pub.polis.dm.send": ansOut(map[string]any{
 		"message_id": ansStr("The message's id."), "conversation_id": ansStr("Its conversation."), "status": ansStr("sent, or queued when not delivered."),
-		"error": ansStr("When saved but not delivered: why. It stays unsent and can be retried."),
+		"error": ansStr("When saved but not delivered: why. It stays unsent: send it again."),
 	}),
 	"pub.polis.dm.mark_read": ansOut(map[string]any{"conversation_id": ansStr("The conversation now read.")}),
 	"pub.polis.dm.delete":    ansOut(map[string]any{"conversation_id": ansStr("The conversation removed."), "deleted": ansBool("Always true.")}),

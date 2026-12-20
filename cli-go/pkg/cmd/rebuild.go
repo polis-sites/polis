@@ -1,17 +1,18 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package cmd
 
 import (
-	"flag"
 	"fmt"
 	"sort"
 	"strings"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/index"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 func handleRebuild(args []string) {
-	fs := flag.NewFlagSet("rebuild", flag.ExitOnError)
+	fs := newFlagSet("rebuild")
 	rebuildPosts := fs.Bool("posts", false, "Rebuild the post entries in the content index")
 	rebuildComments := fs.Bool("comments", false, "Rebuild the comment entries in the content index and reconcile blessed.json")
 	rebuildTags := fs.Bool("tags", false, "Rebuild the tag entries in the content index")
@@ -19,20 +20,20 @@ func handleRebuild(args []string) {
 	rebuildAll := fs.Bool("all", false, "Rebuild every content type")
 	// DEPRECATED. Clearing notifications reconstructs nothing — it is a delete.
 	// Kept accepted so no one's script breaks; it prints a pointer to the verb
-	// that owns it now. Signet epic 25 D5.
+	// that owns it now.
 	rebuildNotifications := fs.Bool("notifications", false, "Deprecated: use `polis notifications clear`")
-	_ = fs.Parse(args) // ExitOnError: a bad flag exits, so Parse never returns an error
+	parseArgs(fs, args, noArgs, "--posts|--comments|--tags|--attestations|--all")
 
 	// If nothing specified, show usage
 	if !*rebuildPosts && !*rebuildComments && !*rebuildTags && !*rebuildAttestations &&
 		!*rebuildNotifications && !*rebuildAll {
-		exitError("Usage: polis rebuild --posts|--comments|--tags|--attestations|--all")
+		exitErrorCode(codeInvalidRequest, "Usage: polis rebuild --posts|--comments|--tags|--attestations|--all")
 	}
 
 	dir := getDataDir()
 
 	if !isPolisSite(dir) {
-		exitError("Not a polis site directory")
+		exitErrorCode(codeNotReady, "Not a polis site directory")
 	}
 
 	if *rebuildNotifications && !jsonOutput {

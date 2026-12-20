@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package pagecursor is the one paging contract the site API answers with:
 // an opaque cursor anchored on the last item's (published, id), and the
 // default and largest page sizes. The query operation (PQL's stream) and the

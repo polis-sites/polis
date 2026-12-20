@@ -163,7 +163,7 @@ test('the footer links to polis.pub terms and privacy on polis.pub only', () => 
 test('faq is kay orienting someone to polis, with the docs inside it', () => {
   const h = help.polis;
   assert.ok(h && h.lead && h.els.length >= 4 && h.topics.length >= 1);
-  assert.match(h['else'], /href="https:\/\/github\.com\/vdibart\/polis-cli\/blob\/main\/docs\/README\.md"/);
+  assert.match(h['else'], /href="https:\/\/github\.com\/polis-sites\/polis\/blob\/main\/docs\/README\.md"/);
   for (const s of ['gather', 'write', 'message', 'enhance']) {
     assert.ok(h.els.some((e) => e[0].includes('/_/' + s)), s + ' is introduced');
   }

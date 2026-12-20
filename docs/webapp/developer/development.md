@@ -47,7 +47,7 @@ webapp/
 │   └── www/
 │       ├── v5/                 # The owner app (index.html, frame.js, api.js, the sections, card.js, sheet.js, rich.js)
 │       └── dm*.js, vendor/     # The messages key's cryptography and the sheet's rich-text editor, served from the site root
-└── internal/hosted/            # Multi-tenant service (polis.pub)
+└── internal/hosted/            # Multi-tenant service (polis.pub); not in the public repository
 ```
 
 ## Adding an operation

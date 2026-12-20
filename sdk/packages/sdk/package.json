@@ -1,0 +1,49 @@
+{
+  "name": "@polis-pub/sdk",
+  "version": "0.3.0",
+  "description": "Build a website on a polis site: read its posts, comments and network from its own published files, and carry polis's social layer.",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/polis-sites/polis.git",
+    "directory": "sdk/packages/sdk"
+  },
+  "type": "module",
+  "main": "./src/index.js",
+  "types": "./src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./formats": {
+      "types": "./src/formats.d.ts"
+    }
+  },
+  "files": [
+    "src",
+    "AGENTS.md",
+    "llms.txt",
+    "README.md",
+    "CHANGELOG.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "sideEffects": [
+    "./src/social-core.js"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "polis",
+    "headless-cms",
+    "signed-content",
+    "webhooks",
+    "comments"
+  ],
+  "homepage": "https://polis.pub",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}

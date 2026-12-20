@@ -100,3 +100,16 @@ test('what one of your agents made says so after its date and edit, linking to i
     const half = card.parts({ type: 'post', title: 'C', url: '/posts/20261116/c.html', author_domain: 'me.example', published: '2026-11-16T02:24:36Z', agent: 'Claude Code' }, c);
     assert.doesNotMatch(card.html(half), /by-agent/);
 });
+
+test('an empty write says what to do next, with the one button that does it', () => {
+    const fresh = w.emptyView({ picked: [], waitingOn: false });
+    assert.strictEqual(fresh.button, 'Write your first post');
+    assert.strictEqual(fresh.act, 'write');
+    assert.match(fresh.text, /What you publish shows here/);
+    assert.strictEqual(w.emptyView({ picked: [], waitingOn: true }).button, 'Show everything');
+    assert.strictEqual(w.emptyView({ picked: ['comment'], waitingOn: false }).act, 'gather');
+    for (const s of [{ picked: [], waitingOn: false }, { picked: [], waitingOn: true }, { picked: ['comment'], waitingOn: false }, { picked: ['post'], waitingOn: false }]) {
+        const v = w.emptyView(s);
+        assert.ok(v.text && v.button && v.act, JSON.stringify(s));
+    }
+});

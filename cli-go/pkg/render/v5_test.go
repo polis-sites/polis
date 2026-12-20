@@ -1,6 +1,9 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package render
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
 	"io/fs"
@@ -10,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/bundle"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 var updateV5Golden = flag.Bool("update-v5-golden", false, "re-record testdata/v5")
@@ -447,12 +450,12 @@ func TestV5AuthorGoesHome(t *testing.T) {
 	read := func(p string) string { b, _ := os.ReadFile(filepath.Join(dir, p)); return string(b) }
 	for _, p := range []string{"index.html", "posts/20260315/alpha.html", "about.html"} {
 		page := read(p)
-		i := strings.Index(page, `<a class="author" href="/"`)
+		i := strings.Index(page, `<a class="author h-card" href="/"`)
 		if i < 0 {
 			t.Fatalf("%s: no author link home (the site's front page) at the top left", p)
 		}
 		link := page[i : i+strings.Index(page[i:], "</a>")]
-		if !strings.Contains(link, "avatar-initial") || !strings.Contains(link, `<span class="ah">`) {
+		if !strings.Contains(link, "avatar-initial") || !strings.Contains(link, `<span class="ah p-name">`) {
 			t.Errorf("%s: the author link must hold the mark and the handle: %s", p, link)
 		}
 		if strings.Contains(page, `class="wordmark"`) {
@@ -563,6 +566,40 @@ func TestV5PagesCarryTheOwnersItemsHidden(t *testing.T) {
 	for _, want := range []string{".own-only { display: none; }", `.pn-owner .way[data-way="following"] { display: none; }`, ".pn-owner .way.own-only { display: inline-flex; }"} {
 		if !strings.Contains(string(css), want) {
 			t.Errorf("v5.css lacks %q", want)
+		}
+	}
+}
+
+// TestV5PagesNameAPNGShareImage: every v5 page names the site's og.png as its
+// link preview image (most platforms render no SVG preview), and a render
+// writes that image, byte-identical to the one polis ships.
+func TestV5PagesNameAPNGShareImage(t *testing.T) {
+	dir := renderV5Site(t, "daryl")
+	img, err := os.ReadFile(filepath.Join(dir, ShareCardKey))
+	if err != nil {
+		t.Fatalf("the render wrote no %s: %v", ShareCardKey, err)
+	}
+	if !bytes.Equal(img, ShareCardPNG()) || !bytes.HasPrefix(img, []byte("\x89PNG\r\n\x1a\n")) {
+		t.Fatalf("%s is not the PNG polis ships", ShareCardKey)
+	}
+	for _, page := range v5Pages {
+		b, err := os.ReadFile(filepath.Join(dir, page))
+		if err != nil {
+			t.Fatal(err)
+		}
+		html := string(b)
+		for _, want := range []string{
+			`<meta property="og:image" content="https://example.com/og.png">`,
+			`<meta property="og:image:type" content="image/png">`,
+			`<meta name="twitter:image" content="https://example.com/og.png">`,
+			`<meta name="twitter:card" content="summary_large_image">`,
+		} {
+			if !strings.Contains(html, want) {
+				t.Errorf("%s lacks %s", page, want)
+			}
+		}
+		if strings.Contains(html, `image" content="https://example.com/favicon.svg"`) {
+			t.Errorf("%s still names favicon.svg as its preview image", page)
 		}
 	}
 }

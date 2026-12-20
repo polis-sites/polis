@@ -2,9 +2,9 @@
 
 *For* [Operators](../../README.md#running-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md)
 
-What a Polis Discovery Service deployment consists of, and how to verify one.
+What a polis Discovery Service deployment consists of, and how to verify one.
 
-**Target audience:** Operators running their own Discovery Service.
+**Target audience:** Operators of a Discovery Service. The one that runs today is `ds.polis.pub`. Anyone may implement the [DS API](../developer/api-reference.md), but there is no published code to deploy: running your own means writing one. What works with no DS is in [What works without a discovery service](../../general/concepts/without-a-discovery-service.md).
 
 ⚠️ **The Discovery Service source is not in the public repository**, so the step-by-step deployment procedures are
 not published here. The sections below say what each part of a deployment is. They return in full when the DS source
@@ -58,7 +58,7 @@ DS_URL="https://your-ds.example.com"
 
 # Health check (liveness only — does not touch the database)
 curl "$DS_URL/health"
-# → {"status":"ok","service":"polis-ds"}
+# → {"status":"ok","service":"polis-ds", …}   (ds.polis.pub also answers with uptime, counts and database latency)
 
 # Readiness (pings the database; 503 with "not_ready" if it does not answer)
 curl "$DS_URL/ready"

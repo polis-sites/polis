@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
 )
 
 // ⭐ A follow or unfollow that fails says so in plain words naming the site;

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -7,8 +9,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/vdibart/polis-cli/cli-go/pkg/ops"
-	"github.com/vdibart/polis-cli/webapp/internal/api"
+	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/webapp/internal/api"
+	"github.com/polis-sites/polis/webapp/internal/serve"
 	"html"
 	"io"
 	"io/fs"
@@ -22,21 +25,21 @@ import (
 	"sync"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/blessing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/comment"
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/dm"
-	"github.com/vdibart/polis-cli/cli-go/pkg/feed"
-	"github.com/vdibart/polis-cli/cli-go/pkg/following"
-	"github.com/vdibart/polis-cli/cli-go/pkg/metadata"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policycheck"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/site"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
-	polisurl "github.com/vdibart/polis-cli/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	"github.com/polis-sites/polis/cli-go/pkg/comment"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/dm"
+	"github.com/polis-sites/polis/cli-go/pkg/feed"
+	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/metadata"
+	"github.com/polis-sites/polis/cli-go/pkg/policycheck"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // handleValidate returns the validation status of the site directory.
@@ -143,7 +146,10 @@ func (s *Server) handleRotateKey(w http.ResponseWriter, r *http.Request) {
 	newPrivPEM, newPubSSH, newPubKey := keys.NewPriv, keys.NewPubSSH, keys.NewPub
 
 	// Build canonical rotation JSON and sign with OLD key
-	timestamp := time.Now().UTC().Format("2006-01-02T15:04:05Z")
+	// ⭐ The next whole second, waited for: a rotation never leaves the old key
+	// a zero-width window, nor orphans what it signed earlier this second.
+	priorChain, _ := site.LoadKeyHistory(s.Site())
+	timestamp := site.RotationTimestamp(priorChain)
 	canonical, err := discovery.MakeKeyRotationCanonicalJSON(domain, oldPubKey, newPubKey, timestamp)
 	if err != nil {
 		s.LogError("Key rotation failed: canonical JSON: %v", err)
@@ -198,7 +204,7 @@ func (s *Server) handleRotateKey(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Discovery service rejected key rotation", http.StatusBadGateway)
 		return
 	}
-	// SIGNET epic 32: the DS's countersignature, carried in the new entry below.
+	// The DS's countersignature, carried in the new entry below.
 	var witnesses []discovery.Witness
 	if witness != nil {
 		witnesses = append(witnesses, *witness)
@@ -254,8 +260,8 @@ func (s *Server) handleRotateKey(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Republish the DID Document so it carries the new key and, since SIGNET
-	// epic 16, the retired ones.
+	// Republish the DID Document so it carries the new key and
+	// the retired ones.
 	//
 	// ⚠️ This branch used to do nothing, leaving did.json naming a RETIRED key
 	// until Medic's next hourly sweep healed it — and a self-hosted webapp has no
@@ -447,7 +453,7 @@ func (s *Server) UnblessComment(commentURL string) (interface{}, int, error) {
 	normalizedURL := polisurl.NormalizeToMD(commentURL)
 
 	// Remove from blessed.json, SIGNED — an unbless is as much an authored act as
-	// a bless (SIGNET epic 14). A nil key writes unsigned, which is the safe
+	// a bless. A nil key writes unsigned, which is the safe
 	// direction: unsigned is a fact, a stale signature is a false alarm.
 	if err := metadata.RemoveBlessedCommentSigned(s.Site(), normalizedURL, s.PrivateKey); err != nil {
 		s.LogError("failed to revoke blessing: %v", err)
@@ -623,27 +629,28 @@ func (s *Server) handleFavicon(w http.ResponseWriter, r *http.Request) {
 // handleContent handles GET /api/content/{path} for browser mode navigation
 // handleContentRedirect redirects content source paths (.html) to their current
 // mount paths. For example, /content/pub.polis.core/post/20260302/slug.html
-// redirects to /posts/20260302/slug.html. Non-.html requests (like .md) are
-// not handled here and fall through to 404 (the API serves markdown via /api/content/).
+// redirects to /posts/20260302/slug.html. ⭐ Anything else under /content/ is
+// the site's published source (a post's signed markdown, index.jsonl,
+// bundle.json), served through the shared public handler as on hosted, 404
+// when absent. Before, the local server answered 404 for all of it, so a
+// post's own page linked to a source its server would not serve, and a
+// validation of the local site found no index and no bundle.
 func (s *Server) handleContentRedirect(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
 
 	clean := strings.TrimPrefix(r.URL.Path, "/")
-	if !strings.HasSuffix(clean, ".html") {
-		http.NotFound(w, r)
-		return
+	if strings.HasSuffix(clean, ".html") {
+		b := s.loadOrDefaultBundle()
+		if mounted := b.SourceToMountPath(clean); mounted != clean {
+			http.Redirect(w, r, "/"+mounted, http.StatusMovedPermanently) //nolint:gosec // G710: the target is built from the session's own handle and the base domain, a validated return URL, or the site's own mount map
+			return
+		}
 	}
 
-	b := s.loadOrDefaultBundle()
-	if mounted := b.SourceToMountPath(clean); mounted != clean {
-		http.Redirect(w, r, "/"+mounted, http.StatusMovedPermanently) //nolint:gosec // G710: the target is built from the session's own handle and the base domain, a validated return URL, or the site's own mount map
-		return
-	}
-
-	http.NotFound(w, r)
+	serve.ServeTenantPublic(w, r, NewDataDirStorage(s.Site()), "", nil)
 }
 
 // handleSiteRegistrationStatus returns the site's registration status with the discovery service.
@@ -1085,7 +1092,7 @@ func (s *Server) followSite(r *http.Request) ops.FollowSite {
 		Site: s.Site(), PrivateKey: s.PrivateKey, BaseURL: s.BaseURL, DiscoveryURL: s.DiscoveryURL,
 		DS:     s.NewAuthDSClient(r, discovery.ExtractDomainFromURL(s.GetBaseURL())),
 		Remote: s.NewRemoteClient(),
-		Emit:   s.LogEvent,
+		Emit:   s.LogEvent, Announcer: s.announcer(),
 	}
 }
 
@@ -1497,6 +1504,7 @@ func (s *Server) handleWidgetPublishComment(w http.ResponseWriter, r *http.Reque
 	// same author, generator and send as the API's comment.create.
 	signed, sent, err := ops.WriteComment(ops.CommentSite{
 		Site: s.Site(), PrivateKey: s.PrivateKey, BaseURL: siteURL, DiscoveryURL: s.DiscoveryURL,
+		Announcer: ops.Announcing(s.announcer(), s.LogEvent, "pub.polis.comment.announce", ops.RequestFields(r.Context(), map[string]any{"in_reply_to": target})),
 	}, &comment.CommentDraft{InReplyTo: target, Content: text})
 	if err != nil {
 		s.LogError("widget publish comment: sign failed: %v", err)
@@ -1511,7 +1519,7 @@ func (s *Server) handleWidgetPublishComment(w http.ResponseWriter, r *http.Reque
 	} else if sent.AutoBlessed {
 		// Only a comment the post author had ALREADY blessed (a re-registration).
 		// A new comment is always "pending": the post author's own site decides
-		// it later, and the widget must not promise otherwise (Signet epic 45 D8).
+		// it later, and the widget must not promise otherwise.
 		blessingStatus = "granted"
 	}
 
@@ -1941,9 +1949,11 @@ func (s *Server) handleDMRewrapPassword(w http.ResponseWriter, r *http.Request) 
 }
 
 // handleDMRecipientKey resolves a recipient's verified X25519 messages key so the
-// SPA can seal a password-epoch box to it in-browser (phase 4.6). The server does
-// the fetch + signature verification (it holds no secret here); the browser holds
-// the sender's DEK and does the sealing. Read-only.
+// SPA can seal a password-epoch box to it in-browser (phase 4.6), with the key's
+// fingerprint, how it compares with the key this site pinned for them, and the
+// owner's own fingerprint to compare with theirs. The server does the fetch +
+// signature verification (it holds no secret here); the browser holds the
+// sender's DEK and does the sealing. Read-only: it pins nothing.
 func (s *Server) handleDMRecipientKey(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
@@ -1968,25 +1978,100 @@ func (s *Server) handleDMRecipientKey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	domain := s.GetBaseURL()
-	if domain == "" {
-		http.Error(w, "Site base URL not configured", http.StatusBadRequest)
-		return
-	}
-	sender := dm.NewSenderWithHTTP(s.PrivateKey, s.PublicKey, dm.ExtractDomainFromURL(domain), s.Site(), s.dmHTTPClient())
-	sender.Logger = dm.EventFunc(s.LogEvent)
-	pubB64, epoch, err := sender.ResolveRecipientKey(recipientURL)
+	keys, err := ops.DMKeyStatus(s.dmSender(), recipientURL)
 	if err != nil {
+		var recipient *ops.RecipientError
+		if !errors.As(err, &recipient) {
+			http.Error(w, "Invalid request: "+err.Error(), http.StatusBadRequest)
+			return
+		}
 		// Recipient unreachable / no published key / bad signature — the SPA
 		// can't seal to them. 502: the failure is upstream, not the request.
 		s.LogWarn("dm recipient-key resolve failed (%s): %v", recipientURL, err)
 		http.Error(w, "Could not resolve recipient's message key: "+err.Error(), http.StatusBadGateway)
 		return
 	}
+	rk := keys.Recipient
+	out := map[string]interface{}{
+		"public_key_messages": rk.Key,
+		"recipient_epoch":     rk.Epoch,
+		"fingerprint":         rk.Fingerprint,
+		"pin":                 string(rk.Pin),
+		"own_fingerprint":     keys.OwnFingerprint,
+	}
+	if rk.PinnedFingerprint != "" {
+		out["pinned_fingerprint"] = rk.PinnedFingerprint
+	}
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(out)
+}
+
+// dmSender is this site as the sender of a message, for the action layer's
+// message functions.
+func (s *Server) dmSender() ops.DMSender {
+	return ops.DMSender{
+		Site: s.Site(), PrivateKey: s.PrivateKey, PublicKey: s.PublicKey, BaseURL: s.GetBaseURL(),
+		HTTPClient: s.dmHTTPClient(), AllowPrivateRecipients: s.allowPrivateDMRecipients(), Emit: s.LogEvent,
+	}
+}
+
+// writeKeyChanged answers a send refused because the recipient's messages key
+// is not the pinned one: 409, with both fingerprints for the owner to compare.
+func writeKeyChanged(w http.ResponseWriter, e *dm.KeyChangedError) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusConflict)
+	_ = json.NewEncoder(w).Encode(map[string]interface{}{"status": "error", "error": map[string]interface{}{
+		"code": "messages_key_changed", "message": e.Error(), "site": e.Site,
+		"fingerprint": e.CurrentFingerprint, "pinned_fingerprint": e.PinnedFingerprint,
+	}})
+}
+
+// handleDMAcceptKey pins a recipient's newly published messages key in place
+// of the one this site pinned before, once the owner has compared its
+// fingerprint (given in the body: what is accepted is exactly that key).
+func (s *Server) handleDMAcceptKey(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s.PrivateKey == nil {
+		http.Error(w, "no private key configured", http.StatusBadRequest)
+		return
+	}
+	var req struct {
+		RecipientURL string `json:"recipient_url"`
+		Fingerprint  string `json:"fingerprint"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		if s.handleBodyTooLarge(w, r, err) {
+			return
+		}
+		http.Error(w, "Invalid request body", http.StatusBadRequest)
+		return
+	}
+	if !s.allowPrivateDMRecipients() {
+		if err := dm.ValidateRecipientURL(req.RecipientURL); err != nil {
+			http.Error(w, "Invalid recipient URL: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+	}
+	p, err := ops.AcceptDMKey(s.dmSender(), req.RecipientURL, req.Fingerprint)
+	if err != nil {
+		var recipient *ops.RecipientError
+		switch {
+		case errors.Is(err, dm.ErrFingerprintMismatch):
+			writeJSONError(w, http.StatusConflict, "That is not the fingerprint of the key "+dm.ExtractDomainFromURL(req.RecipientURL)+
+				" publishes now. It may have changed again: look at the key again before accepting it.")
+		case errors.As(err, &recipient):
+			http.Error(w, recipient.Error(), http.StatusBadGateway)
+		default:
+			http.Error(w, "Invalid request: "+err.Error(), http.StatusBadRequest)
+		}
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(w).Encode(map[string]interface{}{
-		"public_key_messages": pubB64,
-		"recipient_epoch":     epoch,
+		"fingerprint": p.Fingerprint, "recipient_epoch": p.Epoch, "pinned_at": p.PinnedAt,
 	})
 }
 
@@ -2018,6 +2103,9 @@ func (s *Server) handleDMSendSealed(w http.ResponseWriter, r *http.Request) {
 			Nonce      string `json:"nonce"`
 		} `json:"sent"`
 		ReplyToID string `json:"reply_to_id"`
+		// RecipientKey is the recipient messages key the browser sealed to,
+		// checked against the pin.
+		RecipientKey string `json:"recipient_key"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		if s.handleBodyTooLarge(w, r, err) {
@@ -2028,8 +2116,8 @@ func (s *Server) handleDMSendSealed(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.RecipientURL == "" || req.BoxPub == "" ||
 		req.Delivery.Ciphertext == "" || req.Delivery.Nonce == "" ||
-		req.Sent.Ciphertext == "" || req.Sent.Nonce == "" {
-		http.Error(w, "recipient_url, box_pub, delivery and sent boxes are required", http.StatusBadRequest)
+		req.Sent.Ciphertext == "" || req.Sent.Nonce == "" || req.RecipientKey == "" {
+		http.Error(w, "recipient_url, box_pub, recipient_key, delivery and sent boxes are required", http.StatusBadRequest)
 		return
 	}
 	if _, err := url.Parse(req.RecipientURL); err != nil {
@@ -2049,9 +2137,23 @@ func (s *Server) handleDMSendSealed(w http.ResponseWriter, r *http.Request) {
 	}
 	sender := dm.NewSenderWithHTTP(s.PrivateKey, s.PublicKey, dm.ExtractDomainFromURL(domain), s.Site(), s.dmHTTPClient())
 	sender.Logger = dm.EventFunc(s.LogEvent)
-	msg, err := sender.SendSealed(req.RecipientURL, req.SenderEpoch, req.RecipientEpoch, req.BoxPub,
+	msg, err := sender.SendSealed(req.RecipientURL, req.SenderEpoch, req.RecipientEpoch, req.BoxPub, req.RecipientKey,
 		dm.SealedBox{Ciphertext: req.Delivery.Ciphertext, Nonce: req.Delivery.Nonce},
 		dm.SealedBox{Ciphertext: req.Sent.Ciphertext, Nonce: req.Sent.Nonce}, req.ReplyToID)
+	var keyChanged *dm.KeyChangedError
+	if errors.As(err, &keyChanged) {
+		writeKeyChanged(w, keyChanged)
+		return
+	}
+	if errors.Is(err, dm.ErrRecipientKeyStale) {
+		writeJSONError(w, http.StatusConflict, "The recipient's messages key changed while sending. Send it again.")
+		return
+	}
+	if err != nil && msg == nil && (errors.Is(err, dm.ErrRecipientUnreachable) || errors.Is(err, dm.ErrRecipientNoMessagesKey)) {
+		s.LogWarn("dm send-sealed: recipient key (%s): %v", req.RecipientURL, err)
+		http.Error(w, "Could not resolve recipient's message key", http.StatusBadGateway)
+		return
+	}
 	if err != nil {
 		if msg != nil {
 			// Saved as "unsent" — delivery failed but the box is stored.

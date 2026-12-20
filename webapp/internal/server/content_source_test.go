@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -8,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
 )
 
 // ⭐ The owner's interface reads a post's or comment's words to edit them

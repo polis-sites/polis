@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package server
 
 import (
@@ -5,7 +7,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/mode"
+	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
 // The three requests the security scan proved returned drafts and decrypted
@@ -72,13 +74,15 @@ func TestASameSitePageCannotReadOwnerPQLFromALocalServer(t *testing.T) {
 	}
 }
 
-// ⭐ The owner's own SPA, same origin, is unaffected on loopback.
+// ⭐ The owner's own app, same origin, with the launch cookie, reads them.
 func TestTheOwnersOwnPageStillReadsOwnerPQLLocally(t *testing.T) {
 	s := newConfiguredServer(t)
 	s.Mode = mode.Local
 	s.BoundToLoopback = true
+	s.launch = testLaunch()
 	h := stack(s)
 	r := httptest.NewRequest(http.MethodGet, ownerPQLRequests[0], nil)
+	r.AddCookie(&http.Cookie{Name: s.launch.cookie, Value: testLaunchSecret})
 	r.Host = "localhost"
 	r.Header.Set("Origin", "http://localhost")
 	r.Header.Set("Sec-Fetch-Site", "same-origin")

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 // Package license implements pub.polis.license — a site's signed, outbound
 // statement of the terms under which others may use its author's work.
 //
@@ -56,10 +58,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/atomicfile"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // Version is set at startup by the cmd package.
@@ -190,8 +192,7 @@ type File struct {
 	Signature string `json:"signature"`
 
 	// unrecognised are the JSON members of the parsed document that this build
-	// does not declare — captured by Parse, consulted by Status (SIGNET epic
-	// 47, tolerant verifiers).
+	// does not declare — captured by Parse, consulted by Status.
 	//
 	// ⚠️ Nil for a licence this process built in memory, and that is correct
 	// rather than a gap: there were no foreign bytes to meet.
@@ -208,7 +209,7 @@ type File struct {
 //
 // A caller that reports a `valid` status MUST also report this when it is
 // non-empty: the signature verified over the fields this build knows, and these
-// are NOT covered by it (SIGNET epic 47, row 2 of the table).
+// are NOT covered by it.
 func (f *File) UnrecognisedFields() []string {
 	if f == nil {
 		return nil
@@ -235,7 +236,7 @@ func Parse(raw []byte) (*File, error) {
 
 // SignatureStatus is the outcome of checking a licence's signature.
 //
-// ⛔ ADDED BY SIGNET EPIC 47, AND ITS ABSENCE UNTIL NOW WAS THE FINDING. The
+// ⛔ ADDED LATE, AND ITS ABSENCE WAS A FINDING. The
 // other five JSON-family types each declared this enum; `license.Verify`
 // returned a bare bool, so the package had no way to say *"I could not check
 // this"* at all and every caller had to invent the third answer for itself. A
@@ -255,7 +256,7 @@ const (
 	// StatusInvalid — signature present and does NOT verify. Report it; a
 	// wrong signature is evidence, not a verdict.
 	StatusInvalid SignatureStatus = "invalid"
-	// StatusUnknown — could not check: no key, or (epic 47) signed over a
+	// StatusUnknown — could not check: no key, or signed over a
 	// field set wider than this build declares.
 	StatusUnknown SignatureStatus = "unknown"
 )
@@ -309,6 +310,14 @@ func LoadKey(site storage.Site, key string) (*File, error) {
 		return nil, fmt.Errorf("parse licence file: %w", err)
 	}
 	return f, nil
+}
+
+// CanonicalJSON is canonicalJSON for a caller outside this package that must
+// show a licence's signing base: the published test vectors, which are
+// generated from this function so they cannot drift from what SignAndWrite
+// signs.
+func CanonicalJSON(f *File) ([]byte, error) {
+	return canonicalJSON(f)
 }
 
 // canonicalJSON produces the deterministic bytes that get signed. Excludes the
@@ -441,7 +450,7 @@ func Status(f *File, verified bool) (SignatureStatus, string) {
 }
 
 // VerifyStatus is Verify reporting a status instead of a bool, with the
-// tolerance rule applied (SIGNET epic 47).
+// tolerance rule applied.
 //
 // The returned error explains an invalid or unknown result. It is context for a
 // human, not a second channel of truth — read the status.

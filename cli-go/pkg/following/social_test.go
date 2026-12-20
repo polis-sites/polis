@@ -1,8 +1,10 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 package following
 
 import (
 	"encoding/json"
-	"github.com/vdibart/polis-cli/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -10,15 +12,15 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/vdibart/polis-cli/cli-go/pkg/discovery"
-	"github.com/vdibart/polis-cli/cli-go/pkg/policy"
-	"github.com/vdibart/polis-cli/cli-go/pkg/remote"
-	"github.com/vdibart/polis-cli/cli-go/pkg/signing"
-	"github.com/vdibart/polis-cli/cli-go/pkg/stream"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
+	"github.com/polis-sites/polis/cli-go/pkg/policy"
+	"github.com/polis-sites/polis/cli-go/pkg/remote"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
+	"github.com/polis-sites/polis/cli-go/pkg/stream"
 )
 
 // testKeypair returns a real (privatePEM, publicSSH) pair. The follow/unfollow
-// paths SIGN following.json (SIGNET epic 02), so a placeholder key no longer
+// paths SIGN following.json, so a placeholder key no longer
 // gets these tests through — which is the point: they now exercise the signing
 // write path rather than stepping around it.
 func testKeypair(t *testing.T) ([]byte, []byte) {
@@ -119,8 +121,8 @@ func TestFollowWithBlessing_AddsToFollowing(t *testing.T) {
 }
 
 // TestFollowWithBlessing_SignsTheFile is the "write path signs" guarantee that
-// makes epic 02 need no migration: a follow the user performed is signed
-// BECAUSE THEY PERFORMED IT. If this assertion ever goes quiet, the epic
+// makes signing need no migration: a follow the user performed is signed
+// BECAUSE THEY PERFORMED IT. If this assertion ever goes quiet, signing
 // silently degrades to "new field, nobody fills it in".
 func TestFollowWithBlessing_SignsTheFile(t *testing.T) {
 	remoteSite := mockRemoteSite(t, "author@example.com")
