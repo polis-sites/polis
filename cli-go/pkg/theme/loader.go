@@ -586,6 +586,22 @@ func CopyV5CSS(site storage.Site, themeName string) error {
 	return writeStyles(site, out)
 }
 
+// V5Withheld says what CopyV5CSS leaves out of a v5 site's stylesheet, and
+// why: the theme's definition, the site's own values (site/v5.json), or
+// both. Empty when nothing is. The stylesheet says the same as a comment,
+// which nobody reads, so a render reports these too.
+func V5Withheld(site storage.Site, themeName string) []string {
+	var out []string
+	_, withheld, err := LoadV5SiteTheme(site, themeName)
+	if err != nil {
+		out = append(out, fmt.Sprintf("the theme %s is withheld: %v", themeName, err))
+	}
+	if withheld != "" {
+		out = append(out, SiteTokensKey+" is withheld: "+withheld)
+	}
+	return out
+}
+
 // LoadV5Theme reads a theme's v5 definition from the installed bundle: nil
 // when the theme has none (it draws in the polis default), an error when the
 // contract refuses it or it fails the contrast check.
@@ -802,6 +818,11 @@ func isValidThemeKey(site storage.Site, themeKey string) bool {
 	if present, _ := site.Store().Exists(ctx, themeKey+"/"+name+".css"); present {
 		return true
 	}
+	// ⭐ A v5 theme is its v5.json alone (daryl, the elwoods, and a theme an
+	// owner writes): without this, a site on one failed validation.
+	if present, _ := site.Store().Exists(ctx, themeKey+"/"+V5TokensFile); present {
+		return true
+	}
 	for _, file := range []string{"post.html", "comment.html", "comment-inline.html", "index.html"} {
 		if present, _ := site.Store().Exists(ctx, themeKey+"/"+file); !present {
 			return false
@@ -821,6 +842,10 @@ func isValidTheme(themeDir string) bool {
 	// CSS-only theme: has a {name}.css file (templates come from _base)
 	cssFile := filepath.Join(themeDir, name+".css")
 	if present, _ := storage.PathExists(cssFile); present {
+		return true
+	}
+	// A v5 theme: its v5.json alone (isValidThemeKey).
+	if present, _ := storage.PathExists(filepath.Join(themeDir, V5TokensFile)); present {
 		return true
 	}
 
@@ -1044,6 +1069,34 @@ func ListUserSelectableThemes(site storage.Site, cliThemesDir, activeShape strin
 		filtered = append(filtered, p)
 	}
 	return filtered, nil
+}
+
+// OwnV5Themes are the themes of the site's own: installed with the core
+// bundle's themes, not declared by it, not reserved or a system directory,
+// and with a v5 definition the token contract accepts. Sorted. ⭐ Only a v5
+// site can draw one, and only a host with no operator offers them (an
+// operator's actors keep its tenants on the themes polis ships).
+func OwnV5Themes(site storage.Site) []string {
+	declared := bundle.DefaultCoreBundle().Themes
+	entries, err := site.Store().List(context.Background(), bundleThemesKey)
+	if err != nil {
+		return nil
+	}
+	var out []string
+	for _, e := range entries {
+		name := pathpkg.Base(e.Key)
+		if !e.IsDir || name == "_base" || name == "_shared" || IsReserved(name) {
+			continue
+		}
+		if _, ok := declared[name]; ok {
+			continue
+		}
+		if t, err := LoadV5Theme(site, name); err == nil && t != nil {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
 }
 
 // OfferedForShape reports whether a theme may be switched to on a site whose

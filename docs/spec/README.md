@@ -15,11 +15,22 @@ statement is [stability.md](stability.md).
 The keywords MUST, MUST NOT, REQUIRED, SHOULD, SHOULD NOT, RECOMMENDED and MAY are used as in
 [RFC 2119](https://www.rfc-editor.org/rfc/rfc2119) and [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174) when, and only
 when, they appear in capitals. The documents in *Site documents* below use them throughout. The Signet specifications
-were written before this index and state their requirements in prose, most of them marked ⛔: read a ⛔ requirement there
-as a MUST.
+were written before this index and state their requirements in prose, most of them marked ⛔: read a ⛔ sentence that says
+what an implementation does as a MUST. Some ⛔ marks record history or advice to polis's own maintainers instead, and
+some requirements there carry no mark; turning them into MUST and SHOULD is still to do.
 
 Every normative document is written from what the reference implementation reads and writes, never from what it might
 one day do. The reference implementation is the Go code in `cli-go/pkg/`.
+
+## Where to start
+
+- **Verifying what a site signed:** [signing base](../signet/spec/signing-base.md), then the
+  [test vectors](../signet/spec/test-vectors.json), then [key history](../signet/spec/key-history.md).
+- **Reading a site:** [`.well-known/polis`](well-known-polis.md), [`index.jsonl`](index-jsonl.md),
+  [frontmatter](frontmatter.md), [object identity](object-identity.md).
+- **Taking part in the network** (registering, commenting, being blessed): the
+  [discovery service requests](../ds/developer/api-reference.md) (not yet a specification, below), then
+  [witnesses](../signet/spec/witness.md) and the [policy grammar](../general/reference/policy-grammar.md).
 
 ## The documents
 
@@ -38,7 +49,7 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 | Document | What it specifies | Status | Stability |
 |---|---|---|---|
 | [Signing base](../signet/spec/signing-base.md) | the exact bytes every signature covers, for all eight signed shapes, the signature envelope, and how a verifier reports | normative | **frozen** |
-| [Test vectors](../signet/spec/test-vectors.json) | byte-exact inputs, signing bases, keys and signatures for every signed type and a key handover | normative | **frozen** |
+| [Test vectors](../signet/spec/test-vectors.json) | byte-exact inputs, signing bases, keys and signatures for every type a site signs and a key handover. The messages-key signature and a discovery service's signatures are pinned in their own pages, not here | normative | **frozen** |
 | [Key history](../signet/spec/key-history.md) | a site's published key chain, the rotation message, and how an old signature resolves to the key that made it | normative | signed bytes **frozen**; the chain's container is part of `.well-known/polis` |
 | [Witnesses](../signet/spec/witness.md) | every signature a discovery service makes, and the witness set a site carries | normative | signed bytes **frozen** |
 | [Licence](../signet/spec/license.md) | the signed licence and the terms block in frontmatter | normative | signed bytes **frozen** |
@@ -70,6 +81,26 @@ custom type's files are therefore **unsigned**: a reader MUST treat them as unsi
 guessing which family it belongs to. Bundles can declare new types, and those types can be rendered, listed and served;
 they cannot yet be signed. A generic signing rule for declared types would be an addition to the signing base, and it
 would arrive as a new, announced version of it.
+
+## What isn't specified yet
+
+These are needed to build some parts of polis, and no normative document holds them yet. Until one does, the reference
+implementation is the only statement of them.
+
+- **Requests to a discovery service.** Registering a site, registering content (which is also a comment's blessing
+  request), deciding a blessing, unpublishing, telling the service about a key rotation or a branch, sending a stream
+  event, and the signed headers of a private read. The payloads are shown in the
+  [discovery service's API reference](../ds/developer/api-reference.md), and four of them, with their golden bytes, in
+  [delegation §5.3](../signet/spec/delegation.md). ⚠️ They are written with different escaping from signed files:
+  [delegation §5](../signet/spec/delegation.md) says how. There are no test vectors for them.
+- **The tag file's rules.** [The signing base](../signet/spec/signing-base.md) gives its signed fields; its path, the
+  rules for a tag's name and what it may tag are only in the reference code (`cli-go/pkg/tag`).
+- **A comment's life end to end**, from writing it to its entry in the post author's blessing list. The parts are here
+  (frontmatter, object identity, the blessing list, the discovery service's requests); the sequence is described only in
+  [the content system](../general/concepts/content-system.md).
+- **The version history beside each post** (`.versions/`): published, read by `polis extract`, and not specified.
+- **An agent with its own key** (delegation's mode B): reserved, not specified.
+- **Signing a custom content type**: see above.
 
 ## What conformance means
 

@@ -9,49 +9,35 @@ Its packages are importable, and the webapp is built on them.
 **Prerequisites:** Go 1.26+ (the `go` line in `go.mod`; with `GOTOOLCHAIN=local` an older Go refuses to build)
 
 ```bash
-# Development build
-go build ./cmd/polis
-
-# Run
-./polis render --force
+# Build, stamped with this version (without -ldflags it reports "dev", and so does every file it signs)
+go build -ldflags "-X main.Version=$(cat version.txt)" -o polis ./cmd/polis
 ./polis version
 ```
+
+Run `polis init` in a folder of its own, never here: it writes a site, with its private key, into the current
+directory.
 
 ## Distribution Builds
 
 ```bash
 # Linux (amd64)
-GOOS=linux GOARCH=amd64 go build -ldflags="-s -w" -o polis-linux-amd64 ./cmd/polis
+V=$(cat version.txt)
+GOOS=linux GOARCH=amd64 go build -ldflags="-s -w -X main.Version=$V" -o polis-linux-amd64 ./cmd/polis
 
 # macOS (Apple Silicon)
-GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w" -o polis-darwin-arm64 ./cmd/polis
+GOOS=darwin GOARCH=arm64 go build -ldflags="-s -w -X main.Version=$V" -o polis-darwin-arm64 ./cmd/polis
 
 # macOS (Intel)
-GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w" -o polis-darwin-amd64 ./cmd/polis
+GOOS=darwin GOARCH=amd64 go build -ldflags="-s -w -X main.Version=$V" -o polis-darwin-amd64 ./cmd/polis
 
 # Windows
-GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o polis-windows-amd64.exe ./cmd/polis
+GOOS=windows GOARCH=amd64 go build -ldflags="-s -w -X main.Version=$V" -o polis-windows-amd64.exe ./cmd/polis
 ```
 
-## Package Structure
+## The packages
 
-Core packages in `pkg/` are designed to be imported by other Go applications:
-
-| Package | Description |
-|---------|-------------|
-| `pkg/render` | Markdown to HTML conversion and page rendering |
-| `pkg/template` | Mustache-like template engine |
-| `pkg/theme` | Theme template loading |
-| `pkg/signing` | Ed25519 cryptographic signing |
-| `pkg/publish` | Post publishing logic |
-| `pkg/comment` | Comment management |
-| `pkg/blessing` | Blessing workflow |
-| `pkg/discovery` | Discovery service HTTP client |
-| `pkg/snippet` | Snippet file management |
-| `pkg/metadata` | Public index (JSONL) management |
-| `pkg/site` | Site validation and initialization |
-| `pkg/hooks` | Post-action automation |
-| `pkg/url` | URL normalization utilities |
+What each package in `pkg/` holds, and the rules for importing them, are in
+[packages.md](../docs/cli/developer/packages.md).
 
 ## `pkg/` is an implementation detail, not a supported library surface
 
@@ -96,17 +82,6 @@ result, _ := publish.PublishPost(site, content, filename, privateKey)
 
 The Go CLI has every polis command (`init`, `post`, `comment`, `render`, `blessing`, `follow`, `clone`, `branch` and the rest). See the [CLI Command Reference](../docs/cli/user/command-reference.md) for the full list.
 
-## Template System
-
-The Go CLI implements the same Mustache-like template syntax as the bash CLI:
-
-- `{{variable}}` - Variable substitution
-- `{{> snippet}}` - Partial includes (global-first by default)
-- `{{> theme:snippet}}` - Theme-first lookup
-- `{{#section}}...{{/section}}` - Loop blocks
-
-Resolution order for snippets without explicit extension: `.md` → `.html` → exact
-
 ## Testing
 
 ```bash
@@ -124,7 +99,7 @@ go test -v ./pkg/render/...
 
 For comprehensive CLI documentation, see [`docs/cli/`](../docs/cli/README.md):
 
-- [Command Reference](../docs/cli/user/command-reference.md) — Complete CLI usage guide
+- [Command Reference](../docs/cli/user/command-reference.md) — every command, and installing a release
 - [JSON Mode](../docs/cli/user/json-mode.md) — Machine-readable output format
 - [Templating](../docs/cli/user/templating.md) — Template syntax, variables and snippets
 - [Package Structure](../docs/cli/developer/packages.md) — Import rules and version propagation

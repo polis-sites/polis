@@ -268,7 +268,17 @@ marker after its existing fields, in this order:
 ```
 
 The post's or comment's own frontmatter carries the same marker, inside its signature. Golden bytes for all
-four shapes, marked and unmarked: `discovery-service/core/contract-fixtures/content-marker-signature.json`.
+four shapes, each unmarked then marked (registration, then unpublish), exactly as signed:
+
+```
+{"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","version":"sha256:ab0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcd","author":"alice.example","metadata":{"published_at":"2026-11-22T12:00:00Z","title":"Hello"}}
+{"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","version":"sha256:ab0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcd","author":"alice.example","metadata":{"published_at":"2026-11-22T12:00:00Z","title":"Hello"},"agent":"Claude Code","grant":"https://alice.example/content/pub.polis.core/attestation/g.json"}
+{"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","timestamp":"2026-11-22T12:00:00Z"}
+{"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","timestamp":"2026-11-22T12:00:00Z","agent":"Claude Code","grant":"https://alice.example/content/pub.polis.core/attestation/g.json"}
+```
+
+Each is signed under namespace `file` with the site's key; the reference client and the discovery service both test
+against these four strings.
 ⛔ **A re-registration is not the agent's act**: operator upkeep re-registers unmarked (next section), whatever
 the file says, which is why the marker comes from the act and is never read back from the file.
 

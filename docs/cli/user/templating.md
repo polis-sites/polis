@@ -2,9 +2,10 @@
 
 *For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [CLI](../README.md) — *Code* [`cli-go/pkg/template`](../../../cli-go/pkg/template) — *See also* [concept](../../general/concepts/themes.md)
 
-Themes and shapes now ship inside bundles: a [shape](../../general/concepts/shapes.md) provides a site's templates and a [theme](../../general/concepts/themes.md) provides its CSS. Those two pages describe how they are installed, chosen and customised. This page covers the template language itself: the Mustache-like syntax, the variables templates can use, and how snippets are resolved.
-
-The earlier version of this page also described the theme system as it worked before bundles; that material has been retired. The last full version is at [v0.66.0](https://github.com/polis-sites/polis/blob/v0.66.0/docs/cli/user/templating.md).
+⚠️ **Making a theme for a site today? You don't need this page:** a v5 theme is tokens, never templates
+([themes](../../general/concepts/themes.md)). This is the template language the [shapes'](../../general/concepts/shapes.md)
+own files are written in, and the one a theme for the unsupported blog or stream shape may use to ship templates of its
+own. It covers the Mustache-like syntax, the variables templates can use, and how snippets are resolved.
 
 ## Snippets
 
@@ -24,10 +25,6 @@ the defaults by creating snippets in `site/snippets/`.
 
 ⚠️ The installed bundle themes under `.polis/bundles/pub.polis.core/themes/` are CSS-only and carry no
 snippets, so tier 2 applies only to a theme you add under `site/themes/`.
-
-> **Migration note:** Pre-bundle-refactor sites used `.polis/themes/<name>/snippets/`
-> and `.polis/themes/_base/snippets/`. Patrol/Medic (hosted) and Tailor
-> (self-hosted) migrate these locations into the bundle layout above.
 
 ### Explicit Tier Selection
 

@@ -2,8 +2,6 @@
 
 *For* [Writers](../README.md#writing-on-polis) · [Contributors](../README.md#contributing-to-polis) — *Kind* [Reference](../README.md#kinds-of-page) — *Component* [CLI](README.md)
 
-**Audience:** CLI users deciding which binary they need, and developers changing either one.
-
 polis has two CLI implementations. They share the **signed file formats**: either one verifies what the other signed.
 They do not share a **feature set**.
 
@@ -291,7 +289,200 @@ newly-accepted divergence gets recorded.
 
 - No Go toolchain, no binary for your platform, and you can read the script you are running
 - Auditing what the CLI does without compiling anything — it is one readable file
-- Systems where a ~10,000-line bash script with `jq` is easier to justify than a ~21 MB binary
+- Systems where a 10,000-line bash script with `jq` is easier to justify than a ~21 MB binary
+
+## Installing the bash CLI
+
+> You don't need this for the Go CLI ([installing it](user/command-reference.md#installation)). ⚠️ The bash CLI makes only old-style (v3) sites, and can't render one until you give
+> it a theme; start a new site with the Go CLI. What else it lacks is in [implementation parity](#command-matrix).
+
+### Prerequisites
+
+- **OpenSSH 8.0+** (for Ed25519 signing with `-Y` flag)
+- **jq** (JSON processor for index management and JSON mode)
+- **curl** (for API communication with discovery service)
+- **sha256sum** or **shasum** (for content hashing)
+- **git** (optional, for version control integration)
+- **pandoc** (optional, required only for `polis render` command)
+
+### Install Dependencies
+
+```bash
+# Linux (Debian/Ubuntu)
+sudo apt-get install openssh-client jq curl coreutils git
+sudo apt-get install pandoc  # Optional: for polis render
+
+# macOS
+brew install openssh jq curl coreutils git
+brew install pandoc  # Optional: for polis render
+```
+
+### Install polis CLI
+
+```bash
+# Option 1: Add the directory holding the polis script to PATH (quick start)
+export PATH="/path/to/dir-containing-polis:$PATH"
+
+# Option 2: Create symlink
+sudo ln -s /path/to/polis /usr/local/bin/polis
+
+# Verify installation
+polis --help
+```
+
+### Option 3: Copy to your content repository
+
+For production use, copy the CLI tools directly into your content repository. This keeps your site self-contained—CLI versions are locked to your content, and everything deploys together.
+
+```bash
+# Create your content repository
+mkdir my-site && cd my-site
+git init
+
+# Copy the CLI script (and, optionally, the upgrade script) into it
+mkdir -p bin
+cp /path/to/polis ./bin/
+cp /path/to/polis-upgrade ./bin/
+
+# Initialize your site
+./bin/polis init
+
+# Add bin/ to .gitignore if you don't want to version the CLI
+# Or commit it to lock the CLI version with your content
+```
+
+**What to copy:**
+- `polis` — Main CLI
+- `polis-upgrade` — Upgrade script (optional)
+- a `themes/` directory **beside the `polis` script**, if you want `init` to install themes from it — bash `init` copies themes from `<script dir>/themes` into `.polis/bundles/pub.polis.core/themes/` and warns if there is none
+
+**Why this approach:**
+- Your site is fully self-contained
+- CLI version is locked to your content (no surprise breakage from updates)
+- Works offline after initial setup
+- Easy to deploy—just push your repo
+### Troubleshooting
+
+#### "ssh-keygen: command not found"
+Install OpenSSH client (see *Prerequisites* above).
+
+#### "jq: command not found"
+Install jq JSON processor (see *Prerequisites* above).
+
+#### "pandoc is required for rendering"
+Install pandoc to use `polis render`: `apt install pandoc` (Linux) or `brew install pandoc` (macOS). The Go CLI renders without it.
+
+## Bash-only forms
+
+What the bash CLI has that the Go CLI does not. Each is a form of a shared command.
+
+### Publishing from stdin
+
+The Go CLI reads a file and has no `-` form and no `--title`.
+
+You can pipe content directly to `polis post` and `polis comment` without creating temporary files:
+
+```bash
+# Basic usage
+echo "# My Post" | polis post -
+
+# Specify filename
+echo "# My Post" | polis post - --filename my-post.md
+
+# Specify title
+echo "Content without heading" | polis post - --title "My Title"
+
+# Both options
+echo "Content" | polis post - --filename post.md --title "My Title"
+
+# From file redirect
+polis post - < draft.md
+
+# From curl
+curl -s https://example.com/draft.md | polis post -
+
+# From heredoc
+polis post - << 'EOF'
+# My Post
+Content here
+EOF
+
+# Piping with preprocessing
+grep -v "^Draft:" draft.md | polis post - --filename final.md
+```
+
+**Options:**
+- `--filename <name>` - Specify output filename (default: `stdin-TIMESTAMP.md`)
+- `--title <title>` - Override title extraction
+
+**For comments:**
+```bash
+# Comment from stdin
+echo "# My reply" | polis comment - https://bob.com/posts/original.md
+
+# With filename
+echo "# Reply" | polis comment - https://bob.com/post.md --filename my-reply.md
+
+# With title override
+echo "Content" | polis comment - https://bob.com/post.md --title "My Reply"
+```
+
+**JSON mode:**
+```bash
+echo "# Test" | polis --json post - --filename test.md | jq
+```
+
+### `render`: the embedded source
+
+Each HTML file the Bash CLI renders ends with the source's frontmatter in an HTML comment:
+
+```html
+<!--
+=== POLIS SOURCE ===
+Source: https://alice.example.com/posts/20260106/hello.html
+title: Hello World
+published: 2026-01-06T12:00:00Z
+current-version: sha256:abc123...
+signature: U1NIU0lH...
+=== END POLIS SOURCE ===
+-->
+```
+
+Only the frontmatter is included, not the body. To verify a post, fetch its signed source under
+`content/` — see [Signature Verification](user/command-reference.md#signature-verification).
+
+### `render`: snippet markers
+
+By default, `polis render` injects hidden markers around snippet content to enable in-browser snippet editing in the webapp. Each snippet inclusion (`{{> snippet-name}}`) is wrapped with:
+
+```html
+<!-- POLIS-SNIPPET-START: global:snippet-name path=snippet-name -->
+<span class="polis-snippet-boundary" data-snippet="global:snippet-name"
+      data-path="snippet-name" data-source="global" hidden></span>
+<!-- actual snippet content -->
+<!-- POLIS-SNIPPET-END: global:snippet-name -->
+```
+
+**Marker behavior:**
+- The hidden `<span>` provides a DOM anchor for JavaScript without affecting layout
+- `data-snippet` contains the snippet identifier (source:name format)
+- `data-path` contains the snippet path as written in the template, without its `global:`/`theme:` prefix
+- `data-source` indicates "global" (from `site/snippets/`) or "theme" (from theme)
+- Nested snippets each get their own markers, creating a hierarchy
+
+**Disabling markers:**
+
+For production deployments or when you want clean HTML without markers:
+
+```bash
+polis render --no-markers
+```
+
+This is useful for:
+- Production builds where markers are unnecessary
+- Debugging template output without extra HTML
+- Compatibility with strict HTML validators
+
 
 ## Related
 
@@ -302,4 +493,4 @@ newly-accepted divergence gets recorded.
 
 ⚠️ **Dead bash code, not a divergence:** `update_domain_in_blessed_comments` and
 `update_domain_in_comment_file` are left over from a removed domain-migration command and have no caller.
-The first also filters on a `.posts` key `blessed.json` does not have. Neither CLI has a domain-move command.
+The first also filters on a `.posts` key `blessed.json` does not have. Neither CLI moves a site in place; the Go CLI's `polis branch` continues one at a new address, and bash has no counterpart (see `branch` above).

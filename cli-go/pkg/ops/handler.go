@@ -50,6 +50,9 @@ type HandlerEnv struct {
 	// Announcer is how this host registers a post it has just published, or
 	// nil to register it before the operation answers.
 	Announcer *publish.Announcer
+	// OwnThemes: a v5 site's own themes are listed (ThemeSite.OwnThemes);
+	// true only where the site has no operator.
+	OwnThemes bool
 }
 
 // ExecutableHandler dispatches to an external binary via JSON stdin/stdout.

@@ -205,7 +205,7 @@ func (h *handlers) handleDescription(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e := h.engine
-	o := apidesc.Options{SiteURL: e.BaseURL, MCP: apidesc.InstanceMCP(e.Capabilities, e.BaseURL)}
+	o := apidesc.Options{SiteURL: e.BaseURL, MCP: apidesc.InstanceMCP(e.Capabilities, e.BaseURL, e.OperatorServesMCP)}
 	// ⭐ A scoped token is shown only what it can do, so a generated tool never
 	// always answers 403. No token (the public document) or the owner's full
 	// token sees everything. An unrecognised token sees the public document.

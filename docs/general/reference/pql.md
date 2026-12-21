@@ -1,8 +1,8 @@
-# PQL v0 — polis Query Language
+# PQL: the polis query language
 
-*For* [Developers](../../README.md#building-on-polis) — *About* [Content](../README.md#content) — *Kind* [Spec](../../README.md#kinds-of-page) — *Code* [`cli-go/pkg/pql`](../../../cli-go/pkg/pql) — *See also* [concept](../concepts/infinity-stream.md) · [reference](../../ds/developer/pql-json-api.md)
+*For* [Developers](../../README.md#building-on-polis) — *About* [Content](../README.md#content) — *Kind* [Spec](../../README.md#kinds-of-page) — *Code* [`cli-go/pkg/pql`](../../../cli-go/pkg/pql) — *See also* [concept](../concepts/shapes.md) · [reference](../../ds/developer/pql-json-api.md)
 
-> See also: [infinity-stream.md](../concepts/infinity-stream.md) (the surface PQL drives) and [policy-grammar.md](policy-grammar.md) (the sibling grammar PQL is intentionally aligned with).
+> See also: [shapes](../concepts/shapes.md) (the public pages whose views are PQL sentences) and [policy-grammar.md](policy-grammar.md) (the sibling grammar PQL is intentionally aligned with).
 >
 > **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. The [PQL JSON API](../../ds/developer/pql-json-api.md) is the public contract for its `/pql/`, and the shared [`pql-golden.jsonl`](pql-golden.jsonl) holds its parser to the same grammar as the Go one.
 
@@ -24,15 +24,14 @@ clicking around. Sharing a filter means screenshots. A teammate
 asking "how did you see that?" gets a description, not a link.
 
 PQL turns the filter into a **sentence the user can read and a URL
-the user can share.** Every view in the stream surface is one PQL
-sentence. The sentence is the source of truth: change the URL,
+the user can share.** Every list in the owner app, and every view of a
+site's public pages, is one PQL sentence. The sentence is the source of truth: change the URL,
 the view re-filters; change the view's filters, the URL updates.
 There is no separate "filter state" hiding anywhere.
 
 That property — *the filter is a first-class citizen, in the URL,
 in human-readable form* — is what makes PQL more than a query
-syntax. It's how polis avoids the modal-nav trap (see
-[infinity-stream.md § Why a single screen](../concepts/infinity-stream.md#why-a-single-screen)).
+syntax.
 
 ## TL;DR
 
@@ -41,7 +40,7 @@ syntax. It's how polis avoids the modal-nav trap (see
 | Sentence (UI) | `all activity from my network` |
 | URL | `/pql/all+activity+from+my+network` (a site's); in the owner app `/_/gather/pql/all+activity+from+my+network` |
 | Encoding | every token separated by `+` |
-| Grammar | `qualifier type "from" scope [modifier]` |
+| Grammar | `qualifier type [relation scope] [modifier]`, the relation being `from`, `about` or `on` ([grammar](#grammar)) |
 
 The URL is isomorphic to the displayed sentence — spaces in the UI
 become `+` in the URL, nothing else.
@@ -186,8 +185,11 @@ the dispatcher (server + UI) narrows valid combinations per type:
   [what blessing does, and why the answer depends on who you ask](../concepts/content-types.md#what-blessing-does-and-why-the-answer-depends-on-who-you-ask).
 
 ### `type=profiles`
-- Allowed scopes: `my network`, `all polis` (the only meaningful
-  vocabulary for a directory view)
+- Allowed scopes on a site: `me`, `my network` (who you follow and who
+  follows you, each marked), `my mutuals` (who you both follow: whom a
+  message can go to), the site itself, `<this site>'s network` (the sites
+  it follows), and `all polis`. Any other site's handle is refused (`400`):
+  a site doesn't list another site's follows
 - Allowed modifiers: `by name` (default), `by activity`
 
 ### `type=messages`
@@ -231,60 +233,26 @@ Where `/_/` lands, and what happens to an address from the previous app, is the 
 
 ## Worked examples
 
-⚠️ The tables below are the previous (v4) owner app's icon presets and addresses, kept as worked examples of the
-encoding; the v5 app puts the same sentences under a section (`/_/write/pql/all+comments+from+all+polis+to+bless`).
+The owner app's lists are sentences, each at an address under its section:
 
-Every icon-preset in the topbar nav mapped to a canonical PQL URL:
-
-| Icon | Sentence | URL |
+| Where | Sentence | Address |
 |---|---|---|
-| **gateway** | all activity from my network | `/_/pql/all+activity+from+my+network` |
-| **paragraph** | all posts from me by date | `/_/pql/all+posts+from+me+by+date` |
-| **comment** | all comments from all polis to bless | `/_/pql/all+comments+from+all+polis+to+bless` |
-| **people** | all profiles from my network by name | `/_/pql/all+profiles+from+my+network+by+name` |
-| **envelope** | all messages from my mutuals by date | `/_/pql/all+messages+from+my+mutuals+by+date` |
+| gather, my network | all posts from my network | `/_/gather/pql/all+posts+from+my+network` |
+| gather, all polis | all activity from all polis | `/_/gather/pql/all+activity+from+all+polis` |
+| gather, about me | all activity about me | `/_/gather/pql/all+activity+about+me` |
+| write, comments waiting for a blessing | all comments from all polis to bless | `/_/write/pql/all+comments+from+all+polis+to+bless` |
+| message | all messages from my mutuals | `/_/message/pql/all+messages+from+my+mutuals` |
 
-Selecting an entry in a list view often changes the scope to a
-specific handle, producing URLs like:
-
-| Sentence | URL |
-|---|---|
-| all messages from alice.polis.pub by date | `/_/pql/all+messages+from+alice.polis.pub+by+date` |
-| all posts from alice.polis.pub by date | `/_/pql/all+posts+from+alice.polis.pub+by+date` |
-
-## The sentence-filter widget
-
-⚠️ This widget was the previous (v4) owner app's, removed with that app in November 2026; this section is
-kept as the record of how it composed sentences. The v5 app has no slot widget: gather offers its filters and
-a search, each a sentence on `/v1/query`, and any other sentence can be given as an address
-(`/_/<section>/pql/<sentence>`), to `/v1/query`, or to the `query_pql` tool.
-
-The topbar's centered widget is a UI surface for composing PQL sentences without typing. It is the inverse of the URL parser: the user manipulates slots, the widget produces a sentence, the sentence becomes a URL.
+The same sentence asked of the site as JSON, by a script or an agent (the owner's token for a sentence only the
+owner may read):
 
 ```
-   ┌──────────────────────────────────────────────────────────────────────┐
-   │  [all]  [activity]  from  [my network]  [by date]                    │
-   │  ^      ^                  ^             ^                            │
-   │  │      │                  │             │                            │
-   │  │      │                  │             └ modifier slot              │
-   │  │      │                  └ scope slot                               │
-   │  │      └ type slot                                                   │
-   │  └ qualifier slot (currently locked to "all"; "new" reserved)         │
-   └──────────────────────────────────────────────────────────────────────┘
+GET /pql/all+posts+from+all+polis+by+date          (Accept: application/json)
+GET /v1/query?pql=all+comments+from+all+polis+to+bless
 ```
 
-**Slot behavior.** Each slot is a dropdown wired to the vocabulary documented above. Slot changes immediately:
-
-1. Update the local widget state.
-2. Compose the new sentence (`qualifier type "from" scope [modifier]`).
-3. `replaceState` the new URL (`/_/pql/<sentence>`).
-4. Notify the stream controller (`window.PolisStream.setFilterType` / `setFilterScope` / `setFilterModifier` / `setFilterQualifier`), which re-runs the fetch + render cycle.
-
-**Type-conditional slot visibility.** When `type=messages` is selected on a thread view, the modifier slot hides (no meaningful sort choice). When `type=drafts` is selected, the scope slot locks to `me`. When `type=activity` is selected, the modifier slot disappears. The widget enforces what the [type-conditional rules](#type-conditional-rules) document — every UI affordance maps directly to a vocabulary rule.
-
-**Site-typeahead.** For `type=messages`, the scope dropdown offers a `site` entry that opens a handle typeahead: pick a polis handle (`alice.polis.pub`) and the scope becomes that handle, producing `… from alice.polis.pub …`. For every other type the entry is hidden, because a handle typed there is not yet wired to a server-side filter; a handle scope still works when typed into the URL.
-
-**Icon-row presets vs widget composition.** Clicking an icon button (gateway, paragraph, comment, people, envelope) loads a *preset* PQL sentence — fast common views. Composing in the widget is the *general case* — anything the grammar allows. Both produce URLs that look the same; nothing about a preset path is privileged.
+A handle as the scope narrows to one site: `all posts from alice.polis.pub by date` is
+`/pql/all+posts+from+alice.polis.pub+by+date`.
 
 ## Tenant-relative PQL (the `from` clause is optional on a tenant)
 
@@ -305,8 +273,8 @@ the bar reads `…/pql/all+posts+by+date`, not the verbose form. The
 discovery service has no single tenant, so a missing clause there
 defaults to `from all polis` (the cross-tenant index).
 
-The owner SPA always uses explicit scopes (`from me`, `from my
-network`) under its `/_/pql/…` shell route.
+The owner app always uses explicit scopes (`from me`, `from my
+network`), under `/_/<section>/pql/…`.
 
 ## Scope-resolution boundary (who resolves what)
 
@@ -330,7 +298,8 @@ what it will resolve:
 - **Tenant webapp** (`<handle>.polis.pub/pql/…`) resolves first-person
   scopes only for the authenticated owner (same-origin session); it
   rejects them for anonymous visitors. It also rejects the `about`
-  relation and FQ event types (DS-only).
+  relation, except in `all activity about me` (the owner's own), and FQ
+  event types (DS-only).
 
 Why the line: a first-person scope's *meaning* depends on whose follow
 graph it's read against. The owner's site is the authority on "my
@@ -343,7 +312,7 @@ initial boundary, revisitable later.
 `GET /pql/<sentence>` content-negotiates on `Accept`:
 
 - `Accept: application/json` (or `?format=json`) → the JSON envelope.
-- otherwise → the HTML infinity-stream page.
+- otherwise → the site's page showing that view.
 
 The envelope is **versioned** so the shape can evolve without breaking
 integrators:
@@ -379,7 +348,7 @@ items; on the DS `items` are raw stream events (and there is no
 
 These exist in the grammar but are currently not surfaced in the UI:
 
-- **`new` qualifier** — reserved. The dropdown only ships `all`:
+- **`new` qualifier** — reserved. Only `all` is offered:
   read-state tracking proved unreliable enough that filtering on it
   produced confusing results, so the `new` option was withdrawn until
   that is revisited.
@@ -388,31 +357,11 @@ These exist in the grammar but are currently not surfaced in the UI:
 
 These were once valid PQL but are no longer:
 
-- **`follows` type** — removed by the 06-profiles work. "Follows" was
-  a verb pretending to be a noun. The replacement: follow events
+- **`follows` type**. "Follows" was a verb pretending to be a noun. Follow events
   surface inside `type=activity` as terse single-line entries
   ("alice.polis.pub followed bob.polis.pub"); profile management
-  uses `type=profiles`. Old URLs like `/_/pql/all+follows+from+me+by+name`
-  parse to "unknown type" and fall back to the default filter.
-
-## Tier model
-
-PQL captures the **high-order filter view**. It deliberately does
-not capture sub-states:
-
-| State | URL behavior |
-|---|---|
-| Filter view | `/_/pql/<sentence>` (URL-addressable) |
-| Focus mode on a post | URL stays the same (modal, dismissed by ESC) |
-| Inline editor open | URL stays the same (modal, dismissed by close) |
-| Comment thread expanded | URL stays the same (modal) |
-| DM composer | URL stays the same (modal) |
-
-This is a deliberate choice — sub-states have natural dismissal
-gestures (ESC, click-outside, explicit close) and don't need history
-fidelity. The URL captures the answer to "how do I see X?" — the
-filter view a user would share in a message-board recommendation —
-not every UI state. Browser back exits the filter, not the sub-state.
+  uses `type=profiles`. A sentence naming it, like `all follows from me by name`, is
+  refused as an unknown type (`400`).
 
 ## Internal value mapping
 
@@ -451,33 +400,13 @@ tests enforce agreement.
 and its parse tree. Which items a parsed sentence selects on a given site is specified only by the
 prose on this page, and checked by each implementation's own tests, not by a shared corpus.
 
-## Future direction
+## Related grammar
 
-PQL is intentionally aligned with [`policy-grammar.md`](policy-grammar.md) (the inbound-rule grammar — same `qualifier type scope` shape). A user fluent in one is fluent in both. That alignment isn't decoration; it's a bet that *sentence-as-filter* and *sentence-as-rule* converge as polis matures.
+PQL is aligned with [`policy-grammar.md`](policy-grammar.md) (the inbound-rule grammar, the same `qualifier type
+scope` shape), so a reader fluent in one reads the other. No command runs a PQL sentence from the CLI; the Go parser
+(`cli-go/pkg/pql`) is importable.
 
-### Already shipped
-
-Three extensions this page once listed as future work are live:
-
-- **Cross-network queries.** The discovery service serves `GET /pql/<sentence>` with the same vocabulary, returning raw stream events as JSON (public scopes only — see [Scope-resolution boundary](#scope-resolution-boundary-who-resolves-what)). A reader without a polis site of their own can query it.
-- **PQL as a programmable surface.** A site answers a sentence as JSON at `/v1/query` (the owner's token for
-  sentences only the owner may read), and an agent asks it through the `query_pql` tool: "all posts from my
-  network by date" is something a script, a digest or an assistant can run.
-- **Public-surface PQL.** Every tenant serves `/pql/<sentence>` to anonymous visitors, with the relation+scope clause defaulting to the tenant (see [Tenant-relative PQL](#tenant-relative-pql-the-from-clause-is-optional-on-a-tenant)).
-
-### Near-term extensions
-
-- **CLI integration.** A command that runs a PQL sentence against the local feed cache and prints results. The Go parser the CLI would use (`cli-go/pkg/pql`) already exists; no command does yet.
-- **New vocabulary.** Adding `by popularity`, `to review`, `with images`, `with attachments`, `from my topic <tag>`, etc. is intentionally cheap — modifiers are keyword-led, so each new term is one entry in [`pql-vocabulary.json`](pql-vocabulary.json), a golden line, and one row in this doc.
-- **Read-state revisited.** The `new` qualifier is currently locked off; future work re-enabling unread-tracking would surface it again. Same for "trending" / "popular" qualifiers that depend on cross-tenant signals only the DS can compute.
-
-### Architectural ambitions
-
-- **Policy ↔ PQL convergence.** A user-author who writes `deny pub.polis.comment from all polis at spam.example.com` in their policy file is already speaking a PQL-shaped sentence. A future tool could let an author *select content via PQL* and then *write a policy rule from the same selection*. The shared grammar makes this a one-step UI.
-- **Saved sentences.** A user marking a sentence as a favorite — "all comments from my network to bless" — gets it as one of their own views in gather. The plumbing is already there; the UX is the gap.
-- **Composed sentences.** Future grammar growth might allow `and` / `or` between scopes ("from my network or from alice.polis.pub"). The parser is positional today; intersecting/uniting scopes requires a small grammar extension.
-
-This doc is the authoritative spec — the Go and TypeScript parsers, and any future one, agree on the vocabulary documented here. The grammar is the contract.
+This page is the authoritative spec: the Go and TypeScript parsers agree on the vocabulary documented here.
 
 ## Pointer
 
@@ -487,9 +416,7 @@ Parser implementations (all assert against the shared
 - **Go** — `cli-go/pkg/pql/` (a site's `/pql/` and `/v1/query`; `TestGoldenCorpus`, `TestVocabularyMatchesCanonical`)
 - **TS** — `discovery-service/core/pql.ts` (DS `/pql/` endpoint; `core/pql.test.ts`)
 
-The previous owner app's JS parser (`pql.js`) was removed with that app. The stream shape's page script
-keeps only the mapping from its filters to sentence tokens, against `pql-vocabulary.json`; the server
-parses every sentence.
+The server parses every sentence; no page carries a parser of its own.
 
 Endpoints: tenant `GET /pql/<sentence>`
 (`webapp/internal/server/handlers_pql.go`); discovery service

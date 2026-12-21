@@ -2,7 +2,7 @@
 
 *for anyone reading a hosted polis fleet from the outside — and for the operator who runs it*
 
-*For* [Writers](../../README.md#writing-on-polis) · [Operators](../../README.md#running-polis) — *Kind* [Guide](../../README.md#kinds-of-page) — *Component* [Hosted service](../../ops/README.md) — *See also* [concept](../concepts/verification.md)
+*For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Operators](../../README.md#running-polis) — *Kind* [Guide](../../README.md#kinds-of-page) — *Component* [Hosted service](../../ops/README.md) — *See also* [concept](../concepts/verification.md)
 
 polis.pub's Judge checks every site it hosts and publishes a signed record when a site's state
 changes. This guide covers how to find those records, how to answer *"what could Judge not verify in
@@ -143,11 +143,10 @@ curl -s https://judge.polis.pub/.well-known/polis-judge-status.json
 ```json
 {
   "type": "pub.polis.judge.status",
-  "publishing": "muted",
-  "reason": "switch",
-  "since": "2026-09-14T09:00:00Z",
-  "updated": "2026-09-14T12:00:04Z",
-  "note": "Judge is NOT publishing (switch). Absence of an integrity observation since `since` says NOTHING about any site."
+  "publishing": "active",
+  "since": "2026-10-13T16:24:27Z",
+  "updated": "2026-12-20T20:32:29Z",
+  "note": "Judge is publishing integrity observations. An empty result set means no site changed state, not that no site was examined."
 }
 ```
 

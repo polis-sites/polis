@@ -10,8 +10,10 @@ disagree, one of them is a bug.
 works, what it shows and asks for, the names and addresses of every place) is the v5 spec's, which
 points here for anything visual. The two never repeat each other.
 
-**For an agent changing a site:** keep to these rules. A theme supplies tokens, never layout; the
-token contract is the [themes](../../general/concepts/themes.md) page's. The same text is given to
+**For an agent changing a site:** keep to these rules. A theme supplies tokens, never layout. Read
+the token contract, with the site's own values, from the `theme_tokens` tool (`GET /v1/site/tokens`),
+and change them with `site_set_tokens`; the [themes](../../general/concepts/themes.md) page lists it
+too. The same text is given to
 agents over MCP (the `polis://style-guide` resource) and served beside polis.pub's agent files, at
 `/for/agents/style-guide`, and on a self-hosted instance at the same path.
 
@@ -24,6 +26,11 @@ avatar, or an icon for a settings group. Where a rule says *measured*, it was ch
 ## 1. Tokens
 
 Every v5 page declares the same `:root` tokens. Use the token, never its value.
+
+⚠️ **These are the owner app's CSS variables (`frame.css`), not the theme token contract.** The
+names overlap and mean different things: here `--bg-light` is the page and `--bg` the footer,
+while in the contract, and on a public site, `bg` is the page and `bar` the top bar and footer. A
+site's look is set through the contract ([themes](../../general/concepts/themes.md#the-token-contract)).
 
 ### Colour
 

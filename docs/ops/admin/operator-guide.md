@@ -2,6 +2,8 @@
 
 *For* [Operators](../../README.md#running-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../../README.md#kinds-of-page) — *Component* [Hosted service](../README.md) — *See also* [spec](../../signet/spec/custody.md) · [guide](../../signet/guides/network-health.md)
 
+⚠️ **The hosted service's source is not public**, so nobody outside polis.pub can be the operator this page addresses yet. It is published so you can see what a host of other people's sites takes on, and what polis.pub promises; the settings it names belong to a binary that is not released.
+
 > **Audience: an operator who is not polis.pub.** Someone who has a copy of the code, a volume,
 > a domain, and other people's sites on it.
 >

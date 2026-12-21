@@ -129,7 +129,33 @@ test('another site\'s reads expire; the displayed site\'s wait for its webhook',
   };
   const byDefault = await read(polisFetch);
   assert.equal(byDefault['bob.example'], 3600);
-  assert.equal(byDefault['discover.polis.pub'], 3600);
+  assert.equal(byDefault['ds.polis.pub'], 3600);
   assert.equal((await read(createPolisFetch({ others: 600 })))['bob.example'], 600);
   for (const others of [0, -1, false, 1.5]) assert.throws(() => createPolisFetch({ others }), /seconds/);
+});
+
+test('what no webhook announces expires: comments, follows, profile; posts and the index wait', async () => {
+  const { createPolis } = await import('@polis-pub/sdk');
+  const seen = {};
+  const prev = globalThis.fetch;
+  globalThis.fetch = async (u, init) => {
+    assert.ok(!('polis' in init), 'the mark is for polisFetch, not for the platform');
+    seen[new URL(u).pathname] = init.next.revalidate;
+    const p = new URL(u).pathname;
+    if (p.startsWith('/pql/')) return new Response('{}');
+    if (p.endsWith('index.jsonl')) return new Response(JSON.stringify({ type: 'post', path: 'content/pub.polis.core/post/20261201/x.md', title: 'x', published: '2026-12-01T00:00:00Z' }) + '\n');
+    if (p.endsWith('.md')) return new Response('---\ntitle: x\npublished: 2026-12-01T00:00:00Z\n---\nbody\n');
+    return new Response('{}');
+  };
+  try {
+    const polis = createPolis({ site: SITE, fetch: polisFetch });
+    const [post] = await polis.getPosts();
+    await polis.getPost(post);
+    await polis.getComments(post);
+    await polis.getFollowing();
+    await polis.getProfile();
+  } finally { globalThis.fetch = prev; }
+  const at = (frag) => Object.keys(seen).find((k) => k.includes(frag));
+  for (const p of ['/pql/', 'following.json', '/.well-known/polis']) assert.equal(seen[at(p)], 3600, p);
+  for (const p of ['index.jsonl', '20261201/x.md']) assert.equal(seen[at(p)], undefined, p + ' waits for the webhook');
 });

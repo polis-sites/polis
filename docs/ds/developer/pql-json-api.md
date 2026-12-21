@@ -8,7 +8,17 @@ has its own address), and this
 developer-facing JSON API — see [`../../general/reference/pql.md`](../../general/reference/pql.md)
 for the full grammar. This page is the contract for consuming it as JSON.
 
-There are two hosts:
+**Which one to use.** There are three ways to ask, and they answer different questions:
+
+| Ask | When |
+|---|---|
+| a site's `GET /v1/query?pql=<sentence>` ([site API](../../api/developer/reference.md#reading-content-the-query-operation)) | you are writing an app against one site; the owner's token reaches their private views |
+| a site's `GET /pql/<sentence>` (this page) | a public read of one site, or a link a person can open in a browser |
+| the discovery service's `GET /pql/<sentence>` (this page) | what is happening across every registered site, as raw events |
+
+The grammar is the same everywhere: [PQL](../../general/reference/pql.md).
+
+There are two hosts for `/pql/`:
 
 | Host | Endpoint | `items` are | Scope default (clause omitted) |
 |---|---|---|---|
@@ -21,7 +31,7 @@ The tenant endpoint content-negotiates on `Accept`:
 
 - `Accept: application/json` → the JSON envelope (below).
 - `?format=json` → forces JSON (handy for a browser/curl without headers).
-- otherwise → the HTML infinity-stream page.
+- otherwise → the site's own HTML page for that view (on a v5 site, its v5 page).
 
 The DS endpoint is JSON-only.
 

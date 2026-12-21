@@ -226,6 +226,8 @@ func handleSiteSetTheme(dir, name string) {
 		Warn: func(format string, args ...any) {
 			fmt.Fprintf(os.Stderr, "[!] "+format+"\n", args...)
 		},
+		// The CLI is the owner's own tool on the owner's own copy.
+		OwnThemes: true,
 	}, name)
 	if err != nil {
 		exitError("Failed to set theme: %v", err)

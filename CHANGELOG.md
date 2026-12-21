@@ -5,6 +5,50 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.1] - 2026-12-20
+
+A patch release. **The one-line install now gives you `polis serve`**, a theme of your own works on a site you host yourself, `polis validate` and `polis extract` no longer give wrong answers, and the JavaScript SDK's reads are fixed. Most of the documentation was rewritten: one page to get started, one for hosting your own site, a tour of a site file by file, and a CLI reference that opens with installing. The security pages are corrected on one point to know: clients trust the discovery service for what its stream says (see *Security*).
+
+### Changed
+
+- **[All] The one-line installer installs the bundled binary as `polis`**, so `polis serve` works after it, as the docs say. It unpacks into a temporary folder first, so a refused or empty download installs nothing. Each release still carries the CLI alone (`polis-<system>`) and the server alone, for anyone who wants a smaller binary.
+- **[Webapp] `polis serve` in a folder with no site says so**, and how to make one (`polis init`) or point it at one. It used to open an app with nothing to show.
+- **[CLI] `polis render` says when it leaves your own theme values out.** A `site/v5.json` written by hand whose colours fail the contrast check is left out of the stylesheet; the render now prints each failing pair with its ratio, and `--json` carries them as `withheld` (an empty list when nothing was withheld). A site whose values pass prints nothing new.
+- **[Webapp] The pre-built hook templates are gone.** Nothing has offered them since the old app's setup screens were removed. Hooks are unchanged: an executable `.polis/webapp/hooks/post-publish.sh` still runs after each publish.
+- **[Webapp] A polis.pub site's `api` pointer names its `/mcp`**, in `.well-known/polis` and in the API description's `x-polis-mcp`, now that polis.pub serves it. A site on a laptop still names none.
+- **[Webapp] polis.pub's new-connection and passkey emails name only what polis.pub lets you do**: disconnect or remove the thing, then check your ways to sign in. They used to say to sign out everywhere, which polis.pub has no button for.
+
+### Fixed
+
+- **[All] A theme of your own works on a v5 site you host yourself.** A theme you wrote (a `v5.json` under the core bundle's themes) rendered, but `polis validate` failed the site, `polis site set theme` refused it and `polis theme list` left it out. Your own themes whose definition passes the token check are now offered by all three (the list marks them `own`) and by the app's theme picker. polis.pub is unchanged: its maintenance still keeps a site on a shipped theme.
+- **[All] A site on the daryl theme or either elwood theme no longer fails `polis validate`.** A theme folder holding only a `v5.json` now counts as installed.
+- **[CLI] `polis validate` passes a good site you cloned.** The act log of agents' acts is private, so a clone never has it, and every marked post was reported missing from it. In a copy with no `.polis/` folder the check now says the log wasn't there to check; on your own site a missing act log still fails.
+- **[CLI] `polis extract` prints the version you asked for, or refuses.** Republishing after editing the file in place recorded an empty change, so a version in between could not be rebuilt and `extract` printed later text and exited `0`. Republishing now records the change from the previous version, and `extract` checks what it rebuilds against the version's hash.
+- **[All] Tailor resets a broken shape setting to v5.** When a site's `active_shape` could not be read or named a shape the bundle does not have, Tailor reset it to v4, which is no longer supported. A site whose shape is valid, blog and stream included, is not changed.
+- **[All] The JavaScript SDK, 0.3.1** (`@polis-pub/sdk` and `@polis-pub/next`):
+  - `getLatest()` asks the discovery service, `https://ds.polis.pub`, when you name none. It asked a polis site and failed every time.
+  - `getComments(post)` asks for a post's comments by its signed source, which is what a comment points at. It found none.
+  - With `@polis-pub/next`'s `polisFetch`, comments, follows and the profile are read again after an hour (`createPolisFetch({ others })` sets another number), since no webhook announces them. They had been kept until `polisRefresh`.
+  - The Next.js setup says to keep Cache Components off, and why: new apps have it on by default, and the setup as written did not build there.
+
+### Docs
+
+- **[Docs] One page to get started**, for each place a site can live; **one page for hosting your own site**; and **moving a site off polis.pub**, step by step.
+- **[Docs] A tour of a real polis site, file by file.**
+- **[Docs] The CLI reference opens with installing and an index of every command.** The user manual describes the app people see, and the theme docs cover v5, with every token.
+- **[Docs] The architecture overview says what polis is**, the docs index is arranged by who is reading, and the pages about the old designs are retired.
+- **[Docs] The API front page has a first app**, and the API, discovery-service, Signet and specification pages are corrected. The specifications say what they leave unspecified and where they disagreed, and the stability page says request signatures may change with their API.
+- **[Docs] The security pages are checked against the code**, and now cover the security of a remote instance, deleting a polis.pub account, and the smaller known gaps. The Vercel quick start is no longer marked untried.
+
+### Security
+
+- **[Security] The security pages said clients check each discovery-service stream event's author signature**, and that `require_author_signatures` refuses unsigned events. No client does either, and the setting has no effect. What a client checks is the service's signature on its response; what the stream says about who did what is trusted to the service. The security model and known issues now say so. A per-event check is planned, as a setting.
+- **[Security] A site's verification settings are read over the defaults**, so a setting the file does not name keeps its default. Nothing reads differently today.
+
+### Tailor
+
+**Self-hosters: update `tailor`.** One check changed: `registry-integrity` resets a broken `active_shape` to v5 instead of v4. Install the new `polis` and `tailor` yourself (`tailor` does not download them), run `tailor` to see what it would change, then `tailor --apply` (`--only` and `--skip` pick the steps). The [upgrade guide](docs/cli/user/upgrade-a-site.md) now says where to get Tailor.
+
 ## [0.73.0] - 2026-12-20
 
 A release about **what other people can rely on.** The formats a second implementation needs are written down, with byte-exact test vectors. A site can run with no discovery service at all. Every `--json` answer has one shape. Anyone can follow a v5 site from an ordinary feed reader. And the repository has a new home, `polis-sites/polis`, with licences that let other software reuse the signing code and the specs.

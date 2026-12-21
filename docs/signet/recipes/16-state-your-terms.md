@@ -197,7 +197,7 @@ one.
 | ✅ One authored statement, many machine-readable surfaces | you write `license.json`; `robots.txt`, `rsl.xml`, the page head and the post block are generated |
 | ✅ The terms travel with the work | they are inside the signature, so a copy carries them or stops verifying |
 | ✅ A crawler can read them without fetching a terms page | frontmatter, `<meta>`, `robots.txt` and `rsl.xml` all answer |
-| ⛔ **Nothing enforces any of it** | AIPREF is a *preference* and RSL is a *licence*. Both are statements. A crawler that ignores them is not stopped by anything here — it is only unable to say it did not know |
+| ⛔ **Nothing here enforces any of it** | AIPREF is a *preference* and RSL is a *licence*. Both are statements. A crawler that ignores them is not stopped by anything here — it is only unable to say it did not know. On polis.pub, polis.pub itself refuses the AI training crawlers it lists a page whose terms don't say `train-ai=y` |
 | ⛔ **Terms are not retroactive** | older posts keep what they were signed with |
 | ⛔ **Nothing states terms for you** | if you never choose, your posts carry no block, and that is a true statement about your intent |
 

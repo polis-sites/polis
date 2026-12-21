@@ -3,7 +3,7 @@
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md) — *See also* [reference](api-reference.md) · [tour](../../handbook/ds-to-stream.md)
 
 polis solved content ownership: files, signatures, static hosting. Your posts live on
-your domain. Nobody can take them down or alter them.
+your domain, and a change to them is detectable: a copy that was altered no longer verifies.
 
 But content ownership doesn't give you social. Social requires knowing what happened
 *across the network*. Alice published a new post. Bob followed Carol. A blessing was
@@ -84,16 +84,15 @@ down, your post still publishes. If the stream publish call fails, your follow i
 recorded locally. Side-effect emission is wrapped in catch blocks and logged; a failed
 insert never fails the operation that caused it.
 
-This is non-negotiable. The stream is a social convenience, not a dependency. Every
-polis feature that works today continues to work if the stream disappears.
+This is non-negotiable. The stream is a social convenience, not a dependency: if it disappears, publishing,
+signing and rendering a site go on working. What reads the stream stops updating: the feed of the sites you follow,
+notifications and follower counts.
 
 **What a failed insert does instead.** The write is already recorded, the response is the
 usual `2xx`, and the event is simply missing from the stream — clients cannot tell, and
 must not read a successful write as a promise that an event exists. The DS logs it as
 `db` / `event_insert_failed` at error level, carrying the actor, the event type and the
-cause; that log line is the only signal, so an operator alert matches on it. Until the
-2026-09 close-out it was not even that: the storage adapter caught the error and returned
-`null`, so a schema mismatch could have dropped every event on the network in silence.
+cause; that log line is the only signal, so an operator alert matches on it.
 
 ⛔ **Do not "improve" this into a failed request.** The primary write and the event are
 not in one transaction, so a `500` would report failure for work that was done. For
@@ -258,8 +257,10 @@ and counts. The answer comes from your computation over independently verifiable
 
 This matters because:
 
-- **Your projections are yours.** No server can claim you have fewer followers than you do.
-  No algorithm can suppress events. You see what happened, in order.
+- **Your projections are yours.** You count what the events say, not a number a server hands you, and you see
+  what happened in order. Two limits: a service can still leave events out, and events older than about 90 days
+  leave the stream, so a count replayed from the start covers only what is still there. The signed follow file on
+  each follower's site is the lasting record.
 - **Different clients project differently.** A mobile app might show a simple follower count.
   A desktop app might show a timeline. An analytics tool might track trends. Same events,
   different views—no API changes needed.

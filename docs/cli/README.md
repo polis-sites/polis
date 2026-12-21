@@ -1,53 +1,19 @@
 # CLI
 
-The polis CLI is the primary tool for managing a polis site from the command line. It handles publishing, commenting, blessing, following, rendering, and discovery service operations.
+**`polis` is the command line for a polis site.** It makes a site, publishes signed posts, comments, blesses, follows,
+renders the pages and deploys them, from a terminal. You need it to run a site on your own computer or host, or to
+script one; on polis.pub you don't, because the owner app does the same in a browser.
 
-## Architecture
+**Install it and make a first site:** [*Installation*](user/command-reference.md#installation) and
+[*Quick Start*](user/command-reference.md#quick-start) in the command reference. Run `polis init` in a folder of its
+own: it writes a site, with its private key, into the current directory.
 
-polis has two CLI implementations sharing the same **data formats**. They do not share a
-**feature set**: the Go CLI leads, and the bash CLI is a maintained subset of the Go CLI. See
-[implementation-parity.md](implementation-parity.md) for the command matrix, the behavioural
-divergences within shared commands, and the policy.
+There are two implementations of the same file formats. The **Go CLI** (`cli-go/`) is the one releases ship and the
+one to use. The **bash CLI** (`cli-bash/polis`, one script) is a maintained subset of it; where they differ is
+[implementation parity](implementation-parity.md).
 
-| Implementation | Language | Status | Version |
-|---------------|----------|--------|---------|
-| **Go CLI** (`cli-go/`) | Go | Active development | `cli-go/version.txt` |
-| **Bash CLI** (`cli-bash/`) | Bash | A maintained subset of the Go CLI (release version tracks it) | Inline `VERSION=` in `cli-bash/polis` |
-
-The Go CLI owns all core packages in `cli-go/pkg/`. The webapp imports from these packages — the CLI is the source of truth for business logic.
-
-```
-cli-go/pkg/           (core logic — owns all packages)
-    ↑
-    imports from
-    |
-webapp/               (web UI — consumer, never the reverse)
-```
-
-## Three Build Targets
-
-| Target | Binary | Contents | Size |
-|--------|--------|----------|------|
-| CLI-only | `polis` | CLI commands, no HTTP server | ~21 MB |
-| Webapp-only | `polis-server` | HTTP server + web UI | ~27 MB |
-| Bundled | `polis-full` | CLI + `serve` command | ~29 MB |
-
-## Quick Start
-
-To use polis, install a release and make a first site: [command reference, *Installation*](user/command-reference.md#installation)
-and [*Quick Start*](user/command-reference.md#quick-start).
-
-To build the CLI from source:
-
-```bash
-cd cli-go
-VERSION=$(cat version.txt)
-go build -ldflags "-X main.Version=$VERSION" -o polis ./cmd/polis
-go test ./...
-```
-
-Run `polis init` in a folder of its own, never in the source checkout: it writes a site, with its private key, into the
-current directory.
+Three binaries are built from the same version: `polis-full` (the CLI with `polis serve`, which the one-line install puts
+in place as `polis`), the CLI alone, and `polis-server` (the server alone). Building them from source: [contributing, *Go CLI*](../general/contributing.md#go-cli-cli-go).
 
 ## Documentation
 

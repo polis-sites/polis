@@ -2,6 +2,8 @@
 
 *For* [Operators](../../README.md#running-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md)
 
+⚠️ **The discovery service's source is not public.** This page describes the one that runs, `ds.polis.pub`, and what an operator of one would tune; nobody outside can run it. A site works without one: [what works without a discovery service](../../general/concepts/without-a-discovery-service.md).
+
 What a polis Discovery Service deployment consists of, and how to verify one.
 
 **Target audience:** Operators of a Discovery Service. The one that runs today is `ds.polis.pub`. Anyone may implement the [DS API](../developer/api-reference.md), but there is no published code to deploy: running your own means writing one. What works with no DS is in [What works without a discovery service](../../general/concepts/without-a-discovery-service.md).
@@ -74,7 +76,7 @@ curl "$DS_URL/v1/stream/health"
 
 # Admin endpoint (requires OPERATOR_API_KEY)
 curl -H "Authorization: Bearer $OPERATOR_API_KEY" "$DS_URL/v1/admin/policies"
-# → {"policies":[ ...the seven rules the schema seeds on a fresh install... ],"cursor":"7","has_more":false}
+# → {"policies":[ ...the eight rules the schema seeds on a fresh install... ],"cursor":"<position>:<id> of the last rule","has_more":false}
 ```
 
 If any check returns an error, check the server logs (`fly logs` on Fly.io, `docker logs` for Docker).

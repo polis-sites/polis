@@ -4,11 +4,12 @@
 
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *About* [Relationships](../../general/README.md#relationships) · [Content](../../general/README.md#content) — *Kind* [Spec](../../README.md#kinds-of-page) — *Code* [`cli-go/pkg/attestation`](../../../cli-go/pkg/attestation) — *See also* [concept](../concepts/assertions.md) · [recipe](../recipes/01-make-a-claim.md)
 
-| Shape | Status |
-|---|---|
-| [The attestation record](#the-attestation-record) (`pub.polis.attestation`) | **implemented** — unreleased |
-| [The signed follow file](#the-signed-follow-file) (`pub.polis.follow`) | **implemented** — unreleased |
-| [The signed blessing list](#the-signed-blessing-list) | **implemented** — unreleased |
+**Status:** normative. Its signed bytes are **frozen** ([stability](../../spec/stability.md)). This page holds three
+formats, each released since 0.68.0:
+
+- [the attestation record](#the-attestation-record) (`pub.polis.attestation`);
+- [the signed follow file](#the-signed-follow-file) (`pub.polis.follow`);
+- [the signed blessing list](#the-signed-blessing-list).
 
 ---
 

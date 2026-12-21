@@ -244,3 +244,30 @@ test('resolvePath maps posts to the website\'s own paths; the post\'s address re
   assert.ok(!e || e.status !== 308 || e.location.startsWith('https://danawrites.com/'), JSON.stringify(e));
   assert.ok(evil.displayURL(MOVED_SITE + '/content/pub.polis.core/post/music/boogie.md').startsWith('https://danawrites.com/'));
 });
+
+test('getLatest asks the discovery service by default, and the one you name', async () => {
+  const asked = [];
+  const f = async (u) => { asked.push(String(u)); return new Response('{"items":[]}'); };
+  await createPolis({ site: SITE, fetch: f }).getLatest();
+  await createPolis({ site: SITE, fetch: f, discovery: 'https://ds.example/' }).getLatest({ sentence: 'all posts from all polis' });
+  assert.deepEqual(asked, ['https://ds.polis.pub/pql/all+posts+from+all+polis', 'https://ds.example/pql/all+posts+from+all+polis']);
+});
+
+test('getComments asks by the post\'s signed source, which comments point at', async () => {
+  const SOURCE = SITE + '/content/pub.polis.core/post/20260908/drop-2-chords.md';
+  const PAGE = SITE + '/posts/20260908/drop-2-chords.html';
+  const asked = [];
+  const f = async (u) => {
+    const sentence = decodeURIComponent(String(u).split('/pql/')[1] || '').replace(/\+/g, ' ');
+    if (sentence) asked.push(sentence);
+    const body = sentence === 'all comments on ' + SOURCE ? JSON.stringify({ items: [{ url: 'https://carlos.polis.pub/c.md' }] })
+      : sentence ? JSON.stringify({ items: [] }) : files[u];
+    return { ok: body !== undefined, status: body !== undefined ? 200 : 404, text: async () => body ?? '' };
+  };
+  const polis = createPolis({ site: SITE, fetch: f });
+  const summary = (await polis.getPosts())[0];
+  assert.equal((await polis.getComments(summary)).length, 1, 'a post from getPosts');
+  assert.equal((await polis.getComments(await polis.getPost(summary))).length, 1, 'a post from getPost');
+  assert.equal((await polis.getComments(SOURCE)).length, 1, 'its source, as a string');
+  assert.ok(!asked.includes('all comments on ' + PAGE), 'never by the page address: ' + JSON.stringify(asked));
+});

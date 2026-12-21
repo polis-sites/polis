@@ -141,3 +141,28 @@ func TestSiteTokensWithheldAtRenderWhenTheyFail(t *testing.T) {
 		t.Error("the failing file was deleted")
 	}
 }
+
+// ⭐ Site values written by hand that fail the contrast check are withheld,
+// and V5Withheld says so with the failing pair, for the render to report. A
+// site whose values pass is told nothing.
+func TestV5WithheldNamesTheSiteValuesAndTheFailingPair(t *testing.T) {
+	dir, site := v5SiteWithTheme(t)
+	if got := V5Withheld(site, "base"); len(got) != 0 {
+		t.Fatalf("a site with no values of its own: withheld %q", got)
+	}
+	if _, err := SetSiteTokens(site, "base", map[string]string{"site": "#2a6f5a"}, false); err != nil {
+		t.Fatal(err)
+	}
+	if got := V5Withheld(site, "base"); len(got) != 0 {
+		t.Fatalf("passing values: withheld %q", got)
+	}
+	// By hand, as an owner editing the file would: a site colour on the
+	// background it nearly matches.
+	if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(SiteTokensKey)), []byte(`{"tokens":{"site":"#dcdad6"}}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	got := V5Withheld(site, "base")
+	if len(got) != 1 || !strings.Contains(got[0], SiteTokensKey) || !strings.Contains(got[0], "contrast") || !strings.Contains(got[0], ":1") {
+		t.Fatalf("failing values: withheld %q, want one line naming %s and the failing ratio", got, SiteTokensKey)
+	}
+}

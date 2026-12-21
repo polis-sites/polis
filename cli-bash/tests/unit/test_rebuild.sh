@@ -89,7 +89,8 @@ test_rebuild_unquotes_yaml_quoted_title() {
     "$POLIS_BIN" --json post my-post.md > /dev/null 2>&1 || return 1
 
     local post_file
-    post_file=$(find content/pub.polis.core/post -name 'my-post.md' | head -1)
+    # .versions/ holds a history file of the same name, and find's order depends on the disk.
+    post_file=$(find content/pub.polis.core/post -name 'my-post.md' -not -path '*/.versions/*')
     if [ -z "$post_file" ]; then
         log_error "Published post not found"
         return 1

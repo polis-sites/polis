@@ -2,6 +2,8 @@
 
 *For* [Operators](../../README.md#running-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Hosted service](../README.md) — *See also* [concept](../../general/concepts/actors.md)
 
+⚠️ **The hosted service's source is not public.** This page describes how polis.pub runs, so you can judge it; nobody outside can run it, and the code paths it names are not in the public repository.
+
 Multi-tenant hosting platform for polis.pub. Runs as a single Go binary (`polis-hosted`) that serves the root domain landing page, handles passwordless authentication via magic links, provisions tenant sites on signup, and routes subdomain requests to per-tenant server instances.
 
 This page describes how the hosted service is built, by design.
@@ -226,5 +228,5 @@ On `polis-hosted`, every request gets one at the edge (`server.WithRequestID`, c
 | **Chaplain repairs** | ✅ one per operation (`chaplain-<kind>-<handle>-<ms>`), on the DS request **and** on Chaplain's own events |
 | **Signup provisioning** | ✅ `provision-<handle>-<ms>` on the DS registration call |
 
-The standalone webapp (`polis-full serve`, `polis-server`) and the CLI also generate one per request or command
+The standalone webapp (`polis serve`, `polis-server`) and the CLI also generate one per request or command
 (`webapp/internal/server/middleware.go`, `requestLoggingMiddleware`).

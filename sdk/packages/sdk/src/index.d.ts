@@ -55,6 +55,7 @@ export interface Polis {
   /** The same reader on another polis site. */
   at(otherSite: string): Polis;
   getPost(ref: PostSummary | string): Promise<Post>;
+  /** Every comment on a post, asked for by its signed source (a string: give the source). */
   getComments(post: PostSummary | Post | string): Promise<any[]>;
   getProfile(): Promise<Record<string, any>>;
   getFollowing(): Promise<FollowingFile['following']>;

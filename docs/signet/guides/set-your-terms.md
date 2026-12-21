@@ -65,8 +65,12 @@ polis init --license reserved     # or: open, none
 site created before terms existed — and the reason is not that terms don't matter, it's that a
 registration form is the wrong place to make someone adjudicate AI-preference vocabulary.
 
-Set them whenever you like, in **Settings → Terms of use**. Everything on this page applies; the
-buttons there write the same signed licence `polis license` does.
+Set them whenever you like, in the *Terms of use* row under *enhance* in the owner app. Everything on this page
+applies; it writes the same signed licence `polis license` does.
+
+**On polis.pub your terms are also acted on.** An AI training crawler polis.pub lists, recognised by its user-agent
+string, is given a page only if that page's terms, or failing those your site's, say `train-ai=y`. With no terms it
+is refused. Only `train-ai` is acted on, and a crawler that lies about its name is not caught.
 
 ## Changing your terms later
 

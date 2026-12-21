@@ -9,6 +9,8 @@ Unpublish is the mechanism for authors to retract published posts or comments. I
 When an author unpublishes content:
 
 - **DS record**: Content status transitions from `active` to `unpublished`
+- **With no discovery service** (`DISCOVERY_SERVICE_URL=none`), or a site that never registered: only the local half
+  below happens, and the command says it skipped telling the service.
 - **Local files**: Frontmatter (signature, version hash, version history, generator) is stripped. Only the title and body are preserved as a draft. Version history files (`.versions/`) are permanently deleted for posts.
 - **Rendered HTML**: Removed from the site
 - **Index**: Entry removed from `index.jsonl`
@@ -75,7 +77,7 @@ Blessing (comment unpublish):
   any ──> pending ──republish+beseech──> re-evaluated by post author policies
 ```
 
-## New Status Values
+## Status values
 
 | Table | Status | Meaning |
 |-------|--------|---------|

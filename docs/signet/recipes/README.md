@@ -5,7 +5,7 @@
 Task-first. Each recipe starts from a problem and gives **the records it produces, the exact commands,
 how to check the result from another machine, and what the result proves — and what it does not.**
 
-⛔ **Every command on every page is run by the test suite.** A recipe that drifts from the software
+⛔ **Every command on every page is run by the test suite**, except recipe 7, which says so on its page. A recipe that drifts from the software
 teaches the wrong thing, so none of them is allowed to. [How that works](#-every-recipe-is-tested), if
 you are writing one.
 
@@ -19,12 +19,11 @@ The [six capabilities](../README.md#what-it-covers) polis covers, each as the qu
 | **Attribution** | *Did they really write this, and is it unchanged?* | [15 · Publish a post, and have a stranger prove it is yours](15-publish-and-be-proven.md) |
 | **Consent & licence** | *What am I allowed to do with it?* | [16 · State your terms, and watch them travel with the work](16-state-your-terms.md) |
 | **Attestation** | *What has someone claimed about someone else?* | [1 · Make a claim about someone, then verify it from a different machine](01-make-a-claim.md) |
-| **Delegation** | *What did something acting for them do?* | ⏸️ **designed, not yet demonstrable** — see [what you cannot build yet](#what-you-cannot-build-yet) |
+| **Delegation** | *What did something acting for them do?* | a guide rather than a recipe: [Tell whether a blessing was decided by a person or by their agent](../guides/who-blessed-this.md) |
 | **Verification** | *Does any of this actually check out?* | [5 · Verify a site you do not own, end to end](05-verify-a-site.md) |
 
-⛔ **That Delegation row names a gap instead of a recipe, deliberately, and will until it can do
-otherwise.** The records exist and are specified, but nothing the test harness can run produces a
-*marked agent act* — an agent acts only
+⛔ **That Delegation row names a guide instead of a recipe, deliberately.** The guide reads live records;
+a recipe can't, because nothing the test harness can run produces a *marked agent act* — an agent acts only
 through the web app (Rosie inside its server sync, a connected agent through the site's API with a token
 the owner makes in the app), and no command-line path issues a grant or runs an agent decision. A
 recipe over a hand-written fixture would teach the format while proving no implementation writes it.
@@ -82,7 +81,7 @@ and edges are, and which parts of any answer are facts and which are your judgme
   `ds.polis.pub`.
 - **"Deploy your site"** means whatever you already do to put a site directory online at its domain,
   leaving `.polis/` (your private key) and `.env*` behind: a static host serves whatever it is given
-  ([how](../../cli/user/command-reference.md#deploying-never-upload-polis-or-env)). Every command that
+  ([how](../../general/guides/self-hosting.md#what-to-upload-and-what-never-to)). Every command that
   fetches `https://…` assumes the site it names is live.
 - **`…` in an output** stands for a value that differs on every run — an id, a hash, a timestamp — or
   for text cut for length.
@@ -98,7 +97,6 @@ rather than papered over. Each names what would unblock it.
 | **10** · Find everyone who has vouched for a party | A site lists only its own attestations (recipe 4), so you must already know whom to ask. A discovery service can answer *"what has been said about X"* — `GET /v1/content?type=pub.polis.attestation&metadata.subject=<id>` ([API reference](../../ds/developer/api-reference.md)) — but only over attestations their issuers registered with it, and only against a live service. Its event stream carries `subject` but no `target_domain` for attestations, so a subscriber is not told when it is named | a discovery service the test harness can run (below); `target_domain` on attestation events |
 | **11** · Countersign a claim made about you | No subject-assent predicate is reserved. The format can carry one — a record can be the subject of another — but what assent *means* is unsettled, and *"I agree this is true"* is the definition to avoid | reserving a subject-assent predicate — **not yet planned** |
 | **12** · *"n of the people you follow have vouched for X"* | Needs recipe 10's query, joined with the signed follow file | whatever unblocks recipe 10 |
-| Prove when an **attestation** existed, from outside | ✅ **No longer blocked — the recipe is written.** Live sites now publish both a `witnesses` pointer and witnessed attestations, `polis validate` checks an attestation's witness (`content.witness` for one record, `content.witnesses` across a site), and the test harness's discovery service witnesses every content registration whatever its type | [18 · Prove when an attestation existed](18-prove-when-an-attestation-existed.md) |
 | Check a **stream event** against an actor's expected actions | `polis actor verify` reads attestation records. An operator's expected actions also name events such as `pub.polis.actor.registered`, and nothing verifies an event's own signature for a stranger | **not yet planned** |
 | Ask a discovery service for an **operator's** attestations | `polis actor register` writes its disclosures without registering them, and `polis attest register <id>` then registers each one with a discovery service, which can answer for it. What a recipe cannot do yet is ask: the answer comes from a live service. Recipe 4 reads the site instead | a discovery service the test harness can run |
 | **Verify a signed blessing list by hand** — recipe 14's check, for `blessed.json` | The only command-line path that signs a blessing list is `polis blessing grant <version>`. It resolves the pending request from the version, sends the comment's URL and the post it replies to, and writes the signed list once a discovery service accepts the grant, so the list it writes needs a service to accept one. The signing base is specified with byte-exact examples in [signing base §5.3](../spec/signing-base.md#the-blessing-list-blessedjson) | a discovery service the test harness can run |

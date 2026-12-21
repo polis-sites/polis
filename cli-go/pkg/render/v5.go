@@ -90,6 +90,7 @@ func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 	if err := theme.CopyV5CSS(r.config.Site, r.themeName); err != nil {
 		return nil, fmt.Errorf("write v5 styles: %w", err)
 	}
+	stats.Withheld = theme.V5Withheld(r.config.Site, r.themeName)
 	if err := theme.CopyV5Controller(r.config.Site); err != nil {
 		return nil, fmt.Errorf("write v5 controller: %w", err)
 	}

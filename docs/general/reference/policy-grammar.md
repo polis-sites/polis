@@ -152,7 +152,8 @@ ingestion is untouched and live.
 **Types:**
 - `all` — matches any event type (catch-all)
 - `none` — matches nothing (no-op; used to disable rules without deletion)
-- `pub.polis.*` — a dotted type prefix. Match is literal with dot-boundary
+- a dotted type prefix, such as `pub.polis.comment` — any name containing a dot is accepted, whether or not polis
+  knows the type, so a misspelt name is a rule that never matches. Match is literal with dot-boundary
   semantics: `pub.polis.comment` matches `pub.polis.comment.published` but
   `pub.polis.com` does not match `pub.polis.comment`.
 
@@ -305,7 +306,7 @@ historical data carries it.
 Tenant policies and DS operator policies both use JSONL with a header line:
 
 ```
-{"version":2,"generator":"polis-cli-go/0.63.0"}
+{"version":2,"generator":"polis-cli-go/X.Y.Z"}
 {"active":true,"policy":"allow pub.polis.dm from following"}
 {"active":true,"policy":"deny pub.polis.dm from all"}
 {"active":true,"policy":"bless pub.polis.comment from self"}
@@ -414,6 +415,7 @@ Seeded on fresh DS install:
 'bless pub.polis.comment from self'
 'bless pub.polis.comment from following'
 'bless pub.polis.comment from thread-blessed'
+'allow pub.polis.listing from all'
 ```
 
 Source: the seed `INSERT INTO ds_operator_policies` in `discovery-service/schema/postgres.sql`, applied only when the table is empty.

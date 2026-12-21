@@ -1,45 +1,81 @@
 # Feed Architecture
 
-*For* [Contributors](../../README.md#contributing-to-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Webapp](../README.md) — *Code* [`cli-go/pkg/feed`](../../../cli-go/pkg/feed) — *See also* [tour](../../handbook/ds-to-stream.md)
+*For* [Contributors](../../README.md#contributing-to-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Webapp](../README.md) — *Code* [`cli-go/pkg/feed`](../../../cli-go/pkg/feed) — *See also* [reference](../../general/reference/pql.md)
 
-⚠️ **The owner app this cache was built for is replaced.** Since 2026-11-22 every site's owner app is the **v5 app** (at `/_/`, on `/v1` only), and every site on polis.pub is on the **v5 shape**; the previous app (its logged-in stream) is deleted, and the stream shape is no longer supported though a site that records it still renders as before. The cache and the `/pql/` pipeline below are current: the v5 app's lists are PQL sentences fetched through `/v1/query`, which runs the site's own `/pql/` handler. For the current model see [shapes](../../general/concepts/shapes.md) and [architecture](../../general/concepts/architecture.md).
-
-The feed is a **local-first** system that caches content from the Discovery Service (DS) stream into JSONL files on disk. Filtering and read tracking run in the local webapp against that cache — no DS round trip at read time — and the browser renders the result.
+The feed is **local-first**: a site's server copies what the people it follows publish, from the discovery service's
+event stream, into JSONL files on its own disk. Reads filter that cache locally, with no discovery-service call, and the
+owner app shows the result. The app's lists are PQL sentences fetched through `/v1/query`, which runs the site's own
+`/pql/` handler.
 
 ## Data Flow
 
 ```
-DS Stream (live events)
-  ↓ unified sync (runUnifiedSync → feedSyncHandler) — event types + followed/involved domains
-FeedHandler.Process() — event→item conversion, self-event filter
+DS stream (/v1/stream/unified)
+  ↓ runUnifiedSync: one cursor, one call; events fanned out to handlers by type
+FeedHandler.Process() — event → item conversion, self-event filter
   ↓
 CacheManager.MergeItems() — dedup, sort, per-type prune
   ↓
-state/pub.polis.feed.jsonl (JSONL cache)
-  ↓ GET /pql/<sentence> (or /v1/query?pql=…) → stream-items pipeline (handlers_stream.go) — scope, type, time and read filters, pagination
-the owner app's sections (gather.js, write.js), which fetch the sentence through /v1/query (api.js) and render it
+state/pub.polis.feed.jsonl (the network cache)
+  ↓ GET /pql/<sentence> (or /v1/query?pql=…) → the stream-items pipeline (handlers_stream.go): scope, type, time and read filters, pagination
+the owner app's sections (gather.js, write.js), through /v1/query (api.js)
 ```
 
-`FeedHandler` does not evaluate policy: policy governs network engagement (DM acceptance, blessing decisions), not what the feed displays.
+`FeedHandler` does not evaluate policy: policy governs network engagement (DM acceptance, blessing decisions), not what
+the feed displays.
 
-The old app's feed routes (`/api/feed`, `/api/feed/grouped`, `/api/feed/refresh`, `/api/feed/read`) went with it.
+## The sync
+
+`runUnifiedSync()` (`webapp/internal/server/sync.go`) makes one call to the discovery service,
+`/v1/stream/unified?since=<cursor>&involved=<my-domain>&actor=<followed-domains>`: every event involving this site
+(as target or source), plus every event from the sites it follows, after one cursor (`pub.polis.sync`). The response
+carries the cursor of its last event, which the next call passes as `since`.
+
+**When it runs.** No timer syncs. It runs once at start; whenever it is asked (`TriggerSync`: after a write, or when
+the discovery service wakes the site for an event about it); and when the owner reads their network and the last sync
+is more than two minutes old (`syncIfStale`, called from the stream-items pipeline, which the owner app, an agent over
+`/v1/query` and MCP all read through). The read that asks never waits: it answers from the cache as it is, and the next
+read sees what the sync found. The server's 30-second ticker only prunes logs.
+
+**The handlers.** Each declares `EventTypes()` and `Process(events)`, and each event goes only to the handlers that
+asked for its type:
+
+| Handler | Does |
+|---|---|
+| `feedSyncHandler` | wraps `cli-go/pkg/feed`'s `FeedHandler`: post, comment and follow events → feed items |
+| `followSyncHandler` | reconciles the local follower set with follow events (`cli-go/pkg/following`) |
+| `commentStatusSyncHandler` | reconciles the status of comments this site sent: pending, blessed, denied |
+| `blessingSyncHandler` | reconciles blessing state (`cli-go/pkg/blessing`) |
+
+Each cycle logs `pub.polis.sync.start` (`sync_id`, `cursor`, `handler_count`) and `pub.polis.sync.complete`
+(`cursor_before`, `cursor_after`, `events_processed`, `duration_ms`); the `sync_id` is sent as `X-Request-Id` on the
+cycle's discovery-service calls. (`new_notifications` in the second is always 0: no notifications handler is
+registered.)
+
+**Where it keeps things** (`cli-go/pkg/stream/store.go`): `.polis/ds/<discovery-service-domain>/pub.polis.core/`, split
+in two. `config/` holds what the owner set (feed settings) and survives a reset; `state/` is computed from events
+(followers, blessings, cursors in `cursors.json`, the feed cache). Deleting `state/` is safe: the next sync rebuilds it,
+from cursor 0.
 
 ## Scopes
 
-The feed cache has four scope keys. Two are **materialized** (separate JSONL + cursor) and two are **runtime-filtered** (predicates over the network cache). The stream's PQL scopes map onto them: `my-network` → `network`, `all-polis` → `global` unioned with `network`, `my-mutuals` / `@handle` → author filters over `network`. `my` (and `@<your own handle>`) does not read the cache at all: the unified sync skips self-authored events, so the stream loads your own content from disk instead.
+| Scope | How it is read |
+|---|---|
+| `my network` (`network`) | the network cache, filtered to followed sites |
+| `all polis` | **not the cache**: the discovery service's content registry and event stream, newest first (`pql_all_polis.go`). A search unions the network cache with the discovery service's title search |
+| `followers`, `me` | runtime filters over the network cache (`FilterOptions.AuthorDomains`, from `feedFilterForScope()`) |
 
-| Scope | Type | Actors | File | Cursor Key |
-|---|---|---|---|---|
-| `network` (default) | materialized | Followed domains | `pub.polis.feed.jsonl` | `pub.polis.feed` |
-| `global` | materialized | None (all of polis) | `pub.polis.feed.global.jsonl` | `pub.polis.feed.global` |
-| `followers` | runtime filter | Follower domains | (network cache) | (network cursor) |
-| `me` | runtime filter | Self | (network cache) | (network cursor) |
+The owner's own posts and comments are read from disk, not the cache: the sync skips self-authored events. Only the
+network cache is a file; a scope that is a subset of it is a filter at read time, so a new filter needs no new file.
+Runtime filtering over ~500 cached items is sub-millisecond.
 
-All materialized files live in `.polis/ds/<ds-domain>/pub.polis.core/state/`.
+## Comment counts
 
-**Why two types?** The `global` scope contains posts from domains you don't follow — data outside the unified sync boundary that can't be derived from the network cache. `followers` is a strict subset of the network cache. ⚠️ `me` is still a runtime filter (`feedFilterForScope`), but the unified sync skips self-authored events, so over the cache it returns nothing; your own content is read from disk instead. Materializing subsets as separate files would duplicate data, drift cursors, and create a new file for every future filter type. Runtime filtering over ~500 cached items is sub-millisecond.
-
-Runtime-filtered scopes use `FilterOptions.AuthorDomains` in `ListFiltered()` to restrict results by author domain at read time. The `feedFilterForScope()` helper populates this from the follower list or own domain.
+A post from another site shows how many comments it has, though this site holds none of them. The stream-items
+pipeline asks the discovery service for the whole page's counts in one batched call (up to 50 addresses,
+`streamCountBatchMax`, matching the discovery service's `COMMENT_COUNTS_MAX_URLS`), synchronously, so a post's count is
+the same every time it is shown (`populateCrossTenantCommentCounts`, `handlers_stream.go`). Only a page of more than
+50 items spills past that, into a background fill.
 
 ## Content Types
 
@@ -56,63 +92,31 @@ Feed items have a `type` field and an `event_type` field:
 | `announcement` | `pub.polis.follow.announced` | New follow |
 | `announcement` | `pub.polis.site.registered` | New site registration |
 
-The `event_type` preserves the original DS event type for rendering. The `type` is used for filtering and retention bucketing.
+The `event_type` preserves the original DS event type for rendering. The `type` is used for filtering and retention
+bucketing.
 
 ## Per-Type Retention Limits
 
-Each content type has its own count cap and age limit, preventing announcement storms from displacing posts/comments.
-
-### Default Retention
+Each content type has its own count cap and age limit, so announcement storms can't displace posts and comments.
 
 | Posts | Comments | Announcements | Post/Comment MaxAge | Announcement MaxAge |
 |---|---|---|---|---|
 | 300 | 150 | 50 | 90 days | 14 days |
 
-The limits come from `DefaultFeedConfig()`, overridable in `config/feed.json`. ⚠️ Both materialized caches read the **same** config file, so `global` has the same limits as `network` — there is no tighter global retention. Runtime-filtered scopes (`followers`, `me`) read the network cache, so its retention applies.
+The limits come from `DefaultFeedConfig()`, overridable in `config/feed.json`. The runtime-filtered scopes read the
+network cache, so its retention applies to them.
 
-### Why Per-Type Limits
+**Why per-type limits.** Announcements (follows, blessings, registrations) are more frequent than content. Without
+separate caps, one author following 50 people in a day would take 50 slots that could hold posts.
 
-Announcement events (follows, blessings, registrations) are more frequent than content events. Without separate caps, a single author following 50 people in one day would consume 50 cache slots that could hold posts. Per-type budgets guarantee content visibility regardless of announcement volume.
+**Every followed site keeps its newest posts.** The posts cap is shared by every site the owner follows, so one site
+that posts every two hours would fill 300 slots on its own within a month and evict everyone else. When the cap is cut,
+each followed site keeps its newest posts (`PostsKeptPerSite`, 10) and the rest of the cap goes to the newest posts
+overall. The floors together never exceed the cap: with more sites than the cap holds at 10 each, every site's floor
+shrinks to its share, so the cache is never larger than `max_posts`. A sync whose items the prune drops still advances
+its cursor.
 
-### Every Followed Site Keeps Its Newest Posts
-
-The posts cap is shared by every site the owner follows, so one site that posts every two hours would fill 300 slots
-on its own within a month and evict everyone else. When the cap is cut, each followed site keeps its newest posts
-(`PostsKeptPerSite`, 10) and the rest of the cap goes to the newest posts overall. The floors together never exceed
-the cap: with more sites than the cap holds at 10 each, every site's floor shrinks to its share, so the cache is
-never larger than `max_posts`. A sync whose items the prune drops still advances its cursor.
-
-### Why Announcements Age Out Faster
-
-A follow from 60 days ago isn't interesting; a post from 60 days ago might be. The 14-day announcement TTL keeps announcements fresh and prevents stale accumulation.
-
-## Design Decisions
-
-### Materialized vs. runtime-filtered scopes
-
-A scope needs its own JSONL file only if it contains data **outside the unified sync boundary**. The global scope queries the DS with no actor filter, returning posts from domains the user doesn't follow — this data isn't in the network cache.
-
-Scopes that are subsets of the network cache (followers, me, and any future filters like "mutual follows" or text search) are runtime filters applied at read time against the single network cache. This prevents file proliferation: new filter types require zero new state files, just a predicate in `FilterOptions`.
-
-### "All of polis" was restricted to the last 24 hours
-
-Unbounded global queries could fetch thousands of events on a busy DS, so the global sync set the DS `created_after` parameter to 24 hours ago, a server-side timestamp floor that avoids paginating through old history. That sync went with the old app (below); the DS client still takes the parameter (`CreatedAfter`).
-
-### Activity stream consolidated into feed cache
-
-Previously, the "All" feed tab merged two data sources: cached feed items (posts/comments from JSONL) and a live `/api/activity` endpoint (follows, blessings, registrations queried from DS on every page load). Activity events were ephemeral — the cursor reset on page refresh, had no read tracking, and followed a completely different data path.
-
-This created real problems:
-- Read state didn't work on activity events (no `read_at` field)
-- Time filtering was inconsistent (cached vs live data)
-- Scope changes required two separate mechanisms
-- The staleness indicator only covered feed cache
-
-Resolution: all event types now flow through the feed cache, giving uniform filtering, read tracking, and scope support. `/api/activity` was removed.
-
-### Only the network cache is synced
-
-Background sync (30-second ticker, only while a browser tab is connected) is reserved for the network cache, through the unified sync. Runtime-filtered scopes (followers, me) use it too, since their data is already in the network cache. The global scope was synced on demand only, from the old app's refresh route; that route and its sync are gone, so ⚠️ **nothing now writes the global cache**: `all polis` serves whatever the global cache already holds, unioned with the network cache.
+**Why announcements age out faster.** A follow from 60 days ago isn't interesting; a post from 60 days ago might be.
 
 ## Key Files
 
@@ -121,10 +125,10 @@ Background sync (30-second ticker, only while a browser tab is connected) is res
 | `cli-go/pkg/feed/cache.go` | CacheManager, CachedFeedItem, FeedConfig, FilterOptions, per-type prune |
 | `cli-go/pkg/feed/handler.go` | FeedHandler: DS events → FeedItems |
 | `cli-go/pkg/feed/feed.go` | FeedItem struct |
-| `webapp/internal/server/server.go` | syncFeed(), feedCacheForScope(), feedFilterForScope() |
-| `webapp/internal/server/sync.go` | runUnifiedSync(), feedSyncHandler |
-| `webapp/internal/server/handlers_stream.go` | stream-items pipeline behind `/pql/`, streamCacheForScope() |
+| `cli-go/pkg/stream/store.go` | the per-discovery-service `config/` and `state/` folders, cursors |
+| `webapp/internal/server/sync.go` | runUnifiedSync(), syncIfStale(), the sync handlers |
+| `webapp/internal/server/server.go` | feedCacheForScope(), feedFilterForScope() |
+| `webapp/internal/server/handlers_stream.go` | the stream-items pipeline behind `/pql/`, streamCacheForScope(), comment counts |
+| `webapp/internal/server/pql_all_polis.go` | `all polis`, from the discovery service |
 
-## DS Index
-
-The composite index `idx_ds_events_type_created_at ON ds_events(type, created_at)` supports global scope queries that combine type filtering with a timestamp floor (`type = ANY(...) AND created_at >= ...`).
+How the discovery service stores and serves the stream: [stream architecture](../../ds/developer/stream-architecture.md).

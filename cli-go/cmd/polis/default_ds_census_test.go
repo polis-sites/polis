@@ -22,6 +22,8 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
 const defaultDSLiteral = "https://ds.polis.pub"
@@ -107,5 +109,26 @@ func TestTheDefaultDiscoveryServiceIsDefinedOnce(t *testing.T) {
 		if lines := literalLines(t, bash); len(lines) != 1 {
 			t.Errorf("%s names %s on lines %v; want exactly one, its DEFAULT_DISCOVERY_SERVICE_URL definition", defaultDSBash, defaultDSLiteral, lines)
 		}
+	}
+}
+
+// The JS SDK cannot import Go, so it holds its own single definition of the
+// default discovery service; it must be discovery.DefaultURL. (Its first
+// version named a polis site instead, and every network read failed.)
+func TestTheSDKsDefaultDiscoveryServiceIsGos(t *testing.T) {
+	src := filepath.Join(repoRoot, "sdk", "packages", "sdk", "src", "index.js")
+	if _, err := os.Stat(src); err != nil {
+		t.Skip("the SDK is not in this tree")
+	}
+	if lines := literalLines(t, src); len(lines) != 1 {
+		t.Errorf("%s names %s on lines %v; want exactly one, its DEFAULT_DISCOVERY definition", src, defaultDSLiteral, lines)
+	}
+	b, err := os.ReadFile(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "const DEFAULT_DISCOVERY = '" + discovery.DefaultURL + "';"
+	if !strings.Contains(string(b), want) {
+		t.Errorf("%s does not define %s; the SDK's default must be discovery.DefaultURL", src, want)
 	}
 }

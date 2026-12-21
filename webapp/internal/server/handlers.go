@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
 	"github.com/polis-sites/polis/webapp/internal/api"
 	"github.com/polis-sites/polis/webapp/internal/serve"
@@ -509,6 +510,7 @@ func (s *Server) handleThemeSwitch(w http.ResponseWriter, r *http.Request) {
 		NewRenderer:  func() (ops.SiteRenderer, error) { return s.newPageRenderer() },
 		Emit:         s.LogEvent,
 		Warn:         s.LogError,
+		OwnThemes:    !capability.For(s.effectiveMode()).HasOperator,
 	}, req.Theme)
 	if errors.Is(err, ops.ErrThemeRefused) {
 		http.Error(w, err.Error(), http.StatusBadRequest)

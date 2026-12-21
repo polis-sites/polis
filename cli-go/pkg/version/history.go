@@ -5,9 +5,13 @@ package version
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path"
@@ -57,13 +61,18 @@ func ParseHistoryFile(path string) (*HistoryFile, error) {
 		return nil, fmt.Errorf("failed to open versions file: %w", err)
 	}
 	defer file.Close()
+	return parseHistory(file)
+}
 
+// parseHistory parses a versions file from r.
+func parseHistory(r io.Reader) (*HistoryFile, error) {
 	h := &HistoryFile{}
 	var currentVersion *VersionEntry
 	var inDiff, inFullContent bool
 	var contentLines []string
 
-	scanner := bufio.NewScanner(file)
+	scanner := bufio.NewScanner(r)
+	scanner.Buffer(make([]byte, 64*1024), 64*1024*1024)
 	for scanner.Scan() {
 		line := scanner.Text()
 
@@ -174,7 +183,30 @@ func (h *HistoryFile) GetVersion(hash string) *VersionEntry {
 // ErrVersionNotFound is a version the file's history does not record.
 var ErrVersionNotFound = errors.New("version not found in history")
 
+// ErrCannotReconstruct is a version the history names but whose text it does
+// not hold: nothing rebuilt from it has that version's hash. (Versions
+// republished by editing the file in place, before this was fixed, recorded
+// an empty change, so their text was never kept.)
+var ErrCannotReconstruct = errors.New("the version history does not hold this version's text")
+
+// matches reports whether content is the text whose hash is "sha256:<hex>":
+// hashed canonicalized, as publish hashes a body, or as it stands (content
+// published before canonicalization, as the bash CLI also accepts).
+func matches(content, hash string) bool {
+	want := strings.TrimPrefix(hash, "sha256:")
+	sum := sha256.Sum256([]byte(canonicalizeContent(content)))
+	if hex.EncodeToString(sum[:]) == want {
+		return true
+	}
+	sum = sha256.Sum256([]byte(content))
+	return hex.EncodeToString(sum[:]) == want
+}
+
 // ReconstructVersion reconstructs the content of a specific version.
+//
+// ⛔ It returns only text whose hash is the version's own: every way of
+// rebuilding it is checked, and when none matches it fails with
+// ErrCannotReconstruct rather than return something else.
 func ReconstructVersion(canonicalFile, targetHash, versionsDir string) (string, error) {
 	versionsPath := GetVersionsFilePath(canonicalFile, versionsDir)
 
@@ -182,25 +214,19 @@ func ReconstructVersion(canonicalFile, targetHash, versionsDir string) (string, 
 	if err != nil {
 		return "", err
 	}
-
-	version := history.GetVersion(targetHash)
-	if version == nil {
+	if history.GetVersion(targetHash) == nil {
 		return "", fmt.Errorf("%w: %s", ErrVersionNotFound, targetHash)
 	}
 
-	// If it's the base version, return full content
-	if version.Parent == "none" && version.FullContent != "" {
-		return version.FullContent, nil
-	}
-
-	// Try backward reconstruction from current canonical file
-	content, err := reconstructBackward(canonicalFile, targetHash, history)
-	if err == nil {
+	// From the nearest version stored in full, forward.
+	if content, err := reconstructForward(targetHash, history); err == nil && matches(content, targetHash) {
 		return content, nil
 	}
-
-	// Fallback to forward reconstruction from base
-	return reconstructForward(targetHash, history)
+	// From the current file, backward.
+	if content, err := reconstructBackward(canonicalFile, targetHash, history); err == nil && matches(content, targetHash) {
+		return content, nil
+	}
+	return "", fmt.Errorf("%w: %s", ErrCannotReconstruct, targetHash)
 }
 
 // reconstructBackward reconstructs by applying reverse patches from current.
@@ -222,8 +248,9 @@ func reconstructBackward(canonicalFile, targetHash string, history *HistoryFile)
 			return "", fmt.Errorf("version %s not found", currentHash)
 		}
 
-		if version.Parent == "none" {
-			return "", fmt.Errorf("reached base without finding target")
+		if version.Parent == "none" || version.FullContent != "" {
+			// A version stored in full carries no change to undo.
+			return "", fmt.Errorf("reached a version stored in full without finding target")
 		}
 
 		// Apply reverse patch
@@ -238,92 +265,51 @@ func reconstructBackward(canonicalFile, targetHash string, history *HistoryFile)
 	return content, nil
 }
 
-// reconstructForward reconstructs from the base version forward.
+// reconstructForward rebuilds a version forward from the nearest version
+// before it that is stored in full: the base (parent none), or one written in
+// full because the change to it could not be recorded.
 func reconstructForward(targetHash string, history *HistoryFile) (string, error) {
-	// Find base version
-	var baseVersion *VersionEntry
-	for i := range history.Versions {
-		if history.Versions[i].Parent == "none" {
-			baseVersion = &history.Versions[i]
+	var chain []*VersionEntry
+	seen := map[string]bool{}
+	for h := targetHash; ; {
+		v := history.GetVersion(h)
+		if v == nil {
+			return "", fmt.Errorf("version %s not found", h)
+		}
+		if seen[h] {
+			return "", fmt.Errorf("the history's parents loop at %s", h)
+		}
+		seen[h] = true
+		chain = append(chain, v)
+		if v.FullContent != "" || v.Parent == "none" {
 			break
 		}
+		h = v.Parent
 	}
-
-	if baseVersion == nil {
-		return "", fmt.Errorf("no base version found")
+	start := chain[len(chain)-1]
+	if start.FullContent == "" && start.Parent == "none" && start.Diff != "" {
+		return "", fmt.Errorf("no version stored in full before %s", targetHash)
 	}
-
-	if baseVersion.Hash == targetHash {
-		return baseVersion.FullContent, nil
-	}
-
-	// Build path from base to target
-	path := buildVersionPath(baseVersion.Hash, targetHash, history)
-	if path == nil {
-		return "", fmt.Errorf("no path from base to target")
-	}
-
-	content := baseVersion.FullContent
-	for i := 1; i < len(path); i++ {
-		version := history.GetVersion(path[i])
-		if version == nil {
-			return "", fmt.Errorf("version %s not found", path[i])
-		}
-
-		// Apply forward patch
+	// The text was recorded without its last newline; publish hashed it with one.
+	content := canonicalizeContent(start.FullContent)
+	for i := len(chain) - 2; i >= 0; i-- {
 		var err error
-		content, err = applyForwardPatch(content, version.Diff)
-		if err != nil {
+		if content, err = applyForwardPatch(content, chain[i].Diff); err != nil {
 			return "", err
 		}
 	}
-
 	return content, nil
-}
-
-// buildVersionPath builds a path from start to end hash.
-func buildVersionPath(start, end string, history *HistoryFile) []string {
-	// Build child map
-	children := make(map[string][]string)
-	for _, v := range history.Versions {
-		if v.Parent != "none" {
-			children[v.Parent] = append(children[v.Parent], v.Hash)
-		}
-	}
-
-	// BFS from start to end
-	queue := [][]string{{start}}
-	visited := make(map[string]bool)
-
-	for len(queue) > 0 {
-		path := queue[0]
-		queue = queue[1:]
-
-		current := path[len(path)-1]
-		if current == end {
-			return path
-		}
-
-		if visited[current] {
-			continue
-		}
-		visited[current] = true
-
-		for _, child := range children[current] {
-			newPath := make([]string, len(path)+1)
-			copy(newPath, path)
-			newPath[len(path)] = child
-			queue = append(queue, newPath)
-		}
-	}
-
-	return nil
 }
 
 // applyReversePatch applies a unified diff in reverse.
 func applyReversePatch(content, diff string) (string, error) {
 	if diff == "" {
 		return content, nil
+	}
+	// The history file's parser drops a diff's last newline; patch refuses a
+	// hunk whose last line has none.
+	if !strings.HasSuffix(diff, "\n") {
+		diff += "\n"
 	}
 
 	// Write content to temp file
@@ -385,6 +371,11 @@ func applyReversePatch(content, diff string) (string, error) {
 func applyForwardPatch(content, diff string) (string, error) {
 	if diff == "" {
 		return content, nil
+	}
+	// The history file's parser drops a diff's last newline; patch refuses a
+	// hunk whose last line has none.
+	if !strings.HasSuffix(diff, "\n") {
+		diff += "\n"
 	}
 
 	// Write content to temp file
@@ -587,18 +578,40 @@ func AppendHistoryAt(site storage.Site, versionsKey, canonicalPath, previousHash
 		}
 	}
 
-	diffContent, err := computeUnifiedDiff(oldBody, newBody)
-	if err != nil {
-		return fmt.Errorf("failed to compute diff: %w", err)
+	// ⛔ The change is recorded against the PREVIOUS VERSION'S TEXT, which is not
+	// always oldBody: `polis republish` after editing the file in place hands
+	// over the edited text as the old one, and a diff of a text against itself
+	// recorded an empty change, losing the version. So oldBody is used only when
+	// it hashes to previousHash; else the previous text is rebuilt from this
+	// history; and if neither is possible, the new version is stored in full,
+	// so it and every later one can still be rebuilt.
+	base, known := oldBody, previousHash == "" || matches(oldBody, "sha256:"+previousHash)
+	if !known {
+		if data, err := st.Get(ctx, versionsKey); err == nil {
+			if h, err := parseHistory(bytes.NewReader(data)); err == nil {
+				if prev, err := reconstructForward("sha256:"+previousHash, h); err == nil && matches(prev, "sha256:"+previousHash) {
+					base, known = prev, true
+				}
+			}
+		}
+	}
+
+	var body string
+	if known {
+		diffContent, err := computeUnifiedDiff(base, newBody)
+		if err != nil {
+			return fmt.Errorf("failed to compute diff: %w", err)
+		}
+		body = "DIFF_START\n" + diffContent + "DIFF_END\n"
+	} else {
+		body = "FULL_CONTENT_START\n" + newBody + "FULL_CONTENT_END\n"
 	}
 
 	entry := fmt.Sprintf(`[VERSION sha256:%s]
 TIMESTAMP=%s
 PARENT=sha256:%s
-%sDIFF_START
-%sDIFF_END
-
-`, newHash, timestamp, previousHash, pathLine(postPath)+movedLine(movedFrom), diffContent)
+%s%s
+`, newHash, timestamp, previousHash, pathLine(postPath)+movedLine(movedFrom), body)
 
 	// ⭐ A version entry is appended to the side-car. The comment that stood
 	// here argued against read-modify-write because it would turn "the kernel

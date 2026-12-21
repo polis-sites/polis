@@ -1,5 +1,7 @@
 # MCP preferred
 
+*For* [Writers](../README.md#writing-on-polis) — *Kind* [Concept](../README.md#kinds-of-page) — *See also* [reference](../api/developer/mcp.md) · [guide](../webapp/user/connect-your-ai.md)
+
 > **Our policy, plainly:** polis has a web app, and we intend it to be a good one. But some features and settings will
 > only ever be reachable through MCP, by an AI you connect to your own site. That is on purpose. We would rather you
 > used polis that way, and this page says why.
@@ -32,7 +34,7 @@ another settings page for it.
 ## Why we prefer it: polis is better this way
 
 A personal site has always had the same problem: the tedious part is the part between you and the writing. Formatting,
-tagging, catching up, finding the comment you meant to answer, nudging a colour until the page feels like yours. An AI
+catching up, finding the comment you meant to answer, nudging a colour until the page feels like yours. An AI
 that already knows how you write is very good at exactly that part, and it is already open on your machine.
 
 Connecting it to polis is not a leap of faith. You choose what it may do when you connect it, and that choice is a

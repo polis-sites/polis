@@ -3,6 +3,8 @@
 package connection_test
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -149,4 +151,52 @@ func TestValidateReportsAgentActs(t *testing.T) {
 		}
 	}
 	t.Fatal("polis validate did not report agents.acts")
+}
+
+// A clone has no .polis/, so no act log: check 4 is not checked, never failed,
+// and the report says why. A working site whose act log is gone still fails.
+func TestValidateOnACloneSaysTheActLogWasNotThere(t *testing.T) {
+	cfg := newSite(t)
+	g, _ := connection.Issue(cfg, "Claude Desktop", "Claude Desktop", []string{"publish"})
+	now := time.Now()
+	writeMarked(t, cfg.Site, "real", "Claude Desktop", g.URL, now)
+	logWrite(t, cfg.Site, g.URL, now)
+
+	agentsActs := func(dir string) sitecheck.Check {
+		t.Helper()
+		for _, c := range sitecheck.RunLocal(dir).Checks {
+			if c.ID == "agents.acts" {
+				return c
+			}
+		}
+		t.Fatal("polis validate did not report agents.acts")
+		return sitecheck.Check{}
+	}
+	if c := agentsActs(cfg.Site.Dir()); c.Outcome != sitecheck.OutcomePassed {
+		t.Fatalf("the working site: %+v", c)
+	}
+
+	// The clone: the published files, without the private tree.
+	clone := t.TempDir()
+	if err := os.CopyFS(clone, os.DirFS(cfg.Site.Dir())); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(clone, ".polis")); err != nil {
+		t.Fatal(err)
+	}
+	c := agentsActs(clone)
+	if c.Outcome == sitecheck.OutcomeFailed {
+		t.Fatalf("a clone of a good site fails: %+v", c)
+	}
+	if !strings.Contains(strings.Join(c.Findings, " ")+" "+c.Detail, "act log") {
+		t.Errorf("the clone's report does not say the act log was not there to check: %+v", c)
+	}
+
+	// The working site with its act log deleted: still a failure.
+	if err := os.Remove(filepath.Join(cfg.Site.Dir(), filepath.FromSlash(connection.ActsKey))); err != nil {
+		t.Fatal(err)
+	}
+	if c := agentsActs(cfg.Site.Dir()); c.Outcome != sitecheck.OutcomeFailed {
+		t.Errorf("a working site with no act log: %+v", c)
+	}
 }

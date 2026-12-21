@@ -2,6 +2,9 @@
 
 The Discovery Service (DS) is the coordination layer for the polis decentralized network. Individual polis sites are fully independent — they own their content and serve it from their own domains. The DS enables interaction between sites.
 
+**You don't need to run one.** A site uses the one at `ds.polis.pub`, or none at all. These pages are for a developer
+reading its API, and a reviewer checking what it may and may not do; it never decides a blessing or acts for a site.
+
 ## What It Does
 
 1. **Sites register** with the DS, publishing their public key and domain
@@ -75,7 +78,6 @@ and how to verify one, is in [admin/deployment.md](admin/deployment.md). Anyone 
 | [developer/pql-json-api.md](developer/pql-json-api.md) | Developers | `GET /pql/<sentence>` — the PQL query endpoint as JSON |
 | [developer/stream-architecture.md](developer/stream-architecture.md) | Developers | Event stream design, projections, security layers |
 | [developer/unpublish-lifecycle.md](developer/unpublish-lifecycle.md) | Developers | What unpublishing does to content and blessings |
-| [developer/storage-adapter.md](developer/storage-adapter.md) | Developers | Retired — the page now says so |
 
 ## See Also
 

@@ -27,10 +27,7 @@ polis post before.md
 
 ## 1 · Rotate the key
 
-The pause is only there because this recipe runs in seconds — see *the boundary* below.
-
 ```bash
-sleep 1
 polis rotate-key
 ```
 

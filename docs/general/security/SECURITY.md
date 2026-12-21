@@ -76,15 +76,18 @@ does not reach belongs with that project.
 1. **Verify downloads**: Each release publishes a `checksums.txt` of SHA-256 sums for its files and, from the first
    signed release on, `checksums.txt.sig`: a signature over it by the polis release key. The key's public half is
    [`release/release-signing-key.pub`](https://github.com/polis-sites/polis/blob/main/release/release-signing-key.pub)
-   in this repository. Download `checksums.txt`, `checksums.txt.sig` and the archive into one directory, then check the
-   signature first and the archive second:
+   in this repository: take it from the repository, not from the release, so that someone who could change a release
+   can't also change the key you check it with. Download `checksums.txt`, `checksums.txt.sig` and the archive from the
+   release, and `release-signing-key.pub` from the repository, into one directory, then check the signature first and the
+   archive second:
    ```bash
    echo "polis-release namespaces=\"polis-release\" $(cut -d' ' -f1-2 release-signing-key.pub)" > allowed_signers
    ssh-keygen -Y verify -f allowed_signers -I polis-release -n polis-release -s checksums.txt.sig < checksums.txt
    sha256sum -c --ignore-missing checksums.txt
    ```
    The first command must print `Good "polis-release" signature`. A checksum alone shows that a download arrived
-   intact; the signature shows it is the file the release key signed. Releases made before signing began carry no
+   intact; the signature shows it is the file the release key signed. On a Mac without `sha256sum`, the last command is
+   `shasum -a 256 -c --ignore-missing checksums.txt`. Signing began with 0.71.0: earlier releases carry no
    `checksums.txt.sig`, and their checksums show only the first. Each archive also has a software bill of materials
    beside it (`<archive>.sbom.json`, SPDX), listed in the same `checksums.txt`, so the signature covers it too.
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.1]
+
+- `getComments(post)` asks for a post's comments by its signed source, which is what a comment points at. It
+  asked by the post's page address and found none.
+- `getLatest()` asks the discovery service, `https://ds.polis.pub`, when you name none. It asked
+  `discover.polis.pub`, a polis site, and failed every time.
+- With `@polis-pub/next`'s `polisFetch`, `getComments`, `getFollowing` and `getProfile` are read again after an hour,
+  like another site's posts: no webhook announces a new comment, a follow or a profile change. They had been kept
+  until `polisRefresh`.
+- AGENTS.md says to keep Next.js's Cache Components off.
+
 ## [0.3.0]
 
 - The first version on npm.

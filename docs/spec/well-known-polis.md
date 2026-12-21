@@ -15,7 +15,7 @@ so that a second implementation can agree with it.
 ## 1 What it is
 
 Every polis site publishes one JSON document at `<base>/.well-known/polis`, where `<base>` is the site's base URL (an
-`https` origin, optionally with a path). It names the site's identity key and points at everything else a reader needs.
+`https` origin with no path: a base URL with a path is not supported, [object identity](object-identity.md#2-the-address-of-an-object)). It names the site's identity key and points at everything else a reader needs.
 
 - It MUST be a single JSON object, UTF-8, served with a 2xx status.
 - It is **unsigned**. It is bound to the domain by TLS: fetching it from the domain over `https` is the same act that
@@ -29,7 +29,7 @@ Every polis site publishes one JSON document at `<base>/.well-known/polis`, wher
 | Member | Type | Presence | Meaning |
 |---|---|---|---|
 | `public_key` | string | **REQUIRED** | The site's current Ed25519 identity key in OpenSSH public-key form, `ssh-ed25519 <base64> [comment]`. Every signature the site makes verifies against this key or a key in `public_key_history` |
-| `version` | string | written always | The **generator** that last wrote the file, `polis-cli-go/<x.y.z>` or `polis-cli/<x.y.z>`. ⚠️ It is not a schema version: this document has none |
+| `version` | string | written always | The **generator** that last wrote the file: `polis-cli-go/<version>` or `polis-cli/<version>`, where `<version>` is a release number that may carry a build suffix (`0.73.0+8714de42a` on polis.pub). Readers MUST treat it as opaque. ⚠️ It is not a schema version: this document has none |
 | `author_name` | string | written always | Display name. MAY be empty |
 | `created` | string | written always | RFC 3339 UTC timestamp of `polis init`. Fixed thereafter |
 | `site_title` | string | OPTIONAL | Display title |
@@ -59,7 +59,8 @@ Rules that apply to every member:
   rotation or a messages-key republish. A chain dropped cannot be restored: its entries carry signatures by keys that
   no longer exist.
 - **Legacy members.** Older writers emitted `active_theme`, `installed_bundles`, and an `active` member inside each
-  `bundles` entry. Readers MUST ignore them. The reference implementation's migrations remove them from sites it looks
+  `bundles` entry. Readers MUST ignore them. Older writers also wrote the display name as `author`; a reader MAY fall
+  back to it when `author_name` is absent, as the reference HTTP reader does. The reference implementation's migrations remove them from sites it looks
   after.
 
 ## 3 Pointers, and how one resolves
@@ -109,7 +110,7 @@ fixed address. A reader MUST look for them there, and a writer MUST put them the
 | The blessing list | `/content/pub.polis.core/comment/blessed.json` | signed; see [attestation](../signet/spec/attestation.md) |
 | The inbound policy | `/policies/rules.jsonl` | see [policy grammar](../general/reference/policy-grammar.md) |
 
-A site whose `bundle.json` declares a different `dir` for the core types still publishes these five at these addresses
+A site whose `bundle.json` declares a different `dir` for the core types still publishes these files at these addresses
 today, because every remote reader looks there. Moving one is a future change that adds a pointer first; until it has,
 the address is the specification.
 
@@ -122,7 +123,8 @@ pointers. Its `public_key` is served as a bare base64 Ed25519 key, not in OpenSS
 
 A reader MUST NOT treat a discovery service's document as a site's. The two are told apart by what the reader went to
 fetch: a site's base URL, or the discovery service it is configured with. A reader that must decide from the bytes alone
-can use the form of `public_key` (`ssh-ed25519 …` for a site) and the presence of `key_id`. How a discovery service's
+uses the presence of `key_id` and `signing_algorithm`, which a site's document never carries. It MUST NOT go by the form
+of `public_key`: a discovery service's key may be bare base64 or `ssh-ed25519 …` ([witnesses](../signet/spec/witness.md)). How a discovery service's
 signatures are checked is [witnesses](../signet/spec/witness.md).
 
 ## 6 What a reader can conclude

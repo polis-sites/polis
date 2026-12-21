@@ -2,6 +2,8 @@
 
 *For* [Operators](../../README.md#running-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md)
 
+⚠️ **The discovery service's source is not public.** This page describes the one that runs, `ds.polis.pub`, and what an operator of one would tune; nobody outside can run it. A site works without one: [what works without a discovery service](../../general/concepts/without-a-discovery-service.md).
+
 What an operator of a Discovery Service can tune, and why: the admin API and its operator-policy model, and the
 classes of operational limit a deployment can change.
 
@@ -31,6 +33,11 @@ goes first by default, any other rule last, and `"position": "first"|"last"` or
 stream: an event whose actor or type a `deny` rule matches is not recorded, and
 a direct `POST /v1/stream` from it is rejected with 403. No matching rule means
 allow. Changes made through this API take effect immediately.
+
+A fresh install seeds eight rules: four `allow` rules (posts, comments, follows and sites from all), three `bless`
+rules, and `allow pub.polis.listing from all` last. The three `bless` rules are never evaluated: the service decides no
+blessing for anyone, which is the post author's own site's job. They are kept so a fresh install matches existing
+ones.
 
 ```bash
 # List operator policies (paginated: ?limit= default 200, max 1000;

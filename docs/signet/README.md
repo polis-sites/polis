@@ -115,7 +115,7 @@ built, its row says so.
 | [`concepts/trust.md`](concepts/trust.md) — why reputation is computed and never stored | **partial** — *why edges are signed* written; the computed-reputation argument arrives with the capability |
 | [`concepts/verification.md`](concepts/verification.md) — facts vs judgments, and what a consumer decides | **shipped** — the line between fact and judgment, the integrity observation a publishing verifier emits, how it avoids being wrong, and what a withdrawal cannot reach |
 | [`concepts/projection.md`](concepts/projection.md) — **the primitives recombine: why polis is a substrate rather than a conformance target** | **shipped** — the rule, the trust triangle and its bounded claim, and the test that keeps the claim honest (sufficiency, not support) |
-| [`concepts/delegation.md`](concepts/delegation.md) — a user letting software decide some things for them: the grant, the marker, revocation, and what the marker does not prove | **shipped** — one user agent today |
+| [`concepts/delegation.md`](concepts/delegation.md) — a user letting software decide some things for them: the grant, the marker, revocation, and what the marker does not prove | **shipped** — for Rosie and for agents connected to a site's API |
 | [`concepts/graph.md`](concepts/graph.md) — **the attestation and identity graph, end to end:** nodes, edges, the trust triangle, what a reader verifies and what stays policy | **shipped** — and the entry point for developers; it states where the model stops, including the two things three signatures do not span |
 
 ### Spec — how to implement it
@@ -130,7 +130,7 @@ and each document's stability promise, in the [specification index](../spec/READ
 | [`spec/license.md`](spec/license.md) — the signed consent/licence format | **shipped** |
 | [`spec/attestation.md`](spec/attestation.md) — subject × predicate, the wire shape | **shipped** — the attestation record, the signed follow file and the signed blessing list |
 | [`spec/custody.md`](spec/custody.md) — the operator holds the key; nothing is revocable | **shipped** — the actor registry, its signing base, the countersignature and the stranger's check; and the tenant half: the operator's per-tenant custody declaration, the tenant's grant, and the tenant's own check |
-| [`spec/delegation.md`](spec/delegation.md) — scoped, **revocable** authority a tenant grants | **shipped for one agent** — the grant, the in-signature marker and live-grant resolution, implemented for Rosie |
+| [`spec/delegation.md`](spec/delegation.md) — scoped, **revocable** authority a tenant grants | **shipped** — the grant, the in-signature marker and live-grant resolution, for Rosie and for agents connected to a site's API |
 | [`spec/did-web.md`](spec/did-web.md) — the polis did:web profile | **shipped** |
 | [`spec/key-history.md`](spec/key-history.md) — a site's own published key history, so old signatures survive a rotation | **shipped** — the format, the verifier walk, and the resolution rule that makes a rotated site's older artifacts verify; rotations now carry discovery-service witnesses |
 | [`spec/witness.md`](spec/witness.md) — every signature a discovery service makes, and the witness a site carries | **shipped** — the shared envelope, the four DS signatures, the witness record and its golden bytes, how a verifier checks one, and what a witness does not protect against |
@@ -166,16 +166,6 @@ is most likely to reuse, `cli-go/pkg/signing` (the signing base), `cli-go/pkg/di
 > **Every runnable recipe is exercised by a test**, the same way the spec's worked examples are checked
 > against the implementation. A recipe that cannot yet be written is listed as a gap, with the work
 > that will unblock it — never papered over.
-
-## The map
-
-*The derivation map is not drawn yet.* It will be a single diagram of how everything in polis derives
-from three owned primitives — identity, content, relationships — carrying three dimensions: what is
-**shipped vs designed vs open**, what is **inherited from the web vs polis's own**, and what genuinely
-**derives** from what versus what is merely adjacent.
-
-It doubles as this project's status board, and it is kept honest structurally: a node turns from
-*designed* to *shipped* only when the work that shipped it says so.
 
 ## See also
 

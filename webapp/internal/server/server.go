@@ -404,6 +404,11 @@ type Server struct {
 	// pointer in .well-known/polis (EnsureAPIPointer).
 	APIPointerEnabled bool
 
+	// OperatorServesMCP is set by a hosting service that serves this site's
+	// /mcp to outside agents, so the pointer and the description name it.
+	// Always false outside hosting.
+	OperatorServesMCP bool
+
 	// Cross-tenant comment-count cache: post URL → count + expiry.
 	// Populated by populateCrossTenantCommentCounts in handlers_stream.go.
 	// commentCountFlight collapses concurrent stream requests that share
@@ -1283,13 +1288,14 @@ func (s *Server) newContentEngine() (*ops.Engine, error) {
 		PrivateKey: s.PrivateKey,
 		// ⭐ At call time: the engine is built during route setup, before a
 		// deferred start loads the key, and it must also follow a rotation.
-		Keys:         func() ([]byte, []byte) { return s.PrivateKey, s.PublicKey },
-		PublicKey:    s.PublicKey,
-		BaseURL:      s.GetBaseURL(),
-		Capabilities: capability.For(s.effectiveMode()),
-		DiscoveryURL: s.DiscoveryURL,
-		CLIThemesDir: s.CLIThemesDir,
-		EmitEvent:    s.LogEvent,
+		Keys:              func() ([]byte, []byte) { return s.PrivateKey, s.PublicKey },
+		PublicKey:         s.PublicKey,
+		BaseURL:           s.GetBaseURL(),
+		Capabilities:      capability.For(s.effectiveMode()),
+		OperatorServesMCP: s.OperatorServesMCP,
+		DiscoveryURL:      s.DiscoveryURL,
+		CLIThemesDir:      s.CLIThemesDir,
+		EmitEvent:         s.LogEvent,
 		// ⭐ What a write causes (render, the owner's hook, the draft it came
 		// from) is the shared after-write module's, the same for every host.
 		// The outbound address rule for messages (ops/dm_send.go): a private
@@ -1700,6 +1706,19 @@ func (s *Server) effectiveMode() mode.Mode {
 		return mode.Local
 	}
 	return s.Mode
+}
+
+// noSiteHint is what a start says when its folder holds no complete site:
+// the app would open with nothing to show and nothing to make one with, so
+// say how to make one. "" for a site, and for a remote server-signed instance,
+// which makes its own (EnsureSite).
+func (s *Server) noSiteHint() string {
+	if s.siteConfigLoaded || s.effectiveMode() == mode.RemoteServerSigned {
+		return ""
+	}
+	return "[!] There is no polis site in the data directory above, so the app has nothing to show.\n" +
+		"[!] Stop the server, run `polis init` in that folder, and start it again,\n" +
+		"[!] or start it with --data-dir <your site's folder>.\n"
 }
 
 // envKeys are the settings LoadEnv reads. ⚠️ A new one is added HERE, or it
@@ -2774,6 +2793,9 @@ func Run(webFS fs.FS, dataDir string, opts ...RunOptions) {
 	}
 	fmt.Printf("[i] Data directory: %s\n", dataDir)
 	fmt.Printf("[i] Mode: --%s --%s\n", dataMode, surface)
+	if hint := server.noSiteHint(); hint != "" {
+		fmt.Print(hint)
+	}
 
 	// Open browser after a short delay
 	go func() {
@@ -2973,7 +2995,7 @@ func (s *Server) EnsureAPIPointer() {
 	var p *site.APIPointer
 	caps := capability.For(s.effectiveMode())
 	if s.APIPointerEnabled {
-		if desc, ver, mcp, ok := apidesc.Pointer(caps, s.GetBaseURL()); ok {
+		if desc, ver, mcp, ok := apidesc.Pointer(caps, s.GetBaseURL(), s.OperatorServesMCP); ok {
 			p = &site.APIPointer{Description: desc, Version: ver, MCP: mcp}
 		} else if caps.HasPublicApi {
 			s.LogEvent("pub.polis.site.api_pointer", map[string]interface{}{"published": false, "failed": true, "reason": "no base URL"})

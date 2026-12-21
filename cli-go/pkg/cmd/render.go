@@ -129,6 +129,10 @@ func handleRender(args []string) {
 		exitError("Render failed: %v", err)
 	}
 
+	withheld := stats.Withheld
+	if withheld == nil {
+		withheld = []string{} // a list either way, so a script needs no null check
+	}
 	if jsonOutput {
 		outputSuccess(map[string]interface{}{
 			"posts_rendered":    stats.PostsRendered,
@@ -136,6 +140,7 @@ func handleRender(args []string) {
 			"comments_rendered": stats.CommentsRendered,
 			"comments_skipped":  stats.CommentsSkipped,
 			"index_generated":   stats.IndexGenerated,
+			"withheld":          withheld,
 		})
 	} else {
 		fmt.Printf("Rendered %d posts, %d comments\n", stats.PostsRendered, stats.CommentsRendered)
@@ -145,6 +150,12 @@ func handleRender(args []string) {
 		if stats.IndexGenerated {
 			fmt.Println("Generated index.html")
 		}
+	}
+	// ⭐ What the stylesheet left out is said where the owner looks, not only
+	// in a comment inside styles.css: a hand edit that fails the contrast
+	// check would otherwise be ignored without a word.
+	for _, w := range stats.Withheld {
+		fmt.Fprintf(os.Stderr, "[!] %s\n", w)
 	}
 }
 

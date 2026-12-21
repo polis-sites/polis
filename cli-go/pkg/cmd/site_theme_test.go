@@ -23,7 +23,7 @@ func TestSiteSetThemeSwitchesAndRendersTheSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	active, _ := bundle.GetActiveThemeName(storage.At(dir))
-	choices, err := ops.SelectableThemes(storage.At(dir), "")
+	choices, err := ops.SelectableThemes(storage.At(dir), "", false)
 	if err != nil || len(choices) < 2 {
 		t.Fatalf("choices = %v, %v", choices, err)
 	}

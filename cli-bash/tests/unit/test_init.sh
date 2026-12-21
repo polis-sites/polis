@@ -154,6 +154,12 @@ test_random_theme_never_reserved() {
     setup_test_env "init_theme_reserved"
     trap teardown_test_env EXIT
 
+    # The theme is picked by `polis render`, which needs pandoc and stops without it.
+    if ! command -v pandoc > /dev/null 2>&1; then
+        mark_skip "pandoc is needed to render"
+        return 0
+    fi
+
     "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
 
     # bash init installs no themes (they arrive from the Go CLI or a

@@ -2,6 +2,13 @@
 
 > **polis** *(noun)* · from the Ancient Greek **πόλις**, *city* — understood not as its walls or buildings but as its citizens and the public life they made in common. The root of *politics*, *metropolis*, and *cosmopolitan*.
 
+> **What works today.** A site of your own, signed with your key, on polis.pub or on any host you choose
+> ([get started](guides/get-started.md)); following, comments and blessings between sites, through the discovery
+> service; an owner app, a CLI, an API with MCP for agents, and a JS SDK; moving a site to a new address with its
+> history ([move off polis.pub](guides/move-off-polis-pub.md)). Not yet: a desktop app or installer for non-technical
+> writers, followers that move with you, and more than one discovery service. What runs where:
+> [architecture](concepts/architecture.md).
+
 ## Why "polis"
 
 Picture the internet as a polis — a place that belongs to the people in it.  A living, breathing public square that's open to everyone but owned by no one. The web could be this again, built on a very simple foundation — a domain, and a private key. A key to prove that what you make is yours; a domain to give it a place to stand. Hold both, and the public square is open to us again.
@@ -49,7 +56,7 @@ But "easy" must never quietly mean "we kept your keys and you didn't notice." Th
 <a id="part-2-experience-principles"></a>
 ### Meeting everyone where they are
 
-Ownership that only a developer can claim isn't ownership; it's a hobby. So the same guarantee has to reach the careful tinkerer and the person who only wants to post, through a ladder of convenience that never changes what's underneath. **This is the ladder we are building, not a list of what ships.** Today there are three rungs: polis.pub, which holds your key and signs in by a link sent to your email; the command line and web app on your own machine, which hold it locally; and a running instance on your own host, which is experimental. There is no installer or desktop app yet.
+Ownership that only a developer can claim isn't ownership; it's a hobby. So the same guarantee has to reach the careful tinkerer and the person who only wants to post, through a ladder of convenience that never changes what's underneath. **This is the ladder we are building, not a list of what ships.** Today there are three rungs: polis.pub, which holds your key and signs in by a link sent to your email; the command line and web app on your own machine, which hold it locally; and a running instance on your own host, which is experimental. The command line installs with one line; there is no guided installer or desktop app yet.
 
 | Level | Archetype | Key Location | Content Location | What it would take |
 |-------|-----------|--------------|------------------|---------------------|
@@ -141,7 +148,7 @@ polis did not invent cryptographic identity, owned data, or applications-as-view
 | Project | Shared ground | Where polis is its own thing |
 |---|---|---|
 | **IndieWeb** | Own your domain; your site is your identity; publish on your own site, syndicate outward | The same philosophy, productized and cryptographically signed — a protocol and tools, not a kit you assemble yourself |
-| **AT Protocol / Bluesky** | Portable key-based identity; signed personal data; applications as views over data you own | No personal server to run — your content is static files and a real, indexable website; human-readable markdown, not binary repositories |
+| **AT Protocol / Bluesky** | Portable key-based identity; signed personal data; applications as views over data you own | No server needed to publish — your content is static files and a real, indexable website, in human-readable markdown, not binary repositories (receiving messages does need one) |
 | **Nostr** | Your keypair is your identity; content is signed | Identity is a domain, not a raw key; your content is durable files on your own site, not events held by relays that may drop them |
 | **ActivityPub / Mastodon** | Decentralized social, no single owner | No instance to join or be bound to; your identity is not an account on someone else's server |
 | **Solid** | You own your data; applications request access to it | Plain files on the open web — not a personal-server-plus-linked-data stack — lighter, and a website by default |

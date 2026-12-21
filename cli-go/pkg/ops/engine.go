@@ -63,6 +63,10 @@ type Engine struct {
 	// host. The API's description lists only what these allow.
 	Capabilities capability.Set
 
+	// OperatorServesMCP says the site's operator serves its /mcp to outside
+	// agents (apidesc.InstanceMCP). Only a hosting service sets it.
+	OperatorServesMCP bool
+
 	handlers map[string]Handler // bundle name → handler
 }
 
@@ -153,6 +157,8 @@ func NewEngine(cfg EngineConfig) (*Engine, error) {
 		AfterWrite:   cfg.AfterWrite,
 		Capabilities: cfg.Capabilities,
 
+		OperatorServesMCP: cfg.OperatorServesMCP,
+
 		DMHTTPClient:             cfg.DMHTTPClient,
 		AllowPrivateDMRecipients: cfg.AllowPrivateDMRecipients,
 		Announcer:                cfg.Announcer,
@@ -185,6 +191,8 @@ type EngineConfig struct {
 	EmitEvent    func(action string, fields map[string]any)
 	AfterWrite   func(ctx context.Context, w Written)
 	Capabilities capability.Set
+	// OperatorServesMCP: see Engine.OperatorServesMCP.
+	OperatorServesMCP bool
 	// DMHTTPClient is the host's shared HTTP client for sending messages, and
 	// AllowPrivateDMRecipients is true only in local mode (dm_send.go).
 	DMHTTPClient             *http.Client
@@ -251,6 +259,7 @@ func (e *Engine) Dispatch(ctx context.Context, req ActionRequest) (*ActionResult
 		DMHTTPClient:             e.DMHTTPClient,
 		AllowPrivateDMRecipients: e.AllowPrivateDMRecipients,
 		Announcer:                e.Announcer,
+		OwnThemes:                !e.Capabilities.HasOperator,
 	}
 
 	// Dispatch to handler

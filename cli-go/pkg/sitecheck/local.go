@@ -112,7 +112,7 @@ func RunLocalOptions(siteDir string, o LocalOptions) *Report {
 	checkIndexLocal(r, siteDir)
 	checkPolicyLocal(r, siteDir, hasPrivate)
 	checkContentLocal(r, siteDir, pubKey, keyErr, chain, chainNote)
-	checkAgentActsLocal(r, siteDir)
+	checkAgentActsLocal(r, siteDir, hasPrivate)
 
 	return r
 }

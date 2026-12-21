@@ -56,7 +56,7 @@ Everything polis does falls into one of three groups:
 | **Activity and notifications** (a new follower, a comment waiting, `polis notifications`) | The DS's event stream. A site you follow learns that you follow it this way too. | No: like comments, each needs a way for one site to tell another. |
 | **Comments in the following feed** | Read directly, the feed carries posts only. | **Yes.** The index the feed already reads lists the site's comments too, each with the post it replies to. The direct reader skips them. |
 | **Follows and blessings in the following feed** | With a DS, the feed also carries what the people you follow followed and blessed, from its event stream. | **Yes.** Each followed site publishes both as signed files: its follow list (`content/pub.polis.core/follow/following.json`) and its blessing list (`content/pub.polis.core/comment/blessed.json`). Nothing reads them for the feed yet. |
-| **Rotating your key in the owner app** | The owner app always tells the DS first, and the rotation fails if it cannot. | **Yes.** The CLI already skips that step when there is no DS. |
+| **Rotating your key in the owner app** | The owner app always tells the DS first, and the rotation fails if it cannot. | **Yes, and today: use the CLI.** `polis rotate-key` skips that step when there is no DS. |
 
 ### What a comment count means
 

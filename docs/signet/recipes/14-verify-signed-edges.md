@@ -31,7 +31,8 @@ Added to following.json
 ```
 
 ⚠️ `polis follow` also asks a discovery service for comments from the followed site that are pending or were
-denied, and **blesses them all with your key**, and the test network does not answer that question, so its warning is discarded above. The
+denied, and blesses those your policies bless, with your key (the bash CLI blesses them all). The test network does
+not answer that question, so its warning is discarded above. The
 follow file does not depend on it.
 
 ## 1 · The easy way

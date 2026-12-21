@@ -136,6 +136,12 @@ function indexTitle(t) {
   return s;
 }
 
+/**
+ * The discovery service a reader asks when you name none. It is cli-go's
+ * discovery.DefaultURL; a Go test holds the two equal.
+ */
+const DEFAULT_DISCOVERY = 'https://ds.polis.pub';
+
 /** Marks the options of a reader made by at(): another site than the one displayed. */
 const OTHER = Symbol('polis: another site');
 
@@ -158,7 +164,7 @@ const newestFirst = (a, b) => (a.published < b.published ? 1 : a.published > b.p
  * }} options
  *   site: the polis site, e.g. "https://vdibart.polis.pub".
  *   display: your website's origin, e.g. "https://vdibart.com" (used by the default resolveLink).
- *   discovery: the discovery service for network reads (default https://discover.polis.pub).
+ *   discovery: the discovery service for network reads (default: polis's own, ds.polis.pub).
  *   hooks.resolvePath: your website's own path for a post, from its address (post.pagePath: its author's
  *     path, e.g. /writing/my-post, or /posts/<date>/<slug>.html). Default: the same path. polis.pub links
  *     to a post's address on your website, so when you map it elsewhere, route() answers that address.
@@ -174,25 +180,26 @@ export function createPolis(options) {
   const site = origin(options.site);
   const display = options.display ? origin(options.display) : '';
   const f = options.fetch || globalThis.fetch.bind(globalThis);
-  const discovery = (options.discovery || 'https://discover.polis.pub').replace(/\/+$/, '');
+  const discovery = (options.discovery || DEFAULT_DISCOVERY).replace(/\/+$/, '');
   const hooks = options.hooks || {};
   const fallback = options.fallback === 'serve' ? 'serve' : 'redirect';
   /** @type {Map<string, (post: Post) => any>} */
   const renderers = new Map();
 
-  // A read of anything but the site your website displays (a site reached with
-  // at(), or the discovery service) says so to the fetch, as init.polis.other:
-  // your site's webhook never announces a change there, so a caching fetch has
-  // to let such a read expire. The platform's fetch ignores the member.
-  async function text(u, accept) {
-    const other = Boolean(options[OTHER]) || !u.startsWith(site + '/');
+  // A read that your site's webhook never announces a change to says so to the
+  // fetch, as init.polis.other, so a caching fetch lets it expire: anything but
+  // the site your website displays (a site reached with at(), or the discovery
+  // service), and, on that site, what isn't a post (`unannounced`: its comments,
+  // its follow list, its profile). The platform's fetch ignores the member.
+  async function text(u, accept, unannounced) {
+    const other = Boolean(unannounced) || Boolean(options[OTHER]) || !u.startsWith(site + '/');
     /** @type {any} */
     const init = { ...(accept ? { headers: { accept } } : {}), ...(other ? { polis: { other: true } } : {}) };
     const r = await f(u, accept || other ? init : undefined);
     if (!r.ok) throw new Error(u + ' answered ' + r.status);
     return r.text();
   }
-  async function json(u) { return JSON.parse(await text(u, 'application/json')); }
+  async function json(u, unannounced) { return JSON.parse(await text(u, 'application/json', unannounced)); }
 
   /** Make a site-relative image absolute on the source site (the default). */
   const defaultImage = (src) => (src.startsWith('/') ? site + src : src);
@@ -402,22 +409,25 @@ export function createPolis(options) {
     /**
      * The comments on a post, every one (polis's rule: only the post's own
      * author sees unblessed comments hidden). Each is a comment's summary as
-     * the site's query answers it.
+     * the site's query answers it. Other people write these, so no webhook of
+     * the site announces them: with polisFetch the list may be an hour old.
+     * A comment points at a post's signed source, so a post is asked for by its
+     * source; a string is asked for as given (give the source).
      * @param {PostSummary | Post | string} post
      * @returns {Promise<any[]>}
      */
     async getComments(post) {
-      const url = typeof post === 'string' ? post : post.url;
-      const data = await json(site + '/pql/' + encodeURIComponent('all comments on ' + url).replace(/%20/g, '+'));
+      const url = typeof post === 'string' ? post : post.source;
+      const data = await json(site + '/pql/' + encodeURIComponent('all comments on ' + url).replace(/%20/g, '+'), true);
       return data.items || data.results || [];
     },
 
     /** The site's profile (its .well-known/polis): name, title, key, avatar… */
-    async getProfile() { return json(site + '/.well-known/polis'); },
+    async getProfile() { return json(site + '/.well-known/polis', true); },
 
     /** Who the site follows (its signed follow list). @returns {Promise<{url: string}[]>} */
     async getFollowing() {
-      const data = await json(site + '/' + CORE + 'follow/following.json');
+      const data = await json(site + '/' + CORE + 'follow/following.json', true);
       return data.following || [];
     },
 

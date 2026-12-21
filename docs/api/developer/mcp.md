@@ -81,7 +81,7 @@ connection's name is public. The grant is written, on the owner's site with the 
 exchanges its one-time code. The token's audience is exactly that one site's `/mcp`, and the token response names
 it as `resource`. A client that cannot know the site in advance (an app whose user may not have a polis site
 yet) leaves `resource` out of its authorize request and hands that request to a polis.pub page that signs the
-person in or up first (today only an event page, `https://polis.pub/for/rga?continue=<the authorize URL>`); once
+person in or up first, passing the authorize request as its `continue` parameter; once
 they are signed in, polis.pub fills in their own site's `/mcp`, and the token response tells the client which it is.
 A `resource` the client named is never changed, and an authorize request that reaches the consent page without
 one is still refused. The flow's properties

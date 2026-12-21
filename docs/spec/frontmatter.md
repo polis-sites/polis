@@ -53,10 +53,10 @@ In the order the reference writer emits them:
 
 | Field | Presence | Value |
 |---|---|---|
-| `title` | REQUIRED | The post's title, taken from its first heading when the author gave none |
+| `title` | REQUIRED | The post's title. How a writer chooses one when the author gave none is the writer's own and not specified (the reference writer takes the first non-empty line, without its `#` marks) |
 | `published` | REQUIRED | RFC 3339 UTC, whole seconds, `Z` (`2026-08-27T14:02:00Z`). Fixed at first publication; a republish keeps it |
 | `updated` | after a republish | RFC 3339 UTC: when this version was published |
-| `generator` | written always | The software that wrote it, `polis-cli-go/<x.y.z>` or `polis-cli/<x.y.z>` |
+| `generator` | written always | The software that wrote it: `polis-cli-go/<version>` or `polis-cli/<version>`, where `<version>` is a release number that may carry a build suffix (`0.73.0+8714de42a` on polis.pub). Readers MUST treat it as opaque |
 | `current-version` | REQUIRED | `sha256:` + 64 lowercase hex: the hash of this version's body (§5) |
 | `version-history` | written always | A list, oldest first, one child per version: `  - sha256:<hex> (<RFC 3339>)`. The last entry's hash is `current-version` |
 | `license` | when the site states terms | The work's terms, as a block of children. Specified in [licence](../signet/spec/license.md) |
@@ -127,8 +127,9 @@ tabs and `\r` removed from each line, trailing empty lines removed, exactly one 
 body only, never the frontmatter, so it answers *"has the body changed?"* and the signature answers *"is this the
 author's?"*. A reader MUST report the two separately.
 
-The reference reader also accepts a hash of the body *before* canonicalisation, for files written by early builds. A
-writer MUST hash the canonicalised body.
+The reference integrity checker (`polis validate`) also accepts a hash of the body *before* canonicalisation, for files
+written by early builds; the reference content verifier does not. A writer MUST hash the canonicalised body, and a new
+reader SHOULD NOT accept the other form.
 
 **How a writer assembles the file**, which is what makes the signature and the hash agree:
 

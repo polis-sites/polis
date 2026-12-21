@@ -84,6 +84,8 @@ scrutiny and one that does not. What the signature buys is that the terms are **
 provable, and the author's own**, which is the precondition for a negotiation, a claim, or an audit —
 and which nothing site-scoped and unsigned can offer.
 
+On polis.pub there is one exception, and it is polis.pub's own access control rather than something the terms do: an AI training crawler it lists, recognised by its user-agent string, is given a page only if that page's terms, or failing those the site's, say `train-ai=y`. A site with no terms refuses them all. Only `train-ai` is acted on.
+
 ## Attestation: *I claim this about that*
 
 The first two assertions are about **your own** work. An attestation is the one that points outward:

@@ -7,7 +7,7 @@ other regardless of language or runtime. It is the companion to [`FORMAT.md`](./
 PROTOCOL.md says how it travels between sites.
 
 The authoritative Go implementation is `send.go`, `receive.go`, and `messageskey.go` in
-this package. Where this doc and the code disagree, the code wins — file a fix.
+this package. Where this doc and the code disagree, that is a defect in one of them: report it. Which one is wrong is decided case by case, and until then [the specification's index](../../../docs/spec/README.md) rules that this doc wins.
 
 ## Principles
 

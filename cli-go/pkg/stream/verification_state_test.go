@@ -149,3 +149,23 @@ func TestVerificationState_Persistence(t *testing.T) {
 		t.Error("expected author failure for evil.com after reload")
 	}
 }
+
+// ⭐ A site with no verification settings gets the defaults, a file that names
+// only some settings keeps the defaults for the rest, and a setting it names
+// wins.
+func TestLoadVerificationConfigReadsTheFileOverTheDefaults(t *testing.T) {
+	store := NewStore(storage.At(t.TempDir()), "ds.example.com", "pub.polis.core")
+	if got, want := LoadVerificationConfig(store), DefaultVerificationConfig(); got != want {
+		t.Fatalf("no file: %+v, want the defaults %+v", got, want)
+	}
+	if err := store.SaveConfig("verification", map[string]any{"require_author_signatures": !DefaultVerificationConfig().RequireAuthorSignatures}); err != nil {
+		t.Fatal(err)
+	}
+	got := LoadVerificationConfig(store)
+	if got.RequireAuthorSignatures == DefaultVerificationConfig().RequireAuthorSignatures {
+		t.Error("the file's require_author_signatures was not read")
+	}
+	if got.AuthorKeyCacheTTLMin != DefaultVerificationConfig().AuthorKeyCacheTTLMin {
+		t.Errorf("a setting the file does not name lost its default: %+v", got)
+	}
+}

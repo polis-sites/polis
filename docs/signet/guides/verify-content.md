@@ -21,19 +21,9 @@ is the guide for what to do with it and how to read what comes back.
 
 ## Why this exists
 
-Every verification polis added for years landed in the hosted actors. Patrol sweeps tenant
-directories, Judge checks the trust chain, Medic repairs derived files — and all three run on the
-operator's machine, for the operator's tenants.
-
-That left two people with nothing.
-
-**A self-hoster** runs the same code and signs the same artifacts and had no way to ask whether any
-of it verified. **A tenant** who wanted to check her own host's behaviour could only ask the host.
-Which is the problem: *if your operator is the party you are checking, a page served by your operator
-is not evidence.*
-
-So this runs on your machine, against public URLs, and it can be pointed at a site it has no
-relationship with — no local copy, no key, no account.
+So that nobody has to take a host's word for it. It runs on your machine, against public URLs, and it can be pointed at
+a site it has no relationship with: no local copy, no key, no account. If the party you are checking is your own host,
+a page your host serves is not evidence; this is.
 
 ## The one thing to understand about the output
 
@@ -60,10 +50,10 @@ rather than the site itself — a managed `robots.txt` an intermediary added dir
 never fails the run.
 
 The summary line counts all four, and warns you when any check did not run. From a real run against
-`https://vdibart.polis.pub` on 2026-09-16:
+`https://vdibart.polis.pub` on 2026-12-20:
 
 ```
-24 checks: 19 passed, 0 failed, 0 warning, 5 not applicable
+26 checks: 21 passed, 0 failed, 0 warning, 5 not applicable
 [!] 5 check(s) did not run. This result covers only what was checked; see NOT CHECKED above.
 [✓] Nothing checked was found wrong.
 ```

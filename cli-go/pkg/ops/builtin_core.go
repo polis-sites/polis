@@ -1288,6 +1288,15 @@ func (h *BuiltinCoreHandler) listThemes(env HandlerEnv) (*ActionResult, error) {
 	for _, name := range names {
 		themes = append(themes, themeToMap(name, env.Bundle.Themes[name]))
 	}
+	// ⭐ A v5 site's own themes, where its host allows them (the same list
+	// set_theme accepts), marked own: polis does not ship them.
+	if env.OwnThemes && env.Resolver != nil {
+		site := env.Resolver.Site()
+		shape, _ := bundle.GetActiveShapeName(site)
+		for _, name := range ownThemes(site, shape, true) {
+			themes = append(themes, map[string]any{"name": name, "own": true, "compatible_shapes": []string{"pub.polis.shapes.v5"}})
+		}
+	}
 
 	return &ActionResult{
 		Status: "success",

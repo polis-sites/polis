@@ -43,7 +43,7 @@ media type.
   reports on a site MUST report skipped lines (with their line numbers), so that a half-damaged index does not read as a
   clean one.
 - A writer MUST NOT write a line longer than 64 KiB. Readers MAY treat a longer line as unreadable; the reference
-  readers do.
+  integrity checks (`polis validate` and the operator's checks) do, and the reference readers do not.
 
 ### 3.1 Members of a line
 
@@ -63,8 +63,7 @@ media type.
 - ⛔ **A reader MUST tolerate a `type` it does not know and members it does not know.** A bundle may declare types a
   reader has never met. Filter on the types you handle; do not drop or rewrite the rest.
 - A writer MUST NOT write `url` in place of `path`. Indexes written by older builds used `url` (an absolute
-  URL) and no `path`. A reader SHOULD fall back to `url` when `path` is absent; the reference HTTP reader does, and it
-  uses `url` in preference to `path` when a line carries both.
+  URL) and no `path`. A reader SHOULD use `path`, and fall back to `url` only when `path` is absent.
 
 ### 3.2 One line per object, and the order of lines
 
@@ -95,8 +94,9 @@ either way it SHOULD report the mismatch and MUST NOT treat the line's hash as e
 Entries arrive by several routes, and each writer knows only its own: publishing a post, publishing one of the site's
 own comments, writing a tag or an attestation, and a rebuild from the content on disk. ⛔ **A writer that regenerates
 one type MUST NOT own the whole file**: the reference rebuild replaces only the lines of the types it rebuilt and carries
-every other line through from its original bytes. Writers serialise on the file (the reference implementation takes one
-lock for append, replace and remove) and write it atomically, so a reader never sees half a file.
+every other line through from its original bytes. Each write replaces the file atomically, so a reader never sees half a
+file. ⚠️ Two writers working at once can still lose one's change: the reference implementation locks the write itself,
+not the read before it.
 
 ## 6 What is not in it
 

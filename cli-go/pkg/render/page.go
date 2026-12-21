@@ -28,9 +28,9 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/dm"
 	"github.com/polis-sites/polis/cli-go/pkg/following"
 	"github.com/polis-sites/polis/cli-go/pkg/license"
-	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/template"
 	"github.com/polis-sites/polis/cli-go/pkg/theme"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
@@ -270,10 +270,10 @@ type PageRenderer struct {
 	engine     *template.Engine
 	templates  *theme.Templates
 	themeName  string
-	shapeName  string            // "v3" (page) or "v4" (stream); drives RenderAll dispatch
-	replyCache replyContextCache // lazily loaded cache for reply context
-	v5theme    *theme.V5Theme    // the active theme's v5 definition (v5 shape only; nil: the polis default)
-	reads      *renderReads      // set for the length of one whole-site render (render_reads.go)
+	shapeName  string             // "v3" (page) or "v4" (stream); drives RenderAll dispatch
+	replyCache replyContextCache  // lazily loaded cache for reply context
+	v5theme    *theme.V5Theme     // the active theme's v5 definition (v5 shape only; nil: the polis default)
+	reads      *renderReads       // set for the length of one whole-site render (render_reads.go)
 	thirdParty *bundle.ThirdParty // the site's choices about third parties (v5 only; read once, v5_thirdparty.go)
 }
 
@@ -286,6 +286,10 @@ type RenderStats struct {
 	IndexGenerated   bool
 	ArchiveGenerated bool
 	TagsRendered     int
+	// Withheld is what the stylesheet left out and why (theme.V5Withheld):
+	// a site's own values or a theme that fail the token contract. A v5
+	// render only; empty when nothing was.
+	Withheld []string
 }
 
 // NewPageRenderer creates a new page renderer.

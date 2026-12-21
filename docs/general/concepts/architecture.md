@@ -1,146 +1,147 @@
 # polis Architecture Overview
 
-*For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Writers](../../README.md#writing-on-polis) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [reference](content-system.md) · [reference](../../ds/developer/api-reference.md) · [guide](../../webapp/user/user-manual.md)
+*For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Writers](../../README.md#writing-on-polis) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [reference](../../spec/README.md) · [guide](../guides/get-started.md)
 
-polis is a decentralized social system with **four primary surfaces**. Each surface is independently deployable, has its own public contract, and serves a different audience. This doc maps them — what each is, what it owns, how data flows between them, and where to look for deeper docs on each.
-
-> **Read first if** you're new to polis, or you know one surface well and need to place it in the larger picture. Once you have this map, every other doc in the tree has a clearer home.
-
----
-
-## The four surfaces
-
-```
-   ┌──────────────────────────────────────────────────────────────────────┐
-   │                                                                      │
-   │   CLI ────────► WEBAPP ────────► polis.pub ◄─────► DISCOVERY (DS)    │
-   │   bash + Go     local Go SPA    hosted platform   coordination layer │
-   │                                                                      │
-   │   "the truth"   "the UI"        "managed hosting"  "the network"     │
-   │                                                                      │
-   └──────────────────────────────────────────────────────────────────────┘
-```
-
-### 1. CLI — the source of truth
-
-**Where it lives:** `cli-bash/` (the original Bash implementation) and `cli-go/` (the canonical Go implementation; bash is a maintained subset of the Go CLI and tracks its version).
-
-**What it owns:**
-- The on-disk file format under `.polis/` and `content/` — signed posts, comments, blessings, follows, tags, DMs, themes, bundles, registries, policies.
-- The Ed25519 signing model and the canonical-URL → version-hash → signature chain.
-- All business logic: publishing, commenting, blessing, following, rendering, policy evaluation, dispatch.
-- The set of canonical Go packages at `cli-go/pkg/` — every other surface imports from these.
-
-**Who it serves:**
-- Authors who want a terminal-first workflow.
-- Scripts, CI/CD pipelines, integrations that automate publishing.
-- Developers building anything on top of polis primitives — the CLI is the source of truth for "how it works."
-
-**Key docs:**
-- [`cli/user/command-reference.md`](../../cli/user/command-reference.md) — every command, every flag.
-- [`cli/developer/packages.md`](../../cli/developer/packages.md) — the importable Go packages.
-- [`cli/user/json-mode.md`](../../cli/user/json-mode.md) — machine-readable output.
-
-### 2. Webapp — the local UI
-
-**Where it lives:** `webapp/`. Built as either `polis-server` (HTTP server + web UI, no CLI) or `polis-full` (CLI bundled with a `serve` command).
-
-**What it owns:**
-- The owner app (the v5 app, at `/_/`): the site's menu (write, gather, message, enhance) over one column of cards, on `/v1` only. (The v4 app, with its topbar, icon row and sentence filter, is gone.)
-- The v1 REST [Content Type API](../../api/developer/reference.md) at `/v1/`.
-- The widget that gets embedded in rendered HTML — when you visit someone else's polis site, their static HTML loads the polis widget, which renders the viewer's nav over the foreign content.
-- Per-tenant request logging (`X-Request-Id` correlation, structured events to an observability backend).
-
-**Who it serves:**
-- Humans who want a browser-first editing experience rather than a terminal.
-- Self-hosters running their own polis instance.
-- Visitors reading published content (the widget injects there).
-
-**Imports from:** `cli-go/pkg/*`. The webapp never duplicates business logic — it wraps the CLI packages in HTTP and HTML.
-
-**Key docs:**
-- [`webapp/user/user-manual.md`](../../webapp/user/user-manual.md) — what each page does for an end user.
-- [`webapp/developer/development.md`](../../webapp/developer/development.md) — handler patterns, build commands, drift rules.
-- [`webapp/designer/`](../../webapp/README.md) — design system: brand, nav anatomy, page model.
-
-### 3. polis.pub — the hosted platform
-
-**Where it lives:** `webapp/` (same code as the local webapp) plus operational infrastructure documented under [`ops/`](../../ops/README.md). Production runs on a managed hosting platform, with a SQL database for accounts and sessions (Postgres when `DATABASE_URL` is set, otherwise a SQLite file on the data volume) and a persistent volume for tenant directories.
-
-**What it owns:**
-- Multi-tenant routing: every registered handle gets `<handle>.polis.pub` and a tenant directory on the hosted data volume.
-- Account lifecycle: sign-up, handle claim, registration, key generation, unregistration from the discovery service.
-- The background actors that keep tenants healthy:
-  - **Patrol + Medic** — Patrol detects drift from the on-disk site format; Medic heals it.
-  - **Clerk + Chaplain** — Clerk measures parity between what a tenant holds and what the discovery service was told, read-only; Chaplain reconciles what Clerk finds.
-  - **Judge** — independently verifies signatures, attestations and key-history continuity, and reports; it never heals.
-  - **Reaper** — reminds, then archives and deletes, accounts that never verified.
-- The canonical DS deployment at `ds.polis.pub`.
-
-Two more names appear beside the actors and are neither hosted-only nor operator actors. **Tailor** is a standalone `tailor` binary that diagnoses any site against the current spec and, with `--apply`, fixes it — self-hosters run it. **Rosie** is the **user's agent**: under the user's own grant, signing with the user's key and marking every act as hers, she decides blessing requests by the user's published policy. That behaviour runs wherever the user's server runs — localhost, `serve`, or a hosted tenant. (The daily sweep that keeps each tenant's content caches faithful on polis.pub is Medic's, not hers.)
-
-**Who it serves:**
-- Users who want polis without running infrastructure themselves.
-- The default endpoint for the network's discovery and routing — though anyone can self-host an equivalent.
-
-**Key docs:**
-- [`actors.md`](actors.md) — the background actors that keep the hosted platform healthy.
-
-### 4. Discovery Service (DS) — the coordination layer
-
-**Where it lives:** The Discovery Service source is not in the public repository. The canonical deployment runs at `ds.polis.pub`, and its public contract, the stable surface for integrators and alternate implementations, is [`ds/developer/api-reference.md`](../../ds/developer/api-reference.md). The code is pure business logic plus a `StorageAdapter` interface, with a Hono server as the active adapter.
-
-**What it owns:**
-- Site registry (who's on the network, what their public key is, what bundles they ship).
-- Content metadata (signed URLs, versions, types) for posts, comments, follows, blessings, tags — content lives on the originating site; the DS only stores metadata + URL.
-- Signature verification on registration and relationship updates.
-- The event stream that lets every site know about activity affecting it.
-- Operator policies (`ds_operator_policies`) for network-level content moderation.
-- Cross-tenant aggregations (e.g. comment counts per post URL, for a stream of posts).
-
-**Who it serves:**
-- polis sites (CLI + webapp instances) coordinating blessing requests, follower notifications, and discovery.
-- Integrators reading the public API: site listings, content queries, the event stream.
-- The operator of a DS, tuning rate limits and blocking abusive domains. Anyone may implement the DS API, but the source of the one that runs, `ds.polis.pub`, is not public, so running another means writing one from the [API reference](../../ds/developer/api-reference.md).
-
-**Key docs:**
-- [`ds/developer/api-reference.md`](../../ds/developer/api-reference.md) — every endpoint, every payload.
-- [`ds/developer/stream-architecture.md`](../../ds/developer/stream-architecture.md) — the event stream protocol.
-- [`ds/admin/deployment.md`](../../ds/admin/deployment.md) — what a DS deployment consists of (the source is not public, so this is not a how-to).
-- [`without-a-discovery-service.md`](without-a-discovery-service.md) — what works with no DS, and what needs one.
-- [`ds/admin/configuration.md`](../../ds/admin/configuration.md) — env-var tuning reference.
+What polis is, where a site can run, how people and software reach it, and what the discovery service does. Read this
+first; every other page fills in one part of it.
 
 ---
 
-## How they relate
+## Your site is in the middle
 
-The four surfaces compose into one network. The CLI is the trust root; everything else is a different interface to the same signed-content model.
+**polis is a way to publish a personal website whose every post and comment is signed by its author.** A polis site is
+a folder of files at an address of your own (`https://alice.example`):
+
+- your posts and comments, as markdown, each **signed with your key** (Ed25519);
+- your follows, blessings and terms, signed the same way;
+- the web pages, feed and sitemap made from them;
+- `/.well-known/polis`, which publishes your public key and the history of every key you have held.
+
+Anyone can fetch a file and check its signature against the key the site publishes, with no account and no server of
+polis's in the way ([verify content](../../signet/guides/verify-content.md)). Your address is your identity; your key is
+how you prove that something at it is yours ([identity](../../signet/concepts/identity.md)). The file formats are
+specified ([the specifications](../../spec/README.md)); the reference implementation is the Go code in `cli-go/pkg/`.
 
 ```
-                          POLIS SITE (one author)
-                          ───────────────────────
-
-    [author writes]            [HTTP/JSON]              [HTTPS]
-    ──────────────►   CLI / Webapp   ────────►   Discovery Service
-                       (cli-go/pkg)               (postgres + hono)
-                          │                           │
-                          │ signs locally             │ verifies signatures
-                          │ stores under .polis/      │ stores URL + metadata
-                          │ renders to public HTML    │ broadcasts events
-                          ▼                           ▼
-
-                   STATIC HTML on the                EVENT STREAM
-                   author's domain                   (cursor-paginated,
-                   (readers fetch via widget)         polled by every site)
+                 readers          feed readers        other websites
+                (the pages)       (/feed.xml)         (the SDK, a projection)
+                      \                |                 /
+                       \               |                /
+                  ┌──────────────────────────────────────────┐
+   you ─────────► │   YOUR SITE  (files at your address)     │ ◄──── software: /v1, MCP, /pql/
+   (owner app,    │   signed posts, comments, follows,       │
+    CLI)          │   blessings, terms; .well-known/polis    │
+                  └──────────────────────────────────────────┘
+                                   │  ▲
+                announces what     │  │  the event stream: what others did
+                you published      ▼  │  that concerns you
+                  ┌──────────────────────────────────────────┐
+                  │   A DISCOVERY SERVICE  (optional)        │
+                  │   ds.polis.pub by default                │
+                  └──────────────────────────────────────────┘
 ```
 
-**Authoring path:** Author runs `polis post` (CLI) or hits "Publish" in the webapp. The same `publish` package signs the content, writes it under `content/pub.polis.core/post/...`, updates the site index `content/pub.polis.core/index.jsonl`, and registers the URL + version + signature with the DS. The DS verifies the signature against the site's public key and emits a `pub.polis.post.published` event into its stream.
+---
 
-**Reading path:** Visitors fetch a polis site's static HTML directly from the author's domain. Everything on it, blessed comments included, is already in the HTML, so reading needs no DS and no script. Two small scripts add the reader's own side, where the site uses them: the **widget** draws the Follow button and the reply box, and acts through the reader's own site; and on polis.pub a signed-in visitor gets a round mark that leads back to their own site. The [tour](../../handbook/foreign-site-widget.md) follows both.
+## Where a site can run
 
-**Coordination path:** When Alice comments on Bob's post, her CLI/webapp registers the comment with the DS, which records a `pub.polis.comment.blessing.requested` event. The DS decides nothing. Bob's own software reads the event from the stream: if his policy settles it and he has granted Rosie, she decides it for him; otherwise it surfaces on his `comment` icon with a badge dot and he grants or denies. The decision goes back through the DS as a signed relationship update, the DS emits `pub.polis.comment.blessing.granted` or `.denied`, and Alice's site sees it on its next poll.
+The folder is the same wherever it lives. What changes is who holds your key and whether a server runs for you:
 
-**Multi-tenant path (polis.pub):** Each hosted tenant is a polis site running the same webapp code, isolated to its own per-tenant directory on the hosted volume. The hosted DS at `ds.polis.pub` is just a DS — there's nothing special about it from a polis site's perspective. A self-hosted site can point at `ds.polis.pub`, at another DS that speaks the same API (none exists yet), or at none.
+| Where | Who holds the key | What runs |
+|---|---|---|
+| **polis.pub** (`yourname.polis.pub`) | polis.pub | a server for every site: the owner app in any browser, messages, Rosie |
+| **Your own computer** | you | `polis`, and `polis serve` while you use the app |
+| **A static host** (GitHub Pages, Vercel, any web server) | you, on your computer | nothing: the host serves files you upload |
+| **A remote instance** of your own ⚠️ experimental | the instance, with your recovery key on your computer | your own server, while you're away |
+
+How to start with each: [get started](../guides/get-started.md). A static host serves everything a reader needs, but it
+can't receive direct messages, and nothing on it decides comments while your computer is off
+([what a static host can't do](../guides/self-hosting.md#what-a-static-host-can-do-and-what-needs-a-running-server)). A
+site can move: a polis.pub site to a host you choose ([move your site off polis.pub](../guides/move-off-polis-pub.md)),
+and any site to a new address, with `polis branch`. Who can sign as you in each case:
+[who holds your key](../security/who-holds-your-key.md).
+
+---
+
+## How people and software reach it
+
+- **Readers** read the pages, which hold everything, blessed comments included: reading needs no script and no
+  discovery service. Two small scripts add the reader's own side where a site uses them: the **widget** (follow, and a
+  reply box that acts through the reader's own site) and, on polis.pub, a mark that leads a signed-in visitor back to
+  their own site ([the tour](../../handbook/foreign-site-widget.md)).
+- **Feed readers** follow `/feed.xml`, an Atom feed of the newest 50 posts, with no polis software at all.
+- **You**, the owner, write in the **owner app** at `/_/` (write, gather, message, enhance), wherever a server runs for
+  your site, or with the **CLI** (`polis post`, `polis render`, …) in the site's folder
+  ([the polis app](../../webapp/user/user-manual.md), [command reference](../../cli/user/command-reference.md)).
+- **Software** uses the site's one API, `/v1`, described at `/v1/openapi.json`
+  ([API reference](../../api/developer/reference.md)). Agents reach the same operations over MCP, under a connection
+  you grant and can switch off ([MCP](../../api/developer/mcp.md)); every act an agent makes is marked as its own inside
+  the signature. Any site answers a query in [PQL](../reference/pql.md) at `/pql/<sentence>`.
+- **Another website** can show your site: the JS SDK (`@polis-pub/sdk`, and `@polis-pub/next` for Next.js) reads a
+  site from its published files, and a signed projection says which website displays it
+  ([projection](../../signet/concepts/projection.md)).
+
+Every one of these reaches the same actions: each site action has one implementation, in `cli-go/pkg/ops`, which the
+app, the API, MCP and the CLI all call.
+
+---
+
+## What a discovery service does
+
+A site on its own can be read, verified and followed by feed. What it can't do alone is learn that someone **else**
+commented on it, followed it or blessed something. A **discovery service** (DS) is how sites tell each other:
+
+- **a directory of sites**: who has registered, and each site's public key and key history, as it saw them;
+- **a record of what was published**: the address, version and signature of each post, comment, follow, blessing and
+  tag. The content itself stays on the author's site;
+- **the event stream**: what happened that concerns your site (a comment on your post, a follow, a blessing), which your
+  site's server reads to fill its feed and its lists;
+- **comment counts** across sites, and title search;
+- **its operator's rules** about what it accepts ([policy grammar](../reference/policy-grammar.md), Layer 3).
+
+It checks signatures on what it is given, and **it decides nothing for you**: it never applies your rules and never
+blesses a comment. That is your own software's, under your rules (Rosie, if you switch her on).
+
+It is optional. `DISCOVERY_SERVICE_URL=none` switches it off, and each command does its local work and says what it
+skipped ([without a discovery service](without-a-discovery-service.md)). The default is `ds.polis.pub`, which
+polis.pub runs. Its source is not public; its API is, so anyone can write another
+([DS API reference](../../ds/developer/api-reference.md)). None other exists yet.
+
+**A comment, end to end.** Alice writes a comment on Bob's post. Her site signs it, publishes it on her own site, and
+announces it to the DS, which records a blessing request. Bob's site reads the request from the stream. If his rules
+settle it and Rosie is on, she decides; otherwise it waits in his *write* section, under comments to bless. His answer is
+signed with his key and announced, and Alice's site sees it the next time it reads the stream. A blessed comment then
+shows on Bob's pages.
+
+---
+
+## What polis.pub adds
+
+polis.pub is the same code run for many sites: each `yourname.polis.pub` is a site with its own folder, served by one
+service with accounts and sign-in (in Postgres) and the default DS. Because it holds every site's key, it also runs
+**background actors** that keep the sites in order, each doing one job and saying what it did
+([actors](actors.md)): **Patrol** finds drift from the site format and **Medic** repairs it; **Judge** checks
+signatures and key histories and only reports; **Clerk** compares what a site holds with what the DS was told and
+**Chaplain** re-sends what was missed; **Reaper** reminds, then removes, accounts never verified; **Jester** moves a site
+between designs when it is rolled out. Two more are not polis.pub's: **Tailor** is a separate `tailor` program a
+self-hoster runs to check a site and, with `--apply`, fix it; **Rosie** is your own agent, deciding comments by your
+rules wherever your site's server runs.
+
+---
+
+## The code
+
+| Part | Where | What it is |
+|---|---|---|
+| The core packages | `cli-go/pkg/` | the file formats, signing, rendering, and `ops`, the one implementation of every site action |
+| The CLI | `cli-go/` (`polis`) | the command line, calling `ops` in process |
+| The server and owner app | `webapp/` (`polis-server`, `polis-full`) | `/v1`, MCP, `/pql/`, the owner app, and serving a site |
+| The bash CLI | `cli-bash/` | a maintained subset of the Go CLI ([parity](../../cli/implementation-parity.md)) |
+| The JS SDK | `sdk/` | `@polis-pub/sdk` and `@polis-pub/next` |
+| The discovery service | not in this repository | [its API](../../ds/developer/api-reference.md) |
+
+The webapp imports the CLI's packages and never the reverse. The bundle format lets a site declare content types,
+shapes and themes; today polis loads only its own bundle, `pub.polis.core` ([bundles](bundles.md)).
 
 ---
 
@@ -148,43 +149,26 @@ The four surfaces compose into one network. The CLI is the trust root; everythin
 
 | If you want to… | Start here |
 |---|---|
-| Publish a post from the terminal | [`cli/user/command-reference.md#polis-post`](../../cli/user/command-reference.md) |
-| Use a browser instead | [`webapp/user/user-manual.md`](../../webapp/user/user-manual.md) |
-| Understand bundles, content types, shapes, themes | [`content-system.md`](content-system.md) |
-| Customize a theme | [`themes.md`](themes.md) + [`cli/user/templating.md`](../../cli/user/templating.md) |
-| Write a policy rule | [`cli/user/policies.md`](../../cli/user/policies.md) + [`policy-grammar.md`](../reference/policy-grammar.md) |
-| Filter the stream from the URL bar | [`pql.md`](../reference/pql.md) |
-| Sign up on polis.pub | [`webapp/user/user-manual.md`](../../webapp/user/user-manual.md) |
-| Host your own site | [the command reference's quick start](../../cli/user/command-reference.md#quick-start); to move there from polis.pub, [`polis branch`](../../cli/user/command-reference.md#polis-branch) |
-| Integrate via REST API | [`api/developer/reference.md`](../../api/developer/reference.md) |
-| Operate a Discovery Service | [`ds/admin/configuration.md`](../../ds/admin/configuration.md) + [`ds/admin/deployment.md`](../../ds/admin/deployment.md) |
-| Verify someone else's content | [`signet/guides/verify-content.md`](../../signet/guides/verify-content.md) |
-| Understand identity, keys, trust | [`security-model.md`](../security/security-model.md) |
-| Build a tool on top of polis primitives | [`cli/developer/packages.md`](../../cli/developer/packages.md) + [`api/developer/reference.md`](../../api/developer/reference.md) |
-
----
-
-## Surface contracts (snap-off preview)
-
-Every surface has a **public contract** — a stable interface that lets you swap one surface without losing the others. Examples:
-
-| Surface | Public contract |
-|---|---|
-| CLI ↔ webapp | The `cli-go/pkg/*` package interfaces + the file format under `.polis/` |
-| Webapp ↔ readers | Static signed HTML + the widget JS embedded in pages |
-| Webapp ↔ external tools | The v1 REST API (`/v1/content/{type}`, `/v1/bundles`) |
-| Site ↔ DS | The DS HTTP API (`/v1/sites`, `/v1/content`, `/v1/relationships`, `/v1/stream*`) |
-| DS ↔ storage backend | The `StorageAdapter` TypeScript interface |
-| Bundle ↔ dispatch engine | `bundle.json` + the `Handler` interface (builtin / executable / http) |
-
-Because every interface is stable and signed content is portable, every layer of the stack is independently replaceable: don't like the Bash CLI? Use the Go CLI. Don't like the Go CLI? Build your own on the file format. Want managed hosting? Use polis.pub. Don't want polis.pub? Self-host. Don't trust the canonical DS? Use none, or write one against its [API](../../ds/developer/api-reference.md). **This is what "snap off" means** — see [`snap-off-architecture.md`](snap-off-architecture.md) for the full layer-by-layer replaceability map.
+| Start a site | [get started](../guides/get-started.md) |
+| Write in a browser | [the polis app](../../webapp/user/user-manual.md) |
+| Publish from the terminal | [command reference](../../cli/user/command-reference.md#polis-post-file) |
+| Put a site on a host of your own | [host your own site](../guides/self-hosting.md) |
+| Leave polis.pub | [move your site off polis.pub](../guides/move-off-polis-pub.md) |
+| Change how a site looks | [the themes guide](../guides/themes.md) |
+| Write a policy rule | [policies](../../cli/user/policies.md) and [policy grammar](../reference/policy-grammar.md) |
+| Connect an AI agent | [connect your AI](../../webapp/user/connect-your-ai.md) |
+| Build on a site's API | [API reference](../../api/developer/reference.md) |
+| Query a site or the network | [PQL](../reference/pql.md) |
+| Verify someone else's content | [verify content](../../signet/guides/verify-content.md) |
+| Understand identity, keys and trust | [security model](../security/security-model.md) |
+| Write a second implementation | [the specifications](../../spec/README.md) |
 
 ---
 
 ## See also
 
-- [`vision.md`](../vision.md) — Why polis exists and how it meets users.
-- [`content-system.md`](content-system.md) — What polis sites are *made of* (bundles, content types, shapes, themes, events).
-- [`snap-off-architecture.md`](snap-off-architecture.md) — Why every layer is replaceable.
-- [`security-model.md`](../security/security-model.md) — Cryptographic foundations, threat model, attack vectors.
+- [`vision.md`](../vision.md) — Why polis exists.
+- [A polis site, file by file](../guides/a-site-file-by-file.md) — A real site's every file, and what a static host can't do.
+- [`snap-off-architecture.md`](snap-off-architecture.md) — Which layers you can replace today.
+- [`content-system.md`](content-system.md) — How the reference implementation lays out a site.
 - [`glossary.md`](../reference/glossary.md) — Quick lookup for polis-specific terms.

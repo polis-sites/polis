@@ -207,7 +207,7 @@
         {
           "op": "update",
           "path": ".polis/bundles/registry.json",
-          "detail": "active_shape \"pub.polis.shapes.v9\" not declared in bundle; reset to v4 default"
+          "detail": "active_shape \"pub.polis.shapes.v9\" not declared in bundle; reset to the default shape, pub.polis.shapes.v5"
         }
       ]
     },
@@ -372,7 +372,7 @@
         {
           "op": "update",
           "path": ".polis/bundles/registry.json",
-          "detail": "active_shape \"pub.polis.shapes.v9\" not declared in bundle; reset to v4 default"
+          "detail": "active_shape \"pub.polis.shapes.v9\" not declared in bundle; reset to the default shape, pub.polis.shapes.v5"
         }
       ]
     },
@@ -465,13 +465,13 @@
     {
       "name": "registry-integrity",
       "status": "fail",
-      "message": "reset active_shape to v4 default (was dangling: \"pub.polis.shapes.v9\")",
+      "message": "reset active_shape to the default shape, pub.polis.shapes.v5 (was dangling: \"pub.polis.shapes.v9\")",
       "reason": "F2 content-aware integrity — registry.json drives render dispatch, active theme selection, and bundle resync; even small corruptions cascade into render-time errors",
       "actions": [
         {
           "op": "update",
           "path": ".polis/bundles/registry.json",
-          "detail": "active_shape \"pub.polis.shapes.v9\" not declared in bundle; reset to v4 default"
+          "detail": "active_shape \"pub.polis.shapes.v9\" not declared in bundle; reset to the default shape, pub.polis.shapes.v5"
         }
       ]
     },

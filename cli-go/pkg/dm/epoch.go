@@ -38,7 +38,7 @@ func (k *Keyring) nextEpochID() int {
 // an empty keyring and returns the bootstrap DEK. The private DEK is persisted in the
 // epoch's server_dek field (plaintext base64): epoch 0 is operator-readable by design,
 // and the server needs the DEK to seal its sent copy and forward stale-addressed mail.
-// It is cleared (ClearBootstrapServerDEK) past the forwarding window once a password is
+// It is cleared (ClearBootstrapServerDEK) once a password is
 // set. Used by `polis init` and Medic (the primary deploy-upgrade path).
 func (k *Keyring) AddBootstrapEpoch() (dek [32]byte, err error) {
 	if len(k.Epochs) != 0 {
@@ -62,7 +62,7 @@ func (k *Keyring) AddBootstrapEpoch() (dek [32]byte, err error) {
 }
 
 // ServerDEKBytes decodes a bootstrap epoch's server-held plaintext DEK. ok is false once
-// the DEK has been cleared (past the forwarding window) or for a non-bootstrap epoch.
+// the DEK has been cleared or for a non-bootstrap epoch.
 func (e *Epoch) ServerDEKBytes() (dek [32]byte, ok bool, err error) {
 	if e.ServerDEK == "" {
 		return dek, false, nil
@@ -78,9 +78,9 @@ func (e *Epoch) ServerDEKBytes() (dek [32]byte, ok bool, err error) {
 	return dek, true, nil
 }
 
-// ClearBootstrapServerDEK removes the server-held plaintext bootstrap DEK — called past
-// the forwarding window after a password is set, so the operator no longer holds the
-// epoch-0 key. Idempotent; bumps Revision and returns true only if it cleared something.
+// ClearBootstrapServerDEK removes the server-held plaintext bootstrap DEK — called once a
+// password is set and the bootstrap messages are re-sealed forward, so the operator no
+// longer holds the epoch-0 key. Idempotent; bumps Revision and returns true only if it cleared something.
 func (k *Keyring) ClearBootstrapServerDEK() bool {
 	for i := range k.Epochs {
 		if k.Epochs[i].Kind == EpochKindBootstrap && k.Epochs[i].ServerDEK != "" {

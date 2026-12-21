@@ -1,4 +1,4 @@
-# polis CLI - Complete Usage Guide
+# The polis CLI reference
 
 *For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [CLI](../README.md) — *Code* [`cli-go/pkg/cmd`](../../../cli-go/pkg/cmd)
 
@@ -6,7 +6,74 @@
 
 Command-line tool for managing decentralized social content with cryptographic signing and version control.
 
-## Overview
+## Installation
+
+One line installs `polis`, the command line with the web app (`polis serve`) included, after checking the release's
+signature ([what it checks](../../general/security/SECURITY.md)):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
+polis version
+```
+
+By hand: download `polis-full` for your system from the [releases page](https://github.com/polis-sites/polis/releases),
+check it the same way, and put it on your `PATH` as `polis`. The same page has the command line alone (`polis`, without
+`serve`) and the server alone (`polis-server`) for anyone who wants a smaller program.
+
+The bash CLI, a maintained subset of this one, installs differently: see [implementation parity](../implementation-parity.md#installing-the-bash-cli).
+
+## Quick Start
+
+```bash
+mkdir my-site && cd my-site
+export POLIS_BASE_URL="https://your.domain"   # where the site will live
+polis init                                    # makes your key and the site's files, here
+echo "# Hello World" > hello.md
+polis post hello.md                           # signs it, moves it into the site and makes its pages
+```
+
+Then upload the folder to your host, without `.polis/` (it holds your private key) and `.env`, and run
+`polis validate https://your.domain`. The rest of this page is the detail.
+
+## Every command
+
+Each name links to its section. `polis <command> --help` prints the same, with every flag.
+
+| Command | What it does |
+|---|---|
+| [`init`](#polis-init) | Make a site here: your key, its files and its first pages |
+| [`post`](#polis-post-file) | Sign a markdown file and publish it as a post |
+| [`republish`](#polis-republish-file) | Publish a changed version of a post or comment |
+| [`unpublish`](#polis-unpublish-path) | Take a post or comment down, keeping it as a draft |
+| [`comment`](#polis-comment) | Write, sign and send a reply to someone's post |
+| [`preview`](#polis-preview-url) | Read a post or comment anywhere, with its signature checked |
+| [`extract`](#polis-extract-file-version-hash) | Get back an earlier version of a file |
+| [`render`](#polis-render---force) | Draw the site's pages again |
+| [`rebuild`](#polis-rebuild) | Rebuild the content index from the files |
+| [`index`](#polis-index---json) | Show the content index |
+| [`blessing`](#polis-blessing) | Review the comments waiting on your posts |
+| [`follow`](#polis-follow-author-url), [`unfollow`](#polis-unfollow-author-url) | Follow or stop following an author |
+| [`discover`](#polis-discover) | See what the authors you follow have posted |
+| [`notifications`](#polis-notifications) | What has happened that concerns you |
+| [`dm`](#polis-dm) | Direct messages |
+| [`tag`](#polis-tag) | Tag your own or others' content |
+| [`license`](#polis-license) | Show or set the terms your work is offered under |
+| [`attest`](#polis-attest) | Signed claims about others' work and identities |
+| [`projection`](#polis-projection) | Authorise a website of your own to show this site |
+| [`site`](#polis-site) | Your name, language, avatar, theme, fonts and widget |
+| [`did`](#polis-did) | The site's `did:web` identifier and document |
+| [`validate`](#polis-validate) | Check a site, a clone or one item: signatures, keys, index, policies |
+| [`register`](#polis-register), [`unregister`](#polis-unregister---force) | Join or leave a discovery service |
+| [`clone`](#polis-clone-url-target-dir) | Copy someone's site to read offline |
+| [`rotate-key`](#polis-rotate-key) | Replace your signing key, keeping its history |
+| [`branch`](#polis-branch) | Continue a site at a new address, from an export |
+| [`recover`](#polis-recover-sign) | Sign a sign-in recovery challenge |
+| [`actor`](#polis-actor) | For an operator: the signed list of the system actors it runs |
+| [`serve`](#polis-serve-options) | The web app, on this machine |
+| [`mcp`](#polis-mcp---site-address) | Let an agent on this machine use a site |
+| [`about`](#polis-about), [`version`](#polis-version) | The site's settings, and the CLI's version |
+
+## What the CLI does
 
 The polis CLI enables authors to:
 - Create and sign posts and comments using Ed25519 cryptography
@@ -16,10 +83,10 @@ The polis CLI enables authors to:
 - Request blessings from discovery services for authenticated comment discovery
 - Automate workflows with JSON mode for scripting and CI/CD integration
 
-## Go CLI
+### How it behaves
 
 The **Go CLI** is the recommended CLI for new users. It implements all commands listed below, ships as a single binary, and needs no jq, curl, OpenSSH or pandoc. (Version history still calls the system
-`diff` and `patch`, `cli-go/pkg/version/history.go`; `polis serve` is in the bundled `polis-full` binary only.)
+`diff` and `patch`, `cli-go/pkg/version/history.go`; `polis serve` is not in the command-line-only download.)
 
 - Same `--json` flag for machine-readable output (the JSON shapes are not always the same as bash's — see [json-mode.md](json-mode.md))
 - **Flags and arguments in any order**: `polis post a.md --license open` is `polis post --license open a.md`. `--` ends the flags, so an argument that starts with `-` goes after it: `polis dm send <url> -- "-5 degrees here"`. ⭐ **Nothing typed is ignored:** an unknown flag, a flag without its value, or an argument the command does not take is an error, exit `1`, with nothing done. `polis help <command>` is `polis <command> --help`
@@ -29,101 +96,9 @@ The **Go CLI** is the recommended CLI for new users. It implements all commands 
 
 ⚠️ **The two CLIs do not have the same commands.** `actor`, `attest`, `branch`, `did`, `dm`, `license`, `mcp`, `recover`, `serve`, `site` and `validate` are Go only. Among the shared commands, `comment`, `init`, `post` (reading from stdin), `index --json`, `notifications`, `render` and `discover --since` differ; each section below says how.
 
-## Installation
-
-The Go CLI is one file. Download the archive for your system from the
-[releases page](https://github.com/polis-sites/polis/releases) ([how to check it](../../general/security/SECURITY.md)),
-unpack it, put `polis` somewhere on your `PATH`, and run `polis version`. `polis-full`, on the same page, is the same CLI
-with `polis serve`, the web app, included.
-
-## Installing the Bash CLI
-
-> You don't need this for the Go CLI. ⚠️ The bash CLI makes only old-style (v3) sites, and can't render one until you give
-> it a theme; start a new site with the Go CLI. What else it lacks is in [implementation parity](../implementation-parity.md).
-
-### Prerequisites
-
-- **OpenSSH 8.0+** (for Ed25519 signing with `-Y` flag)
-- **jq** (JSON processor for index management and JSON mode)
-- **curl** (for API communication with discovery service)
-- **sha256sum** or **shasum** (for content hashing)
-- **git** (optional, for version control integration)
-- **pandoc** (optional, required only for `polis render` command)
-
-### Install Dependencies
-
-```bash
-# Linux (Debian/Ubuntu)
-sudo apt-get install openssh-client jq curl coreutils git
-sudo apt-get install pandoc  # Optional: for polis render
-
-# macOS
-brew install openssh jq curl coreutils git
-brew install pandoc  # Optional: for polis render
-```
-
-### Install polis CLI
-
-```bash
-# Option 1: Add the directory holding the polis script to PATH (quick start)
-export PATH="/path/to/dir-containing-polis:$PATH"
-
-# Option 2: Create symlink
-sudo ln -s /path/to/polis /usr/local/bin/polis
-
-# Verify installation
-polis --help
-```
-
-### Option 3: Copy to your content repository
-
-For production use, copy the CLI tools directly into your content repository. This keeps your site self-contained—CLI versions are locked to your content, and everything deploys together.
-
-```bash
-# Create your content repository
-mkdir my-site && cd my-site
-git init
-
-# Copy the CLI script (and, optionally, the upgrade script) into it
-mkdir -p bin
-cp /path/to/polis ./bin/
-cp /path/to/polis-upgrade ./bin/
-
-# Initialize your site
-./bin/polis init
-
-# Add bin/ to .gitignore if you don't want to version the CLI
-# Or commit it to lock the CLI version with your content
-```
-
-**What to copy:**
-- `polis` — Main CLI
-- `polis-upgrade` — Upgrade script (optional)
-- a `themes/` directory **beside the `polis` script**, if you want `init` to install themes from it — bash `init` copies themes from `<script dir>/themes` into `.polis/bundles/pub.polis.core/themes/` and warns if there is none
-
-**Why this approach:**
-- Your site is fully self-contained
-- CLI version is locked to your content (no surprise breakage from updates)
-- Works offline after initial setup
-- Easy to deploy—just push your repo
-
-## Quick Start
-
-```bash
-mkdir my-site && cd my-site
-export POLIS_BASE_URL="https://your.domain"   # where the site will live
-polis init                                    # makes your key and the site's files, here
-echo "# Hello World" > hello.md
-polis post hello.md                           # signs it and moves it into the site
-polis render                                  # makes the web pages
-```
-
-Then upload the folder to your host, without `.polis/` (it holds your private key) and `.env`, and run
-`polis validate https://your.domain`. The rest of this page is the detail.
-
 ## Directory Structure
 
-> For a more detailed file structure reference including webapp-specific files, see [Webapp User Manual § File Structure](../../webapp/user/user-manual.md#file-structure).
+> A real site toured file by file: [a polis site, file by file](../../general/guides/a-site-file-by-file.md).
 
 After running `polis init`, your directory will contain:
 
@@ -148,11 +123,12 @@ After running `polis init`, your directory will contain:
 │       │   └── following.json   # Authors you follow
 │       ├── tag/                 # Tag files
 │       └── license/             # Your signed terms, once you state some
-├── posts/                       # Rendered HTML (the public mount), generated by polis render
+├── posts/                       # The pages (the public mount), made by polis post and polis render
 │   └── 20260106/my-post.html
+├── license/                     # Your terms' pages, once you state terms
 ├── site/
-│   └── snippets/                # Global snippets (override theme snippets)
-│       └── about.md
+│   └── snippets/
+│       └── about.md             # Your About page: replace the placeholder text
 ├── policies/rules.jsonl         # Public inbound policy (DMs, comments)
 ├── index.html                   # Site index (generated by polis render)
 ├── about.html                   # The about page (v5 shape)
@@ -161,6 +137,8 @@ After running `polis init`, your directory will contain:
 ├── sitemap.xml
 ├── feed.xml                     # The v5 shape's Atom feed: the newest 50 posts, in full (written on render)
 ├── favicon.svg
+├── og.png                       # The picture a link to the site shows
+├── robots.txt, rsl.xml          # Your terms for crawlers, once you state terms
 ├── .gitignore                   # Keeps .polis/ and .env* out of git
 ├── .nojekyll                    # Empty: GitHub Pages publishes dot-directories (.well-known/, .versions/)
 ├── .env                         # Private — your settings (POLIS_BASE_URL); never published
@@ -170,6 +148,8 @@ After running `polis init`, your directory will contain:
     │   └── id_ed25519.pub       # Public verification key
     ├── policies/rules.jsonl     # Private inbound policy (empty by default)
     ├── render/v5-pages.json     # What each v5 page was drawn from, so a change renders only what it touches
+    ├── storage-salt             # Private salt for the site's local hashes
+    ├── dispatch/, logs/, webapp/  # Working state: events, logs, the web app's settings
     └── bundles/
         ├── registry.json        # Active theme and shape (a new site: pub.polis.shapes.v5)
         └── pub.polis.core/
@@ -179,7 +159,7 @@ After running `polis init`, your directory will contain:
             └── comments/        # drafts/, pending/, denied/
 ```
 
-Content directories and public mounts come from `content/pub.polis.core/bundle.json`, not from fixed paths. (Output of `polis init` plus one `polis post` and `polis render`, Go CLI.)
+Content directories and public mounts come from `content/pub.polis.core/bundle.json`, not from fixed paths. (Output of `polis init` plus one `polis post`, Go CLI, with `polis license reserved` for the terms files.)
 
 ## Commands
 
@@ -199,7 +179,7 @@ Registering with the discovery service is a separate step, once the site is depl
 - `--site-title <title>` - Set a custom site title for branding (optional)
 - `--author <name>` - Your name, as readers see it (omit it to be asked)
 - `--email <address>` - Email address (optional)
-- `--theme <name>` - Initial theme (default: one is picked at random, never the reserved `sols` or `stardust`)
+- `--theme <name>` - Initial theme (default: one is picked at random, never a reserved one: `sols`, `stardust`, `elwood-signal` and `elwood-noise`)
 - `--license reserved|open|none` - State terms without being asked (see [`polis license`](#polis-license))
 
 **Options (Bash CLI):** `--site-title`, plus path overrides for the files it creates — `--keys-dir`, `--posts-dir`,
@@ -212,7 +192,7 @@ Registering with the discovery service is a separate step, once the site is depl
 - `content/pub.polis.core/` - the bundle declaration, `index.jsonl`, `comment/blessed.json`, `follow/following.json`
 - `.well-known/polis` - Public identity document (includes a default avatar and the genesis entry of your key history)
 - `policies/rules.jsonl` - Default inbound policy
-- `site/snippets/about.md` - An example snippet
+- `site/snippets/about.md` - Your About page, with placeholder text to replace
 - `.gitignore` - keeps `.polis/` and `.env*` out of git (if you already have one, those lines are added to it)
 - `.nojekyll` (Go CLI) - an empty file that stops GitHub Pages running Jekyll, which would drop `.well-known/`
   and every `.versions/` directory
@@ -221,8 +201,7 @@ Registering with the discovery service is a separate step, once the site is depl
 **Your name (Go CLI, interactive only):** without `--author`, `polis init` asks for the name readers will see,
 and uses it as the site's title too unless `--site-title` gives one. Nothing is pre-filled: pressing enter
 states no name, and `polis site set author-name "Your Name"` adds one later. A non-interactive run states the
-`--author` it was given, or none; it never takes a name from the machine (it used to publish git's
-`user.name`, often the owner's login).
+`--author` it was given, or none; it never takes a name from the machine.
 
 **Terms (Go CLI, interactive only):** `polis init` also asks which terms your posts are offered under.
 Nothing is pre-selected: pressing enter states no terms and prints how to state some later. A
@@ -241,7 +220,7 @@ owner only), which is what `init` names when it says how to switch her later.
 The bash CLI does not ask ([parity](../implementation-parity.md)).
 
 **Default Avatar:**
-A default avatar is automatically generated during init with a random background color and white foreground. The avatar displays as a circle with the first letter of your handle. You can customize or remove it later via the webapp settings page (Randomize/Save/Reset buttons).
+A default avatar is automatically generated during init with a random background color and white foreground. The avatar displays as a circle with the first letter of your handle. Change it with [`polis site set avatar`](#polis-site), or in the web app under *enhance* › *You* › *Avatar*.
 
 ### `polis post <file>`
 
@@ -251,7 +230,11 @@ Sign and publish a new post from a markdown file.
 polis post my-post.md
 polis post --filename hello my-post.md        # Go CLI: choose the published filename
 polis post --license open my-post.md          # Go CLI: terms for this post only
+polis post --path /writing/walks walks.md     # Go CLI: the post's address on the site
 ```
+
+`--path` gives the post an address of your choosing instead of `/posts/<date>/<slug>.html`: the post above is at
+`/writing/walks`, and its signed source at `content/pub.polis.core/post/writing/walks.md`.
 
 Flags go on either side of the file: `polis post my-post.md --license open` is the same command. ⚠️ **The bash
 CLI has no `--license`**: it refuses one, publishes nothing, and points here.
@@ -262,7 +245,8 @@ CLI has no `--license`**: it refuses one, publishes nothing, and points here.
 3. Writes the signed file to `content/pub.polis.core/post/YYYYMMDD/` and removes the original file
 4. Starts its version history in the directory's `.versions/`
 5. Appends an entry to `content/pub.polis.core/index.jsonl`
-6. Registers the post with the discovery service, when one is configured
+6. Makes the post's page and redraws the pages that list it (Go CLI; with bash, run `polis render`)
+7. Registers the post with the discovery service, when one is configured
 
 **If the discovery service does not answer**, `post` and `republish` stop waiting after 10 seconds. The post is
 published on your site either way, and they say it is not announced. With the Go CLI,
@@ -290,7 +274,16 @@ vim content/pub.polis.core/post/20260106/my-post.md
 # Republish with new version
 polis republish content/pub.polis.core/post/20260106/my-post.md
 polis republish posts/20260106/my-post.md      # Go CLI also accepts the public mount form
+
+# Go CLI: take the new text from another file instead of editing in place
+polis republish content/pub.polis.core/post/20260106/my-post.md new-text.md
+
+# Go CLI: move the post to a new address, or back to the default one
+polis republish content/pub.polis.core/post/20260106/my-post.md --path /writing/my-post
+polis republish content/pub.polis.core/post/writing/my-post.md --path default
 ```
+
+A post moved with `--path` keeps its history, and its old address leads to the new one.
 
 **What it does:**
 1. Generates a diff between the old and new body
@@ -306,98 +299,19 @@ polis republish posts/20260106/my-post.md      # Go CLI also accepts the public 
 - Bash reads the directory name from `VERSIONS_DIR_NAME` (default: `.versions`); the Go CLI always uses `.versions`
 - Diffs are unified diff format (compatible with `diff`/`patch` tools); the Go CLI runs the system `diff` to make them
 
-### Snippets
+### Your About page
 
-Snippets are reusable content fragments for templates. Unlike posts and comments, snippets don't require signing - just place plain `.md` or `.html` files in the `site/snippets/` directory.
-
-```bash
-# Create a snippet - just write a file
-echo "Hi, I'm Alice." > site/snippets/about.md
-
-# Use nested directories for organization
-mkdir -p site/snippets/homepage
-echo "<footer>© 2026</footer>" > site/snippets/homepage/footer.html
-```
-
-**Snippets vs Themes:**
-- **Snippets** are content fragments stored in `site/snippets/` (global) or theme directories
-- **Themes** are complete styling packages installed in `.polis/bundles/pub.polis.core/themes/`
-- Snippets can be included in templates using `{{> path/to/snippet}}`
-- Snippet lookup order: **global snippets first, then theme snippets** (author overrides theme)
-
-**Snippet syntax:**
-- `{{> about}}` - Default lookup (global → theme), tries .md then .html
-- `{{> theme:about}}` - Force theme-first lookup
-- `{{> global:about}}` - Explicit global-first lookup
-- `{{> about.md}}` or `{{> about.html}}` - Load specific file extension
-
-**File formats:**
-- `.md` files are converted to HTML (by pandoc in the Bash CLI; built in to the Go CLI)
-- `.html` files are used as-is
-
-**Example snippet (`site/snippets/about.md`):**
-```markdown
-Hi, I'm Alice. I build things with code and think deeply about
-how technology shapes human connection.
-```
-
-**Note:** Snippets don't need frontmatter - just the content. If you have existing snippets with frontmatter from older versions, they'll continue to work (frontmatter is stripped during render).
-
-### Publishing from stdin
-
-> **Bash CLI only.** The Go CLI reads a file and has no `-` form and no `--title`.
-
-You can pipe content directly to `polis post` and `polis comment` without creating temporary files:
+`site/snippets/about.md` is the site's About page: what a visitor sees when they open the site's mark. `polis init`
+writes placeholder text there; replace it with a few lines of your own, in markdown, and run `polis render`. It isn't
+signed. In the web app it is *enhance* › *Your site* › *About you*.
 
 ```bash
-# Basic usage
-echo "# My Post" | polis post -
-
-# Specify filename
-echo "# My Post" | polis post - --filename my-post.md
-
-# Specify title
-echo "Content without heading" | polis post - --title "My Title"
-
-# Both options
-echo "Content" | polis post - --filename post.md --title "My Title"
-
-# From file redirect
-polis post - < draft.md
-
-# From curl
-curl -s https://example.com/draft.md | polis post -
-
-# From heredoc
-polis post - << 'EOF'
-# My Post
-Content here
-EOF
-
-# Piping with preprocessing
-grep -v "^Draft:" draft.md | polis post - --filename final.md
+echo "Hi, I'm Alice. I write about cities and the people who build them." > site/snippets/about.md
+polis render
 ```
 
-**Options:**
-- `--filename <name>` - Specify output filename (default: `stdin-TIMESTAMP.md`)
-- `--title <title>` - Override title extraction
-
-**For comments:**
-```bash
-# Comment from stdin
-echo "# My reply" | polis comment - https://bob.com/posts/original.md
-
-# With filename
-echo "# Reply" | polis comment - https://bob.com/post.md --filename my-reply.md
-
-# With title override
-echo "Content" | polis comment - https://bob.com/post.md --title "My Reply"
-```
-
-**JSON mode:**
-```bash
-echo "# Test" | polis --json post - --filename test.md | jq
-```
+On a site still on an old shape (v3 or v4), files in `site/snippets/` are also template fragments: see
+[templating](templating.md).
 
 ### `polis comment`
 
@@ -433,7 +347,7 @@ polis comment draft https://alice.example.com/posts/20260106/hello.md
 # Created draft: <id>  — write your reply in .polis/bundles/pub.polis.core/comments/drafts/<id>.md
 polis comment sign <id>          # sign the draft, publish it and send it to the post's author for blessing
 polis comment send <id>          # send a pending comment again
-polis comment list [drafts|pending|blessed|denied]
+polis comment list [drafts|pending|blessed|denied|all]
 polis comment sync               # check the blessing status of pending comments and file them accordingly
 ```
 
@@ -628,8 +542,8 @@ polis index --json | jq -r '.posts[].title'
 
 ### `polis extract <file> <version-hash>`
 
-Print an earlier version of a file from its version history. ⚠️ Only the **first** version and the **current** one can be
-relied on today: see the known defect below.
+Print any version of a file's body from its version history. What it prints is checked against the version's hash:
+if the history can't give that version back, the command fails and says so, with exit `1`, and prints nothing.
 
 ```bash
 # Get specific version
@@ -639,9 +553,8 @@ polis extract content/pub.polis.core/post/20260106/my-post.md sha256:abc123...
 polis extract content/pub.polis.core/post/20260106/my-post.md sha256:abc123... > old-version.md
 ```
 
-⚠️ **Known defect (Go CLI):** when a file is edited in place and then republished, the Go CLI records an
-empty diff for the new version, so asking for a version in between prints **later text**, with no error and exit `0`.
-To be sure of what you got, compare its hash with the one you asked for.
+⚠️ Some versions can't be given back. Before 0.73.1, republishing with the Go CLI after editing the file in place
+recorded an empty change, so the text of those versions was never kept. `polis extract` refuses them.
 
 ### Starting Fresh
 
@@ -825,9 +738,16 @@ polis render
 # Force re-render all files
 polis render --force
 
-# Bash CLI: render without snippet markers
-polis render --no-markers
+# Render for another address, or with themes from another directory
+polis render --base-url https://example.com
+polis render --cli-themes-dir ~/my-themes
 ```
+
+`--base-url` renders for that address in place of `POLIS_BASE_URL`. `--cli-themes-dir` names a fallback directory of
+themes, read only where the site's installed themes lack what the render needs (by default a `themes/` directory beside
+the binary, if there is one); a site made by `polis init` needs neither.
+
+The bash CLI's render differs: it embeds each page's source and marks its snippets ([parity](../implementation-parity.md#bash-only-forms)).
 
 **What it does:**
 1. On first render, if no theme is active, selects one at random from the installed themes
@@ -837,7 +757,6 @@ polis render --no-markers
 5. Writes `styles.css` and `index.html` at the site root (the v5 shape also writes `about.html`, `v5.js`, `sitemap.xml` and `feed.xml`, the site's Atom feed of its newest 50 posts, which every page links; the stream shape its scripts and a sitemap)
 6. Skips files whose HTML is newer than the source (unless `--force`)
 
-**Requires (Bash CLI only):** pandoc (install with `apt install pandoc` or `brew install pandoc`)
 
 **Example output (Go CLI):**
 ```
@@ -853,60 +772,9 @@ polis's own pages, so eight can be chosen) is in [Themes → What ships today](.
 - **Webapp**: in the owner app, **enhance › Your site › Theme**, click **Change** and choose one (or **Randomise**). The site re-renders.
 - **CLI**: `polis site set theme <name>` (Go CLI) switches and re-renders; a name it refuses lists the themes that may be chosen ([`polis site`](#polis-site)). There is no `polis theme` command. With the bash CLI, set `active_theme` in `.polis/bundles/registry.json` to the fully-qualified name (for example `pub.polis.themes.vice`), then run `polis render --force`. The Go CLI's `polis init --theme <name>` sets it at creation.
 
-A theme picked at random (by `init` or a first render) is never one of the reserved two while any other theme is installed (the bash CLI falls back to them only when nothing else is).
+A theme picked at random (by `init` or a first render) is never a reserved one while any other theme is installed (the bash CLI falls back to them only when nothing else is).
 
 For template syntax, variables and snippets, see [templating.md](templating.md).
-
-#### Embedded Source (Bash CLI)
-
-Each HTML file the Bash CLI renders ends with the source's frontmatter in an HTML comment:
-
-```html
-<!--
-=== POLIS SOURCE ===
-Source: https://alice.example.com/posts/20260106/hello.html
-title: Hello World
-published: 2026-01-06T12:00:00Z
-current-version: sha256:abc123...
-signature: U1NIU0lH...
-=== END POLIS SOURCE ===
--->
-```
-
-Only the frontmatter is included, not the body. To verify a post, fetch its signed source under
-`content/` — see [Signature Verification](#signature-verification).
-
-#### Snippet Markers (Bash CLI)
-
-By default, bash `polis render` injects hidden markers around snippet content to enable in-browser snippet editing in the webapp. Each snippet inclusion (`{{> snippet-name}}`) is wrapped with:
-
-```html
-<!-- POLIS-SNIPPET-START: global:snippet-name path=snippet-name -->
-<span class="polis-snippet-boundary" data-snippet="global:snippet-name"
-      data-path="snippet-name" data-source="global" hidden></span>
-<!-- actual snippet content -->
-<!-- POLIS-SNIPPET-END: global:snippet-name -->
-```
-
-**Marker behavior:**
-- The hidden `<span>` provides a DOM anchor for JavaScript without affecting layout
-- `data-snippet` contains the snippet identifier (source:name format)
-- `data-path` contains the snippet path as written in the template, without its `global:`/`theme:` prefix
-- `data-source` indicates "global" (from `site/snippets/`) or "theme" (from theme)
-- Nested snippets each get their own markers, creating a hierarchy
-
-**Disabling markers:**
-
-For production deployments or when you want clean HTML without markers:
-
-```bash
-polis render --no-markers
-```
-
-This is useful for:
-- Production builds where markers are unnecessary
-- Debugging template output without extra HTML
-- Compatibility with strict HTML validators
 
 **JSON mode:** See [json-mode.md](json-mode.md) for response format.
 
@@ -1065,7 +933,7 @@ waiting on your posts.
 # List unread notifications (default)
 polis notifications
 
-# Include notifications already read
+# Include notifications already read (-a is the same)
 polis notifications list --all
 
 # Bash CLI: show only some types
@@ -1097,9 +965,8 @@ polis notifications clear
 ```
 
 ⚠️ **This is a delete and nothing can undo it.** No source anywhere holds a copy
-of your read/unread state, so there is nothing to restore it from. It used to
-live under `polis rebuild --notifications`, which is why that flag still works
-and points here.
+of your read/unread state, so there is nothing to restore it from. `polis rebuild --notifications`
+points here.
 
 ### When a comment is blessed without you
 
@@ -1309,13 +1176,9 @@ by any other key would break your key history for good.
 
 **No old key is kept once a rotation finishes, and there is no `--delete-old-key`.**
 
-Earlier versions moved the retired private key to `id_ed25519.old` and offered a flag to skip that.
-Both are gone. The single fixed filename was a poor substitute for a chain — rotate twice and the
-second rotation overwrote the first backup, so your earliest key was simply gone. The published
-history replaces it, and it keeps the **public** halves, which is what a verifier actually needs. A
-spare copy of a retired private key was never what made old signatures checkable; it was only
-something to lose. ⚠️ An `.old` file already on disk is left alone; nothing deletes it for you, and
-nothing new is written.
+The published key history keeps the **public** halves of every key you have held, which is what a verifier
+needs to check old signatures; a spare copy of a retired private key would only be something to lose. ⚠️ An
+`id_ed25519.old` that an older polis left on disk is left alone; nothing deletes it for you.
 
 **Effect on your DID document:** `.well-known/did.json` now carries every key you have held — retired
 keys stay in `verificationMethod` so a resolver can still verify what they signed, and drop out of
@@ -1795,6 +1658,8 @@ nothing.
 | `--no-attest` | Skip the permanent disclosure record |
 | `--no-announce` | Skip the network announcement |
 
+**`withdraw` options:** `--no-attest` and `--no-announce`, as above: skip the withdrawal record, or its announcement.
+
 **One command, three artifacts** — the same fact at three lifetimes:
 
 | Artifact | Lifetime | Job |
@@ -1843,6 +1708,31 @@ supplies the `operator` origin a verifier fetches.
 
 **Related:** [an operator's actors, and what it says about them](../../signet/spec/custody.md)
 (spec) · [the actor roster](../../general/concepts/actors.md)
+
+### `polis projection`
+
+A website you build may read this site's published files and show them its own way: with the
+[JavaScript SDK](../../../sdk/packages/sdk/README.md), say. Authorising it makes the display provably yours: the
+website serves a small file naming this site, and this site signs a record naming the website. Go CLI only.
+
+```bash
+polis projection check example.com     # does the website name this site yet? prints the file to serve if not
+polis projection add example.com       # authorise it, once its file names this site
+polis projection list                  # the websites this site has authorised
+polis projection remove example.com    # withdraw it (adds a record, deletes nothing)
+```
+
+The file the website serves, at `https://example.com/.well-known/polis-projection`:
+
+```json
+{"v": "pub.polis.projection.v1", "sources": ["https://your.domain"]}
+```
+
+`add` refuses until that file names this site. Each `add` and `remove` signs a `projection` attestation
+([the spec](../../signet/spec/attestation.md#42-projection-authorises-a-display-site-and-the-display-confirms))
+and registers it with the discovery service, which answers who authorised what (`GET /v1/projections`). Anyone can
+check both halves with `polis validate https://example.com`. ⚠️ It proves which display you authorised; it doesn't
+stop anyone copying what you publish.
 
 ### `polis did`
 
@@ -1901,9 +1791,9 @@ marked as an agent's (`agent:` and `grant:`):
 Each finding names the file and what failed. An act it cannot decide (an unreadable signed time, a
 withdrawal whose time is not on the site, or a post older than the act log's newest 2,000 entries) is
 listed as not decided, never as a failure. It cannot see an agent that used your full key. A
-site checked by its address has no act log to read, so the check comes back NOT CHECKED. ⚠️ **In a clone it fails
-instead:** the act log is private and isn't cloned, and the check reports every marked act as missing from it. Check the
-site's address rather than the clone.
+site checked by its address has no act log to read, so the check comes back NOT CHECKED. A clone has no act log
+either, because the log is private: there the first three checks still run, and the report says the act log wasn't
+there to check. On your own site, a missing act log is a failure.
 
 **Two forms, and neither one writes anything:**
 
@@ -2189,14 +2079,15 @@ POLIS_TOKEN=polis_… polis mcp                 # the site in POLIS_BASE_URL
 
 ### `polis serve [options]`
 
-Start the polis HTTP server (the webapp). Only available in the bundled binary (`polis-full`) — the CLI-only binary (`polis`) prints a pointer to the bundled binary if you try.
+Start the polis HTTP server (the webapp). The one-line install includes it. If `polis serve` says it needs the bundled
+binary, your `polis` is the command-line-only download: run the install line again.
 
 **Usage:**
 ```bash
 polis serve                            # bind to default port
 polis serve --port 8080                # custom port
 polis serve --data-dir /path/to/site   # serve a site outside cwd
-polis serve --dev                      # developer mode (enable localhost messaging UI)
+polis serve --dev                      # developer mode: run as a reachable instance, for testing
 polis serve --help                     # show all options
 ```
 
@@ -2206,7 +2097,7 @@ polis serve --help                     # show all options
 |------|-------------|
 | `-d, --data-dir <path>` | Site directory to serve (default: current directory) |
 | `-p, --port <n>` | Port to bind on localhost (default: auto-pick) |
-| `--dev` | **Developer mode** — enable the localhost messaging compose/send UI (read-only by default; see below) |
+| `--dev` | **Developer mode** — run as a reachable instance (`remote-client-signed`) while the owner is still recognised as on a laptop: the site then takes delivery of messages, for testing. See *Messages on localhost* below |
 | `--mirror` | Serve a read-only clone (data tenancy); default is `--owner` |
 | `--reader` | Reader surface; default is `--editor` for `--owner` |
 
@@ -2216,7 +2107,10 @@ polis serve --help                     # show all options
 
 **Reading an exported archive offline:** unzip your `.polis` export, run `polis serve` inside it, open the one-time link it prints, and enter your message password to read your DMs in the same web UI you use hosted — no network, no CLI crypto. (For a scriptable extract, see [`polis dm decrypt`](#polis-dm) above.)
 
-**Localhost messages are read-only by default.** Direct messages are a networked feature (a message is sealed in your browser and delivered point-to-point to the recipient's running instance), and a served export is offline. So on plain localhost the messages view renders read-only: the conversation list and threads display (and password epochs unlock with your password or recovery phrase, exactly as hosted), but the composer, send, mark-read sync, and recipient-protection checks are disabled, with a *"Reading only — sending is disabled on localhost"* banner and a matching note in **Settings → Messages**. Setting or changing your message password still works offline. The `--dev` flag re-enables the compose/send UI for development and testing (delivery to a real peer still requires a reachable network). The signal is the instance's capability descriptor (`/api/capabilities`): `--dev` runs the server as a reachable instance, so the messaging UI turns on, while the owner is still recognised the way a laptop always is. There is no separate "archive" mode or per-site toggle.
+**Messages on localhost.** The web app's *message* section works as it does on any site. A message is sealed in your
+browser and delivered straight to the recipient's site, so it is delivered only if that site can be reached from here, and
+a reply reaches you only at an address the sender's site can reach: a site on `localhost` can send but won't hear back.
+Under `--dev` its API takes delivery instead (`dm/actions/deliver`), and leaves sending out of its description.
 
 See the [Webapp User Manual](../../webapp/user/user-manual.md) for full usage. Webapp-only and bundled-binary build instructions are in [docs/cli/README.md](../README.md).
 
@@ -2264,8 +2158,8 @@ in-reply-to:
 
 Every published file has a sibling history file at `.versions/<filename>` in the same directory, created
 by the **first** `polis post` and appended to by each `polis republish`. The first version is stored in
-full; each later one as a unified diff of the body against its parent. `polis extract` prints
-the first or the current version from it; versions in between are [not reliable yet](#polis-extract-file-version-hash).
+full; each later one as a unified diff of the body against its parent, or in full when the change could not be
+worked out. [`polis extract`](#polis-extract-file-version-hash) prints any version from it, checked against its hash.
 
 **Example** (captured from a post published once and republished once):
 ```
@@ -2290,9 +2184,9 @@ DIFF_START
 DIFF_END
 ```
 
-⚠️ **Known defect (Go CLI):** when the published file is edited in place and then republished, the Go CLI
-writes an **empty** diff (the example above came out with nothing between `DIFF_START` and `DIFF_END`), so
-an intermediate version cannot be reconstructed. See [`polis extract`](#polis-extract-file-version-hash).
+⚠️ Before 0.73.1, the Go CLI wrote an **empty** diff when the published file was edited in place and then
+republished, so the text of that version was never recorded. It now records the change from the previous version, and
+`polis extract` refuses a version whose text the history doesn't hold.
 
 The bash CLI names the history directory from `VERSIONS_DIR_NAME` (default `.versions`); the Go CLI always
 uses `.versions`.
@@ -2301,7 +2195,7 @@ uses `.versions`.
 
 Both CLIs read settings from **environment variables**, filled in from a **`.env` file** for any variable
 not already set, then fall back to **built-in defaults**. Directory layout is fixed by the bundle convention
-(`content/pub.polis.core/…`); `.well-known/polis` no longer carries a `config` section, and nothing reads one.
+(`content/pub.polis.core/…`).
 
 ### Environment Variables
 
@@ -2311,7 +2205,17 @@ export POLIS_BASE_URL="https://yourdomain.com"
 
 # Discovery service (optional — defaults to https://ds.polis.pub; "none" switches it off)
 export DISCOVERY_SERVICE_URL="https://ds.polis.pub"
+
+# Go CLI: write a JSON line for each command and each event it causes to this file (optional)
+export POLIS_LOG_FILE="$HOME/polis-cli.log"
+
+# Go CLI: the token polis mcp uses to call a site's API (see polis mcp)
+export POLIS_TOKEN="polis_..."
 ```
+
+**Global flags (Go CLI)**, before or after the command: `--json` prints the answer as JSON ([JSON mode](json-mode.md)),
+and `--data-dir <path>` works on the site at `<path>` instead of the current directory:
+`polis --data-dir ~/my-site post hello.md`.
 
 **Bash CLI only** — directory overrides, read at startup by the bash `polis` script; the Go CLI ignores them:
 
@@ -2465,8 +2369,8 @@ git remote add origin https://github.com/YOUR-NAME/YOUR-REPO.git
 git push -u origin main
 ```
 
-Deploying some other way (rsync, an object store, an upload)? See
-[Deploying](#deploying-never-upload-polis-or-env): it must leave `.polis/` and `.env*` out.
+Deploying some other way (rsync, an upload)? It must leave `.polis/` and `.env*` out:
+[host your own site](../../general/guides/self-hosting.md#what-to-upload-and-what-never-to).
 
 ### 5. Check what the world sees
 ```bash
@@ -2546,38 +2450,20 @@ polis extract content/pub.polis.core/post/20260106/my-post.md sha256:abc123...
 
 ### Deploying: never upload `.polis/` or `.env`
 
-Your site directory is both what you publish and where your private key lives (`.polis/keys/id_ed25519`,
-beside your private rules, drafts and logs; `.env` holds your settings). A static host serves whatever
-it is given, so a deploy that copies the whole directory publishes the key, and anyone who downloads it
-can sign as you. **Every deploy leaves `.polis/` and `.env*` out:**
-
-```bash
-# git: the generated .gitignore already does it
-git add . && git commit -m "Publish" && git push
-
-# rsync to your own server
-rsync -av --delete --exclude '.polis/' --exclude '.env*' --exclude '.git/' ./ you@example.com:/var/www/example.com/
-
-# an object store (here the AWS CLI)
-aws s3 sync . s3://your-bucket --exclude '.polis/*' --exclude '.env*' --exclude '.git/*'
-```
-
-Do upload `.well-known/` (your identity) and every `.versions/` directory (post history): both are public
-by design. On GitHub Pages keep `.nojekyll`, or Pages drops them.
-
-Then check from outside: `polis validate https://example.com` fails `identity.private_files_served` if
-anything private is served ([details](#does-the-site-serve-anything-private)). If the key was served, fix
-the deploy first, then `polis rotate-key`.
+Your site directory holds your private key (`.polis/keys/id_ed25519`) beside what you publish, so **every
+deploy leaves `.polis/` and `.env*` out**; the `.gitignore` that `polis init` writes does it for git. What to
+upload, the other ways to upload, and what to do if the key was ever served:
+[host your own site](../../general/guides/self-hosting.md#what-to-upload-and-what-never-to). Then check from
+outside with `polis validate https://example.com` ([details](#does-the-site-serve-anything-private)).
 
 ### Signature Verification
 
 Anyone can verify a published post with stock OpenSSH — no polis software required.
-**The commands below were run end-to-end against a live post on 2026-09-16.**
+**The commands below were run as written against a live post on 2026-12-20.** They work on Linux and macOS.
 
 > ⛔ **`ssh-keygen -Y verify -f` takes an `allowed_signers` FILE, not a bare public
 > key.** Passing the key directly fails with a bare `Could not verify signature.`,
-> which reads like a bad signature and is not. This page carried that broken form
-> until 2026-09-08; so did `polis.pub/llms.txt`, where an external reviewer hit it.
+> which reads like a bad signature and is not.
 >
 > ⛔ **The `signature:` in frontmatter is stored UNARMORED.** `ssh-keygen` will not
 > parse it until the PEM header and footer are put back — otherwise it reports
@@ -2593,26 +2479,30 @@ curl -sS "$SITE/.well-known/polis" \
   | jq -r '"polis " + .public_key' | cut -d' ' -f1-3 > allowed_signers
 
 # 2. re-armor the bare base64 signature into an SSHSIG PEM
-sed -n 's/^signature: //p' post.md | fold -w 70 \
-  | sed '1i -----BEGIN SSH SIGNATURE-----' \
-  | sed '$a -----END SSH SIGNATURE-----' > sig.pem
+{ echo '-----BEGIN SSH SIGNATURE-----'
+  sed -n 's/^signature: //p' post.md | fold -w 70
+  echo '-----END SSH SIGNATURE-----'; } > sig.pem
 
 # 3. the signing base: drop the TOP-LEVEL `signature:` line from the frontmatter
 #    block only, then canonicalize. A `signature:` line in the BODY is signed.
 awk 'NR==1&&$0=="---"{fm=1;print;next} fm&&$0=="---"{fm=0;print;next}
-     fm&&/^signature:/{next} {print}' post.md | sed 's/[ \t]*$//' > raw.txt
+     fm&&/^signature:/{next} {print}' post.md | sed 's/[[:blank:]]*$//' > raw.txt
 printf '%s\n' "$(cat raw.txt)" > base.txt
 
 ssh-keygen -Y verify -f allowed_signers -I polis -n file -s sig.pem < base.txt
 # Good "file" signature for polis with ED25519 key SHA256:HpxqLj3Mq0Fh/hstf7L0+375HsrEQuo0Xx3UpzAb6uQ
 ```
 
+⚠️ Step 1 takes the site's **current** key. A post signed before the site rotated its key verifies against the key it
+was signed with, which is in `public_key_history` in the same document: `polis validate <post address>` finds it for
+you.
+
 **Isolate a failure before blaming the signature.** `current-version` is the SHA-256
 of the canonicalized *body*, and checking it needs no cryptography at all:
 
 ```bash
-sed '1,/^---$/d' post.md | sed 's/[ \t]*$//' | sed '/./,$!d' > body.raw
-printf '%s\n' "$(cat body.raw)" | sha256sum
+sed '1,/^---$/d' post.md | sed 's/[[:blank:]]*$//' | sed '/./,$!d' > body.raw
+printf '%s\n' "$(cat body.raw)" | shasum -a 256
 grep '^current-version:' post.md
 ```
 
@@ -2687,15 +2577,11 @@ A post's canonical URL is **not stored in the file** — it is `POLIS_BASE_URL` 
 domain. `polis branch` carries your content and the proof that the new site continues the old one; your followers still
 have to follow the new address, and old links still point at the old one.
 
-## Terminal User Interface (polis-tui)
-
-> **Deprecated** — The TUI is deprecated as of v0.46.0. Use the [webapp](../../webapp/user/user-manual.md) instead for an interactive interface.
-
 ## Upgrading
 
-**Go CLI / self-hosters:** use **Tailor** to bring an existing site up to the current spec — `tailor --apply` runs in one pass for any historical layout, defaults to a dry-run diagnosis, and writes a timestamped backup before changing anything. See [actors.md](../../general/concepts/actors.md#tailor), and [*Upgrade a self-hosted site*](upgrade-a-site.md) for every step it takes and how to take each one yourself (`tailor --only` / `--skip` apply a chosen subset). (Tailor migrates *site data and layout*; it does not replace the binary you run — the Go CLI ships as a single binary you replace directly. Its last check, `cli-update`, only reports whether a newer release exists; `--skip cli-update` leaves out that network call.)
+**Go CLI / self-hosters:** use **Tailor**, its own download on the [releases page](https://github.com/polis-sites/polis/releases) (`tailor-<system>`), to bring an existing site up to the current spec — `tailor --apply` runs in one pass for any historical layout, defaults to a dry-run diagnosis, and writes a timestamped backup before changing anything. See [actors.md](../../general/concepts/actors.md#tailor), and [*Upgrade a self-hosted site*](upgrade-a-site.md) for every step it takes and how to take each one yourself (`tailor --only` / `--skip` apply a chosen subset). (Tailor migrates *site data and layout*; it does not replace the binary you run — the Go CLI ships as a single binary you replace directly. Its last check, `cli-update`, only reports whether a newer release exists; `--skip cli-update` leaves out that network call.)
 
-**Bash CLI:** `polis-upgrade` is the bash-specific tool for both site migrations and binary self-update (downloading updated `polis`/`polis-tui` binaries). Run `polis-upgrade --help` for usage.
+**Bash CLI:** `polis-upgrade`, its own tool ([parity](../implementation-parity.md#installing-the-bash-cli)).
 
 ## Shell Completion
 
@@ -2748,15 +2634,6 @@ The scripts offer the **Go CLI's** commands and flags, and none it refuses. A fl
 
 ## Troubleshooting
 
-### "ssh-keygen: command not found"
-Install OpenSSH client (see Installation section above).
-
-### "jq: command not found"
-Install jq JSON processor (see Installation section above).
-
-### "pandoc is required for rendering"
-Bash CLI only. Install pandoc to use `polis render`: `apt install pandoc` (Linux) or `brew install pandoc` (macOS). The Go CLI renders without it.
-
 ### "No such file: .polis/keys/id_ed25519"
 Run `polis init` to create keys and directory structure.
 
@@ -2772,7 +2649,7 @@ If one is missing, the file was not published through polis, or its history was 
 - Deploy your content to GitHub Pages, Netlify, or any static host, leaving `.polis/` and `.env*` out
   ([how](#deploying-never-upload-polis-or-env)), then check it with `polis validate https://example.com`
 - Read [security-model.md](../../general/security/security-model.md) for the full cryptographic model and threat analysis
-- Template syntax for themes: [templating.md](templating.md)
+- Make your own theme: [themes](../../general/concepts/themes.md)
 - Try the [webapp](../../webapp/user/user-manual.md) for a visual interface
 
 ## Support

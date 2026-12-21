@@ -38,13 +38,9 @@ polis --json validate https://alice.example \
 
 ## 2 · Rotate the key, and check again
 
-The pause is there because a signing time has one-second precision — see
-[recipe 8](08-survive-a-key-rotation.md#the-boundary).
-
 ```bash
 cd "$SITE_DIR"
 export POLIS_BASE_URL=https://alice.example
-sleep 1
 polis rotate-key > /dev/null
 polis --json attest verify | jq -c '.data | {counts, retired: (.retired | length)}'
 ```

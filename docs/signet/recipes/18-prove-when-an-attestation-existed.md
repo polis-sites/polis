@@ -85,7 +85,8 @@ witnessed: a discovery service countersigned these bytes at …Z, so they existe
 The witness's signature is checked against the key the discovery service publishes — fetched from
 the service the witness names, never from the witness itself. The detail says what the witness covers:
 the record's `current_version`, which for an attestation hashes the whole signed record, not just part
-of it. (For a post or comment the same detail says the body, not the frontmatter.)
+of it. (For a post or comment, as [recipe 9](09-prove-when.md) shows, a witness covers the whole signed file. One that
+carries no hash of the whole file covers the body alone, and the detail says which.)
 
 ## 2 · Compare it with a deadline
 

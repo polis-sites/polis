@@ -57,13 +57,14 @@ other: you sign off that you have the right to submit them, and you can answer f
 
 ## Repository Layout
 
-polis has four main components:
+polis has five main components:
 
 | Component | Language | Status | Description |
 |-----------|----------|--------|-------------|
 | `cli-go/` | Go | Active | Go CLI — core packages imported by the webapp |
 | `webapp/` | Go | Active | The server: the owner app (at `/_/`) and the site's API (`/v1`). polis.pub's hosted service is built on it, but the hosted service's own code is not in the public repository |
 | `cli-bash/` | Bash | A maintained subset of the Go CLI | The original CLI. It gets correctness and security fixes, and may not receive every other update; its version number tracks the Go CLI's, not its capability |
+| `sdk/` | JavaScript | Active | The npm packages `@polis-pub/sdk` (read and write a site over `/v1`) and `@polis-pub/next` (Next.js) |
 | Discovery Service | TypeScript | Active (closed for now) | Hono server for discovery coordination. Source not yet in the public repo. The [DS API reference](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md) is the stable public contract. |
 
 **Key dependency rule:** The Go CLI (`cli-go/pkg/`) owns all core packages. The webapp imports from the CLI, never the reverse.
@@ -157,7 +158,7 @@ Packages that write version strings into files must follow this pattern:
 
 ### Code Style
 
-- Use `gofmt` (enforced)
+- Run `gofmt` on what you change
 - Follow existing patterns in the codebase
 - Tests go in `*_test.go` files alongside implementation
 - Use `t.TempDir()` for test fixtures
@@ -241,6 +242,14 @@ shellcheck polis
 - Use `$(command)` not backticks
 - Functions: `snake_case`; constants: `UPPER_SNAKE_CASE`
 - All commands must support `--json` output mode
+
+## SDK (`sdk/`)
+
+```bash
+sh sdk/test.sh     # every package's tests, with no install: Node only
+```
+
+Each package has its own README and CHANGELOG; `@polis-pub/sdk` also has an AGENTS.md for coding agents.
 
 ## Discovery Service
 

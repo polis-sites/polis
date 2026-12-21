@@ -1,4 +1,4 @@
-# Content Type API Reference
+# The site API reference
 
 *For* [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Webapp](../../webapp/README.md) — *Code* [`webapp/internal/api`](../../../webapp/internal/api)
 
@@ -25,7 +25,7 @@ Each operation carries:
 
 | Member | Meaning |
 |---|---|
-| `x-polis-auth` | `public` (no credential), `owner` (a token the owner issued, with the scope in `x-polis-scope`), or `site-signed` (another polis site's signed request) |
+| `x-polis-auth` | `public` (no credential), `owner` (a token the owner issued, with the scope in `x-polis-scope`), `public-or-owner` (public, with more for the owner's token: the query operation), or `site-signed` (another polis site's signed request) |
 | `x-polis-title` | its name for a person, short and plain ("Restyle your site"), what an agent app shows for the tool; every operation an agent can be offered has one |
 | `x-polis-write` | whether it changes anything; a client can ask the owner before calling one |
 | `x-polis-destructive` | whether it removes something no other call restores |
@@ -40,7 +40,7 @@ whose every operation it may call, as MCP prompts beside the tools.
 `x-polis-manual` lists what only the owner can do, by hand, in their own app: rotating the key, downloading the
 site, changing the terms of use, switching agents on or off, reading and protecting messages, managing sign-in.
 Each entry says why it is the owner's alone and gives the steps and a link, so an agent asked to do one can tell
-the owner how. The steps name the owner's app by its labels and link to its places (`steps_provisional` is `false`; while it was `true`, they named an older app).
+the owner how. The steps name the owner's app by its labels and link to its places.
 
 Most of those actions are also owner-only operations, which the owner's own interface calls: `site.rotate_key`,
 `site.download`, `license.set`, `site.set_policy` and `site.reset_policy` (the owner's own rules, any that are valid, and the defaults back: a token with `policy:write` only tightens), the agents' (`agent.list_tokens`, `agent.make_token`, `agent.revoke_token`,
@@ -59,7 +59,8 @@ the sign-in email is `polis.pub`'s too.
 }
 ```
 
-`mcp` is present only where the site has an MCP endpoint an outside agent can reach. A site with no API an
+`mcp` is present only where the site has an MCP endpoint an outside agent can reach. A polis.pub site names its
+`https://<handle>.polis.pub/mcp` ([MCP](mcp.md)) where polis.pub serves it to outside agents. A site with no API an
 outsider can reach publishes no `api` member. Read the pointer rather than assuming the path. The pointer is
 published only where the instance is started with `POLIS_API_POINTER=1`; the description is served either way.
 
@@ -156,7 +157,7 @@ files and renders them its own way). Authorising one makes it provably the owner
 naming the website, registered with the discovery service, which witnesses it. Both formats are in the attestation
 spec, §4.2. While a website is authorised, the site's post pages live there: polis.pub serves none and answers a
 request for one with one permanent redirect (308) straight to the post's address on the website (its own path, or
-`/posts/<date>/<slug>.html`). A post's address is `page_path` in a post's answer; an address a post moved away from
+`/posts/<date>/<slug>.html`). A post's address is `page_path` in a post's answer when it has a chosen path, and `/posts/<date>/<slug>.html` when `page_path` is empty; an address a post moved away from
 answers one permanent redirect to where it is now, on every instance.
 
 | Operation | Body | Scope |
@@ -167,13 +168,17 @@ answers one permanent redirect to where it is now, on every instance.
 | `POST /v1/site/projections/remove` | `{"domain"}`: signs a withdrawal; nothing is deleted | owner only |
 
 A website is not a polis site, so check and add also ask the discovery service whether the website's domain, or its
-`www.` twin, is registered as a polis site of its own (`GET /v1/sites/check`), which would list the owner twice.
+`www.` twin, is registered as a polis site of its own (the discovery service's `GET /v1/sites/check`), which would list the owner twice.
 `site_check` is `{"ran", "domains", "warning", "problem"}`: `domains` are the registered sites found, `warning` says
 so and how that registration is removed (a signed `polis unregister` from the instance holding its key), and
 `problem` says the check could not run (no discovery service, or it did not answer). An add's `warnings` repeats
 whichever sentence there is, for the owner or their agent to pass on. ⛔ Neither ever stops the add.
 
 It proves which display the owner authorised; it does not stop anyone copying what is published.
+
+To build one in JavaScript, the [SDK](../../../sdk/packages/sdk/README.md) reads a site, and its
+[Next.js package](../../../sdk/packages/next/README.md) serves the projection file and receives the webhooks below. A
+ten-step walk through a real one is at [vdibart.com/build](https://vdibart.com/build).
 
 ## Webhooks
 
@@ -379,10 +384,8 @@ they say what it is for and tick what it may do, and the token is shown once. Th
   is called `Agent <n>`, which names no software.
 
 A key may also be **bound** to one path (`"bound": "/mcp"` in its entry): it works there and nowhere else, and `/v1` accepts it only
-on a call the instance's `/mcp` makes for it. Bound keys were minted for Kay (the instance's built-in agent, whose page went with
-the previous owner app on 2026-11-22), each a personal token with its own grant like any agent's; one made then still works at `/mcp`,
-and this build mints no new ones. A bound key is always scoped. `POST /v1/agents/tokens` makes unbound keys, and `GET /v1/agents/tokens`
-does not show `bound`. ⚠️ Like scopes, a build older than binding ignores it.
+on a call the instance's `/mcp` makes for it. A bound key is always scoped. Nothing makes new ones: `POST /v1/agents/tokens` makes
+unbound keys, and `GET /v1/agents/tokens` does not show `bound`.
 
 **Rate limits.** Past a limit the answer is `429` with the error code `rate_limited` and a `Retry-After` header:
 - each token other than the owner's full-access one may make **200 writes an hour**, of which at most **50 deletes**
@@ -419,9 +422,9 @@ The `deliver` and `protection_status` actions on `pub.polis.dm` are site-to-site
 
 The signed canonical JSON is `{"action","body_sha256","domain","recipient","timestamp"}` in that key order: the action name, the base64 SHA-256 of the exact request body, the sender's domain, the receiving site's domain, and the timestamp. The receiver verifies it against the sender's `.well-known/polis` key.
 
-### Error Responses
+### When a credential is refused
 
-Missing auth returns `401 Unauthorized`. Invalid key, or a signed request that fails verification, returns `403 Forbidden`. A valid key without the access an operation needs returns `403` with the code `insufficient_scope`.
+Missing auth returns `401 Unauthorized`. Invalid key, or a signed request that fails verification, returns `403 Forbidden`. A valid key without the access an operation needs returns `403` with the code `insufficient_scope`. Every code is in [Error Responses](#error-responses).
 
 ## Paths
 
@@ -448,7 +451,8 @@ GET    /v1/content/{type}/{view}             a named read of the type, its subje
 (`/v1/site/policy/tighten`, `/v1/messages/recipient-key`).
 
 Drafts are actions on the post type (`save_draft`, `discard_draft`), read through the query operation
-(`all drafts from me`). There is no `DELETE`: removing something is an action.
+(`all drafts from me`). The description has no `DELETE`: removing something is an action. Two older forms still
+answer, `DELETE /v1/content/dm/{id}` and `DELETE /v1/content/tag/{name}`, the same as the `delete` action on each.
 
 ### Bundle Introspection
 
@@ -517,11 +521,15 @@ discovery service*, below), with `unpublished` for done. `/v1/openapi.json` is t
   "path": "content/pub.polis.core/post/20260301/post-title.md",
   "version": "sha256:3f2a...",
   "signature": "...",
-  "url": ""
+  "url": "https://alice.example/content/pub.polis.core/post/20260301/post-title.md",
+  "page_path": "",
+  "discovery": "registered"
 }
 ```
 
-`url` is present but currently always empty; build the public URL from the site's base URL and `path`.
+`url` is the post's signed source on the web, empty when the site has no address (`POLIS_BASE_URL`). A reader's page
+is at `/posts/<date>/<slug>.html`, or at the post's chosen path when `page_path` is set; `page_path` is empty for a post
+with no chosen path. `discovery` is `skipped` when the site isn't registered or has no discovery service.
 
 **List posts response** (200):
 ```json
@@ -710,7 +718,7 @@ unsigned list as broken misreads the common case.
 | List conversations | `GET /v1/content/dm` | Implemented |
 | Get conversation | `GET /v1/content/dm/{conv_id}` | Implemented |
 | Send DM | `POST /v1/content/dm/actions/send` | Implemented |
-| Delete conversation | `DELETE /v1/content/dm/{conv_id}` | Implemented |
+| Delete conversation | `POST /v1/content/dm/actions/delete` (or `DELETE /v1/content/dm/{conv_id}`) | Implemented |
 | Deliver (receive) | `POST /v1/content/dm/actions/deliver` | Implemented (site-to-site, signed request) |
 | Protection status | `POST /v1/content/dm/actions/protection_status` | Implemented (site-to-site, signed request) |
 | Mark read | `POST /v1/content/dm/actions/mark_read` | Implemented |
@@ -965,18 +973,18 @@ Read-only access to the themes declared by the site's bundle. The active theme i
 
 **Actions:** `list`, `get`
 
-**List response** (`GET /v1/content/theme`):
+**List response** (`GET /v1/content/theme`, trimmed from a site made by `polis init`):
 ```json
 {
   "themes": [
-    { "name": "_shared",  "version": "1.2.0", "css": "base.css",     "compatible_shapes": ["pub.polis.shapes.v3", "pub.polis.shapes.v4"] },
-    { "name": "especial", "version": "1.1.0", "css": "especial.css", "compatible_shapes": ["pub.polis.shapes.v3", "pub.polis.shapes.v4"] }
+    { "name": "daryl",    "version": "…", "css": "daryl.css",    "compatible_shapes": ["pub.polis.shapes.v5"] },
+    { "name": "especial", "version": "…", "css": "especial.css", "compatible_shapes": ["pub.polis.shapes.v3", "pub.polis.shapes.v4", "pub.polis.shapes.v5"] }
   ],
-  "count": 2
+  "count": 8
 }
 ```
 
-Every declared theme is listed, sorted by name — including `_shared` (shared CSS, not selectable) and the reserved themes the webapp hides from its picker. `compatible_shapes` is omitted when the declaration names none.
+Every theme a site can choose is listed, sorted by name. `compatible_shapes` is omitted when the declaration names none.
 
 **Get request:** `GET /v1/content/theme/{name}` (e.g. `GET /v1/content/theme/vice`, no auth), or `POST /v1/content/theme/actions/get` with `{"name": "vice"}` (Bearer auth, since it is a POST). The response is one entry in the shape above. A name the bundle does not declare is `404 not_found`.
 
@@ -1024,7 +1032,7 @@ The dispatch engine supports external handlers for custom content types via `bun
       "version": "1.0.0",
       "description": "Core polis content types",
       "types": [
-        { "name": "pub.polis.post", "actions": ["list", "create"] },
+        { "name": "pub.polis.post", "actions": ["list", "create", "update", "unpublish", "save_draft", "discard_draft"] },
         { "name": "pub.polis.comment", "actions": ["create", "update"] },
         { "name": "pub.polis.follow", "actions": ["list"] },
         { "name": "pub.polis.dm",
@@ -1041,19 +1049,6 @@ The dispatch engine supports external handlers for custom content types via `bun
 ```
 
 `actions` lists exactly the actions the handler accepts; every other action on the type answers `400 unsupported_action`. A route named *Not offered* in the tables above answers that way and is in neither this list nor the description.
-
-## Dispatch Engine Internals
-
-All content routes dispatch through `Engine.Dispatch()`:
-
-1. Resolve short type name → fully-qualified name (e.g. `"post"` → `"pub.polis.post"`)
-2. Find the bundle that owns the type
-3. Look up the handler registered for that bundle
-4. Check if the action is a write — if yes and no private key is configured, return `503 not_configured`
-5. Call `handler.Handle(ctx, request, env)`
-6. On write success, trigger `OnContentChanged()` callback (re-renders the site)
-
-**Write actions** (require private key): `create`, `update`, `delete`, `bless`, `deny`, `revoke`, `sync`, `draft.save`, `draft.delete`, `refresh`, `send`, `deliver`, `mark_read`, `retry`, `apply`, `remove`
 
 ## Answers
 
@@ -1090,7 +1085,8 @@ than its message (the reasons a change was refused, which rule in a list failed)
 `error` beside `code` and `message`, for example `"reasons": [...]`. Every answer, error or not, carries the
 request's `X-Request-Id` header; quote it when reporting a problem. For a content operation `message` is a fixed
 sentence per code, never the underlying error (which may contain server paths); the underlying error is logged
-server-side with the request id.
+server-side with the request id. ⚠️ Send a JSON body with every `POST`, `{}` when there is nothing to say: an empty
+body answers `400 invalid_request` with the message `EOF`.
 
 | HTTP Status | Error Code | When |
 |-------------|-----------|------|
@@ -1100,12 +1096,16 @@ server-side with the request id.
 | 403 | `forbidden` | Invalid API key, signed-request verification failed, or a DM site-to-site action refused |
 | 403 | `insufficient_scope` | A valid token whose scopes do not include the operation's |
 | 403 | `sign_in_only` | An operation only the owner, signed in, may do; no token can |
+| 403 | `grant_withdrawn` | The token's grant was withdrawn or can't be confirmed, so it can do nothing until the owner connects it again |
 | 404 | `not_found` | Unknown content type, content not found |
 | 405 | `method_not_allowed` | Wrong HTTP method for this route |
 | 409 | `conflict` | The site's state does not allow it as it stands: the messages keyring changed meanwhile (read it again and retry), the site has no key here to sign with, a rotation is pending, a webhook awaits the owner's confirmation. Only an operation whose description states `409` answers it, and its `409` says when |
+| 409 | `messages_key_changed` | A message send: the recipient's messages key isn't the one this site pinned. Compare fingerprints, then accept the new key (`POST /v1/messages/accept-key`) |
 | 413 | `too_large` | The body is over the limit |
+| 422 | `recipient_cannot_receive` | A message send: the recipient's site can't take messages; the message says why |
 | 429 | `rate_limited` | A limit was reached; wait for `Retry-After` |
 | 500 | `internal_error` | Unexpected server error |
+| 502 | `recipient_unreachable` | A message send: the recipient's site couldn't be reached |
 | 503 | `not_configured` / `unavailable` | Site not configured (e.g., no signing keys), or a dependency is down |
 
 ## CORS
@@ -1128,10 +1128,33 @@ Request bodies are limited to 1MB. Write actions time out after 30 seconds.
 
 ## Current Implementation Status
 
-### Fully Implemented (32 content operations)
+### The operations not described above
+
+`/v1/openapi.json` is the full list: 83 operations on a site made by `polis init`. These are the ones this page has not
+described; each one's input and answer are in the description. All need the owner's full-access token, and those
+marked *sign-in only* are refused to every token: the owner does them signed in, in the owner app.
+
+| Operation | What it does |
+|---|---|
+| `GET /v1/agents/connections` | List the agents connected to the site |
+| `POST /v1/agents/connections/change` | Change what a connected agent may do |
+| `POST /v1/agents/connections/disconnect` | Disconnect an agent, for good |
+| `GET`, `POST /v1/agents/rosie` | Read whether Rosie is on; switch her on or off (`{"on": false}`) |
+| `POST /v1/messages/accept-key` | Accept a recipient's new messages key, after comparing its fingerprint |
+| `GET /v1/messages/keyring` | Read the messages keyring the owner's browser unlocks |
+| `POST /v1/messages/password`, `…/password/change`, `…/key/new`, `…/key/earlier` | Set the messages password, change it, start a fresh key, keep an earlier key unlocked. *Sign-in only* |
+| `GET /v1/site/download` | Download the whole site, its key included. *Sign-in only* |
+| `POST /v1/site/key/rotate` | Replace the site's signing key. *Sign-in only* |
+| `POST /v1/site/license` | State, change or withdraw the site's terms |
+| `POST /v1/site/policy/reset` | Put the owner's rules back to the defaults |
+| `POST /v1/site/register`, `…/unregister` | Register the site with the discovery service, or remove it |
+| `GET`, `POST /v1/site/tokens`, `POST /v1/site/tokens/reset` | Read, set or reset the design's tokens (the `appearance` scope is enough) |
+| `GET /v1/site/validate` | Run `polis validate`'s checks on the site, explained (the `status` scope is enough) |
+
+### The content operations
 
 These content operations work end to end (the site's settings, agents and messages are in their own sections
-above, and `/v1/openapi.json` is the full list):
+above):
 
 1. **`pub.polis.post/list`** — Reads index.jsonl, keeps post entries, returns newest-first
 2. **`pub.polis.post/create`** — Signs content, writes post, updates index, registers with DS

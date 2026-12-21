@@ -95,7 +95,7 @@ Created by `polis init`:
 ### Public (`policies/rules.jsonl`)
 
 ```jsonl
-{"version":2,"generator":"polis-cli-go/0.63.0"}
+{"version":2,"generator":"polis-cli-go/0.73.0"}
 {"active":true,"policy":"allow pub.polis.dm from following"}
 {"active":true,"policy":"deny pub.polis.dm from all"}
 {"active":true,"policy":"bless pub.polis.comment from self"}
@@ -120,7 +120,7 @@ What these mean:
 ### Private (`.polis/policies/rules.jsonl`)
 
 ```jsonl
-{"version":2,"generator":"polis-cli-go/0.63.0"}
+{"version":2,"generator":"polis-cli-go/0.73.0"}
 ```
 
 Empty by default. Add overrides here that you don't want advertised
@@ -242,7 +242,7 @@ Set `active` to `false`:
 The first line of each policy file is a version header:
 
 ```jsonl
-{"version":2,"generator":"polis-cli-go/0.70.0"}
+{"version":2,"generator":"polis-cli-go/0.73.0"}
 ```
 
 Version `2` is the current format (introduced with the decision-verb

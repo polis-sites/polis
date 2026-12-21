@@ -138,5 +138,24 @@ The precise version is in the [security model](security-model.md#what-a-signatur
 
 ---
 
+## 3. Smaller known gaps
+
+**Where they stand:** each is open, and each is described in full on the page linked.
+
+- **A captured content registration can be replayed.** A post's or comment's registration with a discovery service
+  carries no timestamp, so anyone who kept a copy of one can send it again, including to restore a listing the author has
+  since unpublished. It restores the discovery service's listing only; the site itself is unchanged. The service stopped
+  publishing the signature this needs on 2026-09-21, so only a copy taken before then works.
+  [Security model, *Replay*](security-model.md#75-replay-attacks).
+- **Clients trust the discovery service for what its stream says.** A site checks the service's response signature,
+  but no client checks a stream event against its author's key, because most events carry the author's registration
+  signature rather than one over the event. A compromised service could invent an event (a follow, a post
+  announcement). The `require_author_signatures` setting has no effect yet. [Security model, *Discovery Service
+  Trust*](security-model.md#discovery-service-trust).
+- **A site that has published content can't unregister.** The discovery service refuses, and the site stays
+  registered. [Registration and privacy](registration-and-privacy.md#what-happens-when-you-unregister).
+
+---
+
 *Found something that looks like an integrity gap and isn't listed here? See
 [`SECURITY.md`](SECURITY.md) for how to report it.*

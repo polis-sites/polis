@@ -43,7 +43,7 @@ for await (const n of polis.walk({ types: ['post'] })) await n.load();   // walk
 polis.at('https://bob.polis.pub'); // the same reader on another site (e.g. each one getFollowing() names).
                                    // No webhook announces ITS posts: with polisFetch they may be an hour old
 await polis.getPost(postOrUrl);  // + frontmatter, markdown (images and links resolved), raw (the signed file)
-await polis.getComments(post);   // every comment on it
+await polis.getComments(post);   // every comment on it (with polisFetch: up to an hour old, like the next three)
 await polis.getProfile();        // name, title, avatar, key
 await polis.getFollowing();      // whom the site follows
 await polis.getLatest();         // the latest from all of polis
@@ -103,6 +103,9 @@ The owner (or their agent) subscribes your route to `all posts from me` on their
 (`POST /v1/site/webhooks`, or "notify my website when I post" to their agent). Each delivery is a signed
 POST: verify it with `verifyWebhook(rawBody, req.headers.get('polis-signature'), secret)` before anything
 else, answer 200 quickly, then do the work. It carries no content: call `getPost` for that.
+
+With Next.js, keep Cache Components off (no `cacheComponents` in `next.config`; new apps have it on): see
+`@polis-pub/next`'s README for why.
 
 To re-read everything without a post (a fresh start, a missed webhook), add `@polis-pub/next`'s
 `polisRefresh({ secret })` at a route and POST to it with `Authorization: Bearer <secret>`. A design change needs

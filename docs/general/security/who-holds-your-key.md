@@ -6,7 +6,7 @@ Everything your site publishes is signed with one private key. Anyone can check 
 with your site's key and has not changed since. **No one can check who used the key.** A signature proves
 which key signed, never who was holding it. So the question that matters is who holds yours.
 
-There are two answers, depending on where your site runs.
+There are three answers, depending on where your site runs.
 
 ## On your own machine
 
@@ -26,6 +26,14 @@ site's `.well-known/polis`.
   the old key useless: whoever holds it can still sign something that *claims* to date from before you
   rotated ([key history](../../signet/spec/key-history.md)).
 
+## On a remote instance of your own
+
+A remote instance is your own site running on a platform you rent (`polis branch deploy`, on Vercel today). The
+instance holds your key, so it can publish while you are away, and you hold a separate recovery key on your own machine
+that lets you sign in. Whoever controls the platform account can replace what runs there and sign as you, though only by
+making a new deployment, which shows in the platform's history. The details are in the
+[security model](security-model.md#816-a-remote-instance).
+
 ## On polis.pub, or any hosted service
 
 **The service holds your key.** It generated the key when you signed up and stores it on its servers
@@ -42,14 +50,19 @@ software **signs as you**: the result is byte-identical to a signature you made 
 **Rosie is different, and you can switch her off.** Rosie is a user agent: software that blesses or
 denies comments on your posts under your own rules, public and private. She signs with your key too, but only
 under a **grant** on your site, and every decision she makes carries a mark inside the signed bytes
-naming her and the grant. So her acts can be told apart from yours. You switch her off in Settings →
-Rosie, which withdraws the grant; after that she decides nothing for you, and no default grant is issued
-again. ⚠️ Where the service turned her on for you, the grant says so (`basis: hosting-terms`). That grant
+naming her and the grant. So her acts can be told apart from yours. The owner app shows whether she is on, under
+*enhance*; you switch her off with one request to your site's API, made with your full-access token:
+`POST /v1/agents/rosie` with `{"on": false}` ([the API](../../api/README.md)). That withdraws the grant; after that she
+decides nothing for you, and no default grant is issued again. ⚠️ Where the service turned her on for you, the grant says so (`basis: hosting-terms`). That grant
 is not your consent, and it is not terms. See [delegation](../../signet/spec/delegation.md).
 
 **What you cannot prevent.** Nothing technical limits a key to a list. Whoever holds your key can sign
 anything as you: the service, anyone who breaks into its servers, anyone with a copy of one of its
 snapshots. Its background repairs carry no mark, so nothing on the wire tells them apart from you.
+
+**An account you never confirmed is archived with its key.** polis.pub removes a site whose owner never confirmed their
+email after 14 days, and keeps an archive of it, key included, so it can be recovered. The key is removed from the
+archive only when someone else signs up for that name.
 
 **What you can check.** A service can publish a signed **custody declaration** about your site, on its
 own site and signed with its own key, saying that it holds your key and how it uses it. From your own
@@ -85,7 +98,8 @@ From then on you sign with a key only you have held.
 discovery service would take the new key for `yourname.polis.pub`, while the live site there goes on signing with the
 old one. `polis rotate-key` is for later, at the new address.
 
-Delete the export once the new site is live: it still holds the old key.
+Delete the export once the new site is live: it still holds the old key. Every step, checked:
+[move your site off polis.pub](../guides/move-off-polis-pub.md).
 
 What that does not do:
 
@@ -95,6 +109,18 @@ What that does not do:
   the account. The two sites are separate from then on.
 - **Your address changes.** You need your own domain, and your followers need to follow the new address.
 - **Not everything comes along:** your direct messages, API keys and agent connections stay behind.
+
+## Deleting your polis.pub account
+
+There is no button for it: you ask polis.pub, as its privacy policy says (`polis.pub/legal/privacy`, *Data deletion*).
+Download your export first if you want to keep anything. What deleting the account cannot remove:
+
+- **What the discovery service holds.** Its records of your posts, comments, follows and blessings stay, as on any
+  site that stops being registered ([registration and privacy](registration-and-privacy.md#what-happens-when-you-unregister)).
+- **Copies on other sites.** Sites that follow you or show your comments may keep copies of what you published.
+- **Snapshots.** A snapshot of polis.pub's servers taken before the deletion can still hold your site, key included,
+  for up to 7 days.
+- **Your export**, wherever you saved it. It holds your key.
 
 ## Your direct messages use a different key
 

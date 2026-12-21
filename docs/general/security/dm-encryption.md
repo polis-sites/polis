@@ -130,8 +130,8 @@ password plus Argon2id makes that infeasible.
 - **Metadata.** The two endpoint operators — the hosts of the sender's and the recipient's
   sites — still see who messages whom, when, frequency, and message sizes. "We can't read
   your DMs" means **content**. Because delivery is [point-to-point](#delivery), no discovery
-  service or other central polis entity is in the path to learn even the metadata; the
-  exposure is to the endpoint operators only.
+  service is in the path to learn even the metadata; the exposure is to the endpoint operators only. When both of you
+  are on polis.pub, that is one operator, which sees both ends.
 - **The bootstrap window.** Messages received before you set a password are sealed to a
   server-held key and are operator-readable. See [The bootstrap window](#bootstrap-window).
 - **Weak passwords.** The entire guarantee is "as strong as your password." A weak password,
@@ -197,8 +197,8 @@ This is a deliberate trade for zero-friction onboarding, and it is disclosed, no
 
 - The guarantee is **"private from the moment you both have a password,"** never "private always."
 - **Setting a password closes the window.** From then on, new messages are sealed to a
-  password epoch the server cannot read. The bootstrap `server_dek` is retained only through a
-  short forwarding grace period (so in-flight messages still deliver), then cleared.
+  password epoch the server cannot read. The server re-seals the messages it could read to your new key and then
+  clears the bootstrap `server_dek` at once. If the re-seal fails, it keeps the key, so no message is left unopenable.
 - **You can have a zero-exposure window** by setting a password *proactively*, before any
   message arrives (in the owner app, enhance › People › Message password).
 - **Senders are warned** before messaging a recipient who has not set a password, so the
@@ -227,7 +227,7 @@ have. The site stops accepting the old password at once.
 ⚠️ **Changing a password does not lock out someone who already has a copy of your wrapped key** (from an old export, a
 server snapshot or a theft). The key inside is the same, so that copy still opens with the old password, and it reads
 new messages too. The same is true of a replaced recovery phrase. If you think someone has both, start a
-fresh key: in Messages, while they are locked, choose *Use your recovery phrase*, then *Lost your phrase too?* and *Create
+fresh key: in *message*, while your messages are locked, choose *Use your recovery phrase*, then *Lost your phrase too?* and *Create
 a fresh key*. New messages are then sealed to a key they don't have; they can still read the earlier ones.
 
 **Password validation is the AEAD tag.** Deriving the KEK from a wrong password and trying to
@@ -270,7 +270,8 @@ this re-wraps the current DEK under a fresh phrase and leaves the password untou
    password, unwraps their epoch DEK, and opens the box. (A bootstrap-epoch message opens
    server-side, because the server holds that DEK.)
 5. **The sender keeps a copy**, sealed to the sender's own epoch key, so you can re-read your
-   own side later. Your operator cannot open that copy once you have set a password.
+   own side later. Once you have set a password your own operator has no key that opens it; as with every message
+  between you, the other person's key opens it too.
 
 ### Operations and who can read
 
@@ -298,8 +299,8 @@ sent one) is refused unless the address the name resolves to is public: never lo
 link-local (cloud metadata included), carrier-grade NAT, unspecified or multicast, checked at the
 moment of connecting, redirects included. An instance in local mode may still message another on
 the same machine. The discovery service is **not** in the message path. This is why the metadata
-exposure is to the two endpoint operators only: no central polis entity ever sees that a DM
-was sent, let alone its contents. Acceptance is gated by the recipient's Layer-1 policy
+exposure is to the two endpoint operators only: no discovery service sees that a DM
+was sent, let alone its contents. When both sites are on polis.pub, the two operators are the same one. Acceptance is gated by the recipient's Layer-1 policy
 (`pub.polis.dm`), which by default accepts DMs only from domains the recipient follows; the
 sending UI separately offers messaging only between mutual follows.
 
@@ -395,7 +396,7 @@ the message ciphertext. Neither your password nor your recovery phrase is export
 one, exactly as hosted.
 
 1. **In the web UI (recommended, non-technical).** Unzip the export, run `polis serve` inside
-   it, open the localhost URL, and enter your password in **Messages** — the same in-browser
+   it, open the localhost URL, and enter your password in *message* — the same in-browser
    unlock you use hosted, fully offline. Messages are read-only in this mode (see the `polis
    serve` section of `docs/cli/user/command-reference.md`).
 2. **On the command line.** `polis dm decrypt` prints the plaintext (`--phrase` to use the
@@ -509,8 +510,8 @@ Honesty about detection matters as much as honesty about the crypto:
 - **Rotate / rekey** — minting a *new* epoch with a fresh DEK and public key (a forward-secrecy
   boundary). Old messages stay sealed under the old epoch.
 - **`server_dek`** — the bootstrap epoch's DEK, stored in plaintext in `keyring.json` so the
-  server can read bootstrap-era messages. Cleared once you set a password (past the forwarding
-  window).
+  server can read bootstrap-era messages. Cleared once you set a password and the server has re-sealed those messages
+  to your new key.
 - **`public_key_messages`** — your site's per-epoch X25519 messages public key, published in
   `.well-known/polis` and signed by your identity key.
 - **Fingerprint** — a messages key shown as 30 digits in six groups of five, for two people to

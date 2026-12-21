@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1]
+
+- `polisFetch` reads a site's comments, follow list and profile again after an hour (`createPolisFetch({ others })`
+  sets another number): no webhook announces them. Its posts still wait for the webhook.
+- The README says to keep Next.js's Cache Components off, and why: new apps have it on by default, and the setup as
+  written didn't build there.
+
 ## [0.3.0]
 
 - The first version on npm, for `@polis-pub/sdk` 0.3.0.

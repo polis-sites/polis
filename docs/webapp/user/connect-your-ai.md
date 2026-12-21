@@ -65,7 +65,9 @@ for reading and changing your site. You decide what those tools may do.
      claude mcp add polis -e POLIS_TOKEN=<token> -- polis mcp --site <your site's address>
      ```
 
-     The address is your site's own (`https://you.example.com`), or the one `polis serve` prints on a laptop.
+     The address is your site's own (`https://you.example.com`), or the one `polis serve` prints on a laptop. On a
+     laptop, start the server with a fixed port (`polis serve --port 8765`): without one the port can change at each
+     start, and the saved address stops working.
    - **If your site runs on its own server** and the app needs an address instead, give it the site's own
      `/mcp` (`https://you.example.com/mcp`; where your site publishes it, enhance › Agents shows it as *Your
      agent address*) and the token as a bearer token. In Claude Code:

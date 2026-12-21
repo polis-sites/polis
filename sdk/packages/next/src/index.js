@@ -8,7 +8,8 @@
 //
 // polisFetch: the fetch to give createPolis in server components, so every read
 // of the site is cache-tagged and a webhook refreshes exactly what it changed.
-// Reads of other sites, which no webhook announces, expire after an hour.
+// Reads no webhook announces (other sites, and the displayed site's comments,
+// follow list and profile) expire after an hour.
 //
 // PolisComments (import from '@polis-pub/next/comments'): polis's comments and
 // follow widget for a post, a client component, kept apart so a webhook route

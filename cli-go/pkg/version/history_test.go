@@ -3,9 +3,15 @@
 package version
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 // --- Helpers ---
@@ -505,117 +511,33 @@ func TestApplyReversePatch_RoundTrip(t *testing.T) {
 	}
 }
 
-// --- buildVersionPath ---
-
-func TestBuildVersionPath(t *testing.T) {
-	h := &HistoryFile{
-		Versions: []VersionEntry{
-			{Hash: "aaa", Parent: "none"},
-			{Hash: "bbb", Parent: "aaa"},
-			{Hash: "ccc", Parent: "bbb"},
-		},
-	}
-
-	// Base to tip
-	path := buildVersionPath("aaa", "ccc", h)
-	if path == nil {
-		t.Fatal("buildVersionPath returned nil")
-	}
-	if len(path) != 3 {
-		t.Fatalf("len(path) = %d, want 3", len(path))
-	}
-	if path[0] != "aaa" || path[1] != "bbb" || path[2] != "ccc" {
-		t.Errorf("path = %v, want [aaa bbb ccc]", path)
-	}
-
-	// Base to middle
-	path = buildVersionPath("aaa", "bbb", h)
-	if path == nil {
-		t.Fatal("buildVersionPath returned nil for base to middle")
-	}
-	if len(path) != 2 {
-		t.Fatalf("len(path) = %d, want 2", len(path))
-	}
-	if path[0] != "aaa" || path[1] != "bbb" {
-		t.Errorf("path = %v, want [aaa bbb]", path)
-	}
-
-	// Start equals end
-	path = buildVersionPath("bbb", "bbb", h)
-	if path == nil {
-		t.Fatal("buildVersionPath returned nil for same start/end")
-	}
-	if len(path) != 1 || path[0] != "bbb" {
-		t.Errorf("path = %v, want [bbb]", path)
-	}
-}
-
-func TestBuildVersionPath_NoPath(t *testing.T) {
-	h := &HistoryFile{
-		Versions: []VersionEntry{
-			{Hash: "aaa", Parent: "none"},
-			{Hash: "bbb", Parent: "aaa"},
-		},
-	}
-
-	// Cannot walk backward (wrong direction)
-	path := buildVersionPath("bbb", "aaa", h)
-	if path != nil {
-		t.Errorf("Expected nil for reverse direction, got %v", path)
-	}
-
-	// Nonexistent target
-	path = buildVersionPath("aaa", "zzz", h)
-	if path != nil {
-		t.Errorf("Expected nil for nonexistent target, got %v", path)
-	}
-}
-
-func TestBuildVersionPath_Branching(t *testing.T) {
-	// Simulate a branch: both bbb and ddd have parent aaa
-	h := &HistoryFile{
-		Versions: []VersionEntry{
-			{Hash: "aaa", Parent: "none"},
-			{Hash: "bbb", Parent: "aaa"},
-			{Hash: "ccc", Parent: "bbb"},
-			{Hash: "ddd", Parent: "aaa"},
-		},
-	}
-
-	// Path to branch 1
-	path := buildVersionPath("aaa", "ccc", h)
-	if path == nil {
-		t.Fatal("buildVersionPath returned nil for branch path")
-	}
-	if len(path) != 3 || path[0] != "aaa" || path[1] != "bbb" || path[2] != "ccc" {
-		t.Errorf("path = %v, want [aaa bbb ccc]", path)
-	}
-
-	// Path to branch 2
-	path = buildVersionPath("aaa", "ddd", h)
-	if path == nil {
-		t.Fatal("buildVersionPath returned nil for branch 2")
-	}
-	if len(path) != 2 || path[0] != "aaa" || path[1] != "ddd" {
-		t.Errorf("path = %v, want [aaa ddd]", path)
-	}
-}
-
 // --- ReconstructVersion (integration) ---
+
+func sum(s string) string { h := sha256.Sum256([]byte(s)); return hex.EncodeToString(h[:]) }
+
+// threeVersionHistory with each version's real hash, which ReconstructVersion
+// checks what it rebuilds against.
+var (
+	hA, hB, hC  = sum("Alpha\n"), sum("Bravo\n"), sum("Bravo\nCharlie\n")
+	realHistory = strings.NewReplacer(
+		"=ccc\n", "="+hC+"\n", "[VERSION aaa]", "[VERSION "+hA+"]", "[VERSION bbb]", "[VERSION "+hB+"]",
+		"[VERSION ccc]", "[VERSION "+hC+"]", "PARENT=aaa", "PARENT="+hA, "PARENT=bbb", "PARENT="+hB,
+	).Replace(threeVersionHistory)
+)
 
 func TestReconstructVersion_BaseVersion(t *testing.T) {
 	tmp := t.TempDir()
 
 	// Current canonical content matches v3 (ccc): "Bravo\nCharlie\n"
 	writeFile(t, tmp, "post.md", "Bravo\nCharlie\n")
-	writeFile(t, tmp, ".versions/post.md", threeVersionHistory)
+	writeFile(t, tmp, ".versions/post.md", realHistory)
 
-	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "aaa", ".versions")
+	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), hA, ".versions")
 	if err != nil {
 		t.Fatalf("ReconstructVersion failed: %v", err)
 	}
-	if content != "Alpha" {
-		t.Errorf("ReconstructVersion(base) = %q, want %q", content, "Alpha")
+	if content != "Alpha\n" {
+		t.Errorf("ReconstructVersion(base) = %q, want %q", content, "Alpha\n")
 	}
 }
 
@@ -624,9 +546,9 @@ func TestReconstructVersion_MiddleVersion(t *testing.T) {
 
 	// Current canonical content matches v3 (ccc): "Bravo\nCharlie\n"
 	writeFile(t, tmp, "post.md", "Bravo\nCharlie\n")
-	writeFile(t, tmp, ".versions/post.md", threeVersionHistory)
+	writeFile(t, tmp, ".versions/post.md", realHistory)
 
-	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "bbb", ".versions")
+	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), hB, ".versions")
 	if err != nil {
 		t.Fatalf("ReconstructVersion failed: %v", err)
 	}
@@ -639,9 +561,9 @@ func TestReconstructVersion_CurrentVersion(t *testing.T) {
 	tmp := t.TempDir()
 
 	writeFile(t, tmp, "post.md", "Bravo\nCharlie\n")
-	writeFile(t, tmp, ".versions/post.md", threeVersionHistory)
+	writeFile(t, tmp, ".versions/post.md", realHistory)
 
-	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "ccc", ".versions")
+	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), hC, ".versions")
 	if err != nil {
 		t.Fatalf("ReconstructVersion failed: %v", err)
 	}
@@ -655,7 +577,7 @@ func TestReconstructVersion_NotFound(t *testing.T) {
 	tmp := t.TempDir()
 
 	writeFile(t, tmp, "post.md", "Bravo\nCharlie\n")
-	writeFile(t, tmp, ".versions/post.md", threeVersionHistory)
+	writeFile(t, tmp, ".versions/post.md", realHistory)
 
 	_, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "nonexistent", ".versions")
 	if err == nil {
@@ -667,7 +589,7 @@ func TestReconstructVersion_MissingVersionsFile(t *testing.T) {
 	tmp := t.TempDir()
 	writeFile(t, tmp, "post.md", "content\n")
 
-	_, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "aaa", ".versions")
+	_, err := ReconstructVersion(filepath.Join(tmp, "post.md"), hA, ".versions")
 	if err == nil {
 		t.Error("Expected error for missing versions file, got nil")
 	}
@@ -679,15 +601,89 @@ func TestReconstructVersion_WithFrontmatter(t *testing.T) {
 	// Canonical file has frontmatter; extractBodyContent should strip it
 	canonicalContent := "---\ntitle: My Post\ndate: 2025-01-03\n---\nBravo\nCharlie\n"
 	writeFile(t, tmp, "post.md", canonicalContent)
-	writeFile(t, tmp, ".versions/post.md", threeVersionHistory)
+	writeFile(t, tmp, ".versions/post.md", realHistory)
 
 	// Reconstruct v2 (bbb) - "Bravo"
-	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "bbb", ".versions")
+	content, err := ReconstructVersion(filepath.Join(tmp, "post.md"), hB, ".versions")
 	if err != nil {
 		t.Fatalf("ReconstructVersion failed: %v", err)
 	}
 	if content != "Bravo\n" {
 		t.Errorf("ReconstructVersion with frontmatter = %q, want %q", content, "Bravo\n")
+	}
+}
+
+// ⛔ A version whose change was recorded empty (republished after editing the
+// file in place, before the fix) has no text in the history: refused, never
+// answered with another version's text.
+func TestReconstructVersion_RefusesAVersionItDoesNotHold(t *testing.T) {
+	tmp := t.TempDir()
+	h1, h2, h3 := sum("one one\n"), sum("two two\n"), sum("three three\n")
+	hist := "# VERSION_FILE_FORMAT=1.0\n# CANONICAL_FILE=post.md\n# CURRENT_HASH=sha256:" + h3 + "\n\n" +
+		"[VERSION sha256:" + h1 + "]\nTIMESTAMP=t\nPARENT=none\nFULL_CONTENT_START\none one\nFULL_CONTENT_END\n\n" +
+		"[VERSION sha256:" + h2 + "]\nTIMESTAMP=t\nPARENT=sha256:" + h1 + "\nDIFF_START\nDIFF_END\n\n" +
+		"[VERSION sha256:" + h3 + "]\nTIMESTAMP=t\nPARENT=sha256:" + h2 + "\nDIFF_START\nDIFF_END\n\n"
+	writeFile(t, tmp, "post.md", "---\ntitle: x\n---\nthree three\n")
+	writeFile(t, tmp, ".versions/post.md", hist)
+	if _, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "sha256:"+h2, ".versions"); !errors.Is(err, ErrCannotReconstruct) {
+		t.Errorf("the middle version: err = %v, want ErrCannotReconstruct", err)
+	}
+	if got, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "sha256:"+h3, ".versions"); err != nil || got != "three three\n" {
+		t.Errorf("the current version: %q, %v", got, err)
+	}
+	if got, err := ReconstructVersion(filepath.Join(tmp, "post.md"), "sha256:"+h1, ".versions"); err != nil || got != "one one\n" {
+		t.Errorf("the base: %q, %v", got, err)
+	}
+}
+
+// ⭐ Republishing after an in-place edit hands over the edited text as the old
+// one. The change is recorded against the previous version's own text, rebuilt
+// from the history; and where even that is impossible the new version is kept
+// in full, so it and later ones can be rebuilt.
+func TestAppendHistoryRecordsTheChangeFromThePreviousVersion(t *testing.T) {
+	tmp := t.TempDir()
+	site := storage.At(tmp)
+	key := "post.md"
+	vkey := VersionsKey(key, ".versions")
+	v1, v2, v3 := "one one\n", "two two\n", "three three\n"
+	if err := InitializeHistory(site, vkey, key, v1, sum(v1), "t1"); err != nil {
+		t.Fatal(err)
+	}
+	// In place: the "old" body handed over is already the new text.
+	if err := AppendHistory(site, vkey, key, sum(v1), sum(v2), "t2", v2, v2); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendHistory(site, vkey, key, sum(v2), sum(v3), "t3", v3, v3); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, tmp, key, "---\ntitle: x\n---\n"+v3)
+	for want, text := range map[string]string{sum(v1): v1, sum(v2): v2, sum(v3): v3} {
+		if got, err := ReconstructVersion(filepath.Join(tmp, key), "sha256:"+want, ".versions"); err != nil || got != text {
+			t.Errorf("version %q: got %q, %v", text, got, err)
+		}
+	}
+
+	// A history that cannot give back the previous text: the new version is
+	// stored in full, and the one after it is rebuilt from that.
+	tmp2 := t.TempDir()
+	site2 := storage.At(tmp2)
+	broken := "# VERSION_FILE_FORMAT=1.0\n# CANONICAL_FILE=post.md\n# CURRENT_HASH=sha256:" + sum(v2) + "\n\n" +
+		"[VERSION sha256:" + sum(v1) + "]\nTIMESTAMP=t\nPARENT=none\nFULL_CONTENT_START\none one\nFULL_CONTENT_END\n\n" +
+		"[VERSION sha256:" + sum(v2) + "]\nTIMESTAMP=t\nPARENT=sha256:" + sum(v1) + "\nDIFF_START\nDIFF_END\n\n"
+	writeFile(t, tmp2, ".versions/post.md", broken)
+	v4 := "four four\n"
+	if err := AppendHistory(site2, vkey, key, sum(v2), sum(v3), "t3", v3, v3); err != nil {
+		t.Fatal(err)
+	}
+	if err := AppendHistory(site2, vkey, key, sum(v3), sum(v4), "t4", v4, v4); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, tmp2, key, "---\ntitle: x\n---\n"+v4)
+	if got, err := ReconstructVersion(filepath.Join(tmp2, key), "sha256:"+sum(v3), ".versions"); err != nil || got != v3 {
+		t.Errorf("the version stored in full: %q, %v", got, err)
+	}
+	if _, err := ReconstructVersion(filepath.Join(tmp2, key), "sha256:"+sum(v2), ".versions"); !errors.Is(err, ErrCannotReconstruct) {
+		t.Errorf("the lost version: %v, want ErrCannotReconstruct", err)
 	}
 }
 

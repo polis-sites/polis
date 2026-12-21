@@ -16,7 +16,7 @@
 //   cursor + cache — this file (Store)
 //
 // Pull the thread:
-//   https://github.com/polis-sites/polis/blob/main/docs/handbook/ds-to-stream.md  (tour)
+//   https://github.com/polis-sites/polis/blob/main/docs/webapp/developer/feed-architecture.md  (design)
 //   https://github.com/polis-sites/polis/blob/main/AGENTS.md                      (map)
 // =============================================================================
 

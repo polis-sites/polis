@@ -20,6 +20,16 @@ See `@polis-pub/sdk`'s AGENTS.md for how polis works and what every page showing
 
 ## Set it up
 
+Starting a new app? Make it with Cache Components off:
+
+```sh
+npx create-next-app@latest my-site --app --no-cache-components
+```
+
+⚠️ **Turn Cache Components off in an app you already have, too**: take `cacheComponents` and `partialPrefetching` out
+of `next.config`. New Next.js apps have it on by default. With it on, the `/.well-known/polis-projection` route below
+doesn't build, and a page that isn't a post answers `200` where it should answer `404`.
+
 ### 1. Settings
 
 | Variable | Value | When |
@@ -45,9 +55,10 @@ export const polis = createPolis({ site: process.env.POLIS_SITE, display: proces
 Every page reads through this `polis`. A bare `fetch` of the site would be cached with no tag, and nothing below
 could refresh it.
 
-**Other people's sites wait up to an hour.** The webhook tells your website when *your* polis site publishes; nothing
-tells it when another one does. So what you read with `polis.at(otherSite)`, and `polis.getLatest()`, is read again
-once it is an hour old, on the next visit to the page after that (that visitor still gets the old page). To change the
+**What your webhook doesn't announce waits up to an hour.** The webhook tells your website when *your* polis site
+publishes a post; nothing tells it when another site does, when someone comments, or when the site follows someone
+or changes its profile. So `polis.at(otherSite)`, `polis.getLatest()`, `getComments`, `getFollowing` and `getProfile`
+are read again once they are an hour old, on the next visit to the page after that (that visitor still gets the old page). To change the
 hour, pass `fetch: createPolisFetch({ others: 600 })`, in seconds.
 
 ### 3. The routes
@@ -150,7 +161,7 @@ then validate the polis site itself.
 | You want… | Do this |
 |---|---|
 | a new post to appear | nothing: the webhook refreshes that post's page and the post list |
-| another site's new post to appear (`polis.at`) | nothing: it is read again after an hour, or after the `others` you gave `createPolisFetch` |
+| another site's new post, a new comment, a new follow or a profile change to appear | nothing: it is read again after an hour, or after the `others` you gave `createPolisFetch` |
 | a design change to appear | deploy: every deployment renders every page from the current code |
 | everything re-read now (a fresh start, a webhook that was down) | `curl -X POST -H "Authorization: Bearer $POLIS_REFRESH_SECRET" https://<your website>/polis/refresh` |
 

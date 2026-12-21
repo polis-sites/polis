@@ -289,7 +289,8 @@ The text of one earlier version of a published file, as it was signed:
 ```
 
 `version` always carries the `sha256:` prefix, whether or not the hash given did. A file or a version that does
-not exist is the error `not_found`.
+not exist is the error `not_found`. A version the history names but can't give back (its text was never recorded) is
+the error `failed`, never another version's text.
 
 ### `polis unpublish <path>`
 
@@ -342,7 +343,7 @@ With `--url` only the discovery service is told and no file is touched. `type` i
     "title": "Hello World",
     "published": "2026-01-15T12:00:00Z",
     "current_version": "sha256:abc123...",
-    "generator": "polis-cli-go/0.65.0",
+    "generator": "polis-cli-go/0.73.0",
     "in_reply_to": null,
     "author": "alice@example.com",
     "signature": {
@@ -725,9 +726,14 @@ a different number from `content_index.rebuilt.comment`.
   "posts_skipped": 0,
   "comments_rendered": 0,
   "comments_skipped": 0,
-  "index_generated": true
+  "index_generated": true,
+  "withheld": []
 }
 ```
+
+- `withheld` — what the stylesheet left out and why, one line each: a site's own values (`site/v5.json`) or a theme
+  that fail the token contract, with each failing pair and its ratio. Empty when nothing was; the same lines go to
+  stderr without `--json`.
 
 ### `polis index`
 
@@ -1150,7 +1156,7 @@ never fails the run and is never used for a defect the owner can fix. Read all f
   and says nothing about the site around it; `note` carries that caveat in prose so the result cannot
   be quoted as a site-level claim.
 - **`family`** — one of `signed-content-integrity`, `index-consistency`, `policy-parseability`,
-  `key-handle-alignment`, `bundle-registry-health`.
+  `key-handle-alignment`, `bundle-registry-health`, `agent-act-accountability`, and `display-website` for a website that shows a polis site.
 - **`findings`** — present on failures, one string per problem. ⚠️ Also present on a **passed**
   `content.posts` / `content.comments` / `content.artifact` check when any artifact verified only
   against a **retired** key (a post signed before a key rotation): the `detail` counts them

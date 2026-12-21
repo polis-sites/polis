@@ -111,5 +111,5 @@ CI job should read the report, not only the exit code.
 |---|---|
 | what the site serves **now** verifies — or exactly which parts do not | that the site is honest, or its author trustworthy — that is your judgment |
 | unsigned artifacts are reported as unsigned, never as broken | anything about owner-only state (keys, private policies), which is never served |
-| | the site's key history against what a discovery service witnessed — that comparison runs only in the hosted fleet |
+| | a rotation no discovery service saw: the run compares the site's key history with what the services it is registered with recorded (`identity.key_history_witness`), so a rotation left out of both goes unseen |
 | | tags and attestations the site's index does **not** list — a site-wide run finds records only through the index. See [recipe 13](13-verify-a-sites-attestations.md) |

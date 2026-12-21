@@ -4,13 +4,10 @@
 
 *For* [Writers](../../README.md#writing-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Guide](../../README.md#kinds-of-page) — *See also* [concept](../concepts/delegation.md) · [spec](../spec/delegation.md)
 
-The records quoted here were fetched on 2026-09-16.
-
-⭐ **A guide, not a recipe, and the distinction is enforced.** Every page in [the recipe book](../recipes/README.md)
-is executed by `TestRecipes` in a hermetic world — a fake discovery service, sites built by `polis init` in a
-temp directory — and its printed output is checked. **This page reads artifacts that are already live on the
-network instead**, so it cannot be hermetic, and one of its commands reads a stream event that ages out after
-about 90 days. ⛔ **Putting it under `recipes/` would make the test suite depend on production data.**
+The site's records quoted here were fetched on 2026-09-16 and are permanent. The stream event further down shows
+what such an event looks like: events age out after about 90 days, so the one you fetch will be a newer one. That is
+also why this is a guide rather than one of the [recipes](../recipes/README.md), which run against test sites and never
+depend on live data.
 
 A blessed comment appears under someone's post. Two different things could have happened: the author
 read it and approved it, or software working for the author applied the author's own rules and approved

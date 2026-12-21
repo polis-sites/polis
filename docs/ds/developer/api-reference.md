@@ -29,6 +29,8 @@ Size limits:
 - Stream event payloads: 8KB
 - POST bodies: 64KB
 
+Record and event ids are strings (`"id": "4837"`), and so are cursors: read them as strings.
+
 Query limits:
 - `offset` parameter capped at 10,000
 - `limit` parameter capped at 100 (content/relationships) or 1,000 (stream)
@@ -111,10 +113,12 @@ Rate limit: IP 30/hr
 ```json
 // Response 200
 {
-  "public_key": "ssh-ed25519 AAAA...",
+  "public_key": "qohN5YV1JQfws1/uqPaIt80Kv8rmj//Icks+A4TAxeE=",
   "key_id": "ds-2026-02"
 }
 ```
+
+The key is the bare base64 of the Ed25519 public key, not an `ssh-ed25519` line.
 
 Returns `404` if a specific `key_id` is requested but not found.
 
@@ -359,7 +363,7 @@ Only these metadata keys can be filtered, per type. Any other `metadata.*` param
   "count": 2,
   "records": [
     {
-      "id": 1,
+      "id": "1",
       "type": "pub.polis.post",
       "url": "https://alice.com/posts/hello.md",
       "version": "sha256:abc123...",
@@ -553,6 +557,34 @@ Rate limit: IP 600/hr (shared with `GET /v1/content`)
 
 ---
 
+### GET /v1/projections?source=vdibart.polis.pub
+
+The websites a site has authorised to show it, from the signed `pub.polis.attestation.projection` records the
+service has registered and witnessed. Give exactly one of `source=<domain>` (which websites this site authorised),
+`display=<https origin>` (which sites say this website shows them) or `all=1`. Public; rate-limited like content
+queries.
+
+```json
+// Response 200 (GET /v1/projections?source=vdibart.polis.pub)
+{
+  "projections": [
+    {
+      "source": "vdibart.polis.pub",
+      "display": "https://vdibart.com",
+      "url": "https://vdibart.polis.pub/content/pub.polis.core/attestation/20261129T023921Z-09f5710d01a1b3e1.json",
+      "version": "sha256:09f5710d…",
+      "registered_at": "2026-11-29T02:39:21.869Z",
+      "service_attestation": "-----BEGIN SSH SIGNATURE-----\n…"
+    }
+  ]
+}
+```
+
+⚠️ This is the site's half only. The service never fetches the website's own half (its
+`/.well-known/polis-projection`), so an answer here doesn't make a website an authorised display; checking both
+halves is a verifier's job (`polis validate <website>`, or [validate.polis.pub](../../api/developer/validate.md)). A
+wrong parameter answers `400` with the code `INVALID_QUERY`.
+
 ## Relationships
 
 ### POST /v1/relationships
@@ -617,7 +649,7 @@ Rate limit: IP 600/hr
   "count": 1,
   "records": [
     {
-      "id": 1,
+      "id": "1",
       "type": "pub.polis.comment.blessing",
       "source_url": "https://alice.com/comments/reply.md",
       "target_url": "https://bob.com/posts/original.md",
@@ -878,7 +910,7 @@ or sites that joined across polis, where reading the whole stream forward would 
 {
   "events": [
     {
-      "id": 42,
+      "id": "42",
       "type": "pub.polis.post.published",
       "created_at": "2026-01-15T12:00:00Z",
       "actor": "alice.com",
@@ -893,7 +925,7 @@ or sites that joined across polis, where reading the whole stream forward would 
       "authority": "self"
     }
   ],
-  "cursor": "-3:42",
+  "cursor": "42",
   "has_more": false,
   "ds_signature": "...",
   "ds_key_id": "ds-2026-02"
@@ -901,7 +933,7 @@ or sites that joined across polis, where reading the whole stream forward would 
 ```
 
 **Who signed, on whose behalf, under what authority.** Every event stored since
-migration 020 carries three facts, recorded when the event was accepted:
+2026-09-14 carries three facts, recorded when the event was accepted:
 
 | Field | Value |
 |---|---|
@@ -913,7 +945,7 @@ migration 020 carries three facts, recorded when the event was accepted:
   rejects** an event for its authority.
 - ⚠️ **A row is immutable.** It records what was true when the event was accepted; a later withdrawal
   does not rewrite it.
-- ⚠️ **Absent means *not recorded*.** Events stored before migration 020 omit all three fields — never
+- ⚠️ **Absent means *not recorded*.** Events stored before 2026-09-14 omit all three fields — never
   read an absent `authority` as `self`.
 - ⚠️ **`self` is a fact about keys, not about people.** Under key custody an operator signing with a
   tenant's key produces `self`, indistinguishable from the tenant. Whether that matches what the
@@ -974,7 +1006,7 @@ Constraints:
 - Each sub-query's `limit` is capped at `streamMaxLimit` (default 1000)
 - Each sub-query inherits the caller's `visibleDenialsDomain` from auth
 
-### GET /v1/stream/unified?since=0&involved=alice.com&actor=bob.com,charlie.com&limit=3000
+### GET /v1/stream/unified?since=0&involved=alice.com&actor=bob.com,charlie.com&limit=1000
 
 Unified OR query — combines `involved` domain and followed actors into a single DB query. Returns events where:
 
@@ -1001,7 +1033,7 @@ Rate limit: IP 1200/hr (shared with `GET /v1/stream`)
 
 Response format is identical to `GET /v1/stream`.
 
-**Pagination note:** Because all event types share a single `LIMIT`, a burst of events from one category (e.g., feed posts) can push out events from another (e.g., blessings) within a single page. The `has_more` flag triggers an immediate re-sync to recover. Clients should use a higher limit (e.g., 3000) to match the combined capacity of separate queries.
+**Pagination note:** Because all event types share a single `LIMIT`, a burst of events from one category (e.g., feed posts) can push out events from another (e.g., blessings) within a single page. The `has_more` flag triggers an immediate re-sync to recover. Clients should ask for the most a page can hold, 1000, and keep reading while `has_more` is true.
 
 ### POST /v1/stream
 

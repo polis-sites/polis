@@ -501,8 +501,8 @@ a reader still verifies and renders a record that breaks them ([`attestation.md`
 ### 12.2 Where they live and how they are found
 
 Each is published at its issuer's attestation content path and listed in the issuer's `index.jsonl`,
-found **by pointer**: the index sits beside the bundle manifest `.well-known/polis` names
-([recipe 4](../recipes/04-list-attestations.md)). To find the declaration about a tenant, read the
+found as [index.jsonl §2](../../spec/index-jsonl.md) says: locally beside the bundle manifest `.well-known/polis` names, and
+over HTTP at its fixed address. To find the declaration about a tenant, read the
 **operator's** index; to find a tenant's grants, read the **tenant's**.
 
 Verify each against its **issuer's** published key **with key history**

@@ -87,22 +87,25 @@ publishes the same key.
 }
 ```
 
-**From the spec, after one rotation.** No site on the network has rotated yet, so this excerpt is
-illustrative. In `did.json`, the retired key stays in `verificationMethod` and leaves
-`authentication` and `assertionMethod`.
+**After a rotation.** [`judge.polis.pub`](https://judge.polis.pub/.well-known/polis) changed its key on 2026-11-18. Its
+key history (trimmed) names both keys, and the handover is signed by the old one and witnessed by the discovery service:
 
 ```jsonc
 "public_key_history": {
   "current": {
     "epoch": 1,
-    "key": "ssh-ed25519 AAAA…NEWKEY",
-    "valid_from": "2026-09-15T10:22:03Z",
+    "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKvLMgTN…",
+    "valid_from": "2026-11-18T20:19:00Z",
     "transition_sig": "-----BEGIN SSH SIGNATURE-----\n…",   // signed by the OLD key
     "witnesses": [ { "action": "key-rotation", "ds": "https://ds.polis.pub", … } ]
   },
-  "history": [ { "epoch": 0, "key": "ssh-ed25519 AAAA…OLDKEY", "valid_until": "2026-09-15T10:22:03Z", … } ]
+  "history": [ { "epoch": 0, "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIE8VDbFo…",
+                 "valid_from": "2026-09-13T02:02:30Z", "valid_until": "2026-11-18T20:19:00Z", "transition_sig": null } ]
 }
 ```
+
+In its [`did.json`](https://judge.polis.pub/.well-known/did.json) the retired key, `#key-1`, stays in
+`verificationMethod` and has left `authentication` and `assertionMethod`, which name only `#key-2`.
 
 The honest cost is that the identifier *is* the domain.
 → [Identity](concepts/identity.md) · [Key history](spec/key-history.md) · [did:web profile](spec/did-web.md)
@@ -199,26 +202,25 @@ relationship to it. An operator also publishes a signed registry of the actors i
 actions it *expects* them to take. That registry is not an allow-list: whoever holds the keys can
 ignore it. What it buys is that a deviation leaves evidence.
 
-**Real output** of `polis validate https://vdibart.polis.pub`, run 2026-09-16 and trimmed. What the
+**Real output** of `polis validate https://vdibart.polis.pub`, run 2026-12-20 and trimmed. What the
 check could not see is reported as not checked, so a clean result is never implied.
 
 ```text
 signed-content-integrity
-  ✓ content.attestations     3 attestations examined: 3 signature(s) verified, 0 unsigned
-  ✓ content.blessed          blessed.json: not signed, which is allowed; there is no signature to check
-  ✓ content.comments         24 comments examined: 24 signature(s) verified, 0 unsigned
+  ✓ content.attestations     47 attestations examined: 47 signature(s) verified, 0 unsigned
+  ✓ content.comments         39 comments examined: 39 signature(s) verified, 0 unsigned
   ✓ content.following        following.json: signature verifies
   ✓ content.license          the site's stated terms are intact and signed by its own key
-  ✓ content.license_rsl      public rsl.xml is exactly what this site's signed licence projects
-  ✓ content.posts            8 posts examined: 8 signature(s) verified, 0 unsigned
-  ✓ content.witnesses        37 artifacts examined (…): 2 witnessed, 35 unwitnessed, 0 with a witness that could not be checked, 0 with a witness that does not verify. …
+  ✓ content.posts            23 posts examined: 23 signature(s) verified, 0 unsigned
+  ✓ content.witnesses        111 artifacts examined (…): 46 witnessed, 65 unwitnessed, 0 with a witness that could not be checked, 0 with a witness that does not verify. …
 
 key-handle-alignment
   ✓ identity.did_document    did.json publishes the same key as .well-known/polis
   ✓ identity.key_history     genesis only — the site has never rotated, so there is no handover to verify
+  ✓ identity.key_history_witness The published chain holds the same 1 key, in the same order, as https://ds.polis.pub recorded: nothing omitted and nothing reordered.
+  ✓ identity.private_files_served none of the 36 private names asked for is served (.polis, .env, .git, .ssh, key files, editor backups)
   – identity.key_perms       NOT CHECKED: a site's private state is never served over HTTP — …
 
-24 checks: 19 passed, 0 failed, 0 warning, 5 not applicable
 [!] 5 check(s) did not run. This result covers only what was checked; see NOT CHECKED above.
 [✓] Nothing checked was found wrong.
 ```

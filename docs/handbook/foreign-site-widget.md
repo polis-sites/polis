@@ -186,13 +186,7 @@ A v5 page leaves the widget two kinds of place. The frame ([`frame.html`](https:
 {{widget}}
 ```
 
-where the renderer puts the tag, with its integrity hash ([`render/v5_thirdparty.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5_thirdparty.go), `WidgetScriptTag` in `page.go`):
-
-```html
-<script src="https://polis.pub/widget-1.8.0.js" integrity="sha384-…" crossorigin="anonymous" defer></script>
-```
-
-or nothing, when the owner left the widget out (`polis site set widget off`): the page then has no Follow and no reply box, and asks polis.pub for nothing.
+where the renderer puts the script tag shown in 1.a, or nothing when the owner left the widget out.
 
 And an opened post's card has a reply place under its comments, written by the renderer ([`render/v5.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5.go), into the `{{reply}}` of the shape's `post.html`):
 
@@ -288,7 +282,6 @@ A few concept docs give you the philosophical context:
 - **[`../general/concepts/shapes.md`](../general/concepts/shapes.md)** — The v5 shape whose frame leaves the widget and the nav their places.
 - **[`../general/concepts/snap-off-architecture.md`](../general/concepts/snap-off-architecture.md)** — The widget hosting is a snap-off layer. Different tenants can use different widget implementations; the contract is the placeholder + the `<script>` tag.
 - **[`../general/security/security-model.md`](../general/security/security-model.md)** — Why SRI matters here (CDN-compromise blast radius), why widget tokens are separate from session tokens, why cross-tenant cookies need `SameSite=Lax`.
-- **[`../webapp/designer/navigation.md`](../webapp/designer/navigation.md)** — The nav anatomy the v4 injected nav renders.
 - **[`../general/concepts/themes.md`](../general/concepts/themes.md#cross-theme-compatibility)** — Cross-theme compatibility rules. Your way home (in your colours) sits on top of their content (in their theme).
 
 ## What you should now understand
@@ -304,5 +297,5 @@ If you followed the tour end-to-end:
 If you want to go deeper:
 
 - The starter map of every thread: [`../../AGENTS.md`](../../AGENTS.md)
-- The previous owner app's equivalent of the v4 nav (same anatomy, different hydration): [`url-as-filter.md`](url-as-filter.md), kept as the record; that app, and its `app.js`, are retired. The v5 owner app's menu is its own ([`webapp/internal/webui/www/v5/frame.js`](https://github.com/polis-sites/polis/blob/main/webapp/internal/webui/www/v5/frame.js))
-- How DS data flows in to populate badge dots in the v4 nav: [`ds-to-stream.md`](ds-to-stream.md)
+- The v5 owner app's menu, which is its own ([`webapp/internal/webui/www/v5/frame.js`](https://github.com/polis-sites/polis/blob/main/webapp/internal/webui/www/v5/frame.js))
+- How a site's server syncs what the sites it follows publish: [feed architecture](../webapp/developer/feed-architecture.md)

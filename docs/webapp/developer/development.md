@@ -5,11 +5,10 @@
 Development patterns, testing, and architecture for the polis webapp: the server, and the owner app it serves.
 Every site's owner app is the v5 app (`webui/www/v5/`), which calls `/v1` only; every site action is one `/v1`
 operation in the action layer (`cli-go/pkg/ops`), described in the [API developer reference](../../api/developer/reference.md).
-The previous owner app (`app.js`, `owner-extras.js`, its stream screen) was deleted on 2026-11-22.
 
 ## Critical Rules
 
-1. **Drift detection:** Whenever you modify webapp code, check the bash CLI (the `polis` script in `cli-bash/`) for the equivalent `cmd_*` function. Flag any behavioral differences.
+1. **Drift detection:** The bash CLI (`cli-bash/polis` in the public repository) is a maintained subset of the Go CLI. When you change something it also does, check its `cmd_*` function and flag a difference in behaviour; one that is accepted is recorded in [implementation parity](../../cli/implementation-parity.md).
 2. **Tests required:** Add or update tests for every change. Run `go test ./...` after changes.
 3. **Dependency rule:** The webapp imports from `cli-go/pkg/`. Never put shared logic in `internal/`.
 
@@ -122,6 +121,9 @@ handling.
 2. `LoadConfig()` — read `.polis/webapp/config.json` (only if the site is valid)
 3. `LoadKeys()` — read Ed25519 keypair from `.polis/keys/` (only if the site is valid)
 4. `LoadEnv()` — search: `<data-dir>/.env` → `cwd/.env` → `~/.polis/.env`; its discovery settings override the config
+   - A setting already in the process environment wins over the same one in `.env`, as in both CLIs, and on a platform
+     with no `.env` file the process environment is all there is. ⚠️ Not on polis.pub, where one process serves every
+     site: there each site's own `.env` decides.
 
 ### Logging
 

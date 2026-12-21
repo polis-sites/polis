@@ -45,7 +45,7 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
 ```json
 {
   "validator": "validate.polis.pub",
-  "version": "0.72.0",
+  "version": "0.73.0+ccf5d6c18",
   "input": "alice.polis.pub",
   "checked_at": "2026-11-25T14:02:00Z",
   "ok": true,
@@ -65,7 +65,9 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
   "differences": [ "A site-level check here does not examine each post, …" ],
   "reproduce": "polis validate https://alice.polis.pub",
   "explanations": { "identity.well_known": { "title": "Identity document", "what": "…", "why": "…", "learn": [ { "label": "Who holds your key", "url": "…" } ] } },
-  "families": { "key-handle-alignment": { "title": "Identity", "about": "…" } }
+  "families": { "key-handle-alignment": { "title": "Identity", "about": "…" } },
+  "not_checked": { "agents.acts": "owner_only", "content.posts": "item_level" },
+  "causes": { "item_level": { "title": "Checked at each item's own address", "about": "…" } }
 }
 ```
 
@@ -83,6 +85,9 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
 | `reproduce` | the command that runs the same checks on your own machine |
 | `explanations` | for each check in this report: a title, what it checks, why it matters, and links to read more |
 | `families` | for each family in this report: a title and what it is about |
+| `not_checked` | for each check that did not run, the cause, by check id (`owner_only`, `item_level`, …) |
+| `causes` | for each cause in `not_checked`: a title and what it means, in plain words |
+| `display` | present when the address is a website that shows a polis site: whether it is a display that site's owner authorised |
 
 ### Outcomes
 

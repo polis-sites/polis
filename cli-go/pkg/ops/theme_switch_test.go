@@ -12,6 +12,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/render"
+	"github.com/polis-sites/polis/cli-go/pkg/resolve"
 	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
@@ -64,7 +65,7 @@ func registryOf(t *testing.T, dir string) string {
 func otherTheme(t *testing.T, c ThemeSite) string {
 	t.Helper()
 	active, _ := bundle.GetActiveThemeName(c.Site)
-	choices, err := SelectableThemes(c.Site, "")
+	choices, err := SelectableThemes(c.Site, "", false)
 	if err != nil || len(choices) < 2 {
 		t.Fatalf("selectable themes = %v, %v; want at least two", choices, err)
 	}
@@ -117,7 +118,7 @@ func TestSetThemeRefusesAndNamesTheChoices(t *testing.T) {
 	if err := bundle.SetActiveShapeName(c.Site, "v4"); err != nil {
 		t.Fatal(err)
 	}
-	v4Choices, _ := SelectableThemes(c.Site, "")
+	v4Choices, _ := SelectableThemes(c.Site, "", false)
 	before := registryOf(t, dir)
 	for _, tc := range []struct{ name, says string }{
 		{"sols", "reserved"},
@@ -175,7 +176,7 @@ func TestSetThemeAcceptsAV5ThemeDefinedByItsTokensAlone(t *testing.T) {
 	if shape, _ := bundle.GetActiveShapeName(c.Site); shape != "v5" {
 		t.Fatalf("a new site is on %s, want v5", shape)
 	}
-	choices, _ := SelectableThemes(c.Site, "")
+	choices, _ := SelectableThemes(c.Site, "", false)
 	if !strings.Contains(strings.Join(choices, ","), "daryl") {
 		t.Fatalf("choices %v do not offer daryl on a v5 site", choices)
 	}
@@ -187,5 +188,92 @@ func TestSetThemeAcceptsAV5ThemeDefinedByItsTokensAlone(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "styles.css")); err != nil {
 		t.Errorf("styles.css not written: %v", err)
+	}
+}
+
+// ownTheme installs a theme of the site's own: a v5.json alone, beside the
+// themes polis ships.
+func ownTheme(t *testing.T, dir, name, tokens string) {
+	t.Helper()
+	d := filepath.Join(dir, ".polis", "bundles", "pub.polis.core", "themes", name)
+	if err := os.MkdirAll(d, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(d, "v5.json"), []byte(tokens), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// ⭐ A theme of the site's own is chosen on a v5 site where the host has no
+// operator, and refused where it has one, on another shape, or when its
+// definition fails the token contract.
+func TestAnOwnThemeIsChosenOnlyWhereTheHostAllowsIt(t *testing.T) {
+	c, dir, _, _ := themeSite(t)
+	if shape, _ := bundle.GetActiveShapeName(c.Site); shape != "v5" {
+		t.Fatalf("a new site is on %q, want v5", shape)
+	}
+	ownTheme(t, dir, "mine", `{"tokens":{"site":"#2a6f5a"}}`)
+	ownTheme(t, dir, "faint", `{"tokens":{"site":"#f4f1ea","bg":"#f5f2eb"}}`)
+
+	// An operator's tenant (OwnThemes false): refused, and not offered.
+	if _, err := SetTheme(context.Background(), c, "mine"); !errors.Is(err, ErrThemeRefused) {
+		t.Fatalf("with an operator: err = %v, want refused", err)
+	}
+	if choices, _ := SelectableThemes(c.Site, "", false); strings.Contains(strings.Join(choices, ","), "mine") {
+		t.Errorf("with an operator, mine is offered: %v", choices)
+	}
+
+	c.OwnThemes = true
+	choices, _ := SelectableThemes(c.Site, "", true)
+	if !strings.Contains(","+strings.Join(choices, ",")+",", ",mine,") {
+		t.Errorf("mine is not offered: %v", choices)
+	}
+	if strings.Contains(strings.Join(choices, ","), "faint") {
+		t.Errorf("a theme failing the token contract is offered: %v", choices)
+	}
+	if _, err := SetTheme(context.Background(), c, "faint"); !errors.Is(err, ErrThemeRefused) {
+		t.Errorf("faint: err = %v, want refused", err)
+	}
+	out, err := SetTheme(context.Background(), c, "mine")
+	if err != nil || out.Theme != "mine" {
+		t.Fatalf("mine: %+v, %v", out, err)
+	}
+	if !strings.Contains(registryOf(t, dir), "pub.polis.themes.mine") {
+		t.Errorf("the registry does not name mine: %s", registryOf(t, dir))
+	}
+
+	// On another shape, a v5.json alone draws nothing: refused.
+	if err := bundle.SetActiveShapeName(c.Site, "v4"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := SetTheme(context.Background(), c, "mine"); !errors.Is(err, ErrThemeRefused) {
+		t.Errorf("on v4: err = %v, want refused", err)
+	}
+}
+
+// ⭐ The theme list an agent reads before set_theme names the site's own
+// themes, marked own, exactly where the switch accepts them.
+func TestTheThemeListNamesOwnThemesWhereTheHostAllowsThem(t *testing.T) {
+	c, dir, _, _ := themeSite(t)
+	ownTheme(t, dir, "mine", `{"tokens":{"site":"#2a6f5a"}}`)
+	env := HandlerEnv{Bundle: bundle.DefaultCoreBundle(), Resolver: resolve.New(c.Site, nil)}
+	for _, allow := range []bool{false, true} {
+		env.OwnThemes = allow
+		result, err := (&BuiltinCoreHandler{}).listThemes(env)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var own map[string]any
+		for _, th := range result.Data["themes"].([]map[string]any) {
+			if th["name"] == "mine" {
+				own = th
+			}
+		}
+		if allow != (own != nil) {
+			t.Errorf("own themes allowed=%v: mine listed = %v", allow, own != nil)
+		}
+		if own != nil && own["own"] != true {
+			t.Errorf("mine is not marked own: %v", own)
+		}
 	}
 }

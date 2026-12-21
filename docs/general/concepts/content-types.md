@@ -2,7 +2,7 @@
 
 *For* [Developers](../../README.md#building-on-polis) — *About* [Content](../README.md#content) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [reference](content-system.md) · no spec yet · no recipe yet
 
-> Part of the foundation set: [bundles](bundles.md), **content types** (this doc), [shapes](shapes.md), [themes](themes.md). See [architecture.md](architecture.md) for the four-surface map. For the deep reference (every type, every action, every event), see [content-system.md](content-system.md).
+> Part of the foundation set: [bundles](bundles.md), **content types** (this doc), [shapes](shapes.md), [themes](themes.md). See [architecture.md](architecture.md) for what polis is and where a site runs. For the deep reference (every type, every action, every event), see [content-system.md](content-system.md).
 
 A **content type** is polis's unit of data. Every polis record — a post, a comment, a follow, a blessing, a tag, a DM — belongs to exactly one content type, which determines:
 
@@ -49,7 +49,7 @@ about this subject.*
   "subject": { "type": "uri", "id": "https://site.example/posts/20260901-claim.md",
                "version": "sha256:9f2a…" },
   "asserted": "2026-08-28T23:50:09Z",
-  "generator": "polis-cli-go/0.67.0",
+  "generator": "polis-cli-go/X.Y.Z",
   "current_version": "sha256:…",
   "signature": "…"
 }
@@ -88,7 +88,7 @@ the file.
 
 ```json
 {
-  "version": "polis-cli-go/0.67.0",
+  "version": "polis-cli-go/X.Y.Z",
   "following": [
     { "url": "https://alice.example", "added_at": "2026-08-28T00:00:00Z", "site_title": "Alice" }
   ],
@@ -108,7 +108,7 @@ Three things worth knowing:
   roster on a signature failure would disconnect them from their network as a "security response",
   and the likeliest cause is a bug.
 
-⚠️ `version` here holds the **generator string** (`polis-cli-go/0.67.0`), not a document version —
+⚠️ `version` here holds the **generator string** (`polis-cli-go/X.Y.Z`), not a document version —
 a historical misnomer kept because the field is published and widely read. It is part of the signed
 content.
 
@@ -187,15 +187,12 @@ Each content type's **handler** reports the actions it supports (`Actions()` in 
                 └──────────► publish.PublishPost(...) ◄───────┘
 ```
 
-A few action conventions worth knowing:
-
-| Action | What it does | Examples |
-|---|---|---|
-| `list` | Return all records of this type. Always paginated by the underlying storage. | `pub.polis.post/list`, `pub.polis.tag/list` |
-| `get` | Return a single record. | `pub.polis.post/get`, `pub.polis.theme/get` |
-| `create` | Make a new record. For public types, this signs + registers with the DS as part of the same action. | `pub.polis.post/create`, `pub.polis.tag/apply` |
-| `delete` / `unpublish` | Remove the record. `unpublish` (posts/comments) is a *clean break* operation that severs DS state too. ⚠️ **Not every type has one** — attestations are withdrawn by a signed record, never deleted, because a deleted claim teaches the network to read a `404` as a retraction. | `pub.polis.tag/delete`, [`polis unpublish`](../../cli/user/command-reference.md#polis-unpublish-path) |
-| Type-specific verbs | Each type adds its own: `bless`, `deny`, `revoke`, `send`, `deliver`, `mark_read`, `sync`, … | See `Actions()` in `cli-go/pkg/ops/builtin_core.go` |
+The operations a site serves, with their names, inputs and answers, are listed in its API description,
+`/v1/openapi.json` ([API reference](../../api/developer/reference.md)). Some are a type's own actions (`create`, `list`,
+`update`, `unpublish`, …); others, such as blessing a comment or following a site, are operations of the site's server
+with names of their own (`/v1/content/comment/actions/bless`, `POST /v1/content/follow`). ⚠️ **Not every type can be
+deleted:** attestations are withdrawn by a signed record, never deleted, because a deleted claim teaches the network to
+read a `404` as a retraction.
 
 ⚠️ **Not every declared type is routable.** The core handler wires actions for post, comment, follow, DM, tag, theme and licence (read-only). Attestations and the actor registry have none: they are written by the key holder's `polis attest` and `polis actor`, never through the API. The currently-wired actions are listed in [`api/developer/dispatch-engine.md`](../../api/developer/dispatch-engine.md).
 
@@ -221,7 +218,7 @@ For public content types, every state change follows the same shape:
 2. **Write** — The signed file lands in `content/<bundle>/<dir>/...`. The site index `content/pub.polis.core/index.jsonl` gets an entry.
 3. **Register** — The action calls the DS to record the canonical URL, version hash, and signature. The DS verifies the signature against the site's public key at `.well-known/polis`.
 4. **Emit** — The DS broadcasts the corresponding event into its stream (`pub.polis.post.published`, `pub.polis.comment.blessing.requested`, `pub.polis.tag.applied`, `pub.polis.attestation.issued`, …).
-5. **Subscribe** — Every site that polls the DS sees the event on its next sync and updates local caches, badge dots, or notification panels.
+5. **Subscribe** — Every site that polls the DS sees the event on its next sync and updates its local caches and lists.
 
 DMs skip the DS roundtrip entirely. The complete event catalog (every event, every payload, every subscription glob) is in [`content-system.md` § Events](content-system.md#events).
 

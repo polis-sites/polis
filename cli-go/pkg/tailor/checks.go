@@ -2416,7 +2416,7 @@ func checkReferencePayloadIntegrity(ctx *runContext) CheckResult {
 //  5. active_theme unparseable + not in defaults → SelectRandomTheme.
 //  6. active_theme valid FQN but not declared → SelectRandomTheme.
 //  7. active_theme empty → SelectRandomTheme.
-//  8. active_shape variants of 4/5/6 → normalize or reset to v4.
+//  8. active_shape variants of 4/5/6 → normalize or reset to the default shape (v5).
 //
 // The predicate is sitecheck.ReadRegistryState, shared with Patrol's
 // checkRegistryIntegrity; medic.healRegistryIntegrity is the hosted repair.
@@ -2524,7 +2524,10 @@ func checkRegistryIntegrity(ctx *runContext) CheckResult {
 			Actions: []Action{action}}
 	}
 
-	// active_shape: unparseable FQN, dangling FQN.
+	// active_shape: unparseable FQN, dangling FQN. Either is reset to the
+	// shape a new site starts on (v5), as Medic does: v3 and v4 are not
+	// supported, so a repair never chooses one.
+	defaultShape := bundle.DefaultRegistry().ActiveShape
 	if as != "" {
 		if st.ShapeIssue == sitecheck.FQNUnparseable {
 			if bundle.IsBareName(as) {
@@ -2543,28 +2546,28 @@ func checkRegistryIntegrity(ctx *runContext) CheckResult {
 				}
 			}
 			action := Action{Op: "update", Path: ".polis/bundles/registry.json",
-				Detail: fmt.Sprintf("active_shape %q unparseable; reset to v4 default", as)}
+				Detail: fmt.Sprintf("active_shape %q unparseable; reset to the default shape, %s", as, defaultShape)}
 			if ctx.dryRun {
 				return fail(name, fmt.Sprintf("active_shape %q is not a valid FQN", as), reason, []Action{action})
 			}
-			if err := bundle.SetActiveShapeName(storage.At(ctx.siteDir), "v4"); err != nil {
+			if err := bundle.SetActiveShapeName(storage.At(ctx.siteDir), defaultShape); err != nil {
 				return fail(name, fmt.Sprintf("SetActiveShapeName failed: %v", err), reason, []Action{action})
 			}
 			return CheckResult{Name: name, Status: StatusFail, Reason: reason,
-				Message: "reset active_shape to v4 default (was unparseable)",
+				Message: fmt.Sprintf("reset active_shape to the default shape, %s (was unparseable)", defaultShape),
 				Actions: []Action{action}}
 		}
 		if st.ShapeIssue == sitecheck.FQNUndeclared {
 			action := Action{Op: "update", Path: ".polis/bundles/registry.json",
-				Detail: fmt.Sprintf("active_shape %q not declared in bundle; reset to v4 default", as)}
+				Detail: fmt.Sprintf("active_shape %q not declared in bundle; reset to the default shape, %s", as, defaultShape)}
 			if ctx.dryRun {
 				return fail(name, fmt.Sprintf("active_shape %q not declared in bundle", as), reason, []Action{action})
 			}
-			if err := bundle.SetActiveShapeName(storage.At(ctx.siteDir), "v4"); err != nil {
+			if err := bundle.SetActiveShapeName(storage.At(ctx.siteDir), defaultShape); err != nil {
 				return fail(name, fmt.Sprintf("SetActiveShapeName failed: %v", err), reason, []Action{action})
 			}
 			return CheckResult{Name: name, Status: StatusFail, Reason: reason,
-				Message: fmt.Sprintf("reset active_shape to v4 default (was dangling: %q)", as),
+				Message: fmt.Sprintf("reset active_shape to the default shape, %s (was dangling: %q)", defaultShape, as),
 				Actions: []Action{action}}
 		}
 	}

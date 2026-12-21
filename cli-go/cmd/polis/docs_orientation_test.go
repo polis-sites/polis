@@ -35,11 +35,16 @@ import (
 // policy, and tombstones. Every other public page must carry one.
 var noOrientationLine = map[string]string{
 	"docs/general/vision.md":                   "an essay, not a page in any door",
-	"docs/general/mcp-preferred.md":            "a policy essay, not a page in any door",
 	"docs/general/security/SECURITY.md":        "a policy GitHub renders specially",
 	"docs/ds/developer/storage-adapter.md":     "tombstone",
 	"docs/webapp/designer/README.md":           "tombstone",
 	"docs/webapp/designer/components.md":       "tombstone",
+	"docs/general/concepts/infinity-stream.md": "tombstone",
+	"docs/handbook/stream-overview.md":         "tombstone",
+	"docs/handbook/url-as-filter.md":           "tombstone",
+	"docs/handbook/ds-to-stream.md":            "tombstone",
+	"docs/webapp/designer/navigation.md":       "tombstone",
+	"docs/webapp/designer/pages.md":            "tombstone",
 	"docs/webapp/designer/decisions.md":        "tombstone",
 	"docs/webapp/designer/theme-system.md":     "tombstone",
 	"docs/general/architecture.md":             "forwards: signed posts link here",
@@ -60,6 +65,7 @@ func carriesNoLine(page string) bool {
 var (
 	doors = map[string]string{
 		"Writers":      "docs/README.md#writing-on-polis",
+		"Hosts":        "docs/README.md#hosting-your-own-site",
 		"Developers":   "docs/README.md#building-on-polis",
 		"Reviewers":    "docs/README.md#reviewing-the-security-and-identity-design",
 		"Operators":    "docs/README.md#running-polis",

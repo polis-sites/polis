@@ -132,7 +132,7 @@ comment through the query operation), never through these.
 
 | Route | Method | Auth | Where |
 |---|---|---|---|
-| `/mcp` | MCP over HTTP | API key | a laptop or a remote instance (the hosted service does not route it; polis.pub's own MCP is below) |
+| `/mcp` | MCP over HTTP | API key; on polis.pub, a sign-in token ([MCP and agent access](mcp.md)) | a laptop (to itself), a remote instance, and every polis.pub site |
 
 `/mcp` is the site's API over MCP, served by the instance itself, so an AI app that needs an address (not a
 local process) can reach it. **Its tools are generated from the site's own description** (`/v1/openapi.json`,
@@ -141,9 +141,11 @@ hosted MCP, and **every call is made to the site's `/v1` with that same key**. S
 key's grant allows, `/v1` checks each call as it checks any request (a write outside the grant is refused, and
 the tool says so), and an operation added to the API appears here with no change. It is not under `/api/`, so
 the owner's sign-in does not apply: **the API key is its whole authorisation**, and a request without a valid
-one gets `401`. A key **bound** to `/mcp` (one minted for Kay, the built-in agent whose page went with the previous owner app) works only there: `/v1`
+one gets `401`. A key **bound** to `/mcp` works only there: `/v1`
 refuses it except on a call `/mcp` makes for it. An address whose requests keep failing to authenticate is
-refused for a while ([its limit, and the key cache](reference.md#personal-tokens-and-grants)). From a
+refused for a while ([its limit, and the key cache](reference.md#personal-tokens-and-grants)). Where an
+outside agent can reach it, the site names it: `mcp` in the `api` pointer of `.well-known/polis`, and
+`x-polis-mcp` in its description. From a
 laptop, `polis mcp` serves the same tools over stdio. How the three MCP servers fit together:
 [MCP and agent access](mcp.md).
 

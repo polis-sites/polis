@@ -25,7 +25,7 @@
 // decoration (docs/ds/developer/api-reference.md).
 //
 // Pull the thread:
-//   https://github.com/polis-sites/polis/blob/main/docs/handbook/ds-to-stream.md      (tour)
+//   https://github.com/polis-sites/polis/blob/main/docs/webapp/developer/feed-architecture.md      (design)
 //   https://github.com/polis-sites/polis/blob/main/docs/ds/developer/stream-architecture.md
 //   https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md
 //   https://github.com/polis-sites/polis/blob/main/AGENTS.md                          (map)

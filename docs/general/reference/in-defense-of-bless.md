@@ -13,7 +13,7 @@
 
 ---
 
-"Why would you use such a potentially devisive name instead of just calling it
+"Why would you use such a potentially divisive name instead of just calling it
 'approve' or 'endorse' like other platforms?"
 
 Fair question.  We get it. For some people the word lands wrong — and it's almost

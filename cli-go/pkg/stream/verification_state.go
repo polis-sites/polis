@@ -135,8 +135,13 @@ func DefaultVerificationConfig() VerificationConfig {
 }
 
 // LoadVerificationConfig loads the verification config from a store, returning defaults if absent.
+//
+// ⛔ The file is read OVER the defaults: a setting it does not name keeps its
+// default, and one it names wins. LoadConfig answers an absent file with no
+// error and leaves the target as it was, so starting from a zero value read
+// every site with no file as all-false, whatever the defaults said.
 func LoadVerificationConfig(store *Store) VerificationConfig {
-	var cfg VerificationConfig
+	cfg := DefaultVerificationConfig()
 	if err := store.LoadConfig("verification", &cfg); err != nil {
 		return DefaultVerificationConfig()
 	}

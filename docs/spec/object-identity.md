@@ -42,8 +42,8 @@ That one address is the one to:
 - **cache under.** A copy of someone else's object (a blessed comment, a feed item) MUST be keyed by this address.
 - **fetch to verify.** It serves the signed bytes. A rendered page does not carry them.
 - **register, witness and cite.** The discovery service records an object under this address, a site's witness set is
-  keyed by it ([witnesses](../signet/spec/witness.md)), and tags, blessing lists and attestations name their targets by
-  it.
+  keyed by it ([witnesses](../signet/spec/witness.md)). Tags and attestations SHOULD name their targets by it; a
+  blessing list holds older forms too ([attestation](../signet/spec/attestation.md#the-signed-blessing-list)).
 
 **A name in any script.** A default `<slug>` is made from the post's title. The reference writer lowercases it, keeps
 every letter and decimal digit of any script, turns each run of anything else into one `-`, and cuts the result at 50
@@ -60,8 +60,8 @@ the site's base URL).
 
 ⚠️ **A base URL with a path.** The reference writers build an object's address as `<base>/<path>`, but its comment
 writer, when it converts an address it was given, keeps only the scheme and host. A site whose base URL has a path
-(`https://example.com/blog`) therefore gets inconsistent addresses from it. A site's base URL SHOULD be an origin with no
-path.
+(`https://example.com/blog`) therefore gets inconsistent addresses from it, and is **not supported**: a site's base URL
+MUST be an origin with no path. Hosts compare without regard to case.
 
 ## 3 When a post moves
 

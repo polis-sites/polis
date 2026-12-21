@@ -76,10 +76,12 @@ type Handler interface {
 | Type | Description | Use Case |
 |------|-------------|----------|
 | `builtin` | Go code in BuiltinCoreHandler | pub.polis.core types |
-| `executable` | JSON stdin/stdout to external binary | Custom bundle with local script |
-| `http` | JSON POST to URL | Custom bundle with remote service |
+| `executable` | JSON stdin/stdout to external binary | a custom bundle with a local script, once one can be loaded |
+| `http` | JSON POST to URL | a custom bundle with a remote service, once one can be loaded |
 
 Bundles declare their handler type in `bundle.json`. The engine instantiates the appropriate handler at startup.
+⚠️ Only `builtin` is reachable today: the webapp builds the engine from exactly one bundle, `pub.polis.core`, and
+nothing loads a third-party one (see the end of this page).
 
 ### BuiltinCoreHandler
 

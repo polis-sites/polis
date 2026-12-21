@@ -9,8 +9,7 @@ with no running polis instance.
 
 The authoritative Go implementation lives alongside this file in
 `cli-go/pkg/dm/` (`keyring.go`, `keywrap.go`, `recovery.go`, `epoch.go`,
-`rekey.go`, `mailbox.go`). Where this doc and the code disagree, the code wins —
-file a fix.
+`rekey.go`, `mailbox.go`). Where this doc and the code disagree, that is a defect in one of them: report it. Which one is wrong is decided case by case, and until then [the specification's index](../../../docs/spec/README.md) rules that this doc wins.
 
 All binary fields are **base64 (standard encoding, with padding)** unless noted.
 Timestamps are **RFC 3339 in UTC**.
@@ -22,7 +21,7 @@ site zip) carries everything required: the keyring (both wraps + KDF params), th
 `key_epoch` tags, and the message ciphertext.
 
 1. **In the web UI (recommended).** Unzip the export, run `polis serve` inside it, open the
-   one-time link it prints, and enter your password in **Messages** — the same in-browser unlock
+   one-time link it prints, and enter your password in *message* — the same in-browser unlock
    you use hosted, fully offline. Messages are read-only here (see the `polis serve` section of
    `docs/cli/user/command-reference.md`).
 2. **On the command line.** `polis dm decrypt` (point it at the unzipped export) prints the
@@ -84,8 +83,9 @@ At `.../dm/keyring.json`. Holds the per-user key material as an ordered list of
   by design** — it is the honest cost of the frictionless default: DMs work from message #1
   with no password, and bootstrap-era messages are readable by whoever holds the disk. The
   server needs it to seal its own sent copy and to forward stale-addressed mail. Setting a
-  password mints a password epoch and (past a short forwarding window) `server_dek` is
-  cleared, after which no operator-readable key remains. An export includes `server_dek`
+  password mints a password epoch; the server re-seals the bootstrap-era messages forward to it and then clears
+  `server_dek` at once (kept only if that re-seal fails), after which no operator-readable key remains on the live
+  server. An export includes `server_dek`
   while present, so a bootstrap-only account is still recoverable offline.
 - **Password epoch (id ≥ 1):** the DEK is stored **twice** — wrapped under the
   password KEK (`wrapped_dek` + `kdf`) and under the recovery KEK

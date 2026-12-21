@@ -48,7 +48,7 @@ polis uses **Ed25519** (Edwards-curve Digital Signature Algorithm) for all crypt
 polis uses the **SSH signature format** (`ssh-keygen -Y sign/verify`) rather than raw Ed25519 signatures. This provides:
 
 - **Standard format**: PEM-encoded signature blocks that are text-safe
-- **Namespace isolation**: the namespace is inside the signed blob, so a signature made under one namespace never verifies under another. Every existing polis format shares the namespace `file`; why none of them can be read as another, and why each new type gets its own namespace, is in [One namespace, many formats](#one-namespace-many-formats)
+- **Namespace isolation**: the namespace is inside the signed blob, so a signature made under one namespace never verifies under another. Every content format shares the namespace `file`; why none of them can be read as another, and why each new type gets its own namespace, is in [One namespace, many formats](#one-namespace-many-formats)
 - **Hash-then-sign**: Content is SHA-512 hashed before signing (via the SSH signing blob)
 - **Tool compatibility**: Signatures can be independently verified using `ssh-keygen -Y verify`
 
@@ -76,7 +76,7 @@ The hash is computed over the canonicalized body content (leading empty lines st
 
 ### SHA-256 API Key Hashing
 
-API keys for the v1 REST API are stored only as SHA-256 hashes, in `.polis/api-keys.json`; the server hashes the presented Bearer token and compares it against the stored hashes. The owner mints a key with `POST /v1/agents/tokens` (*Make a token* in the owner app's enhance › Agents), which is owner-only and refused to every token, so only the owner's own sign-in can make one; it returns the plaintext once and write only its hash, in a file of mode `600`; a key can also be made by hand (see the [API reference](../../api/developer/reference.md#authentication)). Either way the plaintext is never written to disk by polis. A key may carry `scopes` from a fixed vocabulary ([scopes](../../api/developer/reference.md#scopes)); a scoped key is refused by any operation outside them, and no scope reaches direct messages, which need the owner's full-access key. A scoped key is a personal token that presents the owner's signed grant for one connection: every request checks the grant is still live, and every write is marked with it, inside the signature where the act is signed ([personal tokens and grants](../../api/developer/reference.md#personal-tokens-and-grants), [delegation §2.1](../../signet/spec/delegation.md#21-connections-agents-the-owner-connects-to-the-api)). Validation uses constant-time comparison (`crypto/subtle.ConstantTimeCompare`) to prevent timing attacks.
+API keys for the v1 REST API are stored only as SHA-256 hashes, in `.polis/api-keys.json`; the server hashes the presented Bearer token and compares it against the stored hashes. The owner mints a key with `POST /v1/agents/tokens` (*Make a token* in the owner app's enhance › Agents), which is owner-only and refused to every token, so only the owner's own sign-in can make one; it returns the plaintext once and writes only its hash, in a file of mode `600`; a key can also be made by hand (see the [API reference](../../api/developer/reference.md#authentication)). Either way the plaintext is never written to disk by polis. A key may carry `scopes` from a fixed vocabulary ([scopes](../../api/developer/reference.md#scopes)); a scoped key is refused by any operation outside them, and no scope reaches direct messages, which need the owner's full-access key. A scoped key is a personal token that presents the owner's signed grant for one connection: every request checks the grant is still live, and every write is marked with it, inside the signature where the act is signed ([personal tokens and grants](../../api/developer/reference.md#personal-tokens-and-grants), [delegation §2.1](../../signet/spec/delegation.md#21-connections-agents-the-owner-connects-to-the-api)). Validation uses constant-time comparison (`crypto/subtle.ConstantTimeCompare`) to prevent timing attacks.
 
 ### Direct Message Encryption
 
@@ -159,7 +159,7 @@ Every holder signs with the same key, so every holder produces the same signatur
 
 The only arrangement in which the key holder and the author are known to coincide is one where the author generated the key and has never let a copy out. The author can know that. Nobody else can verify it.
 
-**When someone else has held the key.** Rotating (`polis rotate-key`) moves future signing to a new key. It does not strip the other copy of all its power: a retired key still verifies content whose self-reported `published:` time falls inside that key's validity window, so whoever holds the old key can still sign content that *claims* to predate the rotation (see the resolution rule in [key history](../../signet/spec/key-history.md)). A discovery-service witness can contradict such a claim for content that was registered with that service; nothing requires one. And whoever rotates first controls the key the discovery service treats as current (§7.2).
+**When someone else has held the key.** Rotating (`polis rotate-key`) moves future signing to a new key. It does not strip the other copy of all its power: a retired key still verifies content whose self-reported signing time (its `updated:`, else the last entry of its version history, else its `published:`) falls inside that key's validity window, so whoever holds the old key can still sign content that *claims* to predate the rotation (see the resolution rule in [key history](../../signet/spec/key-history.md)). A discovery-service witness can contradict such a claim for content that was registered with that service; nothing requires one. And whoever rotates first controls the key the discovery service treats as current (§7.2).
 
 **Holding the only copy has a cost.** The author becomes the only party who can back the key up (§7.12), and a key lost with no copy cannot be recovered by anyone.
 
@@ -391,7 +391,7 @@ Self-reported fields (email, display names, timestamps), who holds a key, the di
 
 ### Discovery Service Trust
 
-The discovery service signs its responses, and the events it relays carry the original author's signature, so a client can detect a tampered response, or an event whose signature is wrong. ⚠️ By default it still accepts an event that carries **no** author signature, logging a warning, because events from before signing existed have none. So a compromised service can invent an unsigned event today; `require_author_signatures` in the site's verification settings refuses them. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
+The discovery service signs its responses, so a client can detect a response tampered with on the way. ⚠️ **What the stream says is trusted to the service itself:** no client checks a stream event against its author's key today. The service checks the author's signature when a site registers or publishes, but most events it relays carry the signature of that registration, not one over the event, so a reader can't rebuild what was signed. So a compromised service could invent an event. The `require_author_signatures` setting in a site's verification settings has no effect yet. Checking events against the author's key, as a setting for an operator and for each site, is planned work. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
 
 **Why `ds_key_id` sits outside the service's signature.** A signed response carries `ds_signature` and
 `ds_key_id`, and the signature covers the response minus both, so the key id is not signed. That is
@@ -501,9 +501,9 @@ The reference implementation is `cli-go/pkg/policy`.
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | Attacker compromises the DS and injects false follow/content/blessing events |
-| **Mitigation** | Two-layer verification: (1) DS envelope signature on all query responses verified against DS public key at `/.well-known/polis`, (2) author signature on each stream event verified against author's public key. Clients reject responses with invalid DS signatures and skip events with invalid author signatures. Events with no author signature are accepted by default, with a logged warning (see residual risk). Key rotation recovery: on DS verification failure, client re-fetches the DS key and retries once. |
+| **Mitigation** | DS envelope signature on all query responses, verified against the DS public key at `/.well-known/polis`: clients reject a response whose signature is invalid. ⚠️ There is no second layer yet: no client checks a stream event against its author's key (see residual risk). Key rotation recovery: on DS verification failure, client re-fetches the DS key and retries once. |
 | **Detection** | Verification failures logged with actor domain, event type, and failure reason. Per-domain failure counters persisted across sync cycles. 3+ consecutive DS envelope failures suspend sync with warning. 5+ author failures from same domain in 24h trigger blocking recommendation. |
-| **Residual risk** | DS can suppress events (censorship/denial of service) or leak metadata (who follows whom). A compromised DS can also send invented events with no author signature, and a client accepts them while `require_author_signatures` is false, which is the default. The DS no longer decides blessings, so a compromised DS cannot grant one: a blessing needs the post author's signature. It could still withhold or delay a blessing request. |
+| **Residual risk** | DS can suppress events (censorship/denial of service) or leak metadata (who follows whom). A compromised DS can also invent stream events: clients trust the stream to the service and check no event against its author's key (see *Discovery Service Trust*). The DS no longer decides blessings, so a compromised DS cannot grant one: a blessing needs the post author's signature. It could still withhold or delay a blessing request. |
 
 ### 7.5 Replay Attacks
 
@@ -801,7 +801,7 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 
 | Aspect | Security Property |
 |--------|-------------------|
-| **Local binding** | Webapp binds to `localhost` only (hardcoded), and answers only a request addressed to `localhost`, `127.0.0.1` or `[::1]` (DNS rebinding) |
+| **Local binding** | `polis serve` binds to `localhost` only (hardcoded), and answers only a request addressed to `localhost`, `127.0.0.1` or `[::1]` (DNS rebinding). A remote instance is reached over the internet instead; see 8.16 |
 | **Authentication** | On a laptop, the owner is a request over loopback that presents the secret `polis serve` made at its start: the HttpOnly, `SameSite=Strict` cookie its one-time link sets, or a script's `X-Polis-Launch-Secret` header holding `.polis/serve/launch-secret` (mode `600`). Loopback alone is not the owner (7.29). API keys for the v1 REST API |
 | **API key storage** | Hashed with SHA-256 in `.polis/api-keys.json`, mode `600`. The owner mints keys with the sign-in-only `POST /v1/agents/tokens`, which returns the plaintext once (a `polis_`-prefixed random token) and stores only its hash; a scoped key also records the URL of the grant it presents. A key made by hand has whatever format and permissions its maker chose (see [Section 1](#sha-256-api-key-hashing)) |
 | **CORS** | The v1 API sends no CORS headers, so browsers enforce same-origin, except on the three reader operations (comment, follow, unfollow), which answer the caller's origin without credentials for a reader's origin-bound widget token (7.27). Public content endpoints allow any origin for `GET` |
@@ -865,7 +865,7 @@ with tools the host does not control. A first message sent without comparing is 
 | **Index consistency** | Verifies `index.jsonl` entries match real signed files on disk; detects orphaned entries (indexed but missing), phantom files (on disk but not indexed), and hash mismatches |
 | **Cross-site comment verification** | Verifies the comments in the tenant's own comment directory (normally the tenant's own comments) against the key of the author each names, resolved through the author's published key history (fetched from the author's `.well-known/polis` via HTTPS); an unreachable author is reported, not counted as checked |
 | **Agent acts** | For every post, comment and blessing marked as a user agent's: the grant it cites is on the site, verifies and names that agent; it was signed while the grant stood; the grant allowed it; and a marked post or comment has its write in the site's act log. It alerts the operator and is never part of a site's published health, because the act log it partly rests on is private and unsigned. It cannot see an agent using the owner's full key, and signed times are the signer's own claim. `polis validate` runs the same check on any site |
-| **Signed-artifact checks** | Also verifies the identity-document snapshot, the messages-key signature, the follow file and blessing list signatures, served artifacts against disk, licence origin, key-history chain validity and head agreement, the signatures on attestation records (grants included), the licence, tag files and the operator's actor registry, each resolved through the site's key history, and reports signed fields the verifier does not recognise. Judge reports and never heals |
+| **Signed-artifact checks** | Also verifies the identity-document snapshot, the messages-key signature, the follow file and blessing list signatures, served artifacts against disk, licence origin, key-history chain validity and head agreement, the signatures on attestation records (grants included), the licence, tag files and the operator's actor registry, each resolved through the site's key history (the follow file and blessing list carry no signing time, so they are checked against the current key only), and reports signed fields the verifier does not recognise. Judge reports and never heals |
 | **State persistence** | Judge state survives restarts via a persistent volume |
 | **Observability** | All findings emitted as structured JSON events (`judge.sweep`, `judge.fail.*`, `judge.alert.*`, `judge.info.*`) to an observability backend for monitoring and alerting |
 | **Graceful degradation** | External HTTP failures (item 6) are skipped gracefully with 5-second timeouts; unreachable domains are cached to avoid retry storms |
@@ -1050,6 +1050,19 @@ happens:
 1. **Any tenant-authored script is allowed on `polis.pub`**, by any feature, for any reason; or
 2. **A Safe Browsing incident**: `polis.pub` or a tenant is flagged.
 
+### 8.16 A Remote Instance
+
+A remote instance is one person's site running on a platform they rent, published with `polis branch deploy` (Vercel
+today, and experimental). What it holds, and who can act through it:
+
+| Aspect | Security Property |
+|--------|-------------------|
+| **The identity key** | In the only custody built (`--custody server`), the instance holds the site's key, in its own private store, and signs with it. So the instance can publish while its owner is away, and whoever controls the instance can sign as the owner. The private store is reached with the deployment's own short-lived OIDC token, so no storage credential is kept in the platform's settings |
+| **The owner's recovery key** | `polis branch` makes a second key whose private half stays on the owner's machine (`~/.polis/recovery/<host>`, mode `600`), never inside the site or its export. The instance is given only the public half, as `POLIS_RECOVERY_KEY`, before it first starts. So only the holder of the private half can claim a fresh instance, and a platform that can read the instance's settings learns nothing it could sign in with |
+| **Signing in** | The owner proves they hold the recovery key by signing a challenge the instance just issued (`polis recover sign`). That proof buys one thing: adding a passkey. It cannot publish, read messages, change terms or export the site. Day to day the owner signs in with a passkey, and the session cookie is `__Host-` prefixed, so a sibling subdomain cannot set it. A state-changing request from another site's page is refused |
+| **The deploy token** | Publishing means deploying. The instance is handed a token scoped to its one project, once, as `POLIS_DEPLOY_TOKEN`; at its first deploy it moves the token into its private store and deletes the setting. A token able to edit the project is never left beside the identity key, so one leak does not give both |
+| **The platform** | The platform, and anyone who takes over the owner's platform account, can replace the code the instance runs, or overwrite `POLIS_RECOVERY_KEY` and redeploy. Either makes them the owner and lets them sign as the owner. Nothing prevents that; what the design does is make it visible, because each path needs a new deployment, which shows in the platform's deployment history. Protect the platform account as you would the key |
+
 ---
 
 ## 9. Known Limitations
@@ -1099,12 +1112,12 @@ A revocation mechanism could use:
 
 ### DS Signature Verification ✅ (Implemented)
 
-The discovery service now signs all query responses with its Ed25519 private key, and clients verify both the DS envelope signature and author signatures on stream events. See Section 5 (Discovery Service Trust) and Section 7.4 for details.
+The discovery service signs all query responses with its Ed25519 private key, and clients verify that envelope signature. Checking each stream event against its author's key was built too, then switched off, because most events carry the author's registration signature rather than one over the event; it is planned again as a setting. See Section 5 (Discovery Service Trust) and Section 7.4 for details.
 
 Remaining future work:
 - **Certificate transparency for DS keys**: partly done. The service publishes its own key history, each handover signed by the key before it (Section 5); an append-only log others witness is not built
 - **Event-level DS co-signatures**: Partially implemented — the DS witnesses content registrations, key rotations and blessing decisions. Remaining: co-signatures on all individual stream events for offline verification of event batches
-- **Full DS attestation audit**: JUDGE currently counts blessed comments. Historical autobless attestations could still be verified against the DS public key via `discovery.VerifyAutoblessAttestation()`; no new ones are produced
+- **Full DS attestation audit**: Judge verifies each registration's attestation (8.10). Historical autobless attestations could still be verified against the DS public key via `discovery.VerifyAutoblessAttestation()`; no new ones are produced
 
 ### TOFU Key Pinning
 

@@ -80,8 +80,8 @@ These are **unverified** until you check each signature against the key `alice.e
 | What has `alice.example` attested? | **its index** — this recipe | as fresh as the site's last write or repair |
 | Is this record really Alice's? | **the record and Alice's published key** — [recipe 1](01-make-a-claim.md) | nothing else can answer it |
 | Is any of it withdrawn? | **Alice's other records** — [recipe 3](03-withdraw-a-claim.md) | |
-| Which records does a discovery service hold for `alice.example`? | `GET /v1/content?type=pub.polis.attestation&actor=alice.example` — [API reference](../../ds/developer/api-reference.md#get-v1contenttypepubpolispost) | ⚠️ **a cache, not the record.** It holds only what was registered with it. An operator's actor disclosures, for one, are never registered |
-| Who has attested about `bob.example`? | **no documented answer yet** | on the [gap list](README.md#what-you-cannot-build-yet) |
+| Which records does a discovery service hold for `alice.example`? | `GET /v1/content?type=pub.polis.attestation&actor=alice.example` — [API reference](../../ds/developer/api-reference.md#get-v1contenttypepubpolispost) | ⚠️ **a cache, not the record.** It holds only what was registered with it. An operator's actor disclosures, for one, reach it only if the operator registers them (`polis attest register`) |
+| Who has attested about `bob.example`? | **a discovery service**: `GET /v1/content?type=pub.polis.attestation&metadata.subject=https://bob.example` — [API reference](../../ds/developer/api-reference.md#get-v1contenttypepubpolispost) | ⚠️ only records their issuers registered with that service; a site lists only its own, so no site can answer this |
 
 ## What this proves — and what it does not
 

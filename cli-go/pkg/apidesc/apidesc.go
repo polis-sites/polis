@@ -298,13 +298,13 @@ func (o Operation) Available(c capability.Set) bool {
 	return true
 }
 
-// InstanceMCP is the address of the instance's own MCP endpoint, or "" where
-// there is none an outside agent can reach: a site with no public API (the
-// owner's laptop serves /mcp only to itself) and a site with an operator
-// (polis.pub does not route a tenant's /mcp; its own hosted MCP server is
-// named when it exists).
-func InstanceMCP(c capability.Set, siteURL string) string {
-	if !c.HasPublicApi || c.HasOperator || siteURL == "" {
+// InstanceMCP is the address of the site's MCP endpoint, or "" where there is
+// none an outside agent can reach: a site with no public API (the owner's
+// laptop serves /mcp only to itself), and a site with an operator that does
+// not serve its /mcp. operatorServesMCP says the operator does (polis.pub,
+// with agent sign-in on); it means nothing without an operator.
+func InstanceMCP(c capability.Set, siteURL string, operatorServesMCP bool) string {
+	if !c.HasPublicApi || siteURL == "" || (c.HasOperator && !operatorServesMCP) {
 		return ""
 	}
 	return strings.TrimRight(siteURL, "/") + "/mcp"
@@ -313,11 +313,11 @@ func InstanceMCP(c capability.Set, siteURL string) string {
 // Pointer is what a site's .well-known/polis `api` member names: the
 // description's address, the version and the MCP endpoint. ok is false for a
 // site with no API an outsider can reach, which publishes no pointer.
-func Pointer(c capability.Set, siteURL string) (description, version, mcp string, ok bool) {
+func Pointer(c capability.Set, siteURL string, operatorServesMCP bool) (description, version, mcp string, ok bool) {
 	if !c.HasPublicApi || siteURL == "" {
 		return "", "", "", false
 	}
-	return strings.TrimRight(siteURL, "/") + DescriptionPath, Version, InstanceMCP(c, siteURL), true
+	return strings.TrimRight(siteURL, "/") + DescriptionPath, Version, InstanceMCP(c, siteURL, operatorServesMCP), true
 }
 
 // Options are the per-site facts the document states.

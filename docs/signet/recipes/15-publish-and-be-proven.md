@@ -165,11 +165,11 @@ give you: on a platform, the proof that you wrote something *is* the platform sa
 
 ## 4 · What happens when the copy is edited
 
-Bob changes one character:
+Bob adds two words:
 
 ```bash exit=255
-sed -i 's/Only I can sign it./Only I can sign it, says Bob./' stolen.md
-awk 'BEGIN{fm=0} /^---$/{fm++} {if (fm<2 && /^signature: /) next; print}' stolen.md > base
+sed 's/Only I can sign it\./Only I can sign it, says Bob./' stolen.md > edited.md
+awk 'BEGIN{fm=0} /^---$/{fm++} {if (fm<2 && /^signature: /) next; print}' edited.md > base
 ssh-keygen -Y verify -f allowed_signers -I alice.example -n file -s stolen.sig < base
 ```
 

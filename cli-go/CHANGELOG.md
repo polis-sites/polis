@@ -5,6 +5,26 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.73.1] - YYYY-MM-DD
+
+The root `CHANGELOG.md` gives this release in full.
+
+### Changed
+
+- `polis render` reports the site theme values it leaves out of the stylesheet (a hand-written `site/v5.json` that fails the contrast check), each failing pair with its ratio. `--json` carries them as `withheld`, a list, empty when nothing was withheld.
+- [Webapp] The one-line installer installs the bundled binary (`polis-full`) as `polis`, so `polis serve` works after it. A refused or empty archive installs nothing.
+- [Webapp] `polis serve` in a folder with no site says so, and how to make one or point it at one.
+- [Webapp] The unused pre-built hook templates are removed. Hooks are unchanged.
+- [Webapp] A site whose hosting service serves its `/mcp` names it in the `api` pointer and in `x-polis-mcp`.
+
+### Fixed
+
+- A site's own v5 themes whose definition passes the token check are offered by `polis site set theme`, `polis theme list` (marked `own`) and `polis validate` on a site with no operator. A theme directory holding only a `v5.json` counts as installed, so a site on daryl or either elwood theme no longer fails `bundle.registry`.
+- `polis validate` on a copy with no `.polis/` folder reports the act-log check as not made, with the reason, instead of failing every marked act. A working site with a missing act log still fails.
+- `polis extract` checks what it rebuilds against the version's hash and refuses a version the history cannot give back. Republish records the change from the previous version's own text, which an in-place edit had made empty.
+- Tailor's `registry-integrity` resets an unparseable or undeclared `active_shape` to the default shape (v5), not v4.
+- The verification settings are read over the defaults, so a setting the file does not name keeps its default.
+
 ## [0.73.0] - 2026-12-20
 
 The root `CHANGELOG.md` gives the upgrade notes for this release in full.

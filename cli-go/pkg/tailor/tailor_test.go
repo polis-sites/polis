@@ -2400,3 +2400,33 @@ func TestCheckForeignContentInPublicPath_CleanSite(t *testing.T) {
 		t.Errorf("a site with only its own content must pass, got %s: %+v", res.Status, res.Actions)
 	}
 }
+
+// ⭐ A broken or undeclared active_shape is reset to the shape a new site
+// starts on, v5, never to v4, which is no longer supported.
+func TestCheckRegistryIntegrity_ResetsABrokenShapeToV5(t *testing.T) {
+	for _, bad := range []string{"pub.polis.shapes.does-not-exist", "not a shape!"} {
+		dir := createCurrentSite(t)
+		if err := bundle.EnsureReferencePayload(storage.At(dir), "pub.polis.core"); err != nil {
+			t.Fatalf("EnsureReferencePayload: %v", err)
+		}
+		if err := bundle.SetActiveThemeName(storage.At(dir), "vice"); err != nil {
+			t.Fatal(err)
+		}
+		regPath := filepath.Join(dir, ".polis", "bundles", "registry.json")
+		data, _ := os.ReadFile(regPath)
+		var raw map[string]interface{}
+		_ = json.Unmarshal(data, &raw)
+		raw["active_shape"] = bad
+		out, _ := json.MarshalIndent(raw, "", "  ")
+		_ = os.WriteFile(regPath, out, 0644)
+
+		result := checkRegistryIntegrity(&runContext{siteDir: dir, dryRun: false})
+		if result.Status != StatusFail {
+			t.Fatalf("%q: expected fail (reset), got %s: %s", bad, result.Status, result.Message)
+		}
+		reg, _ := bundle.LoadRegistry(storage.At(dir))
+		if reg.ActiveShape != "pub.polis.shapes.v5" {
+			t.Errorf("%q: active_shape reset to %q, want pub.polis.shapes.v5 (%s)", bad, reg.ActiveShape, result.Message)
+		}
+	}
+}

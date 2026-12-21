@@ -4,86 +4,105 @@ polis is a way to publish on your own domain, sign what you write, and follow, c
 the middle that can quietly rewrite who said what. These pages explain how it works, how to use it, how to build on it, and where
 its design stops.
 
-**Pick the door that describes you.** Each one is an ordered reading list: start at the top.
+**Pick the door that describes you.** Each says who it is for and marks one page to start with.
 
-> **New here?** [The architecture overview](general/concepts/architecture.md) is the four-surface map that situates every other
-> page, and [the vision](general/vision.md) says why polis exists. An LLM helping a human, or anyone arriving from a
-> *"Pull the thread"* trail marker in source code, can start at [AGENTS.md](../AGENTS.md) at the repository root.
+## Start here
 
-## Writing on polis
-
-*You publish, in a browser or at the command line.*
+*You've just heard of polis and want to know what it is.*
 
 | Page | What it is for |
 |---|---|
-| [User manual](webapp/user/user-manual.md) | for the previous web interface; being rewritten for the current one. The parts on settings files, hooks and deploying still apply |
-| [Connect your AI](webapp/user/connect-your-ai.md) | let an AI assistant you use work on your site, under a permission you give and can withdraw |
-| [MCP preferred](general/mcp-preferred.md) | why polis would rather you used it through your AI, and why some settings live only there |
-| [Themes](general/guides/themes.md) | switch your site's theme, or write your own CSS-only one |
-| [Put a button in a post](general/guides/buttons-in-posts.md) | mark a link as an action (a tip jar, a sign-up) so your site draws it as a button, and choose its colours |
-| [Set your terms](signet/guides/set-your-terms.md) | say how others may use your work |
-| [Policy and licence](general/concepts/policy-and-licence.md) | who may reach you, against what may be done with your work: two different things |
-| [Who holds your key](general/security/who-holds-your-key.md) | on polis.pub or on your own machine: what each means, what you can check, and how to take your key back |
-| [Known issues](general/security/known-issues.md) | what is imperfect, in plain language |
-| [Direct-message encryption](general/security/dm-encryption.md) | what it protects, and what it does not |
-| [Registration and privacy](general/security/registration-and-privacy.md) | what the discovery service learns about you, and what leaving removes |
-| [Command reference](cli/user/command-reference.md) | **start here**: install polis, make a site, and every CLI command |
-| [Policies](cli/user/policies.md) | who may comment on you, and what you accept |
-| [Upgrade a self-hosted site](cli/user/upgrade-a-site.md) | every upgrade step Tailor takes, and how to take each one yourself |
+| [Architecture overview](general/concepts/architecture.md) | **start here**: what polis is, where a site can run, how people and software reach it, and what a discovery service does |
+| [Get started](general/guides/get-started.md) | make a site: on polis.pub, on this computer, on GitHub Pages or on Vercel |
+| [Vision](general/vision.md) | why polis exists, and what works today |
+| [Glossary](general/reference/glossary.md) · [Names you will meet](#names-you-will-meet) | polis's words, and the names of the software around a site |
+| [AGENTS.md](../AGENTS.md) | for an LLM helping someone, or anyone arriving from a *"Pull the thread"* marker in the source |
+
+## Writing on polis
+
+*You have a site and use it, wherever it runs: in a browser or at the command line.*
+
+| Page | What it is for |
+|---|---|
+| [The polis app](webapp/user/user-manual.md) | **start here**: writing and looking after your site in a browser |
+| [Command reference](cli/user/command-reference.md) · [Policies](cli/user/policies.md) | install the CLI, and every command; who may comment on you |
+| [Connect your AI](webapp/user/connect-your-ai.md) · [MCP preferred](general/mcp-preferred.md) | let an AI assistant work on your site, under a permission you give and can withdraw |
+| [Themes](general/guides/themes.md) · [Put a button in a post](general/guides/buttons-in-posts.md) | switch or restyle your site's look; mark a link as a button |
+| [Set your terms](signet/guides/set-your-terms.md) · [Policy and licence](general/concepts/policy-and-licence.md) | say how others may use your work, and how that differs from who may reach you |
+| [Who holds your key](general/security/who-holds-your-key.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Known issues](general/security/known-issues.md) | what each place holds, what the discovery service learns, and what is imperfect |
 | [Check a site](signet/guides/verify-content.md) · [Make a claim](signet/guides/attest.md) · [Who blessed this?](signet/guides/who-blessed-this.md) | the signed layer, used by hand |
+
+## Hosting your own site
+
+*You run your own site: on this computer, on a static host, or on a server of your own.*
+
+| Page | What it is for |
+|---|---|
+| [Host your own site](general/guides/self-hosting.md) | **start here**: what to upload and what never to, backups, upgrades, a new key, and what needs a running server |
+| [Get started](general/guides/get-started.md) | the first deploy, to GitHub Pages or Vercel |
+| [A polis site, file by file](general/guides/a-site-file-by-file.md) | every file of a real site: which you write, which are signed and which are made again |
+| [Move your site off polis.pub](general/guides/move-off-polis-pub.md) | to an address of your own, with a key only you have held, and everything you signed still verifying |
+| [Upgrade a self-hosted site](cli/user/upgrade-a-site.md) | every step Tailor takes, and how to take each one yourself |
+| [Without a discovery service](general/concepts/without-a-discovery-service.md) | what works with none, and what needs one |
 | [Implementation parity](cli/implementation-parity.md) | which CLI you need: where the Go and bash CLIs differ |
-| [Glossary](general/reference/glossary.md) | polis's words |
 
 ## Building on polis
 
 *You are writing software that reads, writes or verifies polis, or a second implementation of it.*
 
+**Your own website, showing a polis site**
+
 | Page | What it is for |
 |---|---|
-| [The graph](signet/concepts/graph.md) | **start here**: identities, records, and the signed edges between them |
-| [Recipe book](signet/recipes/README.md) | tasks, each run end to end by the test suite |
-| [Content API](api/developer/reference.md) · [Site API](api/developer/site-api.md) · [MCP and agent access](api/developer/mcp.md) | the site's one API, and the agent tools generated from it |
-| [Discovery service API](ds/developer/api-reference.md) · [PQL](general/reference/pql.md) · [PQL over HTTP](ds/developer/pql-json-api.md) | querying the network |
-| [Stream architecture](ds/developer/stream-architecture.md) · [Unpublish lifecycle](ds/developer/unpublish-lifecycle.md) | how events and retractions travel |
+| [The JavaScript SDK](../sdk/packages/sdk/README.md) | **start here**: read a site, and publish to it, from your own code (`@polis-pub/sdk` on npm) |
+| [The Next.js package](../sdk/packages/next/README.md) | a Next.js site drawn from a polis site |
+| [Webhooks](api/developer/reference.md#webhooks) | have the site tell your website when something changes |
+| [The token contract](general/concepts/themes.md#the-token-contract) | the design values a site publishes, to style your website to match |
+
+**An app or an agent**
+
+| Page | What it is for |
+|---|---|
+| [The site's API](api/README.md) | **start here**: your first read, token and write, in five commands |
+| [API reference](api/developer/reference.md) · [What is outside `/v1`](api/developer/site-api.md) | every operation, its tokens and scopes, errors and limits |
+| [MCP and agent access](api/developer/mcp.md) | the tools an AI agent gets, generated from the same API |
+| [PQL](general/reference/pql.md) · [Discovery service API](ds/developer/api-reference.md) · [PQL over HTTP](ds/developer/pql-json-api.md) | querying a site and the network |
 | [JSON mode](cli/user/json-mode.md) | scripting the CLI |
-| [Content types](general/concepts/content-types.md) · [Bundles](general/concepts/bundles.md) · [Shapes](general/concepts/shapes.md) · [Themes](general/concepts/themes.md) · [Templating](cli/user/templating.md) | the content model and its presentation; [writing a theme](general/guides/themes.md) |
+
+**A second implementation**
+
+| Page | What it is for |
+|---|---|
+| [The specification index](spec/README.md) | **start here**: what is normative, and [what is stable](spec/stability.md) |
+| [Signet specifications](signet/README.md) · [Signing base](signet/spec/signing-base.md) · [Test vectors](signet/spec/test-vectors.json) | the identity and trust layer, precisely enough to implement |
+| [The graph](signet/concepts/graph.md) · [Recipe book](signet/recipes/README.md) | identities, records and the signed edges between them; tasks run end to end by the test suite |
+| [Policy grammar](general/reference/policy-grammar.md) · [Content system](general/concepts/content-system.md) · [Content types](general/concepts/content-types.md) · [Shapes](general/concepts/shapes.md) | the rules and the content model |
+| [Stream architecture](ds/developer/stream-architecture.md) · [Unpublish lifecycle](ds/developer/unpublish-lifecycle.md) | how events and retractions travel |
 | [Direct-message format](../cli-go/pkg/dm/FORMAT.md) · [delivery protocol](../cli-go/pkg/dm/PROTOCOL.md) | the bytes of an encrypted direct message, at rest and between sites |
-| [Infinity stream](general/concepts/infinity-stream.md) | the stream shape's single-screen view, which polis.pub led with before v5; kept as the record, and still how a site on that shape renders |
-| [Snap-off architecture](general/concepts/snap-off-architecture.md) | replacing any layer |
-| [Without a discovery service](general/concepts/without-a-discovery-service.md) | what works with no DS and what needs one |
-| **A second implementation:** [The specification index](spec/README.md) (what is normative, and [what is stable](spec/stability.md)) · [Signet specifications](signet/README.md) · [Signing base](signet/spec/signing-base.md) · [Test vectors](signet/spec/test-vectors.json) · [Policy grammar](general/reference/policy-grammar.md) · [Content system](general/concepts/content-system.md) | precise enough to implement |
+| [Snap-off architecture](general/concepts/snap-off-architecture.md) | which layers can be replaced, and which can't |
 
 ## Reviewing the security and identity design
 
-*You assess designs like this for a living, and want the threat model, the trust assumptions and the limits.*
+*You assess designs like this for a living, and want the threat model, the trust assumptions and the limits, and how
+polis.pub is run.*
 
 | Page | What it is for |
 |---|---|
 | [How polis thinks about identity and trust](signet/overview.md) | **start here**: the design on one page, including what it has not solved |
-| [Security model](general/security/security-model.md) | the threat model and attack analysis |
-| [Known issues](general/security/known-issues.md) | including what a signature does not prove |
+| [Security model](general/security/security-model.md) · [Known issues](general/security/known-issues.md) | the threat model and attack analysis; what a signature does not prove |
 | [Identity](signet/concepts/identity.md) · [Verification](signet/concepts/verification.md) · [Projection](signet/concepts/projection.md) · [Assertions](signet/concepts/assertions.md) · [Trust](signet/concepts/trust.md) · [Delegation](signet/concepts/delegation.md) | the concepts |
-| [Policy and licence](general/concepts/policy-and-licence.md) | inbound rules against outbound terms, and who applies each |
-| [Key history](signet/spec/key-history.md) · [Custody](signet/spec/custody.md) · [Delegation](signet/spec/delegation.md) · [Witnesses](signet/spec/witness.md) · [did:web](signet/spec/did-web.md) · [Signing base](signet/spec/signing-base.md) | each states what it does **not** claim |
-| [The actors](general/concepts/actors.md) | what runs on a hosted service besides you, and what each may do |
-| [Who holds your key](general/security/who-holds-your-key.md) | custody, as the person whose key it is sees it |
-| [Direct-message encryption](general/security/dm-encryption.md), with its [format](../cli-go/pkg/dm/FORMAT.md) and [protocol](../cli-go/pkg/dm/PROTOCOL.md) · [Registration and privacy](general/security/registration-and-privacy.md) | confidentiality, and what the discovery service learns |
+| [Key history](signet/spec/key-history.md) · [Custody](signet/spec/custody.md) · [Delegation](signet/spec/delegation.md) · [Witnesses](signet/spec/witness.md) · [did:web](signet/spec/did-web.md) | each states what it does **not** claim |
+| [Who holds your key](general/security/who-holds-your-key.md) · [Policy and licence](general/concepts/policy-and-licence.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Registration and privacy](general/security/registration-and-privacy.md) | custody, rules against terms, confidentiality, and what the discovery service learns |
+| [How polis.pub is run](ops/README.md) · [The operator's manual](ops/admin/operator-guide.md) · [The actors](general/concepts/actors.md) · [The hosted service](ops/admin/hosted-service.md) | what an operator takes on by holding other people's keys, and the background jobs, by design |
+| [Discovery service deployment](ds/admin/deployment.md) · [configuration](ds/admin/configuration.md) · [What Judge could not verify](signet/guides/network-health.md) | what a discovery service operator can tune and check; a hosted fleet's health read from outside |
 | [Check it yourself](signet/recipes/05-verify-a-site.md) · [Verify a follow file by hand](signet/recipes/14-verify-signed-edges.md) | a site you do not own, trusting nothing |
 | [Report a vulnerability](general/security/SECURITY.md) | |
 
 ## Running polis
 
-*You run polis for other people, or want to know how polis.pub is run. This is how the service is designed. The hosted service's
-and the discovery service's source is not public, so operational procedure is not documented here.*
-
-| Page | What it is for |
-|---|---|
-| [How polis.pub is run](ops/README.md) | **start here** |
-| [The operator's manual](ops/admin/operator-guide.md) | custody, the authority rule, and what an operator takes on |
-| [The actors](general/concepts/actors.md) | the background jobs, by design |
-| [The hosted service](ops/admin/hosted-service.md) | its architecture and a tenant's lifecycle |
-| [Discovery service deployment](ds/admin/deployment.md) · [configuration](ds/admin/configuration.md) | what a deployment consists of, and what an operator can tune |
-| [What Judge could not verify](signet/guides/network-health.md) | reading a hosted fleet's health from outside |
+How polis.pub is run is under [Reviewing](#reviewing-the-security-and-identity-design). The source of the hosted service
+and of the discovery service is not public, so operational procedure is not documented here; to run your own site, see
+[Hosting your own site](#hosting-your-own-site).
 
 ## Contributing to polis
 
@@ -91,10 +110,11 @@ and the discovery service's source is not public, so operational procedure is no
 
 | Page | What it is for |
 |---|---|
-| [Contributing](general/contributing.md) | **start here**: setup and conventions |
+| [Contributing](general/contributing.md) | **start here**: setup, tests and conventions |
 | [Handbook](handbook/README.md) | guided tours of the source, reached from trail markers in the code |
 | [CLI packages](cli/developer/packages.md) · [Webapp development](webapp/developer/development.md) · [Feed architecture](webapp/developer/feed-architecture.md) · [Dispatch engine](api/developer/dispatch-engine.md) | the codebase |
-| [v5 style guide](webapp/designer/style-guide.md) · [Brand](webapp/designer/brand.md) · [Navigation](webapp/designer/navigation.md) · [Pages](webapp/designer/pages.md) | the design system; the style guide holds the rules every v5 page follows |
+| [v5 style guide](webapp/designer/style-guide.md) · [Brand](webapp/designer/brand.md) | the rules every v5 page follows, and the wordmark and voice |
+| [Bundles](general/concepts/bundles.md) · [Themes](general/concepts/themes.md) · [Templating](cli/user/templating.md) | how the bundle, its shapes and themes are put together |
 
 ## Names you will meet
 
@@ -155,8 +175,9 @@ matter.
 | [spec/](spec/) | The specification index: what is normative and how stable it is, and the site-document specs | [spec/README.md](spec/README.md) |
 | [signet/](signet/) | **Signet**: the specifications of the identity and trust layer | [signet/README.md](signet/README.md) |
 | [handbook/](handbook/) | Guided tours of polis source code | [handbook/README.md](handbook/README.md) |
-| [cli/](cli/) | CLI tool (Go and bash implementations) | [cli/README.md](cli/README.md) |
-| [webapp/](webapp/) | Local web interface (Go SPA) | [webapp/README.md](webapp/README.md) |
-| [api/](api/) | Content Type REST API (`/v1/`) | [api/README.md](api/README.md) |
-| [ds/](ds/) | Discovery Service (coordination layer) | [ds/README.md](ds/README.md) |
+| [cli/](cli/) | The `polis` command line (Go, and the bash subset) | [cli/README.md](cli/README.md) |
+| [webapp/](webapp/) | The site's server and its owner app | [webapp/README.md](webapp/README.md) |
+| [api/](api/) | The site's one API (`/v1`), and MCP | [api/README.md](api/README.md) |
+| [sdk/](../sdk/) | The JavaScript SDK and its Next.js package (outside `docs/`) | [sdk/packages/sdk/README.md](../sdk/packages/sdk/README.md) |
+| [ds/](ds/) | The discovery service: what it does, and its public API | [ds/README.md](ds/README.md) |
 | [ops/](ops/) | How polis.pub is run | [ops/README.md](ops/README.md) |

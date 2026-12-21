@@ -217,8 +217,7 @@ every record written afterwards; removing one breaks every record already carrie
 unknown `action` has no canonical form — a verifier must not guess one.
 
 Golden bytes — both implementations (the DS signer and the Go verifier) test against these exact
-strings, read from one shared fixture
-(`discovery-service/core/contract-fixtures/witness-canonical.json`):
+strings:
 
 **Content registration:**
 

@@ -1,12 +1,16 @@
 # Upgrade a self-hosted site, one change at a time
 
-*For* [Writers](../../README.md#writing-on-polis) · [Operators](../../README.md#running-polis) — *Kind* [Guide](../../README.md#kinds-of-page) — *Component* [CLI](../README.md) — *See also* [concept](../../general/concepts/actors.md#tailor) · [reference](command-reference.md#upgrading)
+*For* [Hosts](../../README.md#hosting-your-own-site) — *Kind* [Guide](../../README.md#kinds-of-page) — *Component* [CLI](../README.md) — *See also* [concept](../../general/concepts/actors.md#tailor) · [reference](command-reference.md#upgrading)
 
 When polis changes how a site is laid out on disk, an existing site has to be brought up to date. On polis.pub that happens
 for you. On a site you run yourself, **Tailor** does it: `tailor --apply` runs every upgrade step in one pass. This page lists
 every one of those steps, what it changes and why, and how to do it yourself with ordinary shell tools, `polis` commands and
 the occasional hand edit. With it you, or an AI assistant you work with, can take the changes you want, leave the ones you
 don't, and spread them over as many sittings as you like.
+
+**Getting Tailor.** It is its own download on the [releases page](https://github.com/polis-sites/polis/releases)
+(`tailor-<system>`), checked the same way as polis ([how](../../general/security/SECURITY.md)). A site made by a recent
+polis needs only `tailor`, to see that nothing is due, then `tailor --apply` if something is.
 
 You do not have to choose between Tailor and doing it by hand. `tailor --only` applies the steps you name and nothing else,
 and Tailor's dry run checks whatever you did by hand.
@@ -103,7 +107,7 @@ happened yet, and it names the missing step. By hand, keep to the same rules:
 
 1. **Safe:** every provision and cleanup step, plus phase 1. Nothing about your site's look changes.
 2. **Layout:** the chain steps, then rebuild and render. The site looks the same, but its sources have moved.
-3. **Visible:** the overwrite steps you choose, then render. Switching from the blog layout to the stream is your choice too:
+3. **Visible:** the overwrite steps you choose, then render. Moving a blog (v3) or stream (v4) site to v5 is your choice too:
    Tailor reports it (`active-shape-upgrade`) and never makes it.
 
 **With Tailor instead of by hand:**

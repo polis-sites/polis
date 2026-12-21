@@ -72,8 +72,19 @@ type markedAct struct {
 	path, agent, grant, kind, signedAt string
 }
 
-// AgentActs examines every marked act on site.
-func AgentActs(site storage.Site) AgentActsResult {
+// noActLog is why check 4 is not made on a copy without the private tree: the
+// act log is private, so a clone or a published copy never has it.
+const noActLog = "the act log is private and this copy has no .polis/ directory, so whether each marked post or comment was recorded there is not checked"
+
+// AgentActs examines every marked act on site, a working site with its
+// private tree (Judge's tenants, your own site).
+func AgentActs(site storage.Site) AgentActsResult { return agentActs(site, true) }
+
+// agentActs is AgentActs; hasPrivate false is a copy without .polis/ (a
+// clone), where check 4 is reported as not checked. ⛔ A working site whose
+// act log is missing or lacks an act still FAILS: only the absence of the whole
+// private tree says the log was never there to read.
+func agentActs(site storage.Site, hasPrivate bool) AgentActsResult {
 	var res AgentActsResult
 	acts := collectMarkedActs(site, &res)
 	if len(acts) == 0 {
@@ -92,6 +103,7 @@ func AgentActs(site storage.Site) AgentActsResult {
 	// own bound, so they neither fill this record nor count toward it.
 	log, _ := connection.AgentActs(site)
 	logFull := len(log) >= connection.MaxActs
+	noLog := false
 	var logStart time.Time
 	if len(log) > 0 {
 		logStart, _ = parseActTime(log[0].Time)
@@ -144,6 +156,10 @@ func AgentActs(site storage.Site) AgentActsResult {
 		if a.kind == "blessing" || g.Set != connection.Set {
 			continue
 		}
+		if !hasPrivate {
+			noLog = true
+			continue
+		}
 		if logFull && at.Before(logStart) {
 			res.Unchecked = append(res.Unchecked, a.path+": older than the act log, which keeps only the newest acts")
 			continue
@@ -151,6 +167,9 @@ func AgentActs(site storage.Site) AgentActsResult {
 		if !actLogged(log, a, at) {
 			fail(AgentActNoRecord, fmt.Sprintf("no write of this %s by this grant is in the site's act log", a.kind))
 		}
+	}
+	if noLog {
+		res.Unchecked = append(res.Unchecked, noActLog)
 	}
 	return res
 }
@@ -265,8 +284,8 @@ func collectMarkedActs(site storage.Site, res *AgentActsResult) []markedAct {
 }
 
 // checkAgentActsLocal is the check `polis validate` reports.
-func checkAgentActsLocal(r *Report, siteDir string) {
-	res := AgentActs(storage.At(siteDir))
+func checkAgentActsLocal(r *Report, siteDir string, hasPrivate bool) {
+	res := agentActs(storage.At(siteDir), hasPrivate)
 	if res.Checked == 0 && len(res.Unchecked) == 0 {
 		r.na("agents.acts", FamilyAgents, "no act on this site is marked as an agent's")
 		return

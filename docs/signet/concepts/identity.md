@@ -7,9 +7,6 @@ nothing to sign up for. You own a domain, you hold a private key, and you publis
 key on that domain. Everything else in polis — attribution, licence, attestation, delegation — is built
 on that one fact.
 
-> **Status.** This page describes what is built, including *actors as citizens* — background
-> components holding their own keys and identities, live since 2026-09-12 and described in §4.
-
 ---
 
 ## 1. The whole model

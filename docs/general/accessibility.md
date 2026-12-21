@@ -30,8 +30,7 @@ are hidden from screen readers (`aria-hidden`) with the control's name given in 
   axe over the pages, and no one has tested them with a screen reader. The checks above are the ones a test states.
 - **A post cannot state a language of its own.** A site's language applies to all its pages; a post written in
   another language is announced in the site's.
-- **The blog (v3) and stream (v4) shapes are unchanged.** They are no longer offered and still render as before:
-  they say `lang="en"` whatever the site states, and their headings are as they were.
+- **Sites still on the older blog and stream shapes** say `lang="en"` whatever the site states.
 - **Pages rendered before these checks** keep `h3` card titles until the site is rendered again.
 - **The owner's edit and home links are in every reader's copy of a page**, hidden with CSS (`display: none`, which
   also hides them from screen readers) and shown only to the site's owner.

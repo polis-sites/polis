@@ -2,6 +2,10 @@
 # Polis CLI Installer
 # Usage: curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
 #
+# It installs the bundled binary (the CLI with `polis serve`, the web app) as
+# `polis`. Releases also carry the CLI alone and the server alone, for anyone
+# who wants a smaller binary; this installer does not choose those.
+#
 # It verifies what it installs: the release's checksums.txt must carry a valid
 # signature (checksums.txt.sig) by the polis release key pinned below, and the
 # archive must match its line in that signed list. On any failure nothing is
@@ -125,7 +129,10 @@ main() {
     ext="tar.gz"
     [[ "$platform" == *"windows"* ]] && ext="zip"
 
-    archive_name="polis-${platform}.${ext}"
+    # The bundled binary, installed under the name polis.
+    archive_name="polis-full-${platform}.${ext}"
+    local exe=""
+    [[ "$platform" == *"windows"* ]] && exe=".exe"
     base="https://github.com/${REPO}/releases/download/v${version}"
 
     tmp="$(mktemp -d)"   # not local: the EXIT trap runs after main has returned
@@ -156,18 +163,20 @@ main() {
     verify_checksum "${tmp}/${archive_name}" "$archive_name" "${tmp}/checksums.txt"
     echo "[polis] Checksum OK"
 
-    mkdir -p "$INSTALL_DIR"
-    cd "$INSTALL_DIR"
-
     echo "[polis] Extracting..."
+    mkdir -p "${tmp}/x"
     if [[ "$ext" == "zip" ]]; then
-        unzip -o "${tmp}/${archive_name}"
+        unzip -o -q "${tmp}/${archive_name}" -d "${tmp}/x"
     else
-        tar xzf "${tmp}/${archive_name}"
+        tar xzf "${tmp}/${archive_name}" -C "${tmp}/x"
     fi
-    chmod +x polis
+    [[ -f "${tmp}/x/polis-full${exe}" ]] || refuse "${archive_name} holds no polis-full${exe}."
+    chmod +x "${tmp}/x/polis-full${exe}"
 
-    echo "[polis] Installed to ${INSTALL_DIR}/polis"
+    mkdir -p "$INSTALL_DIR"
+    mv -f "${tmp}/x/polis-full${exe}" "${INSTALL_DIR}/polis${exe}"
+
+    echo "[polis] Installed to ${INSTALL_DIR}/polis${exe} (the CLI with polis serve)"
 
     if ! echo "$PATH" | grep -q "$INSTALL_DIR"; then
         echo ""

@@ -1,97 +1,125 @@
-# Choose a theme, or write your own
+# Choose a theme, restyle your site, or write a theme
 
-*For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) — *Kind* [Guide](../../README.md#kinds-of-page) — *See also* [concept](../concepts/themes.md) · [reference](../../cli/user/command-reference.md#themes) · [guide](../../webapp/user/user-manual.md#site-theme)
+*For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) — *Kind* [Guide](../../README.md#kinds-of-page) — *See also* [concept](../concepts/themes.md) · [reference](../../api/developer/reference.md) · [guide](../../webapp/user/user-manual.md#site-theme)
 
-A theme decides how your published site looks. This page walks through the task: switching between the themes polis ships, then
-writing a CSS-only theme of your own. What a theme *is*, the variables it sets and the list of themes that ship are in
-[the themes concept](../concepts/themes.md). This page does not repeat them.
+A theme decides how your published site looks, and on a v5 site (every new site) it is a set of **tokens**: named
+settings such as the site colour, the fonts and the corners. This page walks through three tasks: switching theme,
+changing your own site's tokens, and writing a theme of your own. Every token, what it changes and what it allows is in
+[the token contract](../concepts/themes.md#the-token-contract).
 
 ## 1 · Switch to a theme that ships
 
-1. **See what you can choose.** The shipped themes, which shapes each one works with, and the ones that are reserved are listed in
-   [*What ships today*](../concepts/themes.md#what-ships-today). You are only offered themes that work with your site's active
-   [shape](../concepts/shapes.md).
-2. **Switch.**
-   - **In the browser:** follow [*Site Theme*](../../webapp/user/user-manual.md#site-theme) in the user manual. Your site
-     re-renders straight away.
-   - **At the command line:** follow [*Themes*](../../cli/user/command-reference.md#themes) in the command reference. You set
-     `active_theme` in `.polis/bundles/registry.json` and re-render.
-3. **Check it.** Open your published site. The theme is private configuration: it lives in the registry, not in
-   `.well-known/polis`, so nothing about your public identity changes.
+- **In the app:** *enhance* › *Site theme* ([user manual](../../webapp/user/user-manual.md#site-theme)).
+- **At the command line:** `polis site set theme vice`, in your site's folder. It re-renders.
+- **Over MCP or the API:** `theme_list` (`GET /v1/content/theme`) lists the themes; `site_set_theme`
+  (`POST /v1/site/theme` with `{"theme": "vice"}`) switches.
 
-Your site theme does not change the web app's own look, which has its own tokens
-([*Light vs dark*](../concepts/themes.md#light-vs-dark)).
+The shipped themes, and the reserved ones you can't pick, are in
+[*What ships today*](../concepts/themes.md#what-ships-today). Your own tokens (below) are kept across a switch, and your
+site's theme never changes the owner app's look ([*Light vs dark*](../concepts/themes.md#light-vs-dark)).
 
-## 2 · Write your own CSS-only theme
+## 2 · Restyle your own site
 
-⚠️ **This section is for a site on the blog or stream shape** (no longer supported, still rendering). On the v5 shape, the default,
-a theme is its `v5.json` tokens, not a stylesheet, so a CSS-only theme does not apply there. To change how a v5 site looks, set
-the site's own tokens over its theme's ([*CSS variable contract*](../concepts/themes.md#css-variable-contract)), or add CSS of
-your own in `site/custom.css`.
+Your own values sit over your theme's, in `site/v5.json`. Set them in any of three ways.
 
-### ⚠️ Where a custom theme can run today
+**In the app:** *enhance* › *Site theme* has *Randomise* (a new look within the theme) and *Revert*.
 
-**Only on a site you render yourself**, with the CLI or the local web app. A theme polis did not ship has no entry in the bundle's
-declaration, and that has three consequences:
+**Over MCP**, with a connection that may change your site's theme and styles (the `appearance` permission). Ask your
+agent, or call the tools yourself:
 
-| Where | What happens to a theme polis did not ship |
-|---|---|
-| **A site on polis.pub** | polis.pub's maintenance cycle moves any undeclared theme directory into quarantine and resets an undeclared `active_theme` to a random shipped theme. **A custom theme cannot be used there.** |
-| **Your own site, after `tailor --apply`** | [Tailor](../concepts/actors.md#tailor) keeps it. A theme directory under a name polis never shipped, in `.polis/bundles/pub.polis.core/themes/` or `site/themes/`, is left in place and stays active if it was. One in `.polis/themes/`, which nothing reads, is moved to `site/themes/`. Every file Tailor changes or removes is copied to `.polis/tailor-backup/` first. |
-| **The web app's theme picker** | lists only declared themes, so yours is never offered. Switch to it from the command line. |
+1. `theme_tokens` reads the contract: every token with its kind, allowed values, default and what it changes, the
+   fonts, the contract version, and your site's values. One token, as it answers:
 
-⚠️ **Do not edit a shipped theme's stylesheet in place.** `polis render` reinstalls every shipped file whose bytes differ from the
-copy built into the CLI, so your edit stops being used on the next render. It keeps the edited copy in `.polis/render-backup/` and
-says so; `tailor --apply` does the same, keeping it in its backup. Copy the theme under a new name instead, as below.
-
-### Steps
-
-The examples call the theme `my-theme`. Use your own name; lowercase letters, digits and hyphens are safe everywhere it appears.
-
-1. **Start from a copy.** Pick the shipped theme closest to what you want from
-   [the list](../concepts/themes.md#what-ships-today), and copy its stylesheet into a directory named after your theme. ⛔ **The
-   file name must match the directory name**: polis finds a CSS-only theme by looking for `<name>/<name>.css`.
-
-   ```text
-   .polis/bundles/pub.polis.core/themes/my-theme/my-theme.css
+   ```json
+   {"name": "texture", "kind": "choice", "allowed": ["none", "grain", "dots", "glitter", "lines", "grid", "waves"],
+    "default": "none", "changes": "the pattern on the page behind the cards, drawn by polis"}
    ```
 
-2. **Set the palette.** Change the `--color-*` values in the `:root` block. Keep every name, even ones your palette does not use:
-   the shapes read them all ([*CSS variable contract*](../concepts/themes.md#css-variable-contract)).
+2. `site_set_tokens` with `{"tokens": {"site": "#f0a050"}}` sets a value. It answers with your values now
+   (`site_values`) and from before (`previous`):
 
-3. **Set both filter buckets** if your site uses the stream shape. The six `--filter-dark-*` and six `--filter-light-*` tokens
-   colour the sentence filter when someone visits your site with their own top bar. Their three rules are in
-   [*Cross-theme compatibility*](../concepts/themes.md#cross-theme-compatibility).
-
-4. **Make it active.** In `.polis/bundles/registry.json`, set `active_theme` to the fully-qualified name, then re-render:
-
-   ```text
-   "active_theme": "pub.polis.themes.my-theme"
+   ```json
+   {"applies": true, "contract_version": "2", "previous": {}, "site_values": {"site": "#f0a050"}, "theme": "vice"}
    ```
 
+3. **To undo**, send `previous` back with `replace: true`. Here `previous` was empty, so
+   `{"tokens": {}, "replace": true}` puts the site back to its theme alone. `site_reset_tokens` with
+   `{"tokens": ["site"]}`, or `{"all": true}`, does the same by name.
+
+**Over the API**, the same three: `GET /v1/site/tokens`, `POST /v1/site/tokens` and `POST /v1/site/tokens/reset`, with
+the same bodies, and a token with the `appearance` permission
+([making one](../../webapp/user/user-manual.md#rosie-and-other-agents)).
+
+A value the contract does not allow, or one that fails the [contrast check](../concepts/themes.md#the-contrast-check), is
+refused and nothing changes. On a dark theme, for instance, a dark site colour:
+
+```json
+{"error": {"code": "invalid_request", "message": "refused: fails the contrast check: site on surface reaches 2.27:1, needs 3.0:1; …"}}
+```
+
+**By hand**, from the command line (there is no token command): write `site/v5.json` in your site's folder, then
+`polis render`.
+
+```json
+{"tokens": {"site": "#f0a050", "corner-radius": "square"}}
+```
+
+⚠️ By hand, nothing checks the values as you write them. If they fail the contrast check, the render ignores the whole
+file and draws your theme alone. `polis render` says so, naming each pair that fails and the ratio it reached, and a
+comment in your site's `styles.css` says the same. Run `polis render` after a change, or set the values over MCP or the
+API instead, which refuse a failing change with the reason.
+
+## 3 · Write a theme of your own
+
+A theme is one file, `v5.json`: a note (kept as a comment in each site's `styles.css`) and the tokens it sets. Any token
+it leaves out stays at the polis default.
+
+1. **Make the folder and the file**, under the name of your theme (lowercase letters, digits and hyphens):
+
    ```text
-   polis render --force
+   .polis/bundles/pub.polis.core/themes/my-theme/v5.json
    ```
 
-   The render copies your stylesheet into the site's `styles.css`. On the stream shape it is appended after the shape's own
-   stylesheet, so your values win.
+   ```json
+   {
+     "note": "my-theme: a warm light theme",
+     "tokens": {
+       "scheme": "light",
+       "site": "#9a4a1c",
+       "bg": "#efe6da",
+       "surface": "#fbf6ef",
+       "font-content": "Lora",
+       "corner-radius": "small",
+       "texture": "grain"
+     }
+   }
+   ```
 
-5. **Check both shapes, if you want both.** Switch `active_shape` ([*Active shape*](../concepts/shapes.md#active-shape-per-tenant)),
-   re-render, and look again. A palette that reads well on one shape's page anatomy can fail on the other's.
+   ⛔ It must be in that folder: a v5 theme in `site/themes/` is not read.
 
-### Going beyond CSS
+2. **Make it active**, as you would a theme polis ships. It renders the site:
 
-A theme can also replace individual templates. Put a template with the shape's file name, such as `post.html` for the blog shape or
-`stream-post.html` for the stream shape, in your theme's directory. The renderer looks in the theme's directory before the shape's
-([*The render pipeline*](../concepts/shapes.md#the-render-pipeline)), and the template syntax is in
-[templating](../../cli/user/templating.md).
+   ```bash
+   polis site set theme my-theme
+   ```
 
-⚠️ **An override stops following the shape.** When a later polis release changes that template, a CSS-only theme picks up the
-change and your copy does not. Override only what CSS cannot do.
+   It is offered only if its `v5.json` passes the token contract and its contrast check; if it isn't, `polis site set
+   theme` lists the themes you can choose.
 
-### What your theme does not reach
+3. **Look at it.** Your site's `styles.css` now carries your values after the shape's stylesheet.
 
-- **The web app's own chrome.** The top bar and page colours of the web app are defined per shipped theme inside the web app, so
-  they do not follow your palette.
-- **A visitor's top bar.** When someone signed in visits your site, the top bar is theirs. Your theme supplies only the sentence
-  filter, from the buckets in step 3.
+### ⚠️ Where a theme of your own can be used
+
+**On a site you host yourself**: on this computer, on a static host, or on your own server. There the app's theme picker,
+`theme_list` (marked `own`) and `polis site set theme` offer it, `polis validate` passes, and
+[Tailor](../concepts/actors.md#tailor) leaves it in place.
+
+**Not on polis.pub.** Its maintenance moves a theme folder polis didn't ship into quarantine and resets `active_theme` to
+a shipped theme. To restyle a polis.pub site, set your own tokens over a shipped theme (step 2).
+
+⚠️ **Don't edit a shipped theme in place.** `polis render` reinstalls every shipped file whose bytes differ from the
+copy built into polis, so your edit stops being used at the next render (it keeps your copy in `.polis/render-backup/`
+and says so). Copy it under a new name instead, or set your own tokens over it (step 2).
+
+On a site still on the unsupported blog or stream shape, a theme is a stylesheet instead: its last full guide is at
+[v0.73.0](https://github.com/polis-sites/polis/blob/v0.73.0/docs/general/guides/themes.md).

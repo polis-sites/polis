@@ -45,6 +45,10 @@ type ThemeSite struct {
 	// Warn reports what went wrong after the switch (a failed render); nil
 	// reports nothing.
 	Warn func(format string, args ...any)
+	// OwnThemes lets a v5 site choose a theme of its own (theme.OwnV5Themes).
+	// ⛔ Only a host with no operator sets it: on polis.pub a tenant stays on
+	// the themes polis ships, and its actors put back any other.
+	OwnThemes bool
 }
 
 // ThemeSwitched is what a successful switch did.
@@ -59,7 +63,9 @@ type ThemeSwitched struct {
 // reserved nor a system directory, and drawable by the site's active shape.
 // Sorted. ⭐ The list a refusal names, so a refusal never offers a theme the
 // switch would refuse.
-func SelectableThemes(site storage.Site, cliThemesDir string) ([]string, error) {
+//
+// With own set, a v5 site's own themes (theme.OwnV5Themes) are among them.
+func SelectableThemes(site storage.Site, cliThemesDir string, own bool) ([]string, error) {
 	present, err := installedThemes(site, cliThemesDir)
 	if err != nil {
 		return nil, err
@@ -71,8 +77,19 @@ func SelectableThemes(site storage.Site, cliThemesDir string) ([]string, error) 
 			out = append(out, n)
 		}
 	}
+	out = append(out, ownThemes(site, shape, own)...)
 	sort.Strings(out)
 	return out, nil
+}
+
+// ownThemes are the site's own themes it may choose: none unless the host
+// allows them and the site is on v5, the one shape that draws a theme from its
+// v5.json alone.
+func ownThemes(site storage.Site, shape string, own bool) []string {
+	if !own || shape != "v5" {
+		return nil
+	}
+	return theme.OwnV5Themes(site)
 }
 
 // installedThemes are the themes the site has: a stylesheet or templates
@@ -109,7 +126,7 @@ func SetTheme(ctx context.Context, c ThemeSite, name string) (*ThemeSwitched, er
 	if name == "" {
 		return nil, themeRefused("theme is required")
 	}
-	choices, err := SelectableThemes(c.Site, c.CLIThemesDir)
+	choices, err := SelectableThemes(c.Site, c.CLIThemesDir, c.OwnThemes)
 	if err != nil {
 		return nil, fmt.Errorf("list themes: %w", err)
 	}
@@ -136,7 +153,11 @@ func SetTheme(ctx context.Context, c ThemeSite, name string) (*ThemeSwitched, er
 	if err != nil {
 		return nil, fmt.Errorf("list themes: %w", err)
 	}
-	if !present[name] || !theme.Selectable(name) || !theme.OfferedForShape(name, shape) {
+	isOwn := false
+	for _, n := range ownThemes(c.Site, shape, c.OwnThemes) {
+		isOwn = isOwn || n == name
+	}
+	if !isOwn && (!present[name] || !theme.Selectable(name) || !theme.OfferedForShape(name, shape)) {
 		return nil, themeRefused("Unknown theme: " + name + " (" + options + ")")
 	}
 

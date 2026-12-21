@@ -15,17 +15,18 @@
 ## Overview
 
 The polis hosted service runs a set of independent background actors that maintain system health without
-human intervention. Each actor has a single, well-defined responsibility. They do not overlap, and they do
-not call each other. Their outputs are structured events on the operator's observability channel, where
+human intervention. Each actor has a single, well-defined responsibility, and they do not overlap. Three of
+them call another, and no others do ([below](#how-actors-interact)). Their outputs are structured events on the operator's observability channel, where
 monitors and dashboards surface problems.
 
 The philosophy is layered: **detect**, **measure**, **heal**, **reconcile**, **verify**, **reclaim**,
 **curate**. Patrol walks the filesystem looking for trouble. Medic fixes what Patrol finds. Judge
 independently verifies trust across boundaries. Clerk measures drift between the tenant and the discovery
-service. Chaplain reconciles what Clerk surfaces. Reaper manages the lifecycle of abandoned accounts. Medic also
-keeps each tenant's content caches faithful and tidy. Tailor brings self-hosted sites up to spec.
+service. Chaplain reconciles what Clerk surfaces. Reaper manages the lifecycle of abandoned accounts. Jester holds
+each site to the operator's rollout record. Medic also keeps each tenant's content caches faithful and tidy. Tailor
+brings self-hosted sites up to spec.
 
-Judge, Clerk, Chaplain, Reaper and Medic's cache upkeep are hosted-only: they run inside the hosted
+Judge, Clerk, Chaplain, Reaper, Jester and Medic's cache upkeep are hosted-only: they run inside the hosted
 service. Patrol and Medic's heal run there too. The operator actors' code, and the operator's standalone
 `patrol` and `medic` commands, are part of the hosted service and are not published; the checks Patrol and
 Judge share with `polis validate` are, in `cli-go/pkg/sitecheck`. Tailor is the tool built for self-hosters:
@@ -265,7 +266,7 @@ reported as a failed signature. An old alert may have that cause; a new one does
 | [Chaplain](#chaplain) | After Clerk | Hosted only | Cross-boundary reconciliation |
 | [Reaper](#reaper) | Daily | Hosted only | Account lifecycle |
 | [Jester](#jester) | Every 5 minutes | Hosted only | Rollouts: which version each site runs |
-| [Rosie](#rosie) | Per tenant sync | Hosted | User agent — not an operator actor |
+| [Rosie](#rosie) | Per tenant sync | Wherever the site's server runs | User agent — not an operator actor |
 | [Tailor](#tailor) | Manual | Self-hosted | Site migration & upgrade |
 
 ---
@@ -287,13 +288,15 @@ Medic  ──curates──▶  (content caches reconciled/verified/GC'd, daily)
 
 Chaplain  ──asks──▶  Medic  ──re-renders──▶  (after blessed.json changes)
 
+Jester  ──switches, asks──▶  the renderer  ──▶  (a site moved to the version its rollout record names)
+
 Tailor  ≈  Patrol + Medic (+ the cache upkeep's offline GC) for self-hosted sites (manual, CLI-only)
 ```
 
-No actor writes to another actor's state directory. No actor triggers another actor, with two exceptions:
-Clerk triggers Chaplain (they run together, and Chaplain receives Clerk's sweep results), and Chaplain
+No actor writes to another actor's state directory. No actor triggers another actor, with three exceptions:
+Clerk triggers Chaplain (they run together, and Chaplain receives Clerk's sweep results); Chaplain
 asks Medic to re-render a site after it changes `blessed.json`, because there is one renderer and it is
-Medic's. They are siblings, not a pipeline. Medic's cache upkeep is the periodic **backstop** for the
+Medic's; and Jester asks that renderer to re-render a site it has switched. They are siblings, not a pipeline. Medic's cache upkeep is the periodic **backstop** for the
 real-time blessed-comment ingest/evict path in the webapp's sync handlers: it acts only on confirmed
 drift (missed events, cursor loss, downtime) and is idempotent. It never duplicates the real-time path, and an unreachable peer is
 never an eviction signal (eviction requires a signed revocation).
@@ -1172,8 +1175,7 @@ rollout can be read in one place.
 ### What it does
 
 - **Reads the operator's rollout record**, a file on the service's own volume, outside every site's
-  directory, naming each site being rolled out and the version it should run (the v4 or v5 public
-  site). No site owner can reach it.
+  directory, naming each site being rolled out and the version it should run. No site owner can reach it.
 - **Holds each named site to the record.** Where a site's version differs, Jester switches it and has it
   re-rendered. Moving a site back is naming it with its old version: the next sweep switches it back.
 - **Holds back a site the new version cannot yet draw**, and says why: a site with its own custom CSS
@@ -1232,7 +1234,7 @@ marking every act inside the signed bytes. She has no loop, key, site or registr
 ⚠️ **The cache upkeep that used to carry her name is Medic's.** It signs nothing and decides nothing, so it
 is operator work; see [*Medic — cache upkeep*](#cache-upkeep).
 
-⭐ **Rosie is no longer the only user agent.** An owner can connect any agent (Claude, a script, any MCP
+⭐ **Rosie is not the only user agent.** An owner can connect any agent (Claude, a script, any MCP
 client) to the site's API, with a personal token or, on polis.pub, by signing in. Each connection has a grant
 of its own (behaviour set `agent/1`, basis `user-signed`), and the site's server checks the grant is live
 before every request and marks every write with it. Like Rosie, these agents are not operator actors: they
@@ -1305,13 +1307,7 @@ this check asserts that the core bundle still matches the layout the binary assu
 Regenerates `content/pub.polis.core/index.jsonl` from the signed content on disk, **by calling
 `cli-go/pkg/index`**, the same code `polis rebuild` runs. Tailor has no rebuilder of its own.
 
-⚠️ **It used to have one**, and the copy walked `post/` only while comparing the whole file. Any site with
-blessed comments therefore mismatched **permanently**: `index-rebuild` reported *"Content index needs
-rebuild"* on every run and would have truncated the comment entries had it been applied. If you have been
-seeing that check fail forever on an unchanged site, this is why: upgrade and run it once.
-
-The check's id, message shapes and action payloads are unchanged. What changed is what it composes: every
-content type contributes its own entries (post, comment, tag, attestation) and nothing owns lines it did
+Every content type contributes its own entries (post, comment, tag, attestation) and nothing owns lines it did
 not produce.
 
 ### Usage

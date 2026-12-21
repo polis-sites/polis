@@ -2,7 +2,7 @@
 
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [spec](../../signet/spec/signing-base.md) · [recipe](../../signet/recipes/05-verify-a-site.md)
 
-> The architectural thesis polis hangs on. Builds on: [architecture.md](architecture.md) (the four surfaces) and [bundles.md](bundles.md) / [content-types.md](content-types.md) / [shapes.md](shapes.md) / [themes.md](themes.md) (what each surface is made of). For the protocol primitives that *cannot* snap off, see [security-model.md](../security/security-model.md) and [policy-grammar.md](../reference/policy-grammar.md).
+> The architectural thesis polis hangs on. Builds on: [architecture.md](architecture.md) (what polis is and where a site runs) and [bundles.md](bundles.md) / [content-types.md](content-types.md) / [shapes.md](shapes.md) / [themes.md](themes.md) (what each surface is made of). For the protocol primitives that *cannot* snap off, see [security-model.md](../security/security-model.md) and [policy-grammar.md](../reference/policy-grammar.md).
 >
 > **Scope note.** The discovery service and polis.pub's background actors are not in the public repository, so the files this page names under `discovery-service/` and the actor packages under `cli-go/pkg/` cannot be opened here. The [DS API reference](../../ds/developer/api-reference.md) is the public contract for the discovery service.
 
@@ -12,7 +12,7 @@
 
 That's not rhetoric. It's a structural property: polis is a protocol with a small set of fixed contracts (Ed25519 signatures, `.well-known/polis`, the bundle namespace, the DS API, core content-type schemas) and everything else — *every other layer of the stack* — is a default with a public interface you can swap.
 
-The Bash CLI is a default. Don't like it? Use the Go CLI. Don't like the Go CLI? Build a new one on the same file format. Don't want to run locally? Sign up on polis.pub. Don't want polis.pub? Self-host. Don't trust the canonical DS? Its API is published, so you can build your own, though its source is not public and you would be writing one from the [API reference](../../ds/developer/api-reference.md) ([what works without a DS](without-a-discovery-service.md)). Don't like the infinity stream? Use the blog shape. Don't like any shipped theme? Write one. **Every layer of the stack is something you can replace without losing the others.**
+The Go CLI is a default. Don't like it? Build a new one on the same file format, as the bash CLI is. Don't want to run locally? Sign up on polis.pub. Don't want polis.pub? Self-host. Don't trust the canonical DS? Its API is published, so you can build your own, though its source is not public and you would be writing one from the [API reference](../../ds/developer/api-reference.md) ([what works without a DS](without-a-discovery-service.md)). Don't like any shipped theme? Set your own values, or write one. **Every layer of the stack is something you can replace without losing the others.**
 
 This doc is the map of those layers.
 
@@ -40,16 +40,16 @@ The thirteen layers below, top-to-bottom. Each row is a sentence: *the default*,
 |---|---|---|---|---|
 | **CLI binary** | Go CLI (`cli-go/`), which leads. The bash CLI (`cli-bash/`) is a maintained subset of the Go CLI: a second program, in one script, that writes the same signed files. Its gaps are listed in [`implementation-parity.md`](../../cli/implementation-parity.md). | Different language preference; need to embed polis in another tool; want a TUI/GUI/IDE plugin instead of a terminal. | Build any tool that reads/writes the on-disk format under `.polis/` and `content/`. The Go packages in `cli-go/pkg/` are importable; the Bash script is one file. | Same `.polis/` layout, same signing, same DS-registration semantics. Other tools (webapp, polis.pub, third-party clients) work unchanged. |
 | **Authoring UI** | Webapp editor (`webapp/internal/webui/www/`) + CLI commands. | Want a VS Code extension, an iOS app, a Markdown-from-Notion importer, a batch publisher. | Produce signed markdown at the canonical path. Sign locally with the site's Ed25519 key (or via a hardware token or signing service). | DS registration, blessing flows, rendering, every downstream system. |
-| **Local storage** | `.polis/` + `content/` directories on the operator's machine. | S3 backing for archival sites; IPFS/git-annex for content addressing; compressed snapshots for long-tail. | Keep the directory *convention*; back it with whatever substrate exposes the same path tree over HTTPS. | URL convention (`/posts/YYYYMMDD/slug.html`, from `content/pub.polis.core/post/YYYYMMDD/slug.md`) is married to the directory convention. Change one, remap the other. |
-| **Identity / keys** | Local Ed25519 keypair under `.polis/keys/`. | Hardware-backed signing (YubiKey, Nitrokey, cloud KMS); multi-party signing for team-run sites; key rotation regimes. | Move the private key anywhere a signing operation can run (HSM, KMS, SSH agent). Sign over the same canonical bytes. Public key still lives at `.well-known/polis`. | The signature *output* — Ed25519 over canonical content — is the protocol. The key's *home* is your choice. |
+| **Local storage** | `.polis/` + `content/` directories on the operator's machine. | S3 backing for archival sites; IPFS/git-annex for content addressing; compressed snapshots for long-tail. | **You would write it:** polis reads and writes a folder, and nothing in it speaks S3 or IPFS. Keep the directory *convention* and back it with whatever serves the same path tree over HTTPS. | URL convention (`/posts/YYYYMMDD/slug.html`, from `content/pub.polis.core/post/YYYYMMDD/slug.md`) is married to the directory convention. Change one, remap the other. |
+| **Identity / keys** | Local Ed25519 keypair under `.polis/keys/`. | Hardware-backed signing (YubiKey, Nitrokey, cloud KMS); multi-party signing for team-run sites; key rotation regimes. | **You would write it:** polis signs with a key file under `.polis/keys/` and supports no hardware token or signing service. A signer of your own must sign the same canonical bytes ([signing base](../../signet/spec/signing-base.md)); the public key still lives at `.well-known/polis`. | The signature *output* — Ed25519 over canonical content — is the protocol. The key's *home* is your choice. |
 | **Web UI** | Webapp (`webapp/`) — Go server + SPA + widget. | Headless integrators; alt frontends (mobile native, browser extension, terminal-friendly client); read-only mirrors. | Build against the v1 REST API ([`/v1/content/{type}`](../../api/developer/reference.md)) or directly off the signed file format on disk. The widget is one optional path; static HTML is always available. | The signed-content contract + the v1 API contract. The webapp is one consumer of both. |
 | **Rendering shape** | The bundle's shapes — `pub.polis.shapes.v5`, which every new site starts on, and `pub.polis.shapes.v3` (blog) and `pub.polis.shapes.v4` (infinity stream), no longer offered but still rendered. | Want a gallery shape, a newsletter shape, a plain-HTML archive, a podcast feed shape, a custom-content-type shape. | **Not as a shape, yet:** polis renders only its own three, and refuses any other name. To present your content your own way today, read the signed files or the [API](../../api/developer/reference.md) from a website you build. See [shapes.md](shapes.md). | Content is the source of truth; the shape only decides presentation. |
-| **Theme** | Shipped CSS themes (`vice`, `studio13`, `studio13-nk`, `especial`, `especial-light`, `turbo`, `zane`, `daryl`). `sols`, `stardust`, `elwood-signal` and `elwood-noise` are reserved. | You want a different palette; you want structural overrides (per-template HTML); you want to ship a community theme bundle. | Change your site's own theme values, or add a theme folder to your site: [the theme guide](../guides/themes.md). | The palette names the shapes read are the only commitment. Themes are independent; shapes are independent; mixing is supported. |
+| **Theme** | Shipped themes (`vice`, `studio13`, `studio13-nk`, `especial`, `especial-light`, `turbo`, `zane`, `daryl`), each a set of tokens. `sols`, `stardust`, `elwood-signal` and `elwood-noise` are reserved. | You want a different look. | Set your site's own token values, or write a theme of your own (usable on a site you render yourself): [the theme guide](../guides/themes.md). | The [token contract](themes.md#the-token-contract) is the only commitment; a theme never supplies layout. |
 | **Bundle** | `pub.polis.core` — the only bundle shipping today. | You want new content types, new shapes, new themes, new actions — anything beyond what the core bundle defines. | **Designed, not built:** the format allows other bundles, and polis loads only this one. See [bundles.md](bundles.md#how-a-third-party-bundle-gets-used). | Your signed files, which do not depend on the bundle that wrote them. |
 | **Hosting** | polis.pub (managed multi-tenant) for default users; localhost (the webapp on your machine) for development; nothing at all for static-only archival sites. | Want enterprise-managed; want bare-metal; want regional sovereignty; want air-gapped; want PWA / static-only. | Pick any combination: static-host the rendered HTML (GitHub Pages, Netlify, CDN); run `polis-server` on your own Fly/AWS/on-prem; sign up on polis.pub; or any hybrid (keys local, deploy remote). | Static content URLs over HTTPS + CORS — the only requirement. Subdomain routing, TLS, backups, scaling: all operator's choice. |
 | **Discovery Service** | `ds.polis.pub` — managed Postgres + Hono. | Regional jurisdiction (EU-only DS); private/enterprise DS for closed networks; community-curated DS (only sites in your scene); a minimal reference DS for tests. | Implement the DS HTTP API ([`docs/ds/developer/api-reference.md`](../../ds/developer/api-reference.md)) over any storage backend. The source of `ds.polis.pub` is not public, so this means writing a DS from that reference: registration with its signature checks, the content and relationship index, and the event stream. No second implementation exists yet. Point sites at your DS via `DISCOVERY_SERVICE_URL`. | The DS HTTP contract is what any DS must speak. A site uses exactly one DS at a time, so sites on different DSes would not see each other's comments or follows; a reader can query any DS's public API. Several DSes working together are an aspiration with no design yet: that needs people wanting it, and the DS's source being open, and neither is true today. What works with no DS at all is in [without-a-discovery-service.md](without-a-discovery-service.md). |
 | **Policy** | Default tenant policies (`cli-go/pkg/policy/policy.go`) + DS operator seed rules (`discovery-service/schema/postgres.sql`). | Want stricter inbound policies (auto-deny from non-followed); want a community moderation regime; want time-of-day rate limits; want an external policy engine plugged in. | Edit `policies/rules.jsonl` (public) or `.polis/policies/rules.jsonl` (private) with [v2 grammar](../reference/policy-grammar.md) rules. For DS-level policies, use `/v1/admin/policies`. | Same v2 grammar applies at every layer (Layer 1 inbound, Layer 2 outbound, Layer 3 DS operator). The evaluator has two implementations — Go (`cli-go/pkg/policy/`) for sites, and a TypeScript port in the discovery service — held to the same behaviour by parity tests. |
-| **Background actors** | Patrol, Medic, Judge, Clerk, Chaplain, Reaper (hosted), plus Tailor (self-hosted). Rosie is different: she is the user's own agent, running inside the user's server under the user's grant. | Self-hosters can simply not run them; enterprises might layer their own monitoring; alternate remediation policies (quarantine instead of auto-delete). | Don't run them, or run your own. Tailor (`cli-go/pkg/tailor/`, public) is a manual invocation; the hosted actors' packages (`cli-go/pkg/{patrol,medic,judge,clerk,chaplain}`) are not published. | The actors are *library code* with thin runtime wrappers; the "always run on a timer" is the polis.pub-specific choice. What each one checks is described in [`actors.md`](actors.md), so another operator can build its own. |
+| **Background actors** | Patrol, Medic, Judge, Clerk, Chaplain, Reaper, Jester (hosted), plus Tailor (self-hosted). Rosie is different: she is the user's own agent, running inside the user's server under the user's grant. | Self-hosters can simply not run them; enterprises might layer their own monitoring; alternate remediation policies (quarantine instead of auto-delete). | Don't run them, or run your own. Tailor (`cli-go/pkg/tailor/`, public) is a manual invocation; the hosted actors' packages (`cli-go/pkg/{patrol,medic,judge,clerk,chaplain}`) are not published. | The actors are *library code* with thin runtime wrappers; the "always run on a timer" is the polis.pub-specific choice. What each one checks is described in [`actors.md`](actors.md), so another operator can build its own. |
 | **Reader / client** | Webapp SPA + widget for browser readers; CLI commands (`polis discover`, `polis notifications`) for terminal users. | TUI / mobile app / browser extension / agent client / archive reader / bot client. | Build any client that fetches signed markdown over HTTPS, verifies Ed25519, queries a DS, and presents content. | The signed-content + DS-API contracts. Every other UI choice is yours. |
 
 A reader who absorbs this table understands polis architecturally.
@@ -101,7 +101,7 @@ The architecture *permits* forking. A few practices make it *durable*:
 
 ### Stay honest about your protocol version
 
-polis artifacts carry a `generator` field (`polis-cli-go/0.67.0`, `my-custom-cli/1.0.0`). Don't pretend to be polis.pub's CLI; be yourself. Version-bump your generator string as you evolve. Makes debugging across implementations humane.
+polis artifacts carry a `generator` field (`polis-cli-go/X.Y.Z`, `my-custom-cli/1.0.0`). Don't pretend to be polis.pub's CLI; be yourself. Version-bump your generator string as you evolve. Makes debugging across implementations humane.
 
 ### Replace one layer at a time
 
@@ -123,41 +123,42 @@ Any change to Ed25519-over-canonical-content, `.well-known/polis`, frontmatter s
 
 ## Thought experiment: polis.pub goes dark
 
-Worth tracing through, because the answer reveals the architecture.
-
-**Day 1.** polis.pub's hosting goes offline. `handle.polis.pub` subdomains stop resolving. `ds.polis.pub` API returns 5xx.
+Worth tracing through, because the answer shows what lives where.
 
 **What still works.**
-- Self-hosted polis sites continue publishing. Their `.well-known/polis` is reachable; their content is signed; their URLs resolve.
-- Readers who have cached follower manifests can keep browsing what they have. Lazy body-fetch still works direct-to-origin; only DS-queried "what's new across the network" is broken.
-- Archives of polis.pub tenants' published content remain signed + verifiable. Anyone with a `polis clone` snapshot can render + read it.
+- Sites hosted elsewhere keep publishing and verifying. Their `.well-known/polis` is reachable, their content is
+  signed, their pages resolve.
+- Anyone holding a copy of a polis.pub site (its owner's export, or a `polis clone` of it) still has signed files that
+  verify, under the key history they carry.
+- Feed readers following `/feed.xml` on sites hosted elsewhere carry on.
 
 **What breaks.**
-- New site registrations on polis.pub — nowhere to register, nothing's listening.
-- Cross-tenant discovery (finding content you don't already follow) — the canonical DS is the index.
-- polis.pub-hosted tenants (the `handle.polis.pub` subdomain tree) — DNS + webapp both offline.
+- Every `yourname.polis.pub` site, and signing up.
+- `ds.polis.pub`, so comments, follows and blessings stop travelling between sites, and new sites can't be found
+  through it. A site can run with none ([without a discovery service](without-a-discovery-service.md)).
 
-**Day 7 recovery.**
-- A community fork stands up `polisdns.net/ds` as a new DS. Sites register there; the site graph rebuilds. Initial bootstrapping is manual (known-site imports) until the graph saturates.
-- polis.pub-hosted tenants bring data back online at new domains (migrations some had prepared; others reconstruct from local backups or `polis clone` snapshots kept by followers).
-- The webapp + CLI binaries are reproduced from a fork of the open codebase. Alternate implementers step in where the monoculture retreats.
-- The protocol itself didn't need a version bump — the fixed surface held, and the replaceable layers got swapped.
+**What it would take to recover.** A polis.pub owner with an export continues at an address of their own
+([move off polis.pub](../guides/move-off-polis-pub.md)); without one, a `polis clone` of their site carries the signed
+files but not the key, so it can be read and verified, never continued. A second discovery service would have to be
+written from the [published API](../../ds/developer/api-reference.md), because the source of `ds.polis.pub` is not
+public. The CLI and the server can be rebuilt from this repository.
 
-This isn't resilience fantasy; it's what the architecture is shaped for. The key insight: **polis.pub is not a database, not a certificate authority, not an identity provider. It's one implementation.** The durable state — content, keys, relationships — lives with the authors and their domains. The ephemeral state — indexing, coordination, presentation — is what snaps off.
+The durable state (content, keys, relationships) lives with the authors and their domains. What polis.pub adds
+(hosting, custody, the index) is what goes with it.
 
 ---
 
 ## What this document isn't
 
 - **A complete API reference.** Specific protocol contracts (DS API, bundle format, signing canonicalization) live in their own docs. This doc is the *architectural stance* that shapes those contracts.
-- **A tutorial.** If you want to actually run a custom DS or ship a custom theme, the implementation guides (in [`ds/admin/deployment.md`](../../ds/admin/deployment.md), [`themes.md`](themes.md), [`bundles.md`](bundles.md)) cover the how.
+- **A tutorial.** How to change a site's look is [the themes guide](../guides/themes.md); a discovery service of your own would be written from [its API](../../ds/developer/api-reference.md), with no how-to yet.
 - **A guarantee.** Snap-off is a design intent, not a certification. Replacing a layer means doing the work to meet the contract — this doc gives you the map, not the passport.
 
 ---
 
 ## See also
 
-- [architecture.md](architecture.md) — The four surfaces (CLI, webapp, polis.pub, DS) snap-off applies to.
+- [architecture.md](architecture.md) — What polis is, where a site runs, and what a discovery service does.
 - [bundles.md](bundles.md), [content-types.md](content-types.md), [shapes.md](shapes.md), [themes.md](themes.md) — The concrete primitives that get swapped.
 - [security-model.md](../security/security-model.md) — Why the *fixed* protocol surface is fixed (signing, trust chain).
 - [policy-grammar.md](../reference/policy-grammar.md) — The grammar that survives layer swaps.

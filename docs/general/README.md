@@ -11,7 +11,7 @@ orders them by kind: concepts, specs, guides and recipes.
 
 | Page | What it is about |
 |---|---|
-| [concepts/architecture.md](concepts/architecture.md) | the four surfaces (CLI, webapp, hosted service, discovery service), how they relate, and where to go for what |
+| [concepts/architecture.md](concepts/architecture.md) | what polis is, where a site can run, how people and software reach it, what a discovery service does, and where to go for what |
 | [concepts/snap-off-architecture.md](concepts/snap-off-architecture.md) | every layer's default, why you would replace it, how, and what you keep |
 | [concepts/without-a-discovery-service.md](concepts/without-a-discovery-service.md) | what works with no discovery service, what needs one, and how many exist |
 | [How polis thinks about identity and trust](../signet/overview.md) | Signet, the identity and trust layer, on one page, including what it has not solved |
@@ -47,7 +47,6 @@ orders them by kind: concepts, specs, guides and recipes.
 | [concepts/shapes.md](concepts/shapes.md) · [concepts/themes.md](concepts/themes.md) | rendering approaches, and CSS-only presentation |
 | [guides/themes.md](guides/themes.md) | switching a theme, and writing your own |
 | [guides/buttons-in-posts.md](guides/buttons-in-posts.md) | a link drawn as a button (`class="action"`), and its colours |
-| [concepts/infinity-stream.md](concepts/infinity-stream.md) | the single-screen, sentence-filtered view |
 | [concepts/content-system.md](concepts/content-system.md) | the deep reference: filesystem layout, `bundle.json`, event catalog |
 | [reference/pql.md](reference/pql.md) | the polis Query Language |
 | [Signing base](../signet/spec/signing-base.md) | the exact bytes every signature covers |
