@@ -319,7 +319,7 @@ func RunUnpublishURL(dataDir, contentURL, contentType string, skipConfirm bool) 
 		return fmt.Errorf("failed to load private key: %v", err)
 	}
 
-	timestamp := time.Now().UTC().Format(time.RFC3339)
+	timestamp := discovery.SignedNow()
 	canonical := discovery.MakeContentUnpublishCanonicalJSON(contentType, contentURL, timestamp)
 	sig, err := signing.SignContent([]byte(canonical), privKey)
 	if err != nil {

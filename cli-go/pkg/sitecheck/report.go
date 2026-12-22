@@ -105,9 +105,18 @@ type Report struct {
 	// Errors holds a fatal problem that stopped the run before any check could
 	// be attempted (an unreadable directory, an unreachable host).
 	FatalError string `json:"fatal_error,omitempty"`
-	// Refused is set when FatalError is a rate limit (429): the server declined
-	// to answer this run, which says nothing about the site.
+	// Refused is set when FatalError is a refusal to answer this run: a rate
+	// limit (429) or a server that says it is unavailable (503). Either says
+	// nothing about the site, and a caller must not go on to conclude it is not
+	// a polis site.
 	Refused bool `json:"refused,omitempty"`
+	// RetryAfter is the refusing server's Retry-After, verbatim, when it sent
+	// one (seconds, or an HTTP date).
+	RetryAfter string `json:"retry_after,omitempty"`
+	// Items says how many of the items the site's index lists this run
+	// fetched, when it fetched fewer than all of them (Remote.MaxItems). Nil
+	// when every item was fetched, or none was meant to be.
+	Items *ItemSample `json:"items,omitempty"`
 	// RedirectedFrom is the address asked when it redirected to Target (a
 	// display website's bare domain to its www, or the reverse): the report is
 	// about Target, never about the address asked.
@@ -246,4 +255,11 @@ func (r *Report) signatureOutcome(id, family, artifact string, status string, de
 	default:
 		r.na(id, family, fmt.Sprintf("%s: could not be checked — %s", artifact, detail))
 	}
+}
+
+// ItemSample is how much of a site's index a remote run fetched: the newest
+// Checked of the Listed items, by publication date.
+type ItemSample struct {
+	Checked int `json:"checked"`
+	Listed  int `json:"listed"`
 }

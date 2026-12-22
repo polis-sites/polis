@@ -559,26 +559,39 @@ func (s *Server) commentsOnPost(r *http.Request, filter *pql.Filter, transport u
 	post := polisurl.NormalizeToMD(filter.Scope)
 	client := s.NewReadDSClient(r)
 
-	comments, err := client.QueryContent("pub.polis.comment", map[string]string{
-		"metadata.in_reply_to": post, "limit": strconv.Itoa(maxStreamLimit),
-	})
-	if err != nil {
-		s.LogError("comments on post: content query failed: %v", err)
-		s.LogEvent("pub.polis.pql.thread_failed", map[string]interface{}{"stage": "comments"})
-		return jsonErr(http.StatusBadGateway, "could not reach the discovery service")
-	}
+	// Comments name a post by its source address, and older ones by its
+	// /posts/ address: the thread is both (postAddresses).
+	var records []discovery.ContentRecord
+	seen := map[string]bool{}
 	blessed := map[string]bool{}
-	if rel, err := client.QueryRelationships("pub.polis.comment.blessing", map[string]string{
-		"status": "granted", "target_url": post,
-	}); err == nil {
+	for _, addr := range postAddresses(post) {
+		comments, err := client.QueryContent("pub.polis.comment", map[string]string{
+			"metadata.in_reply_to": addr, "limit": strconv.Itoa(maxStreamLimit),
+		})
+		if err != nil {
+			s.LogError("comments on post: content query failed: %v", err)
+			s.LogEvent("pub.polis.pql.thread_failed", map[string]interface{}{"stage": "comments"})
+			return jsonErr(http.StatusBadGateway, "could not reach the discovery service")
+		}
+		for _, rec := range comments.Records {
+			if key := polisurl.NormalizeToMD(rec.URL); !seen[key] {
+				seen[key] = true
+				records = append(records, rec)
+			}
+		}
+		rel, err := client.QueryRelationships("pub.polis.comment.blessing", map[string]string{
+			"status": "granted", "target_url": addr,
+		})
+		if err != nil {
+			// ⚠️ Without the blessing records nothing can be marked blessed:
+			// answer the comments with every mark false rather than guess.
+			s.LogWarn("comments on post: blessing query failed: %v", err)
+			s.LogEvent("pub.polis.pql.thread_failed", map[string]interface{}{"stage": "blessings"})
+			continue
+		}
 		for _, rec := range rel.Records {
 			blessed[polisurl.NormalizeToMD(rec.SourceURL)] = true
 		}
-	} else {
-		// ⚠️ Without the blessing records nothing can be marked blessed:
-		// answer the comments with every mark false rather than guess.
-		s.LogWarn("comments on post: blessing query failed: %v", err)
-		s.LogEvent("pub.polis.pql.thread_failed", map[string]interface{}{"stage": "blessings"})
 	}
 
 	// ⛔ THE CORE PROMISE: comments that aren't blessed never appear next to
@@ -591,7 +604,6 @@ func (s *Server) commentsOnPost(r *http.Request, filter *pql.Filter, transport u
 		blessedOnly = true
 	}
 
-	records := comments.Records
 	sort.SliceStable(records, func(i, j int) bool { return records[i].CreatedAt < records[j].CreatedAt })
 	var items []map[string]interface{}
 	if filter.Modifier == "to-bless" {
@@ -608,7 +620,7 @@ func (s *Server) commentsOnPost(r *http.Request, filter *pql.Filter, transport u
 		if !s.isOwnPost(post) {
 			waiting = nil
 		}
-		items = waitingCommentItems(waiting[post], records, post)
+		items = waitingCommentItems(waiting[s.ownPostKey(post)], records, post)
 		records = nil
 	}
 	for _, rec := range records {

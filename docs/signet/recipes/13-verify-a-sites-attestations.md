@@ -9,8 +9,8 @@ Every command on this page is run by the test suite.
 **The problem.** You want to check **all** of a site's claims, not just one whose address you already
 have — and to know they still check out after the site rotates its key.
 
-**What it runs.** `polis validate <url>` verifies every attestation the site's index lists, each
-against the key of the site that signed it. `polis attest verify` does the same for a site directory.
+**What it runs.** `polis validate <url>` verifies the attestations the site's index lists (the newest
+300 of its items, of every kind together; `--all` for every one), each against the key of the site that signed it. `polis attest verify` does the same for a site directory.
 
 ## Set up a site with a claim
 

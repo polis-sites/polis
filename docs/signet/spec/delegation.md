@@ -260,10 +260,10 @@ marker does **not** tell you.
 
 A post the agent publishes, a comment it writes (whose registration is also the comment's blessing request),
 and an unpublish or unregister it causes are signed requests to the discovery service, and each carries the
-marker after its existing fields, in this order:
+marker after its other fields, in this order:
 
 ```
-{"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","version":"sha256:…","author":"alice.example","metadata":{…},"agent":"Claude Code","grant":"https://alice.example/content/pub.polis.core/attestation/g.json"}
+{"action":"content-register","type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","version":"sha256:…","author":"alice.example","metadata":{…},"timestamp":"2026-11-22T12:00:00.000Z","agent":"Claude Code","grant":"https://alice.example/content/pub.polis.core/attestation/g.json"}
 {"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","timestamp":"2026-11-22T12:00:00Z","agent":"Claude Code","grant":"https://alice.example/content/pub.polis.core/attestation/g.json"}
 ```
 

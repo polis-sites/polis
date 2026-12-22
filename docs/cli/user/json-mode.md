@@ -586,8 +586,8 @@ on your site but not announced, and the comment counts cover only what was done.
 `comments_found` counts every pending or denied comment on your posts that was re-read; `blessed_comments`
 names the ones your policies blessed (always an array). Nothing is blessed that no rule blesses.
 
-> **bash:** blesses every pending or denied comment from the author, without consulting your policies, and
-> carries no `comments_failed`, `blessed_comments` or `already_followed`.
+> **bash:** blesses nothing, because it cannot evaluate your policies: comments already waiting keep waiting
+> for `polis blessing grant`. `comments_found` and `comments_blessed` are always `0`, and it carries no `comments_failed`, `blessed_comments` or `already_followed`.
 
 ### `polis unfollow <url>`
 

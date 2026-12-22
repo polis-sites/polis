@@ -58,7 +58,8 @@ curl -X POST http://localhost:8765/v1/content/post \
   -d '{"markdown": "# Hello World\n\nMy first API post."}'
 ```
 
-The answer names the signed file (`path`) and its address (`url`). Run the two reads again and it is there.
+The answer names the signed file (`path`) and its address (`url`): the signed markdown, not the page rendered from it
+(that is under `/posts/`). Run the two reads again and it is there.
 
 **See everything it can do.** The description lists every operation, with its input, its answer and what it needs:
 

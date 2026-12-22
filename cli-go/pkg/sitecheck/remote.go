@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/polis-sites/polis/cli-go/pkg/attestation"
@@ -89,7 +90,30 @@ type Remote struct {
 	// that checks items one at a time (validate.polis.pub) sets it; `polis
 	// validate <site>` does not, and checks them all.
 	SiteOnly bool
+
+	// MaxItems caps how many of the items a site's index lists (posts,
+	// comments, attestations, tags) a whole-site run fetches: the newest
+	// MaxItems by publication date. 0 fetches every one. The report says what
+	// was left out (Report.Items, and the note).
+	//
+	// ⭐ WHY A CAP: each item is one request, and a host limits how many one
+	// address may make. polis.pub allows 3000 an hour across ALL its sites, so
+	// one uncapped run of a site with thousands of posts spent the reader's
+	// whole hour: every polis.pub site then answered 429 and validate said it
+	// was not a polis site. `polis validate` sets DefaultMaxItems; `--all`
+	// sets 0.
+	MaxItems int
+
+	// throttled is the first 429 a run met. Once a host has said it is
+	// rate-limiting this address, further fetches would only be refused too (and
+	// may extend the wait), so fetch stops asking and answers with it.
+	throttled error
 }
+
+// DefaultMaxItems is the cap `polis validate <site>` uses unless told to check
+// everything: with the run's other requests, about 350 requests, so a reader
+// can validate several large sites on one host within an hour.
+const DefaultMaxItems = 300
 
 // siteOnlyReason is what each skipped per-item check says in a SiteOnly run.
 const siteOnlyReason = "a site-level check does not examine each item: validate a post, comment or attestation at its own address"
@@ -576,8 +600,11 @@ func (rr *Remote) RunSite(baseURL string) *Report {
 
 	wkBody, err := rr.client.FetchContent(base + "/.well-known/polis")
 	if err != nil {
+		if msg, retry, ok := refusedFatal(base, err); ok {
+			r.FatalError, r.Refused, r.RetryAfter = msg, true, retry
+			return r
+		}
 		r.FatalError = fmt.Sprintf("could not fetch %s/.well-known/polis: %v", base, err)
-		r.Refused = remote.IsThrottled(err)
 		return r
 	}
 
@@ -716,6 +743,10 @@ func (rr *Remote) checkRemoteRecordSets(r *Report, base string, entries []remote
 			listed++
 			name := e.GetPath()
 			body, err := rr.fetch(contentURLFor(base, e))
+			if remote.IsThrottled(err) {
+				t.notChecked = append(t.notChecked, name+": NOT checked, refused (429, rate limited)")
+				continue
+			}
 			if err != nil {
 				t.notChecked = append(t.notChecked, name+": indexed and does not serve")
 				continue
@@ -916,6 +947,62 @@ func (rr *Remote) checkRemoteBundles(r *Report, base string, bundles map[string]
 	r.fromStatus("bundle.json", FamilyBundle, BundleJSONBytes(core, nil))
 }
 
+// newestItems applies MaxItems: it returns the newest MaxItems of entries by
+// publication date (an entry with no date sorts last), records the sample on
+// the report, and says in the note what was left out. Under the cap it returns
+// entries unchanged.
+func (rr *Remote) newestItems(r *Report, entries []remote.PublicIndexEntry) []remote.PublicIndexEntry {
+	if rr.MaxItems <= 0 || len(entries) <= rr.MaxItems {
+		return entries
+	}
+	sorted := append([]remote.PublicIndexEntry(nil), entries...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		a, b := sorted[i].Published, sorted[j].Published
+		if (a == "") != (b == "") {
+			return b == ""
+		}
+		return a > b
+	})
+	kept := sorted[:rr.MaxItems]
+	r.Items = &ItemSample{Checked: len(kept), Listed: len(entries)}
+	r.Note += fmt.Sprintf(" This run fetched the newest %d of the %d items the site's index lists; the other %d (its older posts, comments, attestations and tags) were NOT checked. "+
+		"`polis validate --all` checks every one, with one request per item, and a host may refuse part of that run (polis.pub limits how many requests one address makes in an hour).",
+		len(kept), len(entries), len(entries)-len(kept))
+	return kept
+}
+
+// refusedFatal describes a server that declined to answer the run at all: a
+// 429 (rate limited) or a 503 (unavailable) for the site's identity document.
+// ⛔ Neither is evidence about the site, so the message says so and names when
+// to try again; it never says the address is not a polis site.
+func refusedFatal(base string, err error) (msg, retryAfter string, ok bool) {
+	var se *remote.StatusError
+	if !errors.As(err, &se) || (se.Code != http.StatusTooManyRequests && se.Code != http.StatusServiceUnavailable) {
+		return "", "", false
+	}
+	what := "rate-limited this check (429): it is refusing requests from this address for now"
+	if se.Code == http.StatusServiceUnavailable {
+		what = "is unavailable (503): it declined to answer for now"
+	}
+	msg = fmt.Sprintf("%s %s. This says nothing about whether it is a polis site. %s", base, what, retryWhen(se.RetryAfter))
+	return msg, se.RetryAfter, true
+}
+
+// retryWhen turns a Retry-After value into the sentence a reader needs.
+func retryWhen(v string) string {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return "It sent no Retry-After; try again later."
+	}
+	if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+		if n < 120 {
+			return fmt.Sprintf("Try again in %d seconds (Retry-After: %d).", n, n)
+		}
+		return fmt.Sprintf("Try again in about %d minutes (Retry-After: %d seconds).", (n+59)/60, n)
+	}
+	return "Try again after " + v + " (Retry-After)."
+}
+
 // refusedNote says a fetch was rate limited, so what it was for is not checked.
 func refusedNote(what string) string {
 	return what + ": NOT checked, the server refused the request (429, rate limited), which says nothing about the site"
@@ -982,6 +1069,7 @@ func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remo
 		return entries
 	}
 
+	entries = rr.newestItems(r, entries)
 	checked, unchecked := map[string]int{}, map[string]int{}
 	total, refused := 0, 0
 	for _, e := range entries {
@@ -1013,12 +1101,18 @@ func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remo
 		}
 	}
 
+	// What a capped run compared is the newest part of the index, and the
+	// detail says so wherever it is read.
+	sampled := ""
+	if r.Items != nil {
+		sampled = fmt.Sprintf(" (the newest %d of the %d entries listed; see the note)", r.Items.Checked, r.Items.Listed)
+	}
 	if len(issues) > 0 {
-		r.fail("index.consistency", FamilyIndex, fmt.Sprintf("%d issues; %s", len(issues), noPhantomsRemotely), total, issues...)
+		r.fail("index.consistency", FamilyIndex, fmt.Sprintf("%d issues; %s", len(issues), noPhantomsRemotely)+sampled, total, issues...)
 	} else if refused > 0 {
 		r.na("index.consistency", FamilyIndex, refusedNote(fmt.Sprintf("%d of %d indexed entries", refused, total)))
 	} else {
-		r.pass("index.consistency", FamilyIndex, indexCensus(checked, unchecked)+"; "+noPhantomsRemotely, total)
+		r.pass("index.consistency", FamilyIndex, indexCensus(checked, unchecked)+"; "+noPhantomsRemotely+sampled, total)
 	}
 	return entries
 }
@@ -1030,7 +1124,13 @@ func (rr *Remote) fetch(url string) (string, error) {
 	if f, ok := rr.bodies[url]; ok {
 		return f.body, f.err
 	}
+	if rr.throttled != nil {
+		return "", rr.throttled
+	}
 	body, err := rr.client.FetchContent(url)
+	if remote.IsThrottled(err) {
+		rr.throttled = err
+	}
 	if rr.bodies == nil {
 		rr.bodies = map[string]fetched{}
 	}
@@ -1070,8 +1170,8 @@ func (rr *Remote) checkRemoteContent(r *Report, base string, entries []remote.Pu
 	}
 
 	counts := map[string]*struct {
-		examined, verified, retired, unsigned int
-		findings, retiredNotes                []string
+		examined, verified, retired, unsigned, refused int
+		findings, retiredNotes                         []string
 	}{
 		"post":    {},
 		"comment": {},
@@ -1083,8 +1183,12 @@ func (rr *Remote) checkRemoteContent(r *Report, base string, entries []remote.Pu
 		if !ok {
 			continue
 		}
-		c.examined++
 		body, err := rr.fetch(contentURLFor(base, e))
+		if remote.IsThrottled(err) {
+			c.refused++
+			continue
+		}
+		c.examined++
 		if err != nil {
 			c.findings = append(c.findings, fmt.Sprintf("%s: does not serve", e.GetPath()))
 			continue
@@ -1114,11 +1218,18 @@ func (rr *Remote) checkRemoteContent(r *Report, base string, entries []remote.Pu
 
 	for _, spec := range []struct{ id, noun string }{{"content.posts", "post"}, {"content.comments", "comment"}} {
 		c := counts[spec.noun]
+		if c.examined == 0 && c.refused > 0 {
+			r.na(spec.id, FamilyContent, refusedNote(plural(c.refused, spec.noun)))
+			continue
+		}
 		if c.examined == 0 {
 			r.na(spec.id, FamilyContent, fmt.Sprintf("the index lists no %ss", spec.noun))
 			continue
 		}
 		detail := verifiedDetail(c.examined, spec.noun, c.verified, c.retired, c.unsigned)
+		if c.refused > 0 {
+			detail += fmt.Sprintf("; %s NOT checked, the server refused the requests (429, rate limited) — run again later", plural(c.refused, "more "+spec.noun))
+		}
 		if len(c.findings) > 0 {
 			r.fail(spec.id, FamilyContent, detail, c.examined, append(c.findings, c.retiredNotes...)...)
 		} else {

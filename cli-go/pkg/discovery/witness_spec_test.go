@@ -20,7 +20,7 @@ func TestTheWitnessSpecQuotesTheGoldenBytesVerbatim(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read spec: %v", err)
 	}
-	data, err := os.ReadFile(filepath.Join(root, "discovery-service", "core", "contract-fixtures", "witness-canonical.json"))
+	data, err := os.ReadFile(filepath.Join(root, "docs", "general", "reference", "contract", "witness-canonical.json"))
 	if err != nil {
 		skipWithoutDS(t)
 		t.Fatalf("read fixture: %v", err)

@@ -49,7 +49,7 @@ makes the new key for you, at the new address.
 **3. Make the moved site**, for the address it will live at:
 
 ```bash
-polis branch polis-export.zip --to https://your.domain
+polis branch polis-export-yourname.zip --to https://your.domain
 ```
 
 All of this happens on your computer: nothing is sent anywhere, and your polis.pub site is not changed. It writes a
@@ -72,7 +72,7 @@ It also makes a recovery key, outside the folder (in `~/.polis/recovery/`). You 
 
 **5. Put it on your host**, from inside the folder, leaving `.polis/` and `.env` out
 ([what to upload](self-hosting.md#what-to-upload-and-what-never-to)). The folder's `.gitignore` already keeps them out
-of git. ⚠️ On GitHub Pages, first add the empty file that keeps `.well-known/` in: `touch .nojekyll`. The first deploy
+of git. On GitHub Pages, keep the empty `.nojekyll` the folder already has: it keeps `.well-known/` in. The first deploy
 to GitHub Pages or Vercel: [get started](get-started.md#3--on-github-pages).
 
 **6. Check it from outside:**

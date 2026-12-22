@@ -91,11 +91,13 @@ func TestRegisterIsTheConsumerOfCurrentVersion(t *testing.T) {
 	// The registration signature must verify over the canonical payload the DS
 	// rebuilds. If these bytes diverge, the DS rejects every attestation and the
 	// failure looks like a network problem.
-	canonical, err := discovery.MakeContentCanonicalJSON(
-		TypeName, captured["url"].(string), rec.Version, "vdibart.polis.pub", meta,
-	)
+	signedAt, _ := captured["timestamp"].(string)
+	canonical, err := (&discovery.ContentRegisterRequest{
+		Type: TypeName, URL: captured["url"].(string), Version: rec.Version, Author: "vdibart.polis.pub",
+		Metadata: meta, Timestamp: signedAt,
+	}).CanonicalJSON()
 	if err != nil {
-		t.Fatalf("MakeContentCanonicalJSON: %v", err)
+		t.Fatal(err)
 	}
 	ok, err := signing.VerifySignature(canonical, pub, captured["signature"].(string))
 	if err != nil || !ok {

@@ -19,7 +19,7 @@ import (
 // The handover's canonical bytes and signature are pinned by the fixture the DS
 // signer tests too, so the Go verifier and the Deno signer cannot drift.
 func TestDSKeyHandoverMatchesTheSharedFixture(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "discovery-service", "core", "contract-fixtures", "ds-key-handover.json"))
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "general", "reference", "contract", "ds-key-handover.json"))
 	if err != nil {
 		skipWithoutDS(t)
 		t.Fatal(err)

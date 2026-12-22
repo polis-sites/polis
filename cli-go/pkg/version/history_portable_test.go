@@ -222,7 +222,17 @@ func TestDiffsMatchTheSystemTools(t *testing.T) {
 			}
 			cmd := exec.Command(patchBin, args...) //nolint:gosec // G204: the test's own temp files
 			if out, err := cmd.CombinedOutput(); err != nil {
-				t.Fatalf("case %d: patch (reverse %v) refused our diff: %v\n%s\ndiff:\n%s", n, rev, err, out, unifiedDiff(a, b))
+				// Some patch builds refuse a change no diff can express to them: macOS's
+				// BSD patch cannot reverse a hunk onto an empty file. That is the tool,
+				// not our diff, if it refuses the system's own diff of the same change too.
+				sys, _ := exec.Command(diffBin, "-u", oldF, newF).Output() //nolint:gosec // G204: the test's own temp files
+				sysF := put("theirs.diff", string(sys))
+				sysArgs := append(append([]string{}, args[:len(args)-1]...), sysF)
+				if serr := exec.Command(patchBin, sysArgs...).Run(); serr != nil { //nolint:gosec // G204: the test's own temp files
+					t.Logf("case %d: this patch refuses the change (reverse %v) from its own diff too; skipped", n, rev)
+					continue
+				}
+				t.Fatalf("case %d: patch (reverse %v) refused our diff but took diff -u's: %v\n%s\ndiff:\n%s", n, rev, err, out, unifiedDiff(a, b))
 			}
 			got, _ := os.ReadFile(filepath.Join(dir, "out")) //nolint:gosec // G304: the test's own temp file
 			if string(got) != want {

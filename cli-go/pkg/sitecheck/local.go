@@ -21,8 +21,8 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"github.com/polis-sites/polis/cli-go/pkg/tag"
 	"github.com/polis-sites/polis/cli-go/pkg/theme"
-	"github.com/polis-sites/polis/cli-go/pkg/version"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
+	"github.com/polis-sites/polis/cli-go/pkg/version"
 )
 
 // noPrivateState is the reason every owner-only check gives when there is no

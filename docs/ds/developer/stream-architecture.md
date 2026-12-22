@@ -218,8 +218,9 @@ For explicit events (those published via `POST /v1/stream`), the signed payload 
 JSON.stringify({ type: eventType, payload: payloadObject })
 ```
 
-For side-effect events, the signature comes from the original Service mutation (e.g.,
-the post registration signature, the blessing grant signature).
+For side-effect events, the signature is the one on the request that caused it (e.g. a
+blessing grant's). An event caused by a registration is served without one: the
+[API reference](api-reference.md) lists them under `GET /v1/stream`.
 
 ### Third-Party Event Types
 

@@ -5,14 +5,16 @@
 All endpoints are available at `{DS_PUBLIC_URL}/{endpoint}`. Resource endpoints live under the `/v1/` prefix.
 
 Auth conventions:
-- **Write operations** require an Ed25519 SSH signature in the request body. Every write except `POST /v1/sites` and `POST /v1/content` also carries a signed `timestamp`, which must be within **±5 minutes** of the service's clock (checked before the signature). `POST /v1/stream` carries it inside `payload`, and for now accepts an event without one (see [POST /v1/stream](#post-v1stream))
-- **Order of checks on a write:** the IP pre-auth limit comes first. A `timestamp` is checked before any outbound key fetch or signature verification, so a stale replay costs the service nothing. Most writes also count against their per-domain limit before the signature; `POST /v1/content` and `POST /v1/stream` count only once it verifies. Each endpoint below gives its own order where it matters
+- **Write operations** require an Ed25519 SSH signature in the request body. Every write also carries a signed `timestamp`, which must be within **±5 minutes** of the service's clock (checked before the signature). For now `POST /v1/sites` and `POST /v1/content` also accept the older form without one, with limits (see [Replays](#replays)). `POST /v1/stream` carries it inside `payload`, and for now accepts an event without one (see [POST /v1/stream](#post-v1stream))
+- **Order of checks on a write:** the IP pre-auth limit comes first. A `timestamp` is checked before any outbound key fetch or signature verification, so a stale replay costs the service nothing. The per-domain limit is counted last, only once the signature verifies, so a request the site did not sign cannot spend the site's limit. Each endpoint below gives its own order where it matters
 - **Read queries** on content, relationships, stream and PQL accept **optional** signed GET headers (`X-Polis-Domain`, `X-Polis-Timestamp`, `X-Polis-Signature`). With no headers the caller is unauthenticated and sees only public data; with all three the caller is authenticated as that domain and also sees what is scoped to it. Supplying only some of the three is an error (`401 AUTH_INCOMPLETE`). The signature covers `{"action":"query","domain":"<domain>","timestamp":"<timestamp>"}`, verified against the domain's `.well-known/polis` key, and the timestamp must be within ±5 minutes
 - **Admin operations** require `Authorization: Bearer <operator-api-key>` header
 
 Rate limiting:
-- **Write endpoints** enforce two tiers: (1) IP-based pre-auth limit of 120 req/hr before any outbound fetch or signature verification, (2) per-domain limit (varies by endpoint; see *Order of checks on a write* above for when it is counted)
+- **Write endpoints** enforce two tiers: (1) IP-based pre-auth limit of 120 req/hr before any outbound fetch or signature verification, (2) per-domain limit (varies by endpoint), counted only once the signature verifies
 - **Read endpoints** enforce IP-based limits (see individual endpoints for rates)
+- **A site is named by its domain:** a plain name such as `alice.com`. A write or a signed read naming anything else (an address, a port, a path, `user@host`, a single label) is refused (`400`; `401` with `AUTH_INVALID_DOMAIN` for a signed read)
+- **Reading a site's key:** the service follows at most three redirects, https only, and never connects to a private address. If it can't read the key, the error says so and not why
 - IP-based limits (and `POST /v1/content`'s per-domain limit) return `429` with a `Retry-After` header and the `RATE_LIMIT_EXCEEDED` code. Other per-domain limits return `429` with the wait in the `error` message only
 - **Content quota:** a domain may create at most **2,000 new content records per rolling 30 days** (see [Per-Domain Quotas](#per-domain-quotas)). Over quota returns `429` with `QUOTA_EXCEEDED`, a `Retry-After` header and a `retry_after_seconds` field. The write is refused, never silently dropped
 
@@ -46,7 +48,7 @@ Stream events:
 
 Register a site with the discovery service. The DS fetches the site's `.well-known/polis` to obtain the public key (it is not sent in the request).
 
-Rate limit: per-domain 5/hr
+Rate limit: per-domain 5/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -54,10 +56,8 @@ Rate limit: per-domain 5/hr
   "version": 1,
   "action": "register",
   "domain": "alice.com",
-  "signature": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----",
-  "email": "alice@alice.com",
-  "author_name": "Alice",
-  "description": "Alice's site"
+  "timestamp": "2026-01-18T12:00:00.000Z",
+  "signature": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----"
 }
 
 // Response 201
@@ -71,7 +71,9 @@ Rate limit: per-domain 5/hr
 }
 ```
 
-The `email`, `author_name`, and `description` fields are optional. The signature covers `{"version":1,"action":"register","domain":"alice.com"}`.
+The signature covers `{"version":1,"action":"register","domain":"alice.com","timestamp":"…"}`. The site's name, and its email if it publishes one, are read from its own `.well-known/polis`; anything else in the request is ignored, because the request's signature does not cover it. `service_attestation` is always over `{"version":1,"action":"register","domain":"alice.com"}`, without the timestamp.
+
+A registration without a `timestamp` (from an older client; it signs the same three fields the attestation covers) is accepted only for a domain this service has never registered. If the domain registered here before, it is refused with `409`: that signature could be a copy of the earlier one, and accepting it would let anyone bring back a site whose owner took it down.
 
 Registering a domain that is already registered under the same key is a no-op: `201` with `"message": "Site already registered"` and no event. Under a different key it is refused with `409` — use `POST /v1/sites/keys/rotate`. Otherwise emits `pub.polis.site.registered` (or `pub.polis.site.reregistered` when the domain's row exists but has no current key on record) and returns `"Site registered"` / `"Site re-registered"`.
 
@@ -128,7 +130,7 @@ Remove a site from the registry. Deletes the site's registration row; its key-hi
 
 ⚠️ **Known limitation:** content records reference the key-history rows, so for a domain that has registered any content the delete is refused by the database and the request fails with `500` (`INTERNAL_ERROR`); nothing is removed. Only a domain with no content records unregisters successfully today.
 
-Rate limit: per-domain 5/hr
+Rate limit: per-domain 5/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -203,7 +205,18 @@ Register or update content metadata. The DS extracts the actor domain from the U
 
 The actor's domain must be registered (`403` otherwise), and for a comment so must the domain of `metadata.in_reply_to`. The signature is verified against the actor's `.well-known/polis` key (`401` on failure).
 
-**The agent marker.** A registration a user agent caused (a post it published, a comment it wrote, which is also the comment's blessing request) carries `agent` and `grant` beside the other fields, together or not at all (one alone is refused, `400`). They are inside the signature: appended after `type, url, version, author, metadata`, in that order ([delegation](../../signet/spec/delegation.md) §7). An unmarked registration signs the five fields exactly, as before. The service checks the cited grant against its registration rows and answers `grant_state` (`live`, `withdrawn`, `not-found` or `unknown`, as for a blessing decision); it is recorded on the `published`/`republished` and `blessing.requested` events with `agent` and `grant`, and **the registration is accepted whatever it says**. ⚠️ The content witness does not carry the marker: its signed fields are a fixed list every verifier already shipped rebuilds.
+**What the signature covers.** `{"action":"content-register","type":…,"url":…,"version":…,"author":…,"metadata":…,"timestamp":…}`, in that order; `metadata` as sent. `action` is signed and not sent. `timestamp` is when the request is signed, to the millisecond if you can. A comment's `metadata.timestamp` is something else: when the comment was written.
+
+#### Replays
+
+A registration's signature is not a secret, so a copy of one must not undo what its author did later. The service refuses, with `409` and without counting it against the site's limit:
+
+- a registration signed no later than the last registration, unregister or unpublish it accepted for that address. Sign it again to replace what is there;
+- a registration **without a `timestamp`** (an older client's, which signs `{type, url, version, author, metadata}`) that would bring back something unpublished or removed, or put back a version a later registration replaced. Upgrading polis is the way past it. A post's older form is also refused (`400`) unless its signed `metadata.last_updated_at`, which every client sets as it signs, is within ±5 minutes.
+
+An unpublish or unregister signed before the last request accepted for the address is refused the same way. The exact request that made the current record, sent again, succeeds with `"message": "Content already registered"` and changes nothing, so a client whose answer was lost can safely retry.
+
+**The agent marker.** A registration a user agent caused (a post it published, a comment it wrote, which is also the comment's blessing request) carries `agent` and `grant` beside the other fields, together or not at all (one alone is refused, `400`). They are inside the signature, last, in that order ([delegation](../../signet/spec/delegation.md) §7). An unmarked registration signs the other fields alone. The service checks the cited grant against its registration rows and answers `grant_state` (`live`, `withdrawn`, `not-found` or `unknown`, as for a blessing decision); it is recorded on the `published`/`republished` and `blessing.requested` events with `agent` and `grant`, and **the registration is accepted whatever it says**. ⚠️ The content witness does not carry the marker: its signed fields are a fixed list every verifier already shipped rebuilds.
 
 Rate limit: per-domain 50/hr (checked after the signature verifies)
 
@@ -228,9 +241,9 @@ Quota: per-domain 2,000 **new** records per rolling 30 days. Updating a record t
   "metadata": {
     "title": "Hello World",
     "published_at": "2026-01-15T12:00:00Z",
-    "in_reply_to": "",
-    "root_post": ""
+    "last_updated_at": "2026-01-15T12:00:00Z"
   },
+  "timestamp": "2026-01-15T12:00:00.000Z",
   "signature": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----"
 }
 
@@ -285,6 +298,7 @@ For `pub.polis.tag` content, the metadata must include `tag` (the tag name) and 
     "tag": "favorite",
     "target": "https://bob.com/posts/20260215/hello.md"
   },
+  "timestamp": "2026-02-15T12:00:00.000Z",
   "signature": "-----BEGIN SSH SIGNATURE-----\n...\n-----END SSH SIGNATURE-----"
 }
 ```
@@ -444,7 +458,7 @@ Remove tag content from the index (soft delete — status set to `removed`).
 
 **Tags only.** Posts and comments must use `POST /v1/content/unpublish`. Requests for non-tag types return `400`. `404` if the record is not registered.
 
-Rate limit: per-domain 20/hr
+Rate limit: per-domain 20/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -470,7 +484,7 @@ Unpublish a post or comment (clean break retraction). Sets content status to `un
 
 **Posts and comments only.** Tags must use `POST /v1/content/unregister`. Requests for tag types return `400`. Content must be in `active` status; already-unpublished or removed content returns `409`.
 
-Rate limit: per-domain 20/hr
+Rate limit: per-domain 20/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -591,7 +605,7 @@ wrong parameter answers `400` with the code `INVALID_QUERY`.
 
 Grant or deny a blessing. Signature must be from the target domain (post author). This is the only way a blessing is decided: the post author's own site signs it, whether the author acted by hand or a user agent (Rosie) decided under the author's grant.
 
-Rate limit: per-domain 50/hr
+Rate limit: per-domain 50/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -621,7 +635,7 @@ Rate limit: per-domain 50/hr
 
 Actions: `grant` (maps to status `granted`), `deny` (maps to status `denied`).
 
-The signature covers `{"type","source_url","target_url","action","timestamp"}` (plus the marker, below); `timestamp` must be within ±5 minutes. The relationship must already exist — it is created when the comment registers — or the request is refused with `404`. The per-domain limit is counted against the target domain and checked before the signature.
+The signature covers `{"type","source_url","target_url","action","timestamp"}` (plus the marker, below); `timestamp` must be within ±5 minutes. The relationship must already exist — it is created when the comment registers — or the request is refused with `404`. The per-domain limit is counted against the target domain, once the signature verifies.
 
 **The agent marker.** `agent` and `grant` are optional and travel together: a request with only one of them is refused (`400`). When present they are inside the signature — appended after `type, source_url, target_url, action, timestamp`, in that order ([delegation](../../signet/spec/delegation.md) §5.1). An unmarked request signs the five fields exactly, as before.
 
@@ -629,7 +643,7 @@ The signature covers `{"type","source_url","target_url","action","timestamp"}` (
 
 **`witness`** is the DS's countersignature over the decision it verified ([witness](../../signet/spec/witness.md) §4.1). Absent when the DS is not configured to witness; absence is never a failure.
 
-Includes a TOCTOU guard: only updates if status is unchanged since read; a concurrent change returns `409`.
+Decisions take effect in the order they were signed: one signed no later than the last accepted for this comment is refused (`409`) and not counted. The very same request sent again succeeds, with no `witness`, and changes nothing. A concurrent change also returns `409`.
 
 Emits `pub.polis.comment.blessing.granted` or `pub.polis.comment.blessing.denied` stream event. The actor in the event is the target domain (post author). A marked request's event also carries `agent`, `grant`, `grant_state`, and the `witness`. The comment author's domain is woken.
 
@@ -693,7 +707,7 @@ A target counts when its announces outnumber its removals. `actor` is case-insen
 
 Rotate a site's Ed25519 public key. The old key signs a canonical rotation message proving ownership of both keys. The DS closes the old key record and inserts the new key into the key history.
 
-Rate limit: per-domain 5/hr
+Rate limit: per-domain 5/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -761,7 +775,7 @@ address. ⛔ It shows **descent, never consent** (anyone holding the source's ke
 **changes nothing of the source's**: no registration, key, content or follow is touched. Optional: a branch is
 valid without it. The CLI sends it with `polis branch announce`.
 
-Rate limit: per-domain 5/hr, a counter of its own, checked before the timestamp and the signature
+Rate limit: per-domain 5/hr, a counter of its own (checked after the signature verifies)
 
 ```json
 // Request
@@ -889,7 +903,7 @@ Rate limit: IP 1200/hr
 - `target` (optional, filter by target domain)
 - `source` (optional, filter by source domain)
 - `involved` (optional, filter by domain as either target OR source — mutually exclusive with `target` and `source`, returns 400 if combined)
-- `created_after` (optional, ISO 8601 — only events created at or after this time)
+- `created_after` (optional, ISO 8601 — only events created at or after this time; anything else is refused with `400`)
 - `order` (optional, `oldest` (default) or `newest`)
 - `before` (optional, cursor; only with `order=newest`, 400 otherwise)
 - `listing` (optional, `all` (default) or `listed`: only events whose actor the operator lists, for the all-of-polis views; a site's sync reads `all`)
@@ -914,7 +928,6 @@ or sites that joined across polis, where reading the whole stream forward would 
       "type": "pub.polis.post.published",
       "created_at": "2026-01-15T12:00:00Z",
       "actor": "alice.com",
-      "signature": "...",
       "payload": {
         "url": "https://alice.com/posts/hello.md",
         "version": "sha256:abc123...",
@@ -932,12 +945,19 @@ or sites that joined across polis, where reading the whole stream forward would 
 }
 ```
 
+**Which events carry a `signature`.** An event caused by a registration does not: `post.published`, `post.republished`,
+`comment.published`, `comment.republished`, `comment.blessing.requested`, `tag.applied`, `attestation.issued`,
+`attestation.withdrawn`, `site.registered` and `site.reregistered` (all under `pub.polis.`). The signature the service
+holds for those covers the registration request, not the event, so it could not be checked against the event, and
+publishing it would hand out a request to send again. Every other event carries the signature of the request that
+caused it, or, for an event published through `POST /v1/stream`, of the event itself.
+
 **Who signed, on whose behalf, under what authority.** Every event stored since
 2026-09-14 carries three facts, recorded when the event was accepted:
 
 | Field | Value |
 |---|---|
-| `signed_by` | the domain whose published key the event's `signature` was verified against |
+| `signed_by` | the domain whose published key the signature behind the event was verified against |
 | `principal` | the party the event is on behalf of — today always the same as `actor` |
 | `authority` | `self` — the principal's own key signed it · a **custody grant URL** — someone else signed, and a registered grant from the principal names them · `none` — someone else signed and **no grant was found** · `withdrawn` — the grant found has been withdrawn · `unknown` — the service could not look |
 
@@ -970,7 +990,7 @@ Rate limit: IP 1200/hr (shared with `GET /v1/stream`)
 
 **Headers (optional):** `X-Polis-Domain`, `X-Polis-Timestamp`, `X-Polis-Signature`
 
-Each sub-query accepts `since`, `limit`, `types`, `actors`, `targetDomain`, `sourceDomain` and `involvedDomain` (arrays and camelCase, unlike the GET parameters).
+Each sub-query accepts `since`, `limit`, `types`, `actors`, `targetDomain`, `sourceDomain` and `involvedDomain` (arrays and camelCase, unlike the GET parameters). A value of the wrong kind, such as a negative `limit` or a `types` that is not a list of strings, is refused (`400`), naming the field.
 
 ```json
 // Request
@@ -1039,7 +1059,7 @@ Response format is identical to `GET /v1/stream`.
 
 Publish a signed event to the stream.
 
-Rate limit: per-domain 100/hr
+Rate limit: per-domain 100/hr (checked after the signature verifies)
 
 ```json
 // Request
@@ -1065,6 +1085,8 @@ Rate limit: per-domain 100/hr
 Clients may publish only these `pub.polis.*` types: `pub.polis.follow.announced`, `pub.polis.follow.removed`, `pub.polis.actor.registered`, `pub.polis.actor.reregistered`, `pub.polis.actor.withdrawn`. Every other `pub.polis.*` type is emitted by the service itself and refused here (`400`); types outside `pub.polis.` are not restricted.
 
 **`payload.timestamp`** is the event's freshness field: ISO 8601, within **±5 minutes** of the service's clock, or the event is refused (`400`). It sits inside `payload`, not beside it, because `payload` is stored and returned verbatim, so a consumer re-checking the author's signature on a stored event can rebuild the signed bytes; the canonical form is unchanged. The CLIs send it from 0.70.0. ⚠️ An event **without** one is still accepted, so older clients keep working; replay protection holds only for events that carry it, until the field becomes required.
+
+**An event is accepted once.** The same signed event sent again is refused (`409`) and does not count against the site's limit; an event without a `timestamp` can therefore be published only once, ever. A follow or unfollow signed before the last one accepted for the same target is refused too (`409`), so a delayed one can't undo a later one.
 
 Checks the timestamp when present (`400`), then verifies the actor is registered (`403`), then evaluates the event against the DS operator policies — a `deny` match is refused with `403` — then verifies the signature over `{"type","payload"}` against the actor's `.well-known/polis` key (`401`), then applies the per-domain limit. Event payloads limited to 8KB.
 
@@ -1385,6 +1407,11 @@ Events older than the retention window (90 days by default) move to an archive t
 
 ### Per-Domain Limits
 
+Counted only after the request's signature verifies, so a request the site's key did not sign spends none of the
+site's limit. A site registration that changes nothing ("Site already registered") is not counted. What bounds requests
+that are not signed, or are signed by another key, is the per-client *write pre-auth* limit below, counted
+before anything else.
+
 | Endpoint | Limit |
 |----------|-------|
 | Site register/unregister | 5/hr |
@@ -1410,6 +1437,8 @@ A rate limit bounds how fast a domain writes; a quota bounds how much it can add
 - The number was chosen from the live network: in September 2026 the busiest site had created at most 671 records in any 30 days, and every other site 20 or fewer. If a legitimate site of yours needs more, the operator can raise `DS_QUOTA_DOMAIN_CONTENT_ROWS`.
 
 ### IP-Based Limits
+
+Counted per client: an IPv4 address, or an IPv6 address's /64.
 
 | Endpoint | Limit |
 |----------|-------|

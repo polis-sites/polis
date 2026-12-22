@@ -253,14 +253,16 @@ func (c *Client) addAuthHeaders(req *http.Request) error {
 
 // ContentRegisterRequest is the unified content registration request.
 type ContentRegisterRequest struct {
-	Type      string                 `json:"type"`
-	URL       string                 `json:"url"`
-	Version   string                 `json:"version"`
-	Author    string                 `json:"author"`
-	Metadata  map[string]interface{} `json:"metadata"`
-	Signature string                 `json:"signature"`
-	// A user agent's marker; set both or neither, and sign with
-	// MakeContentCanonicalJSONMarked over the same marker.
+	Type     string                 `json:"type"`
+	URL      string                 `json:"url"`
+	Version  string                 `json:"version"`
+	Author   string                 `json:"author"`
+	Metadata map[string]interface{} `json:"metadata"`
+	// Timestamp is when the request was signed; the service refuses one more
+	// than five minutes away. Empty is the older form, which signs no time.
+	Timestamp string `json:"timestamp,omitempty"`
+	Signature string `json:"signature"`
+	// A user agent's marker: both or neither.
 	Agent string `json:"agent,omitempty"`
 	Grant string `json:"grant,omitempty"`
 }
@@ -976,7 +978,7 @@ func (c *Client) UpdateRelationshipMarked(relType, sourceURL, targetURL, action 
 	}
 	endpoint := c.BaseURL + "/v1/relationships"
 
-	timestamp := time.Now().UTC().Format(time.RFC3339)
+	timestamp := SignedNow()
 
 	// Create canonical payload for signing (must match DS buildRelationshipCanonicalJSON).
 	// Uses marshalCanonical to avoid Go's default HTML escaping (<, >, &).
@@ -1089,16 +1091,18 @@ func (c *Client) QueryRelationships(relType string, filters map[string]string) (
 // Canonical Payload Types (for signing)
 // ============================================================================
 
-// contentCanonicalPayload is the unified canonical payload for content registration signing.
+// contentCanonicalPayload is the bytes a content registration signs.
 // CRITICAL: Field order determines signature output.
 type contentCanonicalPayload struct {
-	Type     string                 `json:"type"`
-	URL      string                 `json:"url"`
-	Version  string                 `json:"version"`
-	Author   string                 `json:"author"`
-	Metadata map[string]interface{} `json:"metadata"`
-	// A user agent's marker, after the five fields and only when present
-	// (delegation.md §7): an unmarked payload's bytes never moved.
+	// Action is set with Timestamp, in the current form only.
+	Action    string                 `json:"action,omitempty"`
+	Type      string                 `json:"type"`
+	URL       string                 `json:"url"`
+	Version   string                 `json:"version"`
+	Author    string                 `json:"author"`
+	Metadata  map[string]interface{} `json:"metadata"`
+	Timestamp string                 `json:"timestamp,omitempty"`
+	// A user agent's marker, last and only when present (delegation.md §7).
 	Agent string `json:"agent,omitempty"`
 	Grant string `json:"grant,omitempty"`
 }
@@ -1123,29 +1127,60 @@ type relationshipCanonicalPayload struct {
 	Grant     string `json:"grant,omitempty"`
 }
 
-// MakeContentCanonicalJSON creates canonical JSON for content registration signing.
-func MakeContentCanonicalJSON(contentType, contentURL, version, author string, metadata map[string]interface{}) ([]byte, error) {
-	return MakeContentCanonicalJSONMarked(contentType, contentURL, version, author, metadata, AgentMarker{})
+// signedTimeFormat is RFC 3339 to the millisecond. The service accepts a
+// request about a post only when it was signed after the last one it accepted,
+// so two requests a moment apart must not carry the same time.
+const signedTimeFormat = "2006-01-02T15:04:05.000Z"
+
+// SignedNow is the time to put in a request signed for the discovery service.
+func SignedNow() string { return time.Now().UTC().Format(signedTimeFormat) }
+
+// NewContentRegistration signs a request that registers one post, comment, tag
+// or attestation: the one place a registration is stamped and signed. A
+// registration without a time could be sent again by anyone who holds its
+// signature, for ever. ⚠️ A discovery service from before the timestamp refuses
+// it (401): the service ships first.
+func NewContentRegistration(privateKey []byte, contentType, contentURL, version, author string, metadata map[string]interface{}, marker AgentMarker) (*ContentRegisterRequest, error) {
+	req := &ContentRegisterRequest{
+		Type:      contentType,
+		URL:       contentURL,
+		Version:   version,
+		Author:    author,
+		Metadata:  metadata,
+		Timestamp: SignedNow(),
+		Agent:     marker.Agent,
+		Grant:     marker.Grant,
+	}
+	canonical, err := req.CanonicalJSON()
+	if err != nil {
+		return nil, fmt.Errorf("canonical JSON: %w", err)
+	}
+	if req.Signature, err = signing.SignContent(canonical, privateKey); err != nil {
+		return nil, fmt.Errorf("sign: %w", err)
+	}
+	return req, nil
 }
 
-// MakeContentCanonicalJSONMarked is MakeContentCanonicalJSON for a registration
-// a user agent caused: the marker is appended after the five fields (DS
-// contentRegisterCanonical). ⚠️ A discovery service that predates the marker
-// rebuilds the five fields and refuses a marked request (401): the DS ships
-// first.
-func MakeContentCanonicalJSONMarked(contentType, contentURL, version, author string, metadata map[string]interface{}, marker AgentMarker) ([]byte, error) {
-	if err := marker.check(); err != nil {
+// CanonicalJSON is the bytes the request's signature covers. Must match the
+// service's contentRegisterCanonical; registration-signature.json pins both.
+func (r *ContentRegisterRequest) CanonicalJSON() ([]byte, error) {
+	if err := (AgentMarker{Agent: r.Agent, Grant: r.Grant}).check(); err != nil {
 		return nil, err
 	}
-	return marshalCanonical(contentCanonicalPayload{
-		Type:     contentType,
-		URL:      contentURL,
-		Version:  version,
-		Author:   author,
-		Metadata: metadata,
-		Agent:    marker.Agent,
-		Grant:    marker.Grant,
-	})
+	p := contentCanonicalPayload{
+		Type:      r.Type,
+		URL:       r.URL,
+		Version:   r.Version,
+		Author:    r.Author,
+		Metadata:  r.Metadata,
+		Timestamp: r.Timestamp,
+		Agent:     r.Agent,
+		Grant:     r.Grant,
+	}
+	if r.Timestamp != "" {
+		p.Action = "content-register"
+	}
+	return marshalCanonical(p)
 }
 
 // MakeContentUnregisterCanonicalJSON creates the deterministic canonical JSON for
@@ -1278,11 +1313,9 @@ type SiteUnregisterResponse struct {
 // siteRegistrationPayload is the canonical payload structure for site
 // registration / unregistration signing.
 //
-// `Timestamp` is omitempty so the register
-// flow continues to produce the legacy `{version, action, domain}`
-// canonical (register is naturally non-replayable because DS upserts
-// by domain). For `unregister` the caller populates Timestamp; DS
-// validates ±5min freshness and rejects replays.
+// Both requests carry a Timestamp, which the DS checks (±5 minutes). It is
+// omitempty for the form without one, `{version, action, domain}`, which the DS
+// countersigns (SiteRegistrationCanonicalJSON).
 type siteRegistrationPayload struct {
 	Version   int    `json:"version"`
 	Action    string `json:"action"`
@@ -1290,23 +1323,21 @@ type siteRegistrationPayload struct {
 	Timestamp string `json:"timestamp,omitempty"`
 }
 
-// SiteRegistrationCanonicalJSON is the register canonical: the bytes the site
-// signs to register, and the SAME bytes the DS signs back as the registration's
-// service attestation (discovery-service/core/handlers/sites.ts signs the
-// canonical it just verified). Built from the struct RegisterSite signs, so a
-// verifier cannot rebuild different bytes than the owner signed.
+// SiteRegistrationCanonicalJSON is the bytes the DS signs as a registration's
+// service attestation: the registration without the time the site signed it at.
+// ⛔ It never gains the time, or every attestation already issued stops
+// verifying.
 func SiteRegistrationCanonicalJSON(version int, domain string) ([]byte, error) {
 	return marshalCanonical(siteRegistrationPayload{Version: version, Action: "register", Domain: domain})
 }
 
 // siteRegisterRequest is the full request payload for the sites-register endpoint.
 type siteRegisterRequest struct {
-	Version    int    `json:"version"`
-	Action     string `json:"action"`
-	Domain     string `json:"domain"`
-	Signature  string `json:"signature"`
-	Email      string `json:"email,omitempty"`
-	AuthorName string `json:"author_name,omitempty"`
+	Version   int    `json:"version"`
+	Action    string `json:"action"`
+	Domain    string `json:"domain"`
+	Timestamp string `json:"timestamp"`
+	Signature string `json:"signature"`
 }
 
 // siteUnregisterRequest is the full request payload for the sites-unregister endpoint.
@@ -1433,14 +1464,17 @@ func (c *Client) ListSites(opts SiteListOptions) (*SiteListResponse, error) {
 // during DS upgrade windows.
 var ErrListSitesNotDeployed = fmt.Errorf("DS /v1/sites/list endpoint not available")
 
-// RegisterSite registers a domain with the discovery service.
-func (c *Client) RegisterSite(domain string, privateKey []byte, email, authorName string) (*SiteRegisterResponse, error) {
+// RegisterSite registers a domain with the discovery service. The service reads
+// the site's name from its .well-known/polis, never from the request.
+func (c *Client) RegisterSite(domain string, privateKey []byte) (*SiteRegisterResponse, error) {
 	endpoint := c.BaseURL + "/v1/sites"
 
+	timestamp := SignedNow()
 	canonicalPayload := siteRegistrationPayload{
-		Version: 1,
-		Action:  "register",
-		Domain:  domain,
+		Version:   1,
+		Action:    "register",
+		Domain:    domain,
+		Timestamp: timestamp,
 	}
 	canonicalJSON, err := marshalCanonical(canonicalPayload)
 	if err != nil {
@@ -1453,12 +1487,11 @@ func (c *Client) RegisterSite(domain string, privateKey []byte, email, authorNam
 	}
 
 	req := siteRegisterRequest{
-		Version:    1,
-		Action:     "register",
-		Domain:     domain,
-		Signature:  signature,
-		Email:      email,
-		AuthorName: authorName,
+		Version:   1,
+		Action:    "register",
+		Domain:    domain,
+		Timestamp: timestamp,
+		Signature: signature,
 	}
 
 	body, err := json.Marshal(req)
@@ -1509,7 +1542,7 @@ func (c *Client) RegisterSite(domain string, privateKey []byte, email, authorNam
 func (c *Client) UnregisterSite(domain string, privateKey []byte) (*SiteUnregisterResponse, error) {
 	endpoint := c.BaseURL + "/v1/sites/unregister"
 
-	timestamp := time.Now().UTC().Format(time.RFC3339)
+	timestamp := SignedNow()
 
 	canonicalPayload := siteRegistrationPayload{
 		Version:   1,

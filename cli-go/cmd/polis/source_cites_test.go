@@ -25,8 +25,9 @@ import (
 	"testing"
 )
 
-// sourceTrees are the four trees that ship as code.
-var sourceTrees = []string{"cli-go", "webapp", "discovery-service", "cli-bash"}
+// sourceTrees are the trees that ship as code. (The discovery service has its
+// own repository, polis-sites/discovery-service, and is not scanned here.)
+var sourceTrees = []string{"cli-go", "webapp", "cli-bash"}
 
 // sourceExts are the file types that ship. An extensionless file counts when it
 // is a script (starts with #!), which is how cli-bash/bin/polis is found.
@@ -146,7 +147,7 @@ func unscanned(trees []string, scanned map[string]int) []string {
 func TestNoSourceFileCitesAPlan(t *testing.T) {
 	trees := sourceTrees
 	if _, err := os.Stat(filepath.Join(repoRoot, "plans")); os.IsNotExist(err) {
-		// The public repository: closed source (discovery-service/) is simply absent there.
+		// The public repository: a tree the release does not carry is simply absent there.
 		trees = nil
 		for _, tree := range sourceTrees {
 			if _, err := os.Stat(filepath.Join(repoRoot, tree)); err == nil {

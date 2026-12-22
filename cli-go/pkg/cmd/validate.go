@@ -27,7 +27,9 @@ import (
 // select the form safely and no flag is needed.
 func handleValidate(args []string) {
 	target := ""
-	if rest := plainArgs("validate", args, between(0, 1), "[path | url]"); len(rest) > 0 {
+	fs := newFlagSet("validate")
+	all := fs.Bool("all", false, "Over the network, fetch every item the site's index lists, not only the newest "+fmt.Sprint(sitecheck.DefaultMaxItems))
+	if rest := parseArgs(fs, args, between(0, 1), "[path | url] [--all]"); len(rest) > 0 {
 		target = rest[0]
 	}
 
@@ -59,11 +61,19 @@ func handleValidate(args []string) {
 		r := sitecheck.NewRemote()
 		r.DSKeys = dsKeys
 		r.DSRecords = dsRecords
+		// Each item is a request, and a host limits how many one address may
+		// make: a whole-site run fetches the newest items unless asked for all.
+		r.MaxItems = sitecheck.DefaultMaxItems
+		if *all {
+			r.MaxItems = 0
+		}
 		if isSiteRoot(url) {
 			report = r.RunSite(url)
 			// Not a polis site: perhaps a display website, one showing a polis
 			// site's content. Its confirmation file leads to the site.
-			if report.FatalError != "" {
+			// ⛔ Not when the site refused to answer (429, 503): that says
+			// nothing about what it is, and the display check would ask again.
+			if report.FatalError != "" && !report.Refused {
 				dsURL := resolvedDiscoveryURL()
 				dc := &displaycheck.Checker{Sites: r, DiscoveryURL: dsURL}
 				if dsURL == "" {

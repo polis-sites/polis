@@ -482,6 +482,7 @@ Commands related to site administration:
   polis validate                  Check this site: signatures, index, policies, keys, bundle
   polis validate <path>           Check a directory — your own site, or a clone
   polis validate <url>            Check a site, or one artifact, over the network
+  polis validate --all <url>      A whole site, every item (default: the newest 300)
 
 Commands related to cloning remote polis sites:
   polis clone <url> [dir]         Copy someone else's site locally to read offline

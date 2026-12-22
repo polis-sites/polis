@@ -57,7 +57,7 @@ In short: **you can read the network and publish your own site without registeri
 
 ## Rate Limits for Public Reads
 
-The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`) and a keyless `/health`. These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](../../ds/developer/api-reference.md#ip-based-limits).
+The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`), a keyless `/health` and its readiness probe (`/ready`). These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](../../ds/developer/api-reference.md#ip-based-limits).
 
 These limits are per IP address, counted in fixed one-hour windows. If you exceed them, the DS returns HTTP 429 with a `Retry-After` header giving the seconds until the window resets.
 
@@ -132,5 +132,5 @@ The discovery service is closed source for now, so running your own is not docum
 | Writes are split | The site's own signed files are always written; the DS is told only when registered |
 | Local marker, no network check | `.polis/ds/{domain}/registration.json` checked by filesystem stat |
 | Unregister removes the registration | DS deletes the registration record and its key history; content, relationship and stream records remain |
-| Rate-limited public reads | IP-based limits on the DS's read endpoints (not its own description, operator policies or keyless `/health`) |
+| Rate-limited public reads | IP-based limits on the DS's read endpoints (not its own description, operator policies, keyless `/health` or `/ready`) |
 | Pages ask no third party for fonts; for anything else, on request | fonts served from the site's own `/fonts/`; `widget off`, `following-latest off` |

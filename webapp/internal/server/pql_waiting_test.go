@@ -13,7 +13,6 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/signing"
-	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // waitingDS answers a post's comments, and the blessing records by status:
@@ -142,11 +141,12 @@ func TestEachPostCarriesItsWaitingCountTheSameAsItsWaitingList(t *testing.T) {
 	if len(posts) != 2 {
 		t.Fatalf("posts = %d, want 2", len(posts))
 	}
-	// An own post's item carries its site-relative path; a request names the
-	// post by its full address.
 	base := strings.TrimRight(s.GetBaseURL(), "/")
 	busyPath, quietPath := fmt.Sprint(posts[0]["url"]), fmt.Sprint(posts[1]["url"])
-	busy := polisurl.NormalizeToMD(base + busyPath)
+	// ⛔ Written out, never made from the item's own address: a request names
+	// the post by its signed source, and made from the item the two could
+	// never disagree, which is how the owner's waiting list was empty unseen.
+	busy := base + "/content/pub.polis.core/post/" + strings.TrimSuffix(strings.TrimPrefix(busyPath, "/posts/"), ".html") + ".md"
 
 	ds := newWaitingDS(t)
 	s.DiscoveryURL = ds.srv.URL
@@ -161,6 +161,10 @@ func TestEachPostCarriesItsWaitingCountTheSameAsItsWaitingList(t *testing.T) {
 	list := queryItems(t, h, "/v1/query?pql=all+comments+on+"+busy+"+to+bless", full)
 	if len(list) != 2 {
 		t.Fatalf("waiting list = %d, want 2", len(list))
+	}
+	// The page asks by the address its item carries.
+	if n := len(queryItems(t, h, "/v1/query?pql=all+comments+on+"+base+busyPath+"+to+bless", full)); n != 2 {
+		t.Errorf("waiting list by the page's address = %d, want 2", n)
 	}
 	if waitingOf[busyPath] != float64(len(list)) {
 		t.Errorf("waiting count = %v, want %d (the list's length); %v", waitingOf[busyPath], len(list), waitingOf)

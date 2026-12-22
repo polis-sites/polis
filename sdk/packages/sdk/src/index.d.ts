@@ -29,6 +29,7 @@ export interface PolisOptions {
   hooks?: {
     transformPost?: (post: Post) => Post | Promise<Post>;
     resolveImage?: (src: string, post: Post) => string;
+    /** Default: a link in a post to another of the site's posts goes to the same path on your website; every other link to the site (its feed, its terms, its app, a comment) stays on the site, where those pages are. */
     resolveLink?: (href: string, post: Post) => string;
     /** Your website's own path for a post, from its address. Default: the same path. */
     resolvePath?: (pagePath: string, post: PostSummary) => string;

@@ -116,29 +116,13 @@ func registerCommentContent(site storage.Site, meta *CommentMeta, commentID stri
 			signing.MarkdownSigningBase(string(data), signing.TypeComment))
 	}
 
-	canonical, err := discovery.MakeContentCanonicalJSONMarked(
-		"pub.polis.comment", commentURL, meta.CommentVersion, meta.Author, commentMetadata, marker,
-	)
+	req, err := discovery.NewContentRegistration(privateKey, "pub.polis.comment", commentURL, meta.CommentVersion, meta.Author, commentMetadata, marker)
 	if err != nil {
-		return nil, fmt.Errorf("canonical JSON: %w", err)
-	}
-
-	sig, err := signing.SignContent(canonical, privateKey)
-	if err != nil {
-		return nil, fmt.Errorf("sign: %w", err)
+		return nil, err
 	}
 
 	client := discovery.NewClient(dsURL).Until(deadline)
-	resp, err := client.RegisterContent(&discovery.ContentRegisterRequest{
-		Type:      "pub.polis.comment",
-		URL:       commentURL,
-		Version:   meta.CommentVersion,
-		Author:    meta.Author,
-		Metadata:  commentMetadata,
-		Signature: sig,
-		Agent:     marker.Agent,
-		Grant:     marker.Grant,
-	})
+	resp, err := client.RegisterContent(req)
 	if err == nil && resp != nil && resp.Witness != nil {
 		// Never fails the registration; see publish.RegisterPost.
 		if _, werr := sitepkg.RecordWitness(site, commentURL, *resp.Witness); werr != nil {

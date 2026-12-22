@@ -167,7 +167,7 @@ Go: `cli-go/pkg/discovery/dskeyhistory.go` (`DSKeyHistory.Verify`, and `DSKeys`,
 
 | Signature | Over | Canonical form | Survives as |
 |---|---|---|---|
-| **Site registration** (`service_attestation`) | the registration payload the site signed | `JSON.stringify({version, action, domain})` — **insertion order, not sorted** | the site's `.polis/ds/<ds>/registration.json` and the DS's `ds_registered_sites` row |
+| **Site registration** (`service_attestation`) | the registration the site signed, without the time it was signed | `JSON.stringify({version, action, domain})` — **insertion order, not sorted** | the site's `.polis/ds/<ds>/registration.json` and the DS's `ds_registered_sites` row |
 | **Autobless decision** (`ds_attestation`) — ⚠️ **historical** | the DS's own blessing decision, from when a DS granted blessings itself | sorted: `{action:"autobless", comment_url, ds_key_id, policy_rule, policy_source, target_url, type:"pub.polis.comment.blessing"}` | `pub.polis.comment.blessing.granted` stream events written before the change |
 | **Signed response** (`ds_signature`) | a query **response**, minus `ds_signature` / `ds_key_id` | sorted keys at every level | nothing — a new one is minted per request |
 | **Key handover** (`transition_sig` in its key history) | its move from one signing key to the next | §2, *The DS's own key history*; namespace `pub.polis.ds.key-handover` | the DS's `.well-known/polis` |

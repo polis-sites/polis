@@ -119,8 +119,8 @@ polis validate https://alice.example
 ```
 
 Everything the site serves gets checked: the identity document, the DID document if there is one,
-the key history, each declared bundle, every indexed post, comment, attestation and tag file, the
-witnesses published for them, the follow file, the blessing list, the licence and its `robots.txt` and
+the key history, each declared bundle, the newest 300 indexed posts, comments, attestations and tag
+files (`--all` for every one), the witnesses published for them, the follow file, the blessing list, the licence and its `robots.txt` and
 `rsl.xml` projections, and the public policy file.
 
 What HTTP cannot reach says so. Two limits in particular:
@@ -132,6 +132,10 @@ What HTTP cannot reach says so. Two limits in particular:
   this way). ⚠️ An index is only as fresh as the site's last write or heal, so **a type with no entries
   means nothing indexed, never nothing exists** — and HTTP does not list directories, so a record the
   index omits cannot be found from outside.
+- **The newest 300 items, unless you ask for all.** Each item is one request, and a host limits how
+  many one address may make (polis.pub: 3000 an hour, across all its sites), so a site with more says
+  how many it left out, and `polis validate --all` fetches every one. A host that refuses the run
+  (429 or 503) is reported as a refusal with when to try again, never as a finding about the site.
 
 ## Keeping a copy
 

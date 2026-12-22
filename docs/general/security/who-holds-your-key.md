@@ -89,7 +89,7 @@ The only thing that reduces custody is holding your own key. On polis.pub, downl
 (enhance › Your data); it includes your key. Then, on a machine you control, continue the site at an address of your own:
 
 ```
-polis branch export.zip --to https://your.domain
+polis branch polis-export-yourname.zip --to https://your.domain
 ```
 
 It makes a new key on your machine, has the old one sign the handover to it, and writes a site ready to put at that
@@ -128,8 +128,9 @@ Download your export first if you want to keep anything. What deleting the accou
 
 Once you set a message password, messages sent to you are sealed under a key that only that password unlocks, in
 your browser, and the service never receives it. Until you set one, the service can read them. A conversation is
-private from the service only when **both** of you have set one. That is a separate arrangement, with its own limits:
-[direct-message encryption](dm-encryption.md).
+private from the service only when **both** of you have set one. ⚠️ Whoever holds your identity key can also publish a
+different messages key in your name, and read what is sent to you after that. That is a separate arrangement, with its
+own limits: [direct-message encryption](dm-encryption.md) says how a correspondent can notice a changed key.
 
 ## Deeper
 

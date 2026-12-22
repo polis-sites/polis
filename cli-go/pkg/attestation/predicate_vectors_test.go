@@ -4,8 +4,6 @@ package attestation
 
 import (
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,12 +22,9 @@ import (
 func TestPredicateAndPinFormatsMatchTheSharedVectors(t *testing.T) {
 	_, file, _, _ := runtime.Caller(0)
 	path := filepath.Join(filepath.Dir(file), "..", "..", "..",
-		"discovery-service", "core", "contract-fixtures", "attestation-predicate-vectors.json")
+		"docs", "general", "reference", "contract", "attestation-predicate-vectors.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if _, derr := os.Stat(filepath.Join(filepath.Dir(file), "..", "..", "..", "discovery-service")); errors.Is(derr, fs.ErrNotExist) {
-			t.Skip("the shared contract fixtures live with the discovery service source, which is not in this repository")
-		}
 		t.Fatalf("read shared vectors: %v", err)
 	}
 	type set struct {

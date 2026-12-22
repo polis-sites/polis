@@ -138,9 +138,7 @@ func TestNoPublishedSourceCitesAnAuditNumber(t *testing.T) {
 	trees := publishedTrees()
 	hits, scanned := noteHits(t, repoRoot, trees, publishedSet(t, repoRoot), auditNumberRE)
 	for _, tree := range unscanned(trees, scanned) {
-		if tree != "discovery-service" { // not published: the mapping keeps none of it
-			t.Errorf("%s: scanned no published file — the check would pass on an empty tree", tree)
-		}
+		t.Errorf("%s: scanned no published file — the check would pass on an empty tree", tree)
 	}
 	for _, h := range hits {
 		t.Errorf("cites an internal audit number; state the fact it stood for instead:\n  %s", h)

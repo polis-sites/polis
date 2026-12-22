@@ -45,7 +45,7 @@ _polis_completion() {
     local republish_opts="--path --json"
     local comment_opts="--json"
     local serve_opts="--data-dir -d"
-    local validate_opts="--json"
+    local validate_opts="--json --all"
 
     # Global options
     local global_opts="--json --help"

@@ -374,15 +374,18 @@ in-reply-to:
 Preview content at a URL (posts or comments) with signature verification.
 
 ```bash
-# Preview a post
-polis preview https://alice.com/posts/20260105/hello.md
+# Preview a post (its signed source, not its page)
+polis preview https://alice.com/content/pub.polis.core/post/20260105/hello.md
 
 # Preview a comment before blessing it
-polis preview https://bob.com/comments/20260105/reply.md
+polis preview https://bob.com/content/pub.polis.core/comment/20260105/reply.md
 
 # JSON mode for scripting
-polis --json preview https://alice.com/posts/hello.md
+polis --json preview https://alice.com/content/pub.polis.core/post/20260105/hello.md
 ```
+
+The address must be `https://`, so a site on `localhost` can't be previewed; check it with
+`polis validate` instead.
 
 **What it shows:**
 - Frontmatter metadata (displayed dimmed/greyed)
@@ -898,8 +901,8 @@ polis follow https://alice.example.com
 saved on your site either way, and they say it is not announced. With the Go CLI,
 [`polis register`](#polis-register) announces it, and blesses or denies the comments that were waiting then.
 
-⚠️ **The Bash CLI does not consult your policies:** it blesses every pending or denied comment from the author,
-whatever your rules say. See [implementation parity](../implementation-parity.md).
+⚠️ **The Bash CLI cannot evaluate your policies, so its `follow` blesses nothing:** comments already waiting
+keep waiting, for `polis blessing requests` and `polis blessing grant`. See [implementation parity](../implementation-parity.md).
 
 **Example output:**
 ```
@@ -912,22 +915,25 @@ whatever your rules say. See [implementation parity](../implementation-parity.md
 
 ### `polis unfollow <author-url>`
 
-Stop following an author and hide all their comments.
+Stop following an author, and hide their comments your rules now refuse.
 
 ```bash
 polis unfollow https://alice.example.com
 ```
 
 **What it does:**
-1. Denies every comment from this author that you had blessed, at the discovery service (nuclear option)
-2. Removes the author from `content/pub.polis.core/follow/following.json`
+1. Removes the author from `content/pub.polis.core/follow/following.json`
+2. Re-reads the comments from this author that you had blessed, and denies each one your policies now refuse.
+   With the default rules that is none: `review pub.polis.comment from all` still accepts them
 
-**Warning:** This is a destructive action - all previously blessed comments from this author will be hidden.
+⚠️ **The Bash CLI denies every one of them**, whatever your rules say. See
+[implementation parity](../implementation-parity.md).
 
 ### `polis notifications`
 
-List notifications about activity on your site and from authors you follow, along with blessing requests
-waiting on your posts.
+List notifications about activity on your site and from authors you follow, along with your own comments
+that are awaiting a blessing from a post's author. For comments awaiting **your** blessing, run
+[`polis blessing requests`](#polis-blessing-requests).
 
 ```bash
 # List unread notifications (default)
@@ -1196,7 +1202,8 @@ polis validate https://yoursite.example     # verifies it the way a stranger wou
 
 **Your old posts keep verifying.** After a rotation, `polis validate` and `polis preview` check a
 post first against your new key and then, if that fails, against the key your published history
-says was current at the post's `published:` time — and they say when that is what happened
+says was current at the post's claimed signing time (its `updated:`, else its last version-history
+entry, else `published:`) — and they say when that is what happened
 (*"1 of them against a RETIRED key, at a claimed signing time"*). ⚠️ From a **directory**, this needs
 your `.well-known/did.json`, because the handover signatures are made over your domain and nothing
 else in the directory states it; without one, `polis validate` reports the old posts as not verifying
@@ -1273,8 +1280,9 @@ site, at `~/.polis/recovery/<new host>` by default (`--recovery-key PATH` for an
 refuses a path that already exists rather than overwrite it. The public half goes in the new site at
 `.polis/deploy/recovery.pub`, for the deploy step to set on the instance as `POLIS_RECOVERY_KEY` before
 it first starts. Sign the setup screen's challenge with [`polis recover sign`](#polis-recover-sign).
-`--custody server` (the default) is the only custody built: the instance holds the identity key and
-you hold a recovery-only key.
+For a remote instance, `--custody server` (the default) is the only custody built: the instance holds
+the identity key and you hold a recovery-only key. A branch you put on a static host instead keeps the
+identity key in its `.polis/keys/`, with you, and needs no recovery key.
 
 ⛔ **Refuses, writing nothing,** when the export is not a polis site, holds no private key or a key
 that isn't the one it publishes, has no origin domain (and no `--from-domain`), or has no private residue
@@ -1840,6 +1848,22 @@ followed; the answer names where it leads, to validate that instead.
 ```bash
 polis validate www.danawrites.com   # the website, then dana.polis.pub
 ```
+
+**A whole site over the network checks its newest 300 items** (posts, comments, attestations and tags,
+by publication date). Each item is one request, and a host limits how many one address may make:
+polis.pub allows 3000 an hour, across all its sites. A site with more items says so in its note
+(*"fetched the newest 300 of the 2,400 items … the other 2,100 were NOT checked"*), and `--json` gives
+the counts as `items`. `--all` fetches every one:
+
+```bash
+polis validate --all https://alice.example   # one request per item; a large site may be refused part-way
+```
+
+**A refusal is not a finding.** If the site answers 429 (rate limited) or 503 (unavailable), the run
+stops, says when to try again from the site's `Retry-After` (`refused` and `retry_after` in `--json`),
+and says nothing about whether it is a polis site. Items refused part-way through a run are NOT
+CHECKED, never failed, and the run stops asking once it has been refused.
+
 A URL that addresses one artifact checks just that artifact — two fetches, the artifact and the
 site's `.well-known/polis` for its key, with the key cached per domain so many artifacts on one site
 still cost one key fetch.
@@ -2268,7 +2292,7 @@ can travel without one, and which need one by nature:
 | Telling the network about a post, comment, tag, follow, attestation or key rotation | skipped, and said |
 | Sending a comment to a post's author for blessing; blessing requests (`blessing requests/grant/deny/sync`, `comment sync`) | the comment is published here only; the blessing commands refuse |
 | Re-checking blessings against your rules when you follow or unfollow | skipped, and said |
-| Pending blessing requests in `notifications` | not fetched; local notifications are still listed |
+| Your comments awaiting a blessing in `notifications` | not fetched; local notifications are still listed |
 | Reading the posts of the sites you follow (`discover`) | read from each site's own index instead of the discovery service's stream; comments are not listed |
 | Witness countersignatures, and comparing your key history with a discovery service's record (`validate`) | not checked (reported as not checked) |
 | `polis branch announce`, `polis attest register` | refused |

@@ -37,7 +37,7 @@ import (
 //
 // ⚠️ THE SIGNED FIELDS ARE A WIRE CONTRACT with discovery-service/core/witness.ts.
 // witnessFields must list exactly what the DS signs for each action, and both
-// sides pin the same golden bytes in discovery-service/core/contract-fixtures/
+// sides pin the same golden bytes in docs/general/reference/contract/
 // witness-canonical.json.
 
 // Witness actions — what was observed.

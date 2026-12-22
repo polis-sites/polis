@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -67,12 +66,9 @@ type parityFixture struct {
 func loadThreadParity(t *testing.T) parityFixture {
 	t.Helper()
 	_, file, _, _ := runtime.Caller(0)
-	path := filepath.Join(filepath.Dir(file), "..", "..", "..", "discovery-service", "core", "contract-fixtures", "thread-blessed-parity.json")
+	path := filepath.Join(filepath.Dir(file), "..", "..", "..", "docs", "general", "reference", "contract", "thread-blessed-parity.json")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		if _, derr := os.Stat(filepath.Join(filepath.Dir(file), "..", "..", "..", "discovery-service")); errors.Is(derr, fs.ErrNotExist) {
-			t.Skip("the shared contract fixtures live with the discovery service source, which is not in this repository")
-		}
 		t.Fatal(err)
 	}
 	var f parityFixture

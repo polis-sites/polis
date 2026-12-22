@@ -54,6 +54,50 @@ test('a post comes with its frontmatter, its terms, and images and links resolve
   }
 });
 
+test('the default resolveLink sends only post links to the website; the feed, terms, app and comments stay on the site', async () => {
+  const S = 'https://links.polis.pub';
+  const body = [
+    '[a](https://links.polis.pub/posts/20260901/first.html) [b](/posts/20260901/first.html#top)',
+    '[own](https://links.polis.pub/writing/my-post) [own2](/writing/my-post.html)',
+    '[feed](https://links.polis.pub/feed.xml) [terms](/license) [profile](/license/reserved/1) [app](https://links.polis.pub/_/)',
+    '[comment](/comments/20260902/c.html) [not a post](/notes/elsewhere) [out](https://example.com/x) [home](/)',
+  ].join('\n');
+  const site = {
+    [S + '/content/pub.polis.core/index.jsonl']:
+      JSON.stringify({ type: 'post', path: 'content/pub.polis.core/post/writing/my-post.md', title: 'Mine' }) + '\n',
+    [S + '/content/pub.polis.core/post/20260910/links.md']: '---\ntitle: Links\n---\n' + body + '\n',
+  };
+  const read = [];
+  const f = async (u) => { read.push(u); const b = site[u]; return { ok: b !== undefined, status: b !== undefined ? 200 : 404, text: async () => b ?? '' }; };
+  const polis = createPolis({ site: S, display: 'https://example.org', fetch: f });
+  const md = (await polis.getPost('content/pub.polis.core/post/20260910/links.md')).markdown;
+  const href = (label) => md.match(new RegExp('\\[' + label + '\\]\\(([^)]+)\\)'))[1];
+  assert.equal(href('a'), 'https://example.org/posts/20260901/first.html');
+  assert.equal(href('b'), 'https://example.org/posts/20260901/first.html#top');
+  assert.equal(href('own'), 'https://example.org/writing/my-post');
+  assert.equal(href('own2'), 'https://example.org/writing/my-post.html');
+  assert.equal(href('feed'), S + '/feed.xml');
+  assert.equal(href('terms'), S + '/license');
+  assert.equal(href('profile'), S + '/license/reserved/1');
+  assert.equal(href('app'), S + '/_/');
+  assert.equal(href('comment'), S + '/comments/20260902/c.html');
+  assert.equal(href('not a post'), S + '/notes/elsewhere');
+  assert.equal(href('out'), 'https://example.com/x');
+  assert.equal(href('home'), S + '/');
+
+  // A post whose links need no lookup reads no index; an unreadable index leaves a link on the site.
+  read.length = 0;
+  site[S + '/content/pub.polis.core/post/20260911/plain.md'] = '---\ntitle: P\n---\n[f](/feed.xml) [p](/posts/20260901/first.html)\n';
+  await polis.getPost('content/pub.polis.core/post/20260911/plain.md');
+  assert.ok(!read.some((u) => u.endsWith('index.jsonl')), 'no index read: ' + read.join(' '));
+  delete site[S + '/content/pub.polis.core/index.jsonl'];
+  assert.match((await polis.getPost('content/pub.polis.core/post/20260910/links.md')).markdown, /\[own\]\(https:\/\/links\.polis\.pub\/writing\/my-post\)/);
+
+  // With no website named, every site-relative link is made absolute on the site.
+  const bare = createPolis({ site: S, fetch: f });
+  assert.match((await bare.getPost('content/pub.polis.core/post/20260911/plain.md')).markdown, /\[p\]\(https:\/\/links\.polis\.pub\/posts\/20260901\/first\.html\)/);
+});
+
 test('hooks replace the defaults, and a renderer is per content type', async () => {
   const polis = createPolis({
     site: SITE, fetch: fakeFetch,

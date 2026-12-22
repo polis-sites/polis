@@ -164,27 +164,29 @@ func TestRegisterSite_Success(t *testing.T) {
 
 	client := NewClient(server.URL)
 
-	// Use a mock private key (this won't actually sign correctly, but we can test the structure)
-	// In real usage, this would be a valid Ed25519 private key
-	mockPrivateKey := []byte("-----BEGIN OPENSSH PRIVATE KEY-----\ntest\n-----END OPENSSH PRIVATE KEY-----\n")
-
-	// Note: This test will fail at signing because we're using a mock key
-	// In production, we'd use a proper key fixture
-	_, err := client.RegisterSite("alice.com", mockPrivateKey, "alice@example.com", "Alice")
-	// We expect a signing error due to the mock key
-	if err == nil {
-		// If we get here, verify the payload structure
-		if receivedPayload["version"] != float64(1) {
-			t.Errorf("Expected version=1, got %v", receivedPayload["version"])
-		}
-		if receivedPayload["action"] != "register" {
-			t.Errorf("Expected action=register, got %v", receivedPayload["action"])
-		}
-		if receivedPayload["domain"] != "alice.com" {
-			t.Errorf("Expected domain=alice.com, got %v", receivedPayload["domain"])
+	priv, pub, err := signing.GenerateKeypair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.RegisterSite("alice.com", priv); err != nil {
+		t.Fatal(err)
+	}
+	// Exactly the signed fields: the service reads the site's name from the
+	// site, so nothing unsigned is sent.
+	for _, f := range []string{"version", "action", "domain", "timestamp", "signature"} {
+		if _, ok := receivedPayload[f]; !ok {
+			t.Errorf("the request has no %s", f)
 		}
 	}
-	// Note: With a mock key, signing will fail, which is expected behavior
+	if len(receivedPayload) != 5 {
+		t.Errorf("the request carries something it does not sign: %v", receivedPayload)
+	}
+	signedAt, _ := receivedPayload["timestamp"].(string)
+	signature, _ := receivedPayload["signature"].(string)
+	canonical := []byte(`{"version":1,"action":"register","domain":"alice.com","timestamp":"` + signedAt + `"}`)
+	if ok, err := signing.VerifySignature(canonical, pub, signature); err != nil || !ok {
+		t.Errorf("the signature does not cover %s: %v", canonical, err)
+	}
 }
 
 func TestRegisterSite_AlreadyRegistered(t *testing.T) {
@@ -200,12 +202,12 @@ func TestRegisterSite_AlreadyRegistered(t *testing.T) {
 	defer server.Close()
 
 	client := NewClient(server.URL)
-	mockPrivateKey := []byte("-----BEGIN OPENSSH PRIVATE KEY-----\ntest\n-----END OPENSSH PRIVATE KEY-----\n")
-
-	_, err := client.RegisterSite("alice.com", mockPrivateKey, "", "")
-	// We expect an error (either signing or already registered)
-	if err == nil {
-		t.Error("Expected error for already registered site")
+	priv, _, err := signing.GenerateKeypair()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := client.RegisterSite("alice.com", priv); err == nil || !strings.Contains(err.Error(), "already registered") {
+		t.Errorf("err = %v, want the service's refusal", err)
 	}
 }
 

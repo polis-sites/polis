@@ -353,8 +353,10 @@ func (s *Server) BlessComment(r *http.Request, commentURL, commentVersion, inRep
 		}
 	}
 
-	// Grant the blessing (with signed request)
-	// Normalize URLs to .md format for consistent storage
+	// Grant the blessing (with signed request). The discovery service matches
+	// the request on its exact addresses: the comment's in .md form, and the
+	// post's as the request has it.
+	inReplyTo = s.requestAddress(s.NewReadDSClient(r), commentURL, inReplyTo)
 	s.LogDebug("Granting blessing for comment version: %s", commentVersion)
 	bhc := s.getHookConfig()
 	var result *blessing.GrantResult
@@ -365,14 +367,14 @@ func (s *Server) BlessComment(r *http.Request, commentURL, commentVersion, inRep
 		result, err = blessing.GrantAsAgent(s.Site(), &blessing.IncomingRequest{
 			CommentVersion: commentVersion,
 			CommentURL:     polisurl.NormalizeToMD(commentURL),
-			InReplyTo:      polisurl.NormalizeToMD(inReplyTo),
+			InReplyTo:      inReplyTo,
 		}, client, bhc, s.PrivateKey, live)
 	} else {
 		result, err = blessing.GrantByVersion(
 			s.Site(),
 			commentVersion,
 			polisurl.NormalizeToMD(commentURL),
-			polisurl.NormalizeToMD(inReplyTo),
+			inReplyTo,
 			client,
 			bhc,
 			s.PrivateKey,
@@ -420,16 +422,16 @@ func (s *Server) DenyComment(r *http.Request, commentURL, inReplyTo string) (int
 	// Create discovery client
 	client := s.NewDSClient(r)
 
-	// Deny the blessing (with signed request). Normalise to .md like grant: the
-	// DS matches the relationship on its exact URLs, and the v4 stream hands the
-	// SPA the rendered .html forms.
+	// Deny the blessing (with signed request), with the addresses the request
+	// was made with, like a grant.
+	inReplyTo = s.requestAddress(s.NewReadDSClient(r), commentURL, inReplyTo)
 	s.LogDebug("Denying blessing for comment: %s", commentURL)
 	var result *blessing.DenyResult
 	var err error
 	if live := ops.GrantFrom(r.Context()); live != nil {
-		result, err = blessing.DenyAsAgent(polisurl.NormalizeToMD(commentURL), polisurl.NormalizeToMD(inReplyTo), client, s.PrivateKey, live)
+		result, err = blessing.DenyAsAgent(polisurl.NormalizeToMD(commentURL), inReplyTo, client, s.PrivateKey, live)
 	} else {
-		result, err = blessing.Deny(polisurl.NormalizeToMD(commentURL), polisurl.NormalizeToMD(inReplyTo), client, s.PrivateKey)
+		result, err = blessing.Deny(polisurl.NormalizeToMD(commentURL), inReplyTo, client, s.PrivateKey)
 	}
 	if err != nil {
 		s.LogError("Failed to deny blessing: %v", err)
@@ -755,15 +757,9 @@ func (s *Server) handleSiteRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Get author_name from .well-known/polis (email is private, not sent to DS)
-	var authorName string
-	if wk, err := site.LoadWellKnown(s.Site()); err == nil {
-		authorName = wk.AuthorName
-	}
-
-	// Register with discovery service (email omitted — private by default)
+	// Register with discovery service
 	client := s.NewDSClient(r)
-	result, err := client.RegisterSite(domain, s.PrivateKey, "", authorName)
+	result, err := client.RegisterSite(domain, s.PrivateKey)
 	if err != nil {
 		s.LogError("Failed to register site: %v", err)
 		http.Error(w, "Registration failed", http.StatusInternalServerError)

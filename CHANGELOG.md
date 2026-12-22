@@ -5,6 +5,42 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] - 2026-12-22
+
+A release about **a signature that can be seen being used again.** What polis signs when it registers a post, comment, tag, attestation or site with the discovery service now includes the time it was signed, so a copy of an earlier registration can no longer undo what its author did later; the discovery service refuses such a copy and no longer publishes those signatures. **If you run your own site, upgrade.** `polis validate` of a whole site over the network checks its newest 300 items by default and never reports a refusal as a finding. In write, the comments waiting for your blessing show up again, and the bash CLI's blessing commands work again.
+
+### Security
+
+- **[All] A registration can no longer be sent again to undo what you did later.** What `polis` signs when it registers a post, comment, tag, attestation or site with the discovery service now includes the time it was signed, in the Go CLI, the bash CLI and polis.pub. Before, a copy of an earlier registration, whose signature the service published on its stream, could be used by anyone to bring back a post its author had unpublished, or a site that had unregistered. The discovery service now refuses that from every version (`409`), and its stream no longer carries a registration's signature. **If you run your own site, upgrade:** from an older version, new posts and comments still register, but re-publishing a comment you unpublished, or registering again after `polis unregister`, is refused. Requests without a signed time may later be refused altogether. The details are in the [discovery service's API reference](docs/ds/developer/api-reference.md).
+- **[All] The discovery service applies blessing decisions in the order they were signed.** A decision signed no later than the last one accepted for a comment is refused; the same request sent again changes nothing. Decisions and stream events are signed to the millisecond.
+- **[All] The discovery service counts a site's per-domain limits only once a request's signature verifies**, so a stranger can't use up a site's allowance with requests in its name.
+
+### Added
+
+- **[Docs] Plain answers.** [A page](docs/general/plain-answers.md) answering what people ask first: whether it is crypto, who holds your key, who can hide what, who pays, what needs the discovery service, deleting a post, and whether polis.pub stops AI training on your writing.
+- **[Docs] polis beside its neighbours.** [A comparison](docs/general/concepts/compared.md) with Nostr, AT Protocol, ActivityPub, IndieWeb, Solid and s@: what each does better than polis, what polis does differently, and when to choose the other one.
+- **[Docs] A roadmap of what polis doesn't do.** [The roadmap](docs/general/roadmap.md) sorts every gap into by design, not yet, known limitations and undecided, each with what you can do today. It is reviewed before every release.
+- **[Docs] The contract vectors.** The signed test vectors that polis and the discovery service both check are published in [`docs/general/reference/contract/`](docs/general/reference/contract/).
+- **[CLI] `polis validate --all`** checks every item of a site over the network (see *Changed*).
+
+### Changed
+
+- **[CLI] `polis validate <url>` checks a site's newest 300 items by default**: posts, comments, attestations and tags, by publication date. Its note, and `--json`'s items, say how many it left out; `--all` checks every one. One run against a large site used to spend a reader's whole hourly allowance on polis.pub.
+- **[CLI] A refusal is never a finding.** If a site answers `429` or `503` for its identity document, `polis validate` ends the run as refused and says when to try again. A `429` part way through leaves the items it covers not checked, rather than failed, and the run stops asking.
+- **[All] The directory takes a site's name from the site.** `polis register` no longer sends a name; the discovery service reads it, and an email if the site publishes one, from the site's `.well-known/polis`.
+- **[Webapp] polis.pub's share card** says what its front page says: a gathering place for the open web.
+
+### Fixed
+
+- **[Webapp] Comments waiting for your blessing show up in write.** The count said how many were waiting, but the list was empty, a post's comments did not open, and Bless and "not here" would have failed: the app looked for comments under a post's page address, while a comment names the post by its signed source. It now recognises every address a post has had. A post's comment count includes comments not yet blessed.
+- **[CLI] `polis notifications` says whose comments are waiting.** Its list is your own comments awaiting a blessing from a post's author, but it was headed "Pending Blessing Requests", told you to run `polis blessing grant`, and began each line `#<nil>`. It now names each comment and the post it is on. `--json` is unchanged.
+- **[Bash] `polis blessing requests`, `blessing grant` and `blessing deny` work again.** The discovery service shows pending requests only to a signed query, and these sent an unsigned one, so `requests` was refused and `grant` and `deny` found nothing. They also looked for requests your site had made, not the ones made to it. `blessing beseech <hash>` had the first fault too.
+- **[Bash] `polis notifications` lists your comments still waiting for a blessing.** It had the same fault, so that list was always empty. Its entries now carry the fields the Go CLI's do.
+- **[Bash] A tag on an address containing `&`, `<` or `>` verifies.** Its signature was made over different bytes from the ones every verifier rebuilds, so the tag read as altered. A tag you already have is repaired by its next change with `polis tag apply` or `polis tag remove`.
+- **[Bash] Requesting a blessing again for a comment the discovery service already has no longer reports an error.** It took the service's `200` for a failure.
+- **[Docs] `polis follow` blesses no waiting comments.** The docs said it blessed every waiting comment from the author. Use `polis blessing requests` and `polis blessing grant`.
+- **[Docs] The v5 style guide** matches the code in 29 places it contradicted it, and other pages correct what first-time readers found wrong or missing.
+
 ## [0.74.0] - 2026-12-21
 
 A release about **what a site asks of anyone else.** A v5 page loads its fonts from the site itself, and its security policy allows no Google host. A site with no discovery service carries no polis.pub widget unless you turn it on, and `polis init` says what a self-hosted site contacts and how to turn each off. The discovery service keeps no IP addresses for its rate limits, says which release it runs, and has a page listing everything it knows about you. Version history no longer needs `diff` and `patch`, so editing a post on Windows keeps its history.

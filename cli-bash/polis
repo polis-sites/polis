@@ -28,7 +28,7 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.74.0"
+VERSION="0.75.0"
 WELL_KNOWN_DIR=".well-known"
 # The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
 # and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.
@@ -1552,13 +1552,42 @@ _ds_curl() {
 # Whether an HTTP status from _ds_curl means there was no answer at all.
 _ds_no_answer() { [ -z "$1" ] || [ "$1" = "000" ]; }
 
-# Fetch pending blessing relationships for a domain
+# _ds_curl for a query that shows a site its own records: signed with the
+# site's key, because the discovery service shows a pending request to nobody
+# else. Unsigned when there is no key or address to sign as.
+_ds_signed_query() {
+    local url="$1"
+    local domain timestamp temp_file signature=""
+    domain=$(extract_domain_from_url "$POLIS_BASE_URL" | tr '[:upper:]' '[:lower:]')
+    timestamp=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
+
+    if [ -n "$domain" ] && [ -f "$KEYS_DIR/id_ed25519" ]; then
+        # Field order must match Go's MakeQueryAuthCanonicalJSON
+        temp_file=$(mktemp)
+        jq -n -c -j --arg domain "$domain" --arg ts "$timestamp" \
+            '{action: "query", domain: $domain, timestamp: $ts}' > "$temp_file"
+        # A header holds one line, so the signature's line breaks go
+        if ssh-keygen -Y sign -f "$KEYS_DIR/id_ed25519" -n file "$temp_file" > /dev/null 2>&1; then
+            signature=$(tr -d '\n' < "$temp_file.sig")
+        fi
+        rm -f "$temp_file" "$temp_file.sig"
+    fi
+
+    if [ -z "$signature" ]; then
+        _ds_curl "$url"
+        return
+    fi
+    _ds_curl -H "X-Polis-Domain: $domain" -H "X-Polis-Timestamp: $timestamp" \
+        -H "X-Polis-Signature: $signature" "$url"
+}
+
+# Fetch the pending blessing relationships this site is a party to, on either
+# side. Never add actor=: a blessing's actor is the COMMENTER, so it would
+# leave out every request made to this site.
 # Returns: JSON response from relationship-query (with .records[] array)
 _fetch_pending_relationships() {
-    local domain="$1"
-
-    _ds_curl \
-        "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&actor=${domain}&status=pending"
+    _ds_signed_query \
+        "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&status=pending"
 }
 
 # Fetch comment content records for a domain (for version lookup)
@@ -1570,115 +1599,95 @@ _fetch_comment_records_for_domain() {
         "${POLIS_CONTENT_QUERY_ENDPOINT}?type=pub.polis.comment&actor=${domain}"
 }
 
-# Resolve short hash to full comment_version
-# Searches pending requests for a matching hash prefix/suffix
-# Returns 2 when the discovery service did not answer
-resolve_short_hash() {
-    local short_hash="$1"
-    local domain="$2"  # Used to filter requests
+# The pending requests made to a domain ("incoming": comments on its posts,
+# which it grants or denies) or by it ("outgoing": its own comments).
+# Returns: JSON array of comment_url, comment_version, in_reply_to, author,
+# timestamp and blessing_status objects (status 2 when the discovery service
+# did not answer, 1 when it refused)
+_pending_requests() {
+    local domain="$1"
+    local direction="$2"
 
-    # Normalize: remove dash if present, lowercase
-    local normalized=$(echo "$short_hash" | tr -d '-' | tr '[:upper:]' '[:lower:]')
-
-    # Fetch pending relationships for this domain
     local rel_response
-    rel_response=$(_fetch_pending_relationships "$domain") || return 2
+    rel_response=$(_fetch_pending_relationships) || return 2
 
-    # Get comment URLs from pending relationships
-    local comment_urls=$(echo "$rel_response" | jq -r '.records[].source_url' 2>/dev/null)
-
-    if [ -z "$comment_urls" ]; then
-        echo ""
-        return
-    fi
-
-    # Fetch content records for this domain to get versions
-    local content_response
-    content_response=$(_fetch_comment_records_for_domain "$domain") || return 2
-
-    # Build a lookup of url->version from content records, then match against
-    # pending relationship source_urls, filtering by hash
-    local full_version=$(echo "$content_response" | jq -r --arg hash "$normalized" --argjson urls "$(echo "$rel_response" | jq '[.records[].source_url]')" '
-        .records[] |
-        select(.url as $u | $urls | index($u)) |
-        select(
-            (.version | gsub("sha256:"; "") | ascii_downcase) |
-            (startswith($hash[0:6]) and endswith($hash | .[-6:]))
-            or startswith($hash)
-            or endswith($hash)
-        ) |
-        .version
-    ' 2>/dev/null | head -1)
-
-    echo "$full_version"
-}
-
-# Fetch request details by comment_version
-# Returns: JSON object with comment_url, comment_version, in_reply_to, author, timestamp fields
-# (status 2 when the discovery service did not answer)
-fetch_request_details() {
-    local comment_version="$1"
-
-    # Extract domain from POLIS_BASE_URL to filter requests
-    local domain=$(echo "$POLIS_BASE_URL" | sed 's|https\?://||' | sed 's|/.*||')
-
-    # Fetch pending relationships for this domain
-    local rel_response
-    rel_response=$(_fetch_pending_relationships "$domain") || return 2
-
-    # Check for API errors
     local error_msg=$(echo "$rel_response" | jq -r '.error // empty' 2>/dev/null)
     if [ -n "$error_msg" ]; then
         echo "ERROR: API returned error: $error_msg" >&2
         return 1
     fi
 
-    # Fetch content records for this domain to find the one with matching version
+    # A request names the comment's version itself; the comment's own record is
+    # for one that does not.
     local content_response
     content_response=$(_fetch_comment_records_for_domain "$domain") || return 2
 
-    # Find the content record matching this version
-    local content_record=$(echo "$content_response" | jq -c --arg ver "$comment_version" '
-        .records[] | select(.version == $ver)
-    ' 2>/dev/null)
+    echo "$rel_response" | jq -c --arg domain "$domain" --arg direction "$direction" \
+        --argjson content "$(echo "$content_response" | jq -c '.records // []' 2>/dev/null || echo '[]')" '
+        def host: sub("^[a-zA-Z][a-zA-Z0-9+.-]*://"; "") | (split("/")[0] // "") | (split(":")[0] // "") | ascii_downcase;
+        [
+            (.records // [])[]
+            | select(
+                ((if $direction == "incoming" then .target_url else .source_url end) // "" | host)
+                == ($domain | host)
+            )
+            | . as $rel
+            | (first($content[] | select(.url == $rel.source_url)) // {}) as $comment
+            | {
+                comment_url: .source_url,
+                comment_version: (.metadata.comment_version // $comment.version // ""),
+                in_reply_to: (.target_url // ""),
+                author: ($comment.author // .metadata.comment_author // .actor // ""),
+                timestamp: ($comment.metadata.timestamp // .created_at // ""),
+                blessing_status: (.status // "unknown")
+            }
+        ]'
+}
 
-    if [ -z "$content_record" ] || [ "$content_record" = "null" ]; then
-        return 1
-    fi
+# Resolve short hash to full comment_version
+# Searches the domain's pending requests ("incoming" or "outgoing") for a
+# matching hash prefix/suffix
+# Returns 2 when the discovery service did not answer
+resolve_short_hash() {
+    local short_hash="$1"
+    local domain="$2"
+    local direction="$3"
 
-    local comment_url=$(echo "$content_record" | jq -r '.url')
+    # Normalize: remove dash if present, lowercase
+    local normalized=$(echo "$short_hash" | tr -d '-' | tr '[:upper:]' '[:lower:]')
 
-    # Find the relationship record for this comment URL
-    local rel_record=$(echo "$rel_response" | jq -c --arg url "$comment_url" '
-        .records[] | select(.source_url == $url)
-    ' 2>/dev/null)
+    local requests
+    requests=$(_pending_requests "$domain" "$direction") || return $?
 
-    # Build a response in the format expected by callers
-    # Map unified API fields back to the legacy field names used throughout the CLI
-    local author=$(echo "$content_record" | jq -r '.author // empty')
-    if [ -z "$author" ] || [ "$author" = "null" ]; then
-        author=$(echo "$rel_record" | jq -r '.metadata.comment_author // empty' 2>/dev/null)
-    fi
+    echo "$requests" | jq -r --arg hash "$normalized" '
+        [
+            .[].comment_version
+            | select(
+                (gsub("sha256:"; "") | ascii_downcase) |
+                (startswith($hash[0:6]) and endswith($hash | .[-6:]))
+                or startswith($hash)
+                or endswith($hash)
+            )
+        ] | first // empty
+    ' 2>/dev/null
+}
 
-    local in_reply_to=$(echo "$rel_record" | jq -r '.target_url // empty' 2>/dev/null)
-    local timestamp=$(echo "$content_record" | jq -r '.metadata.timestamp // .created_at // empty' 2>/dev/null)
-    local blessing_status=$(echo "$rel_record" | jq -r '.status // "unknown"' 2>/dev/null)
+# Fetch request details by comment_version, from the domain's pending requests
+# ("incoming" or "outgoing")
+# Returns: JSON object with comment_url, comment_version, in_reply_to, author, timestamp fields
+# (status 2 when the discovery service did not answer)
+fetch_request_details() {
+    local comment_version="$1"
+    local direction="$2"
 
-    jq -n \
-        --arg comment_url "$comment_url" \
-        --arg comment_version "$comment_version" \
-        --arg in_reply_to "$in_reply_to" \
-        --arg author "$author" \
-        --arg timestamp "$timestamp" \
-        --arg blessing_status "$blessing_status" \
-        '{
-            comment_url: $comment_url,
-            comment_version: $comment_version,
-            in_reply_to: $in_reply_to,
-            author: $author,
-            timestamp: $timestamp,
-            blessing_status: $blessing_status
-        }'
+    # Extract domain from POLIS_BASE_URL to filter requests
+    local domain=$(echo "$POLIS_BASE_URL" | sed 's|https\?://||' | sed 's|/.*||')
+
+    local requests
+    requests=$(_pending_requests "$domain" "$direction") || return $?
+
+    echo "$requests" | jq -e --arg ver "$comment_version" \
+        'first(.[] | select(.comment_version == $ver))' 2>/dev/null
 }
 
 # Prompt user for confirmation
@@ -1862,6 +1871,13 @@ Author may not have polis properly configured."
 # Fetch all blessing relationships for a specific author on current user's posts
 # Args: $1 = author_identity (domain or email), $2 = status_filter (optional: "pending", "granted", "denied", or empty for all)
 # Returns: JSON array of relationship records (echoed to stdout)
+#
+# ⛔ It finds no pending or denied comment, and must not be made to while
+# cmd_follow blesses whatever it returns. The discovery service refuses an
+# unsigned query for those, and a blessing's actor is the commenter, not this
+# site. The Go CLI has the site's rules decide each comment on a follow; this
+# script has no policy evaluator, so a working query here would bless every one
+# of them, those the owner denied included.
 fetch_comments_by_author() {
     local author_identity="$1"
     local status_filter="$2"  # optional: "pending", "granted", "denied"
@@ -2960,14 +2976,17 @@ _register_post_with_discovery() {
 
     # Build canonical JSON for signing
     # CRITICAL: Field order must match Go's json.Marshal output for contentCanonicalPayload
-    # Order: type, url, version, author, metadata
+    # Order: action, type, url, version, author, metadata, timestamp. The timestamp
+    # is when the request is signed: the service refuses an old one, or one signed
+    # before the last it accepted, so a kept copy can't be sent again later.
     local canonical_payload=$(jq -n -c \
         --arg type "pub.polis.post" \
         --arg url "$post_url" \
         --arg version "sha256:$content_hash" \
         --arg author "$author" \
         --argjson metadata "$metadata_json" \
-        '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata}')
+        --arg timestamp "$now" \
+        '{action: "content-register", type: $type, url: $url, version: $version, author: $author, metadata: $metadata, timestamp: $timestamp}')
 
     # Sign the canonical JSON
     local temp_file=$(mktemp)
@@ -3003,8 +3022,9 @@ _register_post_with_discovery() {
         --arg version "sha256:$content_hash" \
         --arg author "$author" \
         --argjson metadata "$metadata_json" \
+        --arg timestamp "$now" \
         --arg signature "$signature" \
-        '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata, signature: $signature}')
+        '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata, timestamp: $timestamp, signature: $signature}')
 
     # POST to discovery service (non-fatal). The post is already on the site, so
     # a service that never answers may not hold the command, and one that cannot
@@ -3220,7 +3240,10 @@ _internal_beseech_from_file() {
     # Build canonical JSON payload (WITHOUT signature field)
     # This is what we'll sign — unified content registration format
     # CRITICAL: Field order must match Go's json.Marshal output for contentCanonicalPayload
-    # Order: type, url, version, author, metadata (with metadata keys sorted alphabetically)
+    # Order: action, type, url, version, author, metadata (with metadata keys sorted
+    # alphabetically), timestamp (when the request is signed, not when the comment was written)
+    local signed_at
+    signed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     local metadata_json
     if [ -n "$reply_version" ]; then
         metadata_json=$(jq -n -c \
@@ -3244,7 +3267,8 @@ _internal_beseech_from_file() {
         --arg version "$version" \
         --arg author "$author" \
         --argjson metadata "$metadata_json" \
-        '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata}')
+        --arg timestamp "$signed_at" \
+        '{action: "content-register", type: $type, url: $url, version: $version, author: $author, metadata: $metadata, timestamp: $timestamp}')
 
     # Sign the canonical JSON
     # Create a temporary file with the canonical payload
@@ -3284,8 +3308,9 @@ _internal_beseech_from_file() {
         --arg version "$version" \
         --arg author "$author" \
         --argjson metadata "$metadata_json" \
+        --arg timestamp "$signed_at" \
         --arg signature "$signature" \
-        '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata, signature: $signature}')
+        '{type: $type, url: $url, version: $version, author: $author, metadata: $metadata, timestamp: $timestamp, signature: $signature}')
 
     # Send HTTP POST request to discovery service
     info_human "Sending blessing request to discovery service..."
@@ -3311,7 +3336,7 @@ _internal_beseech_from_file() {
 
     # Handle response based on HTTP status code
     case "$http_code" in
-        201)
+        201|200) # 200: the service already had the comment
             # Parse relationship_status from server response (granted or pending)
             local response_status=$(echo "$response" | jq -r '.relationship_status // "pending"')
             local blessed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
@@ -3478,7 +3503,7 @@ cmd_blessing_beseech() {
     if [[ "$input_hash" == sha256:* ]]; then
         comment_version="$input_hash"
     else
-        comment_version=$(resolve_short_hash "$input_hash" "$domain") || lookup=$?
+        comment_version=$(resolve_short_hash "$input_hash" "$domain" "outgoing") || lookup=$?
     fi
 
     if [ "$lookup" -eq 2 ]; then
@@ -3493,7 +3518,7 @@ cmd_blessing_beseech() {
     # Fetch request details
     info_human "Fetching request details for $short_hash..."
     local request_json
-    request_json=$(fetch_request_details "$comment_version") || lookup=$?
+    request_json=$(fetch_request_details "$comment_version" "outgoing") || lookup=$?
     if [ "$lookup" -eq 2 ]; then
         json_error "blessing-beseech" "SERVICE_ERROR" "The discovery service did not answer, so nothing was sent. Once it answers, run the same command again"
     fi
@@ -5753,10 +5778,8 @@ cmd_blessing_requests() {
     # upsert's DO UPDATE), so actor=$domain returns our OUTGOING requests.
     # Incoming requests are those whose target_url — the post being commented on
     # — is ours. Filtered client-side below, matching the Go CLI.
-    local response=$(curl -s \
-        "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&status=pending")
-
-    if [ $? -ne 0 ]; then
+    local response
+    if ! response=$(_fetch_pending_relationships); then
         json_error "blessing-requests" "API_ERROR" "Failed to connect to discovery service. Check your internet connection and DISCOVERY_SERVICE_URL."
     fi
 
@@ -5803,8 +5826,8 @@ cmd_blessing_requests() {
             . as $rel |
             ($content_records | map(select(.url == $rel.source_url)) | .[0]) as $content |
             . + {
-                version: ($content.version // null),
-                author: ($content.author // .metadata.comment_author // null)
+                version: (.metadata.comment_version // $content.version // null),
+                author: ($content.author // .metadata.comment_author // .actor // null)
             }
         )
     ' 2>/dev/null)
@@ -5879,7 +5902,7 @@ cmd_blessing_grant() {
     if [[ "$input_hash" == sha256:* ]]; then
         comment_version="$input_hash"
     else
-        comment_version=$(resolve_short_hash "$input_hash" "$domain") || lookup=$?
+        comment_version=$(resolve_short_hash "$input_hash" "$domain" "incoming") || lookup=$?
     fi
 
     if [ "$lookup" -eq 2 ]; then
@@ -5894,7 +5917,7 @@ cmd_blessing_grant() {
     # Fetch request details
     info_human "Fetching request details..."
     local request_json
-    request_json=$(fetch_request_details "$comment_version") || lookup=$?
+    request_json=$(fetch_request_details "$comment_version" "incoming") || lookup=$?
     if [ "$lookup" -eq 2 ]; then
         json_error "blessing-grant" "SERVICE_ERROR" "The discovery service did not answer, so nothing was blessed. Once it answers, run the same command again"
     fi
@@ -6039,7 +6062,7 @@ cmd_blessing_deny() {
     if [[ "$input_hash" == sha256:* ]]; then
         comment_version="$input_hash"
     else
-        comment_version=$(resolve_short_hash "$input_hash" "$domain") || lookup=$?
+        comment_version=$(resolve_short_hash "$input_hash" "$domain" "incoming") || lookup=$?
     fi
 
     if [ "$lookup" -eq 2 ]; then
@@ -6054,7 +6077,7 @@ cmd_blessing_deny() {
     # Fetch request details
     info_human "Fetching request details..."
     local request_json
-    request_json=$(fetch_request_details "$comment_version") || lookup=$?
+    request_json=$(fetch_request_details "$comment_version" "incoming") || lookup=$?
     if [ "$lookup" -eq 2 ]; then
         json_error "blessing-deny" "SERVICE_ERROR" "The discovery service did not answer, so nothing was denied. Once it answers, run the same command again"
     fi
@@ -7090,11 +7113,14 @@ cmd_register() {
     info_human "Registering $domain with discovery service..."
 
     # Build canonical payload (must be compact JSON to match server-side verification)
+    local signed_at
+    signed_at=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
     local register_payload=$(jq -cn \
         --argjson ver 1 \
         --arg act "register" \
         --arg dom "$domain" \
-        '{version: $ver, action: $act, domain: $dom}')
+        --arg ts "$signed_at" \
+        '{version: $ver, action: $act, domain: $dom, timestamp: $ts}')
 
     # Sign the payload
     local temp_file=$(mktemp)
@@ -7114,18 +7140,15 @@ cmd_register() {
     local signature=$(cat "$temp_file.sig")
     rm -f "$temp_file" "$temp_file.sig"
 
-    # Get optional metadata from .well-known/polis
-    local author_name=$(jq -r '.author_name // empty' "$WELL_KNOWN_DIR/polis" 2>/dev/null || true)
-
-    # Create final payload with signature and optional fields (no email - privacy by default)
+    # The signed fields and the signature, nothing else: the service reads the
+    # site's name from its .well-known/polis.
     local final_payload=$(jq -n \
         --argjson ver 1 \
         --arg act "register" \
         --arg dom "$domain" \
+        --arg ts "$signed_at" \
         --arg sig "$signature" \
-        --arg author "$author_name" \
-        '{version: $ver, action: $act, domain: $dom, signature: $sig} +
-         (if $author != "" then {author_name: $author} else {} end)')
+        '{version: $ver, action: $act, domain: $dom, timestamp: $ts, signature: $sig}')
 
     # Call sites register endpoint
     local register_endpoint="${DISCOVERY_SERVICE_URL}/v1/sites"
@@ -7427,20 +7450,27 @@ cmd_notifications_list() {
         fi
     fi
 
-    # Also get pending blessings (legacy notifications)
+    # Also this site's own comments whose blessing is still pending
     local pending_blessings="[]"
     local pending_count=0
 
     if [ -n "$DISCOVERY_SERVICE_URL" ]; then
         local domain=$(extract_domain_from_url "$POLIS_BASE_URL")
         if [ -n "$domain" ]; then
-            local blessing_response=$(curl -s --max-time 30 \
-                "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&actor=${domain}&status=pending" 2>/dev/null)
+            # actor= is meant here: the requests this site made, as in the Go CLI
+            local blessing_response
+            blessing_response=$(_ds_signed_query \
+                "${POLIS_RELATIONSHIP_QUERY_ENDPOINT}?type=pub.polis.comment.blessing&actor=${domain}&status=pending" 2>/dev/null) || true
 
             if [ -n "$blessing_response" ]; then
                 pending_count=$(echo "$blessing_response" | jq -r '.count // 0' 2>/dev/null)
                 if [ "$pending_count" -gt 0 ]; then
-                    pending_blessings=$(echo "$blessing_response" | jq -c '.records // []' 2>/dev/null)
+                    pending_blessings=$(echo "$blessing_response" | jq -c '[(.records // [])[] | {
+                        id: .id,
+                        author: (.metadata.author // .actor // ""),
+                        in_reply_to: .target_url,
+                        comment_url: .source_url
+                    }]' 2>/dev/null)
                 fi
             fi
         fi
@@ -7473,12 +7503,12 @@ cmd_notifications_list() {
             echo ""
         fi
 
-        # Display pending blessings
+        # They name no command: the decision is the post author's, not this site's
         if [ "$pending_count" -gt 0 ]; then
-            info "=== Pending Blessing Requests ($pending_count) ==="
-            echo "$pending_blessings" | jq -r '.[] | "  #\(.id): \(.author) on \(.in_reply_to | split("/")[-1])"' 2>/dev/null
+            info "=== Your Comments Awaiting a Blessing ($pending_count) ==="
+            echo "$pending_blessings" | jq -r '.[] | "  \(.comment_url)\n    on \(.in_reply_to)"' 2>/dev/null
             echo ""
-            info "Run 'polis blessing requests' for details, or 'polis blessing grant <id>' to approve."
+            info "The author of each post decides."
             echo ""
         fi
     fi
@@ -8141,7 +8171,14 @@ tag_path() {
 # Build canonical JSON for signing (excludes signature and current_version)
 tag_canonical_json() {
     local file="$1"
-    jq -c '{tag, targets, created, updated, generator}' "$file"
+    # Go's encoder writes these five characters as escapes and jq writes them
+    # raw. In compact JSON they occur only inside strings, so replacing them in
+    # the text is safe. Without it a tag on an address with an & never verifies.
+    # Spec: docs/signet/spec/signing-base.md §5.2. (Requests to the discovery
+    # service are the other way round: raw.)
+    jq -c '{tag, targets, created, updated, generator}' "$file" | LC_ALL=C sed \
+        -e 's/&/\\u0026/g' -e 's/</\\u003c/g' -e 's/>/\\u003e/g' \
+        -e 's/\xe2\x80\xa8/\\u2028/g' -e 's/\xe2\x80\xa9/\\u2029/g'
 }
 
 # Members of a tag file this CLI does not model, named the way the Go CLI names

@@ -21,7 +21,7 @@ import (
 // beseech_requested interpretation matches that intent.
 func TestBeseechFlagContract_SharedFixture(t *testing.T) {
 	root := repoRootForContract(t)
-	data, err := os.ReadFile(filepath.Join(root, "discovery-service", "core", "contract-fixtures", "beseech-flag.json"))
+	data, err := os.ReadFile(filepath.Join(root, "docs", "general", "reference", "contract", "beseech-flag.json"))
 	if err != nil {
 		t.Fatalf("read shared fixture: %v", err)
 	}
@@ -69,7 +69,7 @@ func TestBeseechFlagContract_SharedFixture(t *testing.T) {
 }
 
 // repoRootForContract walks up from the test's working dir to the repo root
-// (the directory containing both cli-go/ and discovery-service/).
+// (the directory containing cli-go/ and the shared contract fixtures).
 func repoRootForContract(t *testing.T) string {
 	t.Helper()
 	dir, err := os.Getwd()
@@ -77,12 +77,12 @@ func repoRootForContract(t *testing.T) string {
 		t.Fatalf("getwd: %v", err)
 	}
 	for {
-		if dirExists(filepath.Join(dir, "cli-go")) && dirExists(filepath.Join(dir, "discovery-service")) {
+		if dirExists(filepath.Join(dir, "cli-go")) && dirExists(filepath.Join(dir, "docs", "general", "reference", "contract")) {
 			return dir
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			t.Skip("repo root (cli-go/ + discovery-service/) not found — skipping cross-language contract test")
+			t.Fatal("repo root (cli-go/ + docs/general/reference/contract/) not found")
 		}
 		dir = parent
 	}

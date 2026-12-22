@@ -50,7 +50,7 @@ func TestAnAgentsPostIsRegisteredMarkedAndUpkeepIsNot(t *testing.T) {
 			if got.Agent != m.Agent || got.Grant != m.Grant {
 				t.Fatalf("request marker = %q %q, want %q %q", got.Agent, got.Grant, m.Agent, m.Grant)
 			}
-			want, err := discovery.MakeContentCanonicalJSONMarked(got.Type, got.URL, got.Version, got.Author, got.Metadata, m)
+			want, err := got.CanonicalJSON()
 			if err != nil {
 				t.Fatal(err)
 			}

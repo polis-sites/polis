@@ -2726,8 +2726,9 @@ func (s *Server) populateCrossTenantCommentCounts(r *http.Request, page []feed.C
 	// Collect every post's DS-count URL. Each post is queried against DS for
 	// its TOTAL comment count (blessed + unblessed) so the badge means the
 	// same thing for own and cross-tenant posts.
-	//   - Own posts carry a relative mount URL; absolutize it to the canonical
-	//     form DS indexed as in_reply_to. Their blessed.json-derived count
+	//   - Own posts carry a relative page URL; the DS holds their comments
+	//     under the source address, and older ones under /posts/, so an own
+	//     post's total is the sum of both (postAddresses). Their blessed.json-derived count
 	//     (pre-stamped by populateCommentCountsAndOptionallyFilter) remains as
 	//     the fallback when DS is unavailable.
 	//   - Cross-tenant posts must already carry an absolute https URL
@@ -2739,6 +2740,15 @@ func (s *Server) populateCrossTenantCommentCounts(r *http.Request, page []feed.C
 	seen := make(map[string]struct{}, len(page))
 	stampTargets := make(map[string][]int, len(page))
 
+	// An own post's addresses beyond its first are asked for after every
+	// item's first, so they are what a full batch leaves for the next render.
+	var older []string
+	totals := make(map[int]int, len(page))
+	stamp := func(i, n int) {
+		totals[i] += n
+		page[i].CommentCount = totals[i]
+	}
+
 	for i := range page {
 		it := &page[i]
 		var dsURL string
@@ -2746,7 +2756,19 @@ func (s *Server) populateCrossTenantCommentCounts(r *http.Request, page []feed.C
 		case it.Type == "post":
 			dsURL = it.URL
 			if it.AuthorDomain == myDomain {
-				dsURL = s.absolutizeStreamURL(it.URL)
+				addrs := postAddresses(s.absolutizeStreamURL(it.URL))
+				dsURL = addrs[0]
+				for _, a := range addrs[1:] {
+					if !strings.HasPrefix(a, "https://") {
+						continue
+					}
+					if cached, ok := s.getCommentCountCacheEntry(a); ok {
+						stamp(i, cached)
+						continue
+					}
+					stampTargets[a] = append(stampTargets[a], i)
+					older = append(older, a)
+				}
 			}
 		case it.Type == "comment" && it.TargetURL != "":
 			// A comment-thread item that surfaces in a non-comments view (the
@@ -2766,12 +2788,18 @@ func (s *Server) populateCrossTenantCommentCounts(r *http.Request, page []feed.C
 		}
 		stampTargets[dsURL] = append(stampTargets[dsURL], i)
 		if cached, ok := s.getCommentCountCacheEntry(dsURL); ok {
-			it.CommentCount = cached
+			stamp(i, cached)
 			continue
 		}
 		if _, dup := seen[dsURL]; !dup {
 			seen[dsURL] = struct{}{}
 			missing = append(missing, dsURL)
+		}
+	}
+	for _, a := range older {
+		if _, dup := seen[a]; !dup {
+			seen[a] = struct{}{}
+			missing = append(missing, a)
 		}
 	}
 
@@ -2810,7 +2838,7 @@ func (s *Server) populateCrossTenantCommentCounts(r *http.Request, page []feed.C
 		// tenant), keyed under the same dsURL used for the query.
 		for dsURL, total := range counts {
 			for _, idx := range stampTargets[dsURL] {
-				page[idx].CommentCount = total
+				stamp(idx, total)
 			}
 		}
 	}

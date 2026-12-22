@@ -33,13 +33,22 @@
   // are, since nothing waits on a comment of the owner's).
   function counts(s) {
     var kinds = s.picked.length ? s.picked : ['post', 'comment'];
-    var waitingPosts = (s.items.post || []).filter(function (p) { return p.waiting > 0; });
+    var waitingPosts = waitingOf(s);
     return {
       post: s.waitingOn ? waitingPosts.length : s.totals.post || 0,
       comment: s.waitingOn ? 0 : s.totals.comment || 0,
       waiting: kinds.indexOf('post') >= 0 ? s.waiting : 0,
     };
   }
+
+  // waitingOf is every post with a comment waiting: the ones listed, and the
+  // older ones load() went back for.
+  function waitingOf(s) {
+    return (s.items.post || []).concat(s.older || []).filter(function (p) { return p.waiting > 0; });
+  }
+
+  // waitingSum is how many comments wait on those posts.
+  function waitingSum(posts) { return posts.reduce(function (n, p) { return n + (Number(p.waiting) || 0); }, 0); }
 
   function label(k, n) { return k === 'waiting' ? n + ' waiting' : n + ' ' + k + (n === 1 ? '' : 's'); }
 
@@ -61,17 +70,42 @@
     return parts.length >= 2 && !/^[0-9]{8}$/.test(parts[0]) ? '/' + rest : '/posts/' + rest;
   }
 
+  // commentKey is a comment's address with its site: many sites have a comment
+  // of the same path (the default file name is the date and a number).
+  function commentKey(u) {
+    var m = /^https?:\/\/([^/]+)(.*)$/.exec(String(u || ''));
+    return (m ? m[1].toLowerCase() + m[2] : String(u || '')).replace(/\.(md|html)$/, '');
+  }
+
   // thread is a post's thread as write draws it (3.3): the waiting comments
   // first, then the rest, oldest first; each with what can be done to it.
   function thread(waiting, all, me) {
     var waitingURLs = {};
-    waiting.forEach(function (c) { waitingURLs[postKey(c.url)] = true; });
+    waiting.forEach(function (c) { waitingURLs[commentKey(c.url)] = true; });
     var rows = waiting.map(function (c) { return { c: c, state: 'waiting', actions: ['not here', 'Bless'] }; });
-    all.filter(function (c) { return !waitingURLs[postKey(c.url)]; }).forEach(function (c) {
+    all.filter(function (c) { return !waitingURLs[commentKey(c.url)]; }).forEach(function (c) {
       var own = String(c.author_domain || '').toLowerCase() === me;
       rows.push({ c: c, state: c.blessed ? 'blessed' : 'not blessed', actions: c.blessed ? (own ? ['reply'] : ['reply', 'unbless']) : [] });
     });
     return rows;
+  }
+
+  // olderWaiting goes back through the posts after the listed ones for those
+  // with a comment waiting, until every waiting comment has its post. ask
+  // answers one page ({ ok, items, next }) from a cursor. ⭐ all is true when
+  // it reached the last post: a comment still unaccounted for is on a post
+  // that is gone, which no list can show, so the count leaves it out too.
+  async function olderWaiting(listed, next, total, ask) {
+    var out = [], have = waitingSum(listed);
+    for (var pages = 0; next && have < total && pages < 10; pages++) {
+      var r = await ask(next);
+      if (!r.ok) return { posts: out, all: false };
+      var found = r.items.filter(function (p) { return p.waiting > 0; });
+      out = out.concat(found);
+      have += waitingSum(found);
+      next = r.next;
+    }
+    return { posts: out, all: !next };
   }
 
   // emptyView is what an empty write says, and the one thing to do next:
@@ -82,7 +116,7 @@
     return { text: 'Nothing here yet. What you publish shows here, and on your site at its own address.', button: 'Write your first post', act: 'write' };
   }
 
-  var model = { KINDS: KINDS, WAITING: WAITING, view: view, counts: counts, label: label, merge: merge, postKey: postKey, thread: thread, emptyView: emptyView };
+  var model = { KINDS: KINDS, WAITING: WAITING, view: view, counts: counts, label: label, merge: merge, postKey: postKey, thread: thread, emptyView: emptyView, waitingOf: waitingOf, waitingSum: waitingSum, olderWaiting: olderWaiting };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
 
   // ── The drawing ──────────────────────────────────────────────────────
@@ -92,7 +126,7 @@
   var doc = root.document, esc = Card.esc;
 
   var sheet = null, list = null, ctx = null, tbar = null;
-  var st = { picked: [], waitingOn: false, items: {}, totals: {}, waiting: 0, following: {}, loading: 0, openPost: '' };
+  var st = { picked: [], waitingOn: false, items: {}, older: [], totals: {}, waiting: 0, following: {}, loading: 0, openPost: '' };
 
   function me() { var site = (ctx.state && ctx.state.site) || {}; return Card.hostOf(site.base_url) || root.location.host; }
   function base() { var site = (ctx.state && ctx.state.site) || {}; return (site.base_url || root.location.origin).replace(/\/+$/, ''); }
@@ -121,7 +155,7 @@
   function shown() {
     var kinds = st.picked.length ? st.picked : ['post', 'comment'];
     var items = merge(kinds.map(function (k) { return st.items[k] || []; }));
-    if (st.waitingOn) items = items.filter(function (it) { return it.type === 'post' && it.waiting > 0; });
+    if (st.waitingOn) items = merge([kinds.indexOf('post') >= 0 ? waitingOf(st) : []]);
     return items;
   }
 
@@ -169,11 +203,17 @@
     if (ticket !== st.loading) return;
     var bad = got.slice(0, 2).filter(function (r) { return !r.ok; })[0];
     if (bad) { list.innerHTML = '<p class="cm-none"></p>'; list.firstChild.textContent = bad.error; return; }
+    var total = got[2].ok ? got[2].items.length : 0;
+    var older = await olderWaiting(got[0].items, got[0].next, total, function (cursor) {
+      return api.query(KINDS.post, { limit: 200, cursor: cursor });
+    });
+    if (ticket !== st.loading) return;
     st.items.post = got[0].items;
+    st.older = older.posts;
     st.items.comment = got[1].items;
     st.totals.post = typeof got[0].counts.posts === 'number' ? got[0].counts.posts : got[0].items.length;
     st.totals.comment = typeof got[1].counts.comments === 'number' ? got[1].counts.comments : got[1].items.length;
-    st.waiting = got[2].ok ? got[2].items.length : 0;
+    st.waiting = older.all ? Math.min(total, waitingSum(waitingOf(st))) : total;
     st.following = {};
     ((got[3].ok && got[3].data && got[3].data.following) || []).forEach(function (f) {
       st.following[Card.hostOf(f.url || f) || String(f.url || f).toLowerCase()] = true;

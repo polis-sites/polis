@@ -203,12 +203,50 @@ export function createPolis(options) {
 
   /** Make a site-relative image absolute on the source site (the default). */
   const defaultImage = (src) => (src.startsWith('/') ? site + src : src);
-  /** Map a link to another of the site's posts onto your website (the default: the same path there). */
-  const defaultLink = (href) => {
-    if (!display) return href.startsWith('/') ? site + href : href;
-    if (href.startsWith(site + '/')) return display + href.slice(site.length);
-    return href.startsWith('/') ? display + href : href;
+  /**
+   * The default resolveLink: a link to one of the site's posts goes to the same path on your website; every
+   * other link to the site (its feed, its terms, its app, a comment) stays on the site, where those live.
+   * Without a display website, a site-relative link is made absolute on the site.
+   */
+  const defaultLink = (href, post, posts) => {
+    const path = href.startsWith(site + '/') ? href.slice(site.length) : href.startsWith('/') && !href.startsWith('//') ? href : null;
+    if (path === null) return href;
+    if (display && isPostAddress(path, posts)) return display + path;
+    return site + path;
   };
+
+  /** Whether a site path is one of its posts' addresses: /posts/… .html, or a post's own path in the index. */
+  function isPostAddress(path, posts) {
+    const bare = path.split(/[?#]/)[0];
+    if (/^\/posts\/.+\.html$/.test(bare)) return true;
+    return Boolean(posts && posts.has(routeKey(bare)));
+  }
+
+  /** A path that could be a post's own address (two parts or more, not under posts/), so worth the index. */
+  function mightBeOwnPath(path) {
+    const k = routeKey(path.split(/[?#]/)[0]).slice(1);
+    return !k.startsWith('posts/') && ownPath(k.split('/').filter(Boolean).join('/')) !== '';
+  }
+
+  /**
+   * The addresses of the site's posts with their own path, read from its index only when a link in the
+   * markdown might be one; null when no link needs it or the index can't be read (the link stays on the site).
+   */
+  async function ownPostAddresses(markdown) {
+    if (!display || hooks.resolveLink) return null;
+    let needed = false;
+    for (const m of markdown.matchAll(/(?:^|[^!])\[[^\]]*\]\(([^)\s]+)/g)) {
+      const href = m[1];
+      const path = href.startsWith(site + '/') ? href.slice(site.length) : href.startsWith('/') ? href : null;
+      if (path !== null && mightBeOwnPath(path)) { needed = true; break; }
+    }
+    if (!needed) return null;
+    try {
+      const out = new Set();
+      for (const e of await readIndex()) if (e.type === 'post' && e.pagePath) out.add(routeKey(e.pagePath));
+      return out;
+    } catch { return null; }
+  }
 
   /** One index line as an Entry, or null for a line that is not one. */
   function entry(e) {
@@ -241,9 +279,10 @@ export function createPolis(options) {
     return out.sort(newestFirst);
   }
 
-  function rewrite(markdown, post) {
+  async function rewrite(markdown, post) {
     const img = hooks.resolveImage || defaultImage;
-    const link = hooks.resolveLink || defaultLink;
+    const posts = await ownPostAddresses(markdown);
+    const link = hooks.resolveLink || ((href, p) => defaultLink(href, p, posts));
     return markdown
       .replace(/(!\[[^\]]*\]\()([^)\s]+)/g, (_, pre, src) => pre + img(src, post))
       .replace(/(^|[^!])(\[[^\]]*\]\()([^)\s]+)/g, (_, b, pre, href) => b + pre + link(href, post));
@@ -345,7 +384,7 @@ export function createPolis(options) {
         frontmatter, markdown: '', raw,
         inReplyTo: String(irt.url || ''), rootPost: String(irt['root-post'] || irt.url || ''),
       };
-      c.markdown = rewrite(body, /** @type {any} */ (c));
+      c.markdown = await rewrite(body, /** @type {any} */ (c));
       return c;
     },
 
@@ -401,7 +440,7 @@ export function createPolis(options) {
         pagePath: '/' + pagePath(path), previous: [],
         frontmatter, markdown: '', raw,
       };
-      post.markdown = rewrite(body, post);
+      post.markdown = await rewrite(body, post);
       if (hooks.transformPost) post = await hooks.transformPost(post);
       return post;
     },
@@ -486,8 +525,8 @@ export function createPolis(options) {
       const address = '/' + pagePath(path);
       const ref = /** @type {any} */ ({ source: sourceURL, url: site + address, path, pagePath: address });
       if (hooks.resolvePath) return (display || site) + websitePath(ref);
-      const link = hooks.resolveLink || defaultLink;
-      return link(site + address, ref);
+      if (hooks.resolveLink) return hooks.resolveLink(site + address, ref);
+      return display ? display + address : site + address;
     },
 
     /**

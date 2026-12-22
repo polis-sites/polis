@@ -42,7 +42,6 @@ discovery-service/
     src/middleware/         # CORS, security headers, logging, operator auth
 
   schema/postgres.sql # Schema, applied idempotently on every boot
-  _archived/          # Retired adapters (Supabase Edge Functions)
 ```
 
 The StorageAdapter interface is the boundary between business logic and persistence. Core handlers are testable without any database or HTTP framework.

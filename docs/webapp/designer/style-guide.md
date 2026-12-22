@@ -25,7 +25,7 @@ avatar, or an icon for a settings group. Where a rule says *measured*, it was ch
 
 ## 1. Tokens
 
-Every v5 page declares the same `:root` tokens. Use the token, never its value.
+The owner app's pages declare these `:root` tokens (`frame.css`); a public site declares its own, from its theme (below). Use the token, never its value.
 
 ⚠️ **These are the owner app's CSS variables (`frame.css`), not the theme token contract.** The
 names overlap and mean different things: here `--bg-light` is the page and `--bg` the footer,
@@ -48,7 +48,7 @@ site's look is set through the contract ([themes](../../general/concepts/themes.
 | `--peach` / `--peach-soft` / `--peach-dim` | `#8a6c04` / `#6e5600` / `#b39a50` | polis gold: primary actions, write, enhance |
 | `--teal` / `--teal-soft` | `#0090b8` / `#00728f` | links, gather |
 | `--pink-soft` | `#7a4e20` | copper: message |
-| new / unread | `#c2412d` | the 6px dot only |
+| new / unread | `#c2412d` | the new dot only (6px on cards, 7px in the menu) |
 | wordmark | `#005a72` | the "polis" wordmark only |
 
 **Section accents.** Each signed-in section has one accent, used for the box stroke, the card stroke
@@ -63,7 +63,8 @@ site's look is set through the contract ([themes](../../general/concepts/themes.
 
 **The public site** is the author's page, not polis's: its accent is the theme's `--site`
 (`#397f84` by default) and its strokes `--site-line`. Anything coloured on the site derives from
-`--site` (`color-mix(in srgb, var(--site) N%, transparent)`), so a theme change carries through.
+`--site` (`color-mix(in srgb, var(--site) N%, transparent)`) or from the theme's second accent,
+`--accent-2` (counts, focus rings, commenters' links), so a theme change carries through.
 polis gold never appears on a public page.
 
 ### Type
@@ -72,17 +73,17 @@ Three families, each with one job:
 
 - **Inter** (`--font-ui`): interface. Handles, dates, buttons, menus, filters, labels.
 - **Newsreader** (`--font-content`): what people wrote. Titles, bodies, comments, event sentences.
-- **JetBrains Mono** (`--font-mono`): small uppercase labels, counts in filters, the footer, code.
+- **JetBrains Mono** (`--font-mono`): small labels, counts in filters, the footer, code.
 
 | Role | Spec |
 |---|---|
 | Title (card) | Newsreader 500 22px / 1.3, `--text` |
 | Section title (enhance group) | Newsreader 500 21px / 1.3, `--text` |
-| Body (collapsed post) | Newsreader 400 16.5px / 1.75, `--text-soft` (untitled: `--text`) |
+| Body (collapsed post) | Newsreader 400 16.5px / 1.75, `--text-soft` |
 | Second line (event link, bio, joined) | Newsreader 400 17px / 1.5, `--text-soft` |
-| Comment (in its panel) | Newsreader 400 16.5px / 1.7, `--text` |
+| Comment (in its panel) | Newsreader 400 16.5px / 1.7, `--text` (on the public site, 1.75, as a body) |
 | "replied to …" line | Newsreader 400 15px / 1.5, `--text-muted`, quoted title `--text-soft` |
-| Handle (gather first row) | Inter 500 13.5px, `--text`; the verb after it 13.5px `--text-soft` |
+| Handle (gather first row) | Inter 500 12.5px, `--text`; the verb after it 12.5px `--text-soft` |
 | Date / time | Inter 400 12.5px, `--text-muted` |
 | Footer row of a card | Inter 13px, `--text-muted`; counts in JetBrains Mono 500 13px |
 | Button (`.slim`) | Inter 500 13px, letter-spacing .02em; in a card, 12.5px |
@@ -103,23 +104,25 @@ a collapsed body opens over .5s. Everything respects `prefers-reduced-motion`.
 Identical on every page; only the section accent changes.
 
 - **Top bar** (`.topbar`): fixed, 64px (`--bar`), `--bg-light`, 20px side padding. Left: the
-  wordmark (signed out) or your mark (signed in). Right of the column: the section menu.
+  wordmark (signed out) or your mark (signed in). Right of the column: the section menu. On the
+  public site the author's mark and handle sit at the left, and the wordmark is in the footer.
 - **The section box** (`.box`): 44px tall, 10px from the top, radius 12, `--surface`, 1px stroke in
   the section accent. It holds the section's own controls (search, filters, the + button) at the
   left and the current section's name at the right; the other sections sit outside it.
-- **Menu items** (`.way`): Inter 500 13px, 8px 12px padding, radius 8, `--text-muted`; the current
+- **Menu items** (`.way`): Inter 500 13px, 8px 12px padding (8px 10px on the public site), radius 8, `--text-muted`; the current
   one in its section colour. Order is always **gather, write, message, enhance** (gather leads, 2026-11-17), the current one
   moving into the box.
-- **Menu spacing**: items sit 2px apart. The current one sits 5px in from the box's right edge, and
-  the next one only 4px after it, just clear of the box's stroke, whether the others trail outside
-  the box or tuck inside it. ⛔ No extra air at the box's edge: a wider gap there leaves the
-  second item looking detached from the current one (2026-11-18). The same in the owner's app and on
-  the public site (v5.css `.menu .trail`).
+- **Menu spacing**: items sit 2px apart. In the owner app the current one sits 5px in from the box's
+  right edge and the next one 6px after it (the 2px gap and a 4px margin), just clear of the box's
+  stroke, whether the others trail outside the box or tuck inside it. On the public site the current
+  one sits 7px in and the trail starts 4px past the box (v5.css `.menu .trail`). ⛔ No extra air at
+  the box's edge: a wider gap there leaves the second item looking detached from the current one
+  (2026-11-18).
 - **Filters** (`.views button`): Inter 500 12.5px, 5px 11px, radius 7, inside a 3px-padded tray;
   the active one `--surface` with a hairline and the section accent. A count precedes its noun
   ("6 comments"); a waiting or new count carries the red dot.
 - **Column** (`.col`): max 680px, centred, 24px side padding, content starting 18px under the bar,
-  140px clear at the bottom.
+  140px clear at the bottom (on the public site, the footer's height plus 60px: 112px).
 - **Footer** (`.foot`): fixed, 52px (`--foot`), `--bg`, JetBrains Mono 12px.
 - **Hints** (`.hint`): `--panel`, 12.5px / 1.45, 9px 12px, radius 8, max 300px, from the top right,
   gone after about three seconds. A hint explains; it never asks.
@@ -150,11 +153,10 @@ mark's letter.
 
 There are two kinds of first row, and which one a card gets depends on whose page it is:
 
-- **Your own things** (write, the public site, enhance): **the mark, then the date**; `edit` at
+- **Your own things** (write, the public site): **the mark, then the date**; `edit` at
   the right of the same row, for the owner only. No handle: on your own page it goes without saying.
 - **Other people's things** (gather, onboarding's gather): **the mark, the handle, then what they
-  did** ("followed you", "commented on", "blessed your comment on", "joined polis", "followed by
-  …"), **and the time at the right**. A post has no verb: its first row is just the handle.
+  did** ("followed you", "commented on", "blessed your comment on", "joined polis"), **and the time at the right**. A post has no verb: its first row is just the handle.
 
 ### The second line
 
@@ -171,8 +173,8 @@ top of the text's ink. The margins that produce 15px differ with the font:
 
 ### The body
 
-A collapsed post shows **three full lines, and the fourth fades** (`max-height: 7em`, mask from
-`calc(100% - 1.75em)`). A piece that fits **does not fade at all** (`.fits`, set by measuring). A
+A collapsed post shows **three full lines, and the fourth fades** (`max-height: 7em`, with a 1.75em
+veil in the card's colour over the last line). A piece that fits **does not fade at all** (`.fits`, set by measuring). A
 click on the card opens the whole piece; another folds it.
 
 ### An action link
@@ -188,15 +190,17 @@ another class, and never a colour of a writer's:** `style` never reaches a body,
 
 A comment someone wrote, shown as the subject of a card (yours on write and the site; another
 person's on gather), sits in a **quiet panel**: 10px 16px 11px 15px padding, a 2px rule at its left
-edge, radius 0 10px 10px 0, and a faint tint. Gold on write and gather
-(`rgba(179,154,80,.55)` rule, `rgba(138,108,4,.045)` tint); the theme's `--site` on the public site
-(45% rule, 5% tint). Full-colour type. It marks the comment without competing with titles.
+edge, radius 0 10px 10px 0, and a faint tint. Gold on write
+(`rgba(179,154,80,.55)` rule, `rgba(138,108,4,.045)` tint), teal on gather (`rgba(0,114,143,.45)`
+rule, `.045` tint); the theme's `--site` on the public site (`--site-mid`, a 50% rule; 5% tint). Full-colour type. It marks the comment without competing with titles.
 
 ### Actions
 
-- **Under the words, on their margin**, nudged in 10px: Follow, Follow back. Never in a corner.
-- **On the first row, at the right**: `edit` (owner only). Nothing else.
-- **In the footer**: everything about the piece (link out, counts, reply).
+- **Under the words, on their margin**, 12px below them: Follow (`+ Follow`, then `✓ Following`).
+  Never in a corner. (Follow back is offered in message's picker, not on a card.)
+- **On the first row, at the right**: `edit` (owner only); on a person card, the link out.
+- **In the footer**: everything about the piece (counts, copy, link out). On another site's post the
+  comment count is also how a reply begins, so the footer has no reply link of its own.
 
 ### The footer
 
@@ -204,8 +208,8 @@ A 1px `--line` rule 22px under the body, the row 16px under the rule, items 22px
 Order, left to right:
 
 1. **At the left, counts**: comments, then waiting (a count also closes the thread it opened)
-2. **At the right**: copy the link, the link-out icon (inside the app only), then reply; on the
-   site, the terms chip, then copy
+2. **At the right**: copy the link, then the link-out icon (inside the app only); on the site, the
+   terms chip, then copy
 
 "show less" sits above the rule, at the right, in quiet italics, while a card is open. The thread
 opens under the footer with no second rule. The footer itself is not a click target.
@@ -214,7 +218,7 @@ A card with nothing for its footer has no rule.
 
 ### Links out
 
-**Inside the app** (write, gather, onboarding) a published piece has a link-out icon, first in its
+**Inside the app** (write, gather, onboarding) a published piece has a link-out icon, last in its
 footer: the app is not the published page, and this is the way there. **On the public site** there
 is none: the reader is already on the published page. A post's **title** is the link to its own
 page (its date, when it is untitled); a comment's **quoted post title** links to that post.
@@ -223,15 +227,15 @@ page (its date, when it is untitled); a comment's **quoted post title** links to
 
 | Card | First row | Second line | Then | Footer |
 |---|---|---|---|---|
-| Post, yours (write) | mark · date · *edit* | title | body | link out · comments · waiting |
-| Post, yours (site) | mark · date · *edit* | title (links to its page) | body | comments · terms |
-| Post, theirs (gather) | mark · handle · time | title | body · Follow (Discover) | link out · comments · reply |
-| Untitled post | as above | opening words (`--text`) | | as above |
-| Comment, yours (write) | mark · date · *edit* | replied to "…" on site | comment panel | link out |
-| Comment, yours (site) | mark · date · *edit* | replied to "…" (links) on site | comment panel | none |
-| Comment, theirs (gather) | mark · handle · commented on · time | post title (link) | comment panel | reply |
-| Event (gather) | mark · handle · verb · time | link or sentence, if any | Follow / Follow back | none |
-| Person (Discover) | mark · handle · followed by … | bio | Follow | none |
+| Post, yours (write) | mark · date · *edit* | title | body | comments · waiting · copy · link out |
+| Post, yours (site) | mark · date · *edit* | title (links to its page) | body | comments · terms · copy |
+| Post, theirs (gather) | mark · handle · time | title | body | comments (also how a reply begins) · copy · link out |
+| Untitled post | as above | opening words | | as above |
+| Comment, yours (write) | mark · date · *edit* | replied to "…" on site | comment panel | copy · link out |
+| Comment, yours (site) | mark · date | replied to "…" (links) on site | comment panel | shown · terms · copy |
+| Comment, theirs (gather) | mark · handle · commented on · time | replied to "…" (links) on site | comment panel | copy · link out |
+| Event (gather) | mark · handle · verb · time | link or sentence, if any | Follow, for a new follower | none |
+| Person (Discover) | mark · handle · how you stand (mutual, follows you) · link out | their latest post's title | Follow | none |
 | Conversation (message) | mark · latest message · *time · handle at right* | | thread when open | none |
 | Settings group (enhance) | icon mark · group title | summary | rows when open | none |
 
@@ -249,9 +253,9 @@ Rule 1 is optical: it is the letters that line up, not their boxes. On the publi
 from the fonts' own metrics, so they hold whatever font a theme chooses: the mark's letter is centred
 in its circle by its cap height, each piece of text on the first row by its x-height, and a title's
 first line is trimmed to its cap height under a 15px margin (CSS `text-box`; a browser without it
-centres whole lines, a little lower). Elsewhere, small offsets (`top: -.5px`, `padding-top: 3px`) in the
-v5 stylesheets are the measured corrections that achieve this for a given font and size, each
-commented *measured*. Change a font, size or line height there and re-measure: render at 1x and 2x,
+centres whole lines, a little lower). Elsewhere, small offsets in the v5 stylesheets (such as `top: -.5px` on
+the first row's handle and verb) are the measured corrections that achieve this for a given font and
+size; only some are commented *measured*, so treat every such offset as one. Change a font, size or line height there and re-measure: render at 1x and 2x,
 find the mark's circle and the text's x-height band from pixels, and compare. At 1x the letter and the
 text each land on whole pixels on their own, so they can part by one device pixel.
 
@@ -288,7 +292,8 @@ does.
 ## 5. Words
 
 - **Times.** Streams of what other people did (gather, message) use relative time: "just now", "2h",
-  "yesterday", then a date without the year ("10 Nov"). Archives of your own work (write, the site)
+  "yesterday", then a date, with the year only when it is not this year ("10 Nov",
+  "10 Nov 2025"). Archives of your own work (write, the site)
   use the full date ("28 Aug 2026").
 - **Handles** appear only where whose it is is a question: on gather and message, yes; on write and
   your own site, no.

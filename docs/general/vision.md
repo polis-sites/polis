@@ -145,12 +145,17 @@ None of this is a prediction that the web *will* turn this way. It is a bet that
 
 polis did not invent cryptographic identity, owned data, or applications-as-views — it assembles them in a particular way. Several efforts share parts of the same horizon; this is a quick orientation for readers who know them, not a scorecard, and several are kindred work rather than rivals.
 
-| Project | Shared ground | Where polis is its own thing |
+| Project | Shared ground | Where polis differs |
 |---|---|---|
-| **IndieWeb** | Own your domain; your site is your identity; publish on your own site, syndicate outward | The same philosophy, productized and cryptographically signed — a protocol and tools, not a kit you assemble yourself |
-| **AT Protocol / Bluesky** | Portable key-based identity; signed personal data; applications as views over data you own | No server needed to publish — your content is static files and a real, indexable website, in human-readable markdown, not binary repositories (receiving messages does need one) |
-| **Nostr** | Your keypair is your identity; content is signed | Identity is a domain, not a raw key; your content is durable files on your own site, not events held by relays that may drop them |
-| **ActivityPub / Mastodon** | Decentralized social, no single owner | No instance to join or be bound to; your identity is not an account on someone else's server |
-| **Solid** | You own your data; applications request access to it | Plain files on the open web — not a personal-server-plus-linked-data stack — lighter, and a website by default |
+| **IndieWeb** | Own your domain; your site is your identity; publish on your own site first | polis signs every post and comment with the site's key. Its pages carry microformats (`h-entry`, `h-card`) and an Atom feed; it does not use Webmention, Micropub or IndieAuth |
+| **AT Protocol / Bluesky** | A domain as your handle; signed personal data; applications as views over data you own | No personal data server to run: the public side is static files, each signed on its own, rather than a signed repository on a PDS |
+| **Nostr** | Signed content; a domain can point to your key (NIP-05) | The domain is the identity, not a pointer to it; content is files on your own site, not events held by relays; keys rotate with a published history |
+| **ActivityPub / Mastodon** | Decentralized social, no single owner | No instance or inbox server; signatures are on the content, not only on server-to-server requests |
+| **Solid** | You own your data; applications request access to it | Plain, public files on the open web, each signed, rather than a server that controls who reads; a website by default |
 
-What none of them is, and polis is: **static files on your own domain — a real, indexable website — signed by your key, already useful with zero other users, and able to syndicate *into* the networks above rather than having to defeat them.**
+What none of them is, and polis is: **static files on your own domain — a real, indexable website — signed
+by your key, already useful with zero other users, and built to syndicate *into* the networks above rather
+than having to defeat them.** Today that means a feed: every v5 site publishes an Atom feed any reader can
+follow. There is no bridge of polis's own into these networks; see
+[polis beside Nostr, AT Protocol, ActivityPub, IndieWeb, Solid and s@](concepts/compared.md) for where
+polis is worse and what is undecided.

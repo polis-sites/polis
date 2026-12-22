@@ -21,7 +21,7 @@ import (
 // ⚠️ Three hand-maintained lists have to agree about event types:
 //
 //  1. bundle.go's per-type `Emits` — what a bundle DECLARES.
-//  2. discovery-service/core/validation.ts's POLIS_CLIENT_ALLOWED_TYPES — what
+//  2. the discovery service's core/validation.ts's POLIS_CLIENT_ALLOWED_TYPES — what
 //     the DS ACCEPTS from a client.
 //  3. docs/general/reference/pql-vocabulary.json — view aliases only; a
 //     fully-qualified type passes through, so it needs no entry per type.
@@ -32,7 +32,7 @@ var publishEventLiteral = regexp.MustCompile(`stream\.PublishEvent\(\s*"([^"]+)"
 
 // repoRoot walks up from the package directory to the directory holding both
 // modules. Returns "" when the layout is not the planning repo — the public
-// public mirror (polis-sites/polis) does not carry discovery-service/.
+// public mirror (polis-sites/polis) does not carry the discovery service, which has its own repository.
 func repoRoot(t *testing.T) string {
 	t.Helper()
 	dir, err := filepath.Abs(".")
@@ -118,10 +118,10 @@ func TestEveryPublishedEventTypeIsClientAllowed(t *testing.T) {
 	if root == "" {
 		t.Skip("not the planning repo layout")
 	}
-	validation := filepath.Join(root, "discovery-service", "core", "validation.ts")
+	validation := filepath.Join(dsTree(root), "core", "validation.ts")
 	data, err := os.ReadFile(validation)
 	if err != nil {
-		t.Skipf("discovery-service is not present in this checkout, so the allowlist half of the drift check did not run: %v", err)
+		t.Skipf("the discovery service source (POLIS_DS_REPO, or ../polis-ds) is not present, so the allowlist half of the drift check did not run: %v", err)
 	}
 
 	start := strings.Index(string(data), "POLIS_CLIENT_ALLOWED_TYPES = [")
@@ -160,9 +160,9 @@ func TestActorEventsAreOnBothLists(t *testing.T) {
 	for _, e := range DefaultCoreBundle().AllEmittedEvents() {
 		declared[e] = true
 	}
-	data, err := os.ReadFile(filepath.Join(root, "discovery-service", "core", "validation.ts"))
+	data, err := os.ReadFile(filepath.Join(dsTree(root), "core", "validation.ts"))
 	if err != nil {
-		t.Skipf("discovery-service not present: %v", err)
+		t.Skipf("the discovery service source (POLIS_DS_REPO, or ../polis-ds) is not present: %v", err)
 	}
 
 	for _, typ := range []string{

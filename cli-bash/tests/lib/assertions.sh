@@ -185,6 +185,17 @@ assert_json_error_code() {
     return 0
 }
 
+# Assert two strings are the same
+# Usage: assert_equals "expected" "actual" "what it is"
+assert_equals() {
+    if [[ "$1" == "$2" ]]; then
+        log "  [OK] $3"
+        return 0
+    fi
+    log_error "[FAIL] $3: want \"$1\", got \"$2\""
+    return 1
+}
+
 # Assert JSON success response
 # Usage: assert_json_success "$json" "command_name"
 assert_json_success() {

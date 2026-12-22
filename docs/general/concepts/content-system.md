@@ -1072,7 +1072,7 @@ For explicit events (published via `POST /v1/stream`), the signed payload is:
 JSON.stringify({ type: eventType, payload: payloadObject })
 ```
 
-For side-effect events, the signature comes from the original DS mutation (e.g., the post registration signature, the blessing grant signature).
+For side-effect events, the signature is the one on the request that caused it (e.g., a blessing grant's). An event caused by a registration (a post, comment, tag, attestation or site) is served without one.
 
 ### Validation Rules
 

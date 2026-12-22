@@ -1,6 +1,6 @@
 {
   "name": "@polis-pub/sdk",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "Build a website on a polis site: read its posts, comments and network from its own published files, and carry polis's social layer.",
   "repository": {
     "type": "git",

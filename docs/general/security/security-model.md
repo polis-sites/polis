@@ -342,21 +342,22 @@ so that cannot happen:
 | What tells the formats apart | Where |
 |---|---|
 | **The family, from the first byte.** A markdown signing base begins `---` and always ends with a newline; canonical JSON begins `{` and has no trailing newline; the two line-oriented messages begin with their own label (`pub.polis.public_key_messages`, `pub.polis.dm.protection_status`) | every format |
-| **The member sequence, inside the JSON family.** Each format serialises a fixed list of members in a fixed order, and no two lists agree: those that begin with `type` differ at the second member (`terms` for the licence, `issuer` for an attestation, `url` for a content registration, `source_url` for a relationship, `payload` for a stream event); those that begin with `version` differ at the second (`following` for the follow list, `comments` for the blessing list) and the DS registration's `version` is a number where theirs is a string; those that begin with `action` carry a different `action` value (`query`, `key-rotation`, `site-branched`, `deliver`, `register`, `unregister`); the actor registry and an actor's countersignature differ at the third member (`actors`, `domain`). A content registration's rows share one member list and differ by their `type` value, which is signed | the JSON family ([signing base](../../signet/spec/signing-base.md), [DS API](../../ds/developer/api-reference.md)) |
+| **The member sequence, inside the JSON family.** Each format serialises a fixed list of members in a fixed order, and no two lists agree: those that begin with `type` differ at the second member (`terms` for the licence, `issuer` for an attestation, `url` for the older form of a content registration, `source_url` for a relationship, `payload` for a stream event); those that begin with `version` differ at the second (`following` for the follow list, `comments` for the blessing list) and the DS registration's `version` is a number where theirs is a string; those that begin with `action` carry a different `action` value (`content-register`, `query`, `key-rotation`, `site-branched`, `deliver`, `register`, `unregister`); the actor registry and an actor's countersignature differ at the third member (`actors`, `domain`). A content registration's rows share one member list and differ by their `type` value, which is signed | the JSON family ([signing base](../../signet/spec/signing-base.md), [DS API](../../ds/developer/api-reference.md)) |
 | **Values cannot forge structure.** Every value is a JSON string or number, escaped by the serialiser, so no value can supply the `"`, `,` or `:` that another format's member list would need | the JSON family |
 | **Type is inside the signature.** A post and a comment are both markdown, but `type:` is in the signed frontmatter, so a post's signature verifies as a comment only if its signed bytes already said it was one | markdown |
 
 **The exceptions, stated.**
 
-- ⚠️ **A DS content unregister and a content unpublish sign identical bytes** (`{"type","url","timestamp"}`, with
-  the agent marker when present). Within the five-minute freshness window, someone holding a captured request
-  of one could present it as the other. Both are the owner's own request to take that item down, and the
-  request travels only between the site and the discovery service over TLS, so the exposure is small; the two
-  differ in what they cascade to (an unpublish also releases the post's blessings). Telling them apart means a
-  new request format, accepted beside the old one.
+- **A DS content unregister and a content unpublish sign identical bytes** (`{"type","url","timestamp"}`, with the
+  agent marker when present), and one still can't be presented as the other: `type` is signed, unregister accepts only
+  tags and unpublish only posts and comments. A test holds that no type is accepted by both.
 - **A signed query** (`{"action":"query","domain","timestamp"}`) is not bound to the path it was sent with: for
   its five minutes it reads anything that domain may read. That is replay within a request type, not confusion
   between types (Section 7.5).
+- **The discovery service's own signatures share `file` too**: its signed answers, its countersignature on a
+  registration and its witness records. They stay apart by their members: only a witness or a countersignature has an
+  `action`, which no answer has at its top level, and what a caller can influence is values, never member names.
+  Giving each its own namespace would stop every verifier already released from checking them.
 - **`file` is `ssh-keygen`'s default namespace.** Anything else signed with a polis site's key under
   `ssh-keygen -Y sign -n file` could in principle be offered as polis content. Use the key for polis only.
 
@@ -510,8 +511,8 @@ The reference implementation is `cli-go/pkg/policy`.
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | Attacker re-submits a previously valid signed message |
-| **Mitigation** | **Most** signed requests carry a timestamp inside the signed bytes, accepted only within a freshness window — ±5 minutes at the discovery service, ±2 minutes for instance-to-instance DM delivery. ⛔ **Two do not, and the table below says which.** A replayed DM is dropped by its message ID, which is derived from the transport nonce |
-| **Residual risk** | A request replayed inside its freshness window is accepted again; for a registration that re-applies the same state. There are no sequence numbers. ⛔ **And the two requests with no freshness field can be replayed indefinitely** — see below |
+| **Mitigation** | **Most** signed requests carry a timestamp inside the signed bytes, accepted only within a freshness window — ±5 minutes at the discovery service, ±2 minutes for instance-to-instance DM delivery. **Three are still accepted without one from older software, and the table below says with what limits.** A replayed DM is dropped by its message ID, which is derived from the transport nonce |
+| **Residual risk** | A request replayed inside its freshness window changes nothing at the discovery service: it takes a stream event once, and registrations, removals, blessing decisions and follows only in the order they were signed. One thing is still open inside the window: a signed read is not bound to what it reads (see *Signature Domain Separation*) |
 
 #### Which signed requests carry a freshness window
 
@@ -529,13 +530,19 @@ request is what its canonical covers, not what the request contains.
 | Signed `GET` reads (`X-Polis-Timestamp`) | ✅ ±5 min | |
 | Instance-to-instance DM delivery | ✅ ±2 min | plus message-ID replay rejection |
 | `POST /v1/stream` | ⚠️ **in transition** | the timestamp lives inside `payload` and is enforced **when present**. Clients from 0.70.0 send it; older ones do not, and are still accepted, so a captured publish from an older client replays until that window closes |
-| `POST /v1/sites` — **register** | ⛔ **none** | deliberate. Registration is keyed by domain and upserts, so a replay re-applies the same row and grants nothing an attacker did not already have |
-| `POST /v1/content` — **register** | ⛔ **none** | ⚠️ **not deliberate.** The canonical is `{type, url, version, author, metadata}` with no freshness field, so a captured registration replays indefinitely — including to **restore content the author has since unpublished**, because the upsert clears the removed state |
+| `POST /v1/sites` — **register** | ✅ ±5 min | an older client's request, with no time in it, is accepted only for a domain the service has never registered |
+| `POST /v1/content` — **register** | ✅ ±5 min | an older client's request, with no time in it, is refused when it would bring back something its author removed, or an older version. A post's has always signed its time in `metadata.last_updated_at`, which is checked |
 
-⭐ **The discovery service no longer publishes the per-record `signature` on
-`GET /v1/content`**, so the tuple needed for that last replay cannot be collected from the
-service itself. Anyone who collected one before 2026-09-21 still holds a working one:
-withholding the signature narrowed who can start, it disarmed nobody already holding.
+⭐ **A registration can no longer undo what its author did later.** Until this change a content registration signed no
+time, and the discovery service published its signature on the stream, so anyone could send it again and bring back a
+post its author had unpublished; a site registration could be replayed the same way after its owner left, with a name
+and email of the sender's choosing. Now the service keeps the signed time of the last request it accepted for each
+address and refuses one that is not later, reads a site's name and email only from the site itself, and serves no
+registration's signature on the stream or from `GET /v1/content`.
+
+⚠️ **What remains, until older clients' requests are refused outright:** a content registration with no time in it can be
+replayed for an address the service holds no record of at all, which happens only after an account deletion, and only
+while the same key is still published for that domain.
 
 ### 7.6 Impersonation (Author Spoofing)
 
@@ -743,6 +750,14 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 | **Mitigation** | Loopback is not an authentication boundary, so it is not the owner's sign-in on its own. Each start makes a random secret, writes it to `.polis/serve/launch-secret` (mode `600`, in a `700` directory, replacing anything planted at that address) and prints a one-time link; opening it sets the secret as an HttpOnly, `SameSite=Strict` cookie and drops the code from the address. A request is the owner only with that cookie or the `X-Polis-Launch-Secret` header, compared in constant time; without it the API answers 401 and the app's pages say how to get in. The public pages stay readable, as on the web. A page from another site is still refused as the owner even with the cookie (`Origin`, `Sec-Fetch-Site`), and a `Host` that is not a loopback name is refused outright (DNS rebinding) |
 | **Residual risk** | ⚠️ **A program running as the owner's own account is out of scope**: it can read the secret file, and the site's private key beside it. ⚠️ Browsers send `localhost` cookies to every port, so a page another local account serves on a different port, opened in the owner's browser, receives the cookie for as long as this start runs. The link works once and each start makes a new secret |
 
+### 7.30 Server-Side Request Forgery Through a Site's Domain
+
+| Aspect | Detail |
+|--------|--------|
+| **Attack** | The discovery service reads a site's key from the domain the caller names. Someone names a domain that points inside the service's own network (by its DNS records, a redirect, or a name such as `alice.com@10.0.0.1`), or one that reads as someone else's |
+| **Mitigation** | Every endpoint accepts only a plain domain name. The name is resolved once, refused if any address it gives is not public, and the connection is made to the address that was checked, with the certificate checked against the name, so a second DNS answer changes nothing. Redirects (at most three, none for a wake) are held to the same rules. When a key can't be read the caller is told only that; what the target answered goes to the operator's log |
+| **Residual risk** | How long a refusal takes can still hint at what was tried. A caller can make the service fetch `/.well-known/polis` from any public domain, within the per-client limits |
+
 ---
 
 ## 8. Feature Security Analysis
@@ -890,7 +905,7 @@ Rate limiting is enforced at every network boundary, returning `429` with a `Ret
 | **DM — per sender + global** | Inbound DM delivery, per recipient site, checked by the recipient after verification | 10/sender/hr, 100/hr global (configurable via `POLIS_DM_RATE_*`) |
 | **Hosted — per claimed sender + per tenant** | Inbound DM delivery at the hosting edge, **before** the recipient verifies anything | the same 10/sender/hr and 100/hr budgets (`POLIS_DM_RATE_*`) |
 
-Every DS write first passes the per-IP `write-preauth` budget, before its handler runs. The per-domain limits for site registration and unregistration, key rotation and relationship updates are then checked before any signature verification or outbound `.well-known/polis` fetch; content registration and stream publish check theirs after the signature verifies. A recipient's own DM rate checks run after the timestamp and signature checks (Section 7.14), so they bound what a verified sender may deliver rather than protecting against unverified floods. On `polis.pub` the hosting edge adds a budget in front of them, charged to the sender the request claims to be, with the trade-off stated in Section 7.14; a claimed sender that is not a well-formed domain name is refused there outright, before it can key anything. Their counters are in memory, per recipient site and per process, and start again after a restart. Memory is bounded first by the limiters themselves: each one drops expired counters as it goes, at a cost that stays flat however many distinct callers it has seen, and Reaper's periodic sweep of the hosted per-IP and per-email maps is the backstop behind that.
+Every DS write first passes the per-IP `write-preauth` budget, before its handler runs. Every per-domain limit is counted only after the request's signature verifies, so requests a site did not sign cannot spend its limit and keep it from rotating a key or unpublishing; the per-IP budget is what bounds those. A recipient's own DM rate checks run after the timestamp and signature checks (Section 7.14), so they bound what a verified sender may deliver rather than protecting against unverified floods. On `polis.pub` the hosting edge adds a budget in front of them, charged to the sender the request claims to be, with the trade-off stated in Section 7.14; a claimed sender that is not a well-formed domain name is refused there outright, before it can key anything. Their counters are in memory, per recipient site and per process, and start again after a restart. Memory is bounded first by the limiters themselves: each one drops expired counters as it goes, at a cost that stays flat however many distinct callers it has seen, and Reaper's periodic sweep of the hosted per-IP and per-email maps is the backstop behind that.
 
 
 ### 8.12 Dependencies and Builds
@@ -1070,7 +1085,7 @@ today, and experimental). What it holds, and who can act through it:
 | **No identity-key pinning** | Clients fetch the key fresh on every verification, so a substituted `public_key` is trusted on first contact. A DM recipient's *messages* key is pinned on first use by the sender's site, with fingerprints to compare out of band (Section 8.8); on a hosted sender that check runs on the host's code, so a swap by the sender's own host is made harder and visible, not impossible ([dm-encryption.md](dm-encryption.md#key-substitution)) | TOFU (Trust On First Use) identity-key pinning, possibly anchored on the DS's first-seen key history. JUDGE's key-continuity monitoring (Section 8.10) is a partial mitigation today, alerting on unexpected key changes for hosted tenants. Self-signing the identity file does *not* help — its proof verifies against the same key the file declares |
 | **No forward secrecy** | Key compromise exposes all past signatures (though content is public anyway) | N/A for public content system |
 | **Unencrypted private keys** | Keys stored without password protection, so anything that can read the file — including every backup of it — can sign as the site | Optional passphrase encryption |
-| **No trusted timestamps** | Self-reported timestamps could be backdated or future-dated. A discovery service's witness countersignature records when that service saw a registration or key rotation ([witness spec](../../signet/spec/witness.md)), but only for what was registered with it, and nothing requires one | Timestamping authority or blockchain anchoring |
+| **No trusted timestamps** | Self-reported timestamps could be backdated or future-dated. A discovery service's witness countersignature records when that service saw a registration or key rotation ([witness spec](../../signet/spec/witness.md)), but only for what was registered with it, and nothing requires one | A timestamping authority |
 | **Single key per site** | No key delegation or sub-keys. A person or program acting for a site signs with the site's one key, so a signature cannot show which of them acted. An operator can publish a signed registry of the separate actor sites it runs ([custody spec](../../signet/spec/custody.md)); that registry records expected actions and enforces nothing, and does not change what a signature made with a site's own key shows. A key a site grants to someone else, and can revoke, is not implemented | Delegated, revocable sub-keys; hierarchical key model |
 | **No content encryption for public types** | Public content (posts, comments) is unencrypted by design. Direct messages are end-to-end encrypted (NaCl box) and stored at rest as that same ciphertext. | Per-reader encryption for public content |
 | **No multi-signature** | No support for content requiring multiple signers | Multi-sig threshold signatures |
@@ -1144,6 +1159,9 @@ Integration with hardware security modules (HSMs) or hardware keys:
 
 | Date | Change |
 |------|--------|
+| 2026-12-22 | Sections 7.5, 7.30 and *Signature Domain Separation*: the discovery service takes an event once and acts in the order they were signed; it accepts only plain domain names and never connects to a private address; its own signatures' shared namespace is stated. Corrected: an unregister could never be replayed as an unpublish, which this page had said since 2026-12-18 |
+| 2026-12-22 | Section 7.5: registrations carry a signed time; the discovery service refuses one older than what its author did since, reads a site's name and email only from the site, and serves no registration signature on the stream |
+| 2026-12-22 | Section 8.11: the discovery service counts every per-domain write limit after the signature verifies, so unsigned requests can no longer spend a site's limits |
 | 2026-12-21 | Section 8.15: a separate domain for user sites is described as the alternative considered, without named triggers |
 | 2026-12-19 | Section 8.11: every public route of a site's server has a per-client limit, the capability descriptor and enrolment included; sign-in and recovery refusals now carry `Retry-After` |
 | 2026-12-18 | Section 4: why the signed formats sharing the namespace `file` cannot be read as one another, the two exceptions (a content unregister and unpublish sign the same bytes; a signed query is not bound to its path), and that a new signed type takes its own namespace. Section 5: why the discovery service's key id sits outside its signature (a lookup hint that fails closed), and the service's own signed key history. Added 8.14 (browser security headers: HSTS preload, `Referrer-Policy`, `Permissions-Policy`; comment images shown as links) and 8.15 (tenants share `polis.pub`'s domain: why, the single control and what enforces it, what it does not cover, and what would force a separate user-site domain) |

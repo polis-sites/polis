@@ -122,7 +122,7 @@ func PublishEvent(eventType string, payload map[string]interface{}, privateKey [
 	// ⛔ The caller's map is NOT mutated. These maps are built by callers that
 	// reuse and re-read them; stamping a timestamp into one would leak a stale
 	// value into the next publish.
-	payload = withEventTimestamp(payload, time.Now().UTC().Format(time.RFC3339))
+	payload = withEventTimestamp(payload, discovery.SignedNow())
 
 	canonical, err := discovery.MakeStreamCanonicalJSON(eventType, payload)
 	if err != nil {

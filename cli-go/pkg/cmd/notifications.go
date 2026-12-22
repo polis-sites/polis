@@ -5,8 +5,8 @@ package cmd
 import (
 	"fmt"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"io"
 	"os"
-	"strings"
 
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/notification"
@@ -96,19 +96,20 @@ func handleNotificationsList(args []string) {
 		exitError("Failed to list notifications: %v", err)
 	}
 
-	// Also fetch pending blessings from discovery service
+	// Also this site's own comments whose blessing is still pending
 	var pendingBlessings []map[string]interface{}
 
 	baseURL := os.Getenv("POLIS_BASE_URL")
 
 	if discoveryURL == "" {
-		noteDSSkipped("fetching pending blessing requests (local notifications are listed)")
+		noteDSSkipped("looking for your comments awaiting a blessing (local notifications are listed)")
 	} else if baseURL != "" {
 		domain := extractDomain(baseURL)
 		privKey, _ := loadPrivateKey(dir)
 		client := discovery.NewAuthenticatedClient(discoveryURL, domain, privKey)
 
-		// Get pending blessings via relationship-query
+		// A blessing's actor is the commenter, so actor= asks for the requests
+		// this site made. Those made to it are `polis blessing requests`.
 		resp, err := client.QueryRelationships("pub.polis.comment.blessing", map[string]string{
 			"actor":  domain,
 			"status": "pending",
@@ -157,16 +158,19 @@ func handleNotificationsList(args []string) {
 		}
 
 		if len(pendingBlessings) > 0 {
-			fmt.Printf("[i] === Pending Blessing Requests (%d) ===\n", len(pendingBlessings))
-			for _, b := range pendingBlessings {
-				inReplyTo := b["in_reply_to"].(string)
-				parts := strings.Split(inReplyTo, "/")
-				shortPath := parts[len(parts)-1]
-				fmt.Printf("  #%v: %s on %s\n", b["id"], b["author"], shortPath)
-			}
-			fmt.Println()
-			fmt.Println("[i] Run 'polis blessing requests' for details, or 'polis blessing grant <id>' to approve.")
-			fmt.Println()
+			printCommentsAwaitingBlessing(os.Stdout, pendingBlessings)
 		}
 	}
+}
+
+// printCommentsAwaitingBlessing lists this site's own comments that a post's
+// author has not decided. It names no command: the decision is not this site's.
+func printCommentsAwaitingBlessing(w io.Writer, pending []map[string]interface{}) {
+	fmt.Fprintf(w, "[i] === Your Comments Awaiting a Blessing (%d) ===\n", len(pending))
+	for _, b := range pending {
+		fmt.Fprintf(w, "  %v\n    on %v\n", b["comment_url"], b["in_reply_to"])
+	}
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "[i] The author of each post decides.")
+	fmt.Fprintln(w)
 }

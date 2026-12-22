@@ -192,7 +192,7 @@ func sendUnpublish(site storage.Site, it announce.Item, baseURL, dsURL string, k
 		if strings.HasPrefix(it.Of, commentSourcePrefix) {
 			dsType = "pub.polis.comment"
 		}
-		url, ts := strings.TrimRight(baseURL, "/")+"/"+it.Of, time.Now().UTC().Format(time.RFC3339)
+		url, ts := strings.TrimRight(baseURL, "/")+"/"+it.Of, discovery.SignedNow()
 		sig, err := signing.SignContent([]byte(discovery.MakeContentUnpublishCanonicalJSON(dsType, url, ts)), key)
 		if err != nil {
 			return fmt.Errorf("sign the unpublish request: %w", err)

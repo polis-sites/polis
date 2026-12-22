@@ -51,12 +51,15 @@ polis init                                 # asks your name, your terms and Rosi
 polis serve --port 8765                    # leave it running; it opens your app
 ```
 
+`polis serve` is part of the program the installer puts in place; a command-line-only build says it needs the bundled
+binary.
+
 In a second terminal, in `my-site`:
 
 ```bash
 echo "# Hello World" > hello.md
 polis post hello.md                     # signs it and moves it into the site: hello.md is gone from the folder
-polis validate http://localhost:8765    # 0 failed
+polis validate http://localhost:8765    # 0 failed, while serve is running in the first terminal
 ```
 
 The app (the one-time link `serve` prints) does the same from a browser. Open `http://localhost:8765/` to see the site as

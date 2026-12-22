@@ -349,7 +349,7 @@ _polis() {
                         '--data-dir[polis site directory]:directory:_files -/'
                     ;;
                 validate)
-                    _arguments '--json[Output in JSON format]'
+                    _arguments '--json[Output in JSON format]' '--all[Over the network, check every item, not only the newest 300]'
                     ;;
                 unpublish)
                     _arguments \

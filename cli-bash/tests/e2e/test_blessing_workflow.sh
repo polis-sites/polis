@@ -1,426 +1,333 @@
 #!/bin/bash
-# test_blessing_workflow.sh - End-to-end tests for blessing workflow
+# test_blessing_workflow.sh - a comment's whole path between two sites: bob
+# comments on alice's post, his comment asks for her blessing, and she sees the
+# request and grants or denies it.
 #
-# These tests make REAL API calls to the discovery service unless
-# --skip-network is passed to the test runner.
-#
-# Prerequisites:
-#   - POLIS_BASE_URL must be set to a reachable domain
-#   - Discovery service must be deployed
-#
-# Tests covered:
-#   - Comment with automatic beseech
-#   - Blessing requests listing
-#   - Blessing grant/deny
+# Nothing here uses the network. The discovery service is a small stand-in that
+# keeps state and holds requests to the rules the real one does:
+#   - a comment is taken only from a registered site, about a registered site
+#   - every write is signed by the site it speaks for
+#   - pending requests are shown only to a signed query, and only to the two
+#     sites concerned
+#   - a request's actor is the COMMENTER, never the post's author
+# A stand-in that is laxer than the service lets a command that cannot work pass.
 
-# Helper: Check if e2e tests can run
-check_e2e_prerequisites() {
-    if [[ -z "$POLIS_BASE_URL" ]]; then
-        return 1
-    fi
-    return 0
+# start_blessing_ds <dir>: serves the sites under <dir>/sites, and the
+# discovery service itself. Prints its URL.
+start_blessing_ds() {
+    local dir="$1"
+    cat > "$dir/fake_ds.py" <<'PY'
+import datetime, http.server, json, os, re, subprocess, sys, tempfile, threading, urllib.parse
+root = sys.argv[1]
+registered, content, relationships = set(), {}, {}
+BLESSING = "pub.polis.comment.blessing"
+
+def host(url):
+    return (urllib.parse.urlparse(url).hostname or "").lower()
+
+def signed_by(domain, message, signature):
+    """Whether signature is the domain's published key's, over message."""
+    try:
+        with open(os.path.join(root, "sites", domain, ".well-known/polis")) as f:
+            key = json.load(f)["public_key"]
+    except (OSError, KeyError, ValueError):
+        return False
+    # A header carries the signature on one line; ssh-keygen wants it wrapped.
+    b64 = re.sub(r"-----(BEGIN|END) SSH SIGNATURE-----|\s", "", signature)
+    armored = "-----BEGIN SSH SIGNATURE-----\n" + "\n".join(re.findall(".{1,70}", b64)) + "\n-----END SSH SIGNATURE-----\n"
+    with tempfile.TemporaryDirectory() as t:
+        with open(t + "/signers", "w") as f: f.write("site " + " ".join(key.split()[:2]) + "\n")
+        with open(t + "/sig", "w") as f: f.write(armored)
+        return subprocess.run(["ssh-keygen", "-Y", "verify", "-f", t + "/signers", "-I", "site", "-n", "file", "-s", t + "/sig"],
+                              input=message.encode(), capture_output=True).returncode == 0
+
+def compact(obj):
+    return json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
+
+def fresh(ts):
+    try:
+        t = datetime.datetime.fromisoformat(ts.replace("Z", "+00:00"))
+        return abs((datetime.datetime.now(datetime.timezone.utc) - t).total_seconds()) < 300
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def send(self, code, obj):
+        b = json.dumps(obj).encode()
+        self.send_response(code); self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(b))); self.end_headers(); self.wfile.write(b)
+    def do_GET(self):
+        u = urllib.parse.urlparse(self.path)
+        q = {k: v[0] for k, v in urllib.parse.parse_qs(u.query).items()}
+        if u.path.startswith("/sites/"):
+            if not os.path.isfile(root + u.path):
+                return self.send(404, {})
+            with open(root + u.path) as f: text = f.read()
+            return self.send(200, json.loads(text) if u.path.endswith("/.well-known/polis") else {})
+        if u.path == "/v1/sites/check":
+            return self.send(200, {"is_registered": q.get("domain") in registered, "domain": q.get("domain")})
+        if u.path == "/v1/projections":
+            return self.send(200, {"projections": []})
+        if u.path == "/v1/content":
+            rs = [r for r in content.values() if all(r.get(k) == q[k] for k in ("type", "actor") if k in q)]
+            return self.send(200, {"count": len(rs), "records": rs})
+        if u.path == "/v1/relationships":
+            domain, ts, sig = (self.headers.get("X-Polis-" + h) for h in ("Domain", "Timestamp", "Signature"))
+            if domain or ts or sig:
+                if not (domain and ts and sig and fresh(ts) and
+                        signed_by(domain, compact({"action": "query", "domain": domain, "timestamp": ts}), sig)):
+                    return self.send(401, {"error": "Signature verification failed"})
+            elif q.get("status", "granted") != "granted":
+                return self.send(401, {"error": "Querying %s relationships requires authentication" % q["status"]})
+            rs = [r for r in relationships.values()
+                  if all(r.get(k) == q[k] for k in ("type", "actor", "status", "source_url", "target_url") if k in q)
+                  and (r["status"] == "granted" or domain in (r["actor"], host(r["source_url"]), host(r["target_url"])))]
+            return self.send(200, {"count": len(rs), "records": rs})
+        self.send(404, {"error": "not found"})
+    def do_POST(self):
+        r = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
+        signature = r.pop("signature", "")
+        if self.path == "/v1/sites":
+            registered.add(r["domain"])
+            return self.send(201, {"success": True, "registry_url": "https://ds/x", "created_at": "now"})
+        if self.path == "/v1/content":
+            actor = host(r["url"])
+            for d in [actor] + ([host(r["metadata"]["in_reply_to"])] if r["type"] == "pub.polis.comment" else []):
+                if d not in registered:
+                    return self.send(403, {"error": "Domain %s is not registered" % d})
+            # What is signed names the action; the address the request is sent to does already.
+            if "timestamp" not in r or not signed_by(actor, compact({"action": "content-register", **r}), signature):
+                return self.send(401, {"error": "Signature verification failed"})
+            now = datetime.datetime.now(datetime.timezone.utc).isoformat()
+            content[r["url"]] = dict(r, actor=actor, created_at=now)
+            answer = {"success": True}
+            if r["type"] == "pub.polis.comment":
+                m = r["metadata"]
+                rel = relationships.setdefault((r["url"], m["in_reply_to"]), {
+                    "id": len(relationships) + 1, "type": BLESSING, "source_url": r["url"], "target_url": m["in_reply_to"],
+                    "actor": actor, "status": "pending", "created_at": now,
+                    "metadata": {"root_post": m["root_post"], "comment_version": r["version"], "author": actor}})
+                answer["relationship_status"] = rel["status"]
+            return self.send(201, answer)
+        if self.path == "/v1/relationships":
+            if not fresh(r.get("timestamp")):
+                return self.send(400, {"error": "timestamp is required"})
+            rel = relationships.get((r["source_url"], r["target_url"]))
+            if not rel:
+                return self.send(404, {"error": "Relationship not found"})
+            if not signed_by(host(r["target_url"]), compact(r), signature):
+                return self.send(401, {"error": "Signature verification failed"})
+            rel["status"] = "granted" if r["action"] == "grant" else "denied"
+            return self.send(200, {"success": True, "status": rel["status"]})
+        self.send(404, {"error": "not found"})
+
+s = http.server.HTTPServer(("127.0.0.1", 0), H)
+with open(os.path.join(root, "port.tmp"), "w") as f: f.write(str(s.server_address[1]))
+os.rename(os.path.join(root, "port.tmp"), os.path.join(root, "port"))
+# A test that never stops this server must not leave it running: it exits by itself.
+threading.Timer(120, os._exit, [0]).start()
+s.serve_forever()
+PY
+    python3 "$dir/fake_ds.py" "$dir" > /dev/null 2>&1 &
+    echo $! > "$dir/pid"
+    local i
+    for i in $(seq 1 50); do
+        [ -s "$dir/port" ] && break
+        sleep 0.1
+    done
+    [ -s "$dir/port" ] || return 1
+    echo "http://127.0.0.1:$(cat "$dir/port")"
 }
 
-# Test: Comment with automatic beseech
+# as <site> <polis arguments>: runs polis as that site's owner.
+as() {
+    local site="$1"
+    shift
+    (cd "$BLESSING_DIR/sites/$site" && POLIS_BASE_URL="https://$site" "$POLIS_BIN" "$@" < /dev/null 2>&1)
+}
+
+# with_two_sites <test body>: alice and bob, both registered, and a post of
+# alice's at $POST_URL. The variables are local: the suite's files share a shell.
+with_two_sites() {
+    if ! command -v python3 > /dev/null 2>&1; then
+        mark_skip "python3 is needed for the fake discovery service"
+        return 0
+    fi
+    setup_test_env "$1"
+    local BLESSING_DIR="$PWD" POST_URL="" result=0
+    local -x DISCOVERY_SERVICE_URL PATH="$PWD/bin:$PATH"
+    mkdir -p sites/alice.example sites/bob.example bin
+    if DISCOVERY_SERVICE_URL=$(start_blessing_ds "$PWD"); then
+        # The two sites' own addresses are served by the stand-in too.
+        cat > bin/curl <<SHIM
+#!/bin/bash
+args=()
+for a in "\$@"; do
+    case "\$a" in
+        https://alice.example/* | https://bob.example/*) a="$DISCOVERY_SERVICE_URL/sites/\${a#https://}" ;;
+    esac
+    args+=("\$a")
+done
+exec "$(command -v curl)" "\${args[@]}"
+SHIM
+        chmod +x bin/curl
+        # Not inside ||: a body checks every step itself.
+        prepare_two_sites && "$1"
+        result=$?
+    else
+        log_error "the fake discovery service did not start"
+        result=1
+    fi
+    kill "$(cat "$BLESSING_DIR/pid")" 2> /dev/null
+    teardown_test_env
+    return $result
+}
+
+prepare_two_sites() {
+    local site out
+    for site in alice.example bob.example; do
+        out=$(as "$site" --json init) || { log_error "init $site: $out"; return 1; }
+        jq --arg e "me@$site" '.email = $e' "sites/$site/.well-known/polis" > well-known.tmp &&
+            mv well-known.tmp "sites/$site/.well-known/polis" || return 1
+        out=$(as "$site" --json register) || { log_error "register $site: $out"; return 1; }
+    done
+    create_sample_post "my-post.md" "E2E Test Post" > /dev/null
+    mv my-post.md sites/alice.example/
+    out=$(as alice.example --json post my-post.md)
+    assert_json_success "$out" "post" || return 1
+    POST_URL="https://alice.example/$(echo "$out" | jq -r '.data.file_path')"
+}
+
+# bob_comments: bob comments on the post. Sets COMMENT_VERSION and COMMENT_URL.
+bob_comments() {
+    local out
+    create_sample_comment "my-comment.md" "E2E Test Comment" > /dev/null
+    mv my-comment.md sites/bob.example/
+    out=$(as bob.example --json comment my-comment.md "$POST_URL")
+    assert_json_success "$out" "comment" || { log_error "$out"; return 1; }
+    assert_equals "pending" "$(echo "$out" | jq -r '.data.beseech.discovery_response.status')" "the beseech is pending" || return 1
+    COMMENT_VERSION=$(echo "$out" | jq -r '.data.content_hash')
+    COMMENT_URL="https://bob.example/$(echo "$out" | jq -r '.data.file_path')"
+}
+
+# requests_of <site>: how many requests that site has waiting for its decision
+requests_of() { as "$1" --json blessing requests | jq -r '.data.count'; }
+
+# short_hash_of <version>: the form the table shows and grant and deny take
+short_hash_of() {
+    local hash="${1#sha256:}"
+    echo "${hash:0:6}-${hash: -6}"
+}
+
 test_comment_with_beseech() {
-    setup_test_env "comment_with_beseech"
-    trap teardown_test_env EXIT
+    local COMMENT_VERSION COMMENT_URL out
+    bob_comments || return 1
 
-    # Check prerequisites
-    if ! check_e2e_prerequisites; then
-        if should_skip_network; then
-            log "  Skipping network call (--skip-network mode)"
-        else
-            # Not a failure: this e2e test needs credentials the environment
-            # does not have. mark_skip, or the runner counts it as a pass.
-            mark_skip "requires POLIS_BASE_URL"
-            return 0
-        fi
-    fi
-
-    # Initialize
-    "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
-
-    # First, create a post to have something to comment on
-    create_sample_post "my-post.md" "E2E Test Post"
-    local post_result
-    post_result=$("$POLIS_BIN" --json post my-post.md 2>&1)
-    assert_json_success "$post_result" "post" || return 1
-
-    local post_path post_url
-    post_path=$(echo "$post_result" | jq -r '.data.file_path')
-
-    # Construct the post URL (would need POLIS_BASE_URL in real scenario)
-    post_url="${POLIS_BASE_URL}/${post_path}"
-    log "  Post URL: $post_url"
-
-    # Create a comment
-    create_sample_comment "my-comment.md" "E2E Test Comment"
-
-    if should_skip_network; then
-        # Skip network mode: just verify comment creation without API call
-        log "  [SKIP-NETWORK] Skipping actual comment command (requires network)"
-        log "  [OK] Comment file created, network call skipped"
-        mark_skip "Skipping actual comment command (requires network)"
-        return 0
-    fi
-
-    # Real network mode: actually run the comment command
-    local comment_result
-    comment_result=$("$POLIS_BIN" --json comment my-comment.md "$post_url" 2>&1)
-    local exit_code=$?
-
-    # The command might fail if POLIS_BASE_URL isn't properly configured
-    # or if the discovery service isn't reachable
-    if [[ $exit_code -ne 0 ]]; then
-        log "  Comment command returned error (exit code: $exit_code)"
-        log "  This may be expected if discovery service is not configured"
-
-        # Check if it's a network/API error vs other error
-        local error_code
-        error_code=$(echo "$comment_result" | jq -r '.error.code // "UNKNOWN"' 2>/dev/null)
-
-        if [[ "$error_code" == "API_ERROR" || "$error_code" == "NETWORK_ERROR" ]]; then
-            log "  [WARN] Network/API error - discovery service may not be available"
-            log "  [SKIP] Skipping remainder of test due to network issues"
-            mark_skip "Skipping remainder of test due to network issues"
-            return 0
-        fi
-
-        # The test inits a fresh site the discovery service has never seen, so beseech
-        # cannot succeed until the test registers a real site with a DS
-        if [[ "$error_code" == "NOT_REGISTERED" ]]; then
-            mark_skip "Fresh test site is not registered with the discovery service"
-            return 0
-        fi
-
-        # Any other failure is the command failing, not the environment
-        log_error "comment exited $exit_code with error code $error_code: $comment_result"
-        return 1
-    fi
-
-    assert_valid_json "$comment_result" || return 1
-    assert_json_has_field "$comment_result" ".data.file_path" || return 1
-    assert_json_has_field "$comment_result" ".data.in_reply_to" || return 1
-
-    log "  [OK] Comment created with beseech"
-    return 0
+    # Bob can ask again by hash; alice, who only received it, cannot.
+    out=$(as bob.example --json blessing beseech "$(short_hash_of "$COMMENT_VERSION")")
+    assert_json_success "$out" "beseech" || { log_error "$out"; return 1; }
+    out=$(as alice.example --json blessing beseech "$COMMENT_VERSION")
+    assert_equals "NOT_FOUND" "$(echo "$out" | jq -r '.error.code')" "alice cannot ask for bob"
 }
 
-# Test: Blessing requests listing
 test_blessing_requests() {
-    setup_test_env "blessing_requests"
-    trap teardown_test_env EXIT
+    local COMMENT_VERSION COMMENT_URL out
+    assert_equals "0" "$(requests_of alice.example)" "no request before the comment" || return 1
+    bob_comments || return 1
 
-    # Check prerequisites
-    if ! check_e2e_prerequisites; then
-        if should_skip_network; then
-            log "  [SKIP-NETWORK] Skipping blessing requests test"
-            mark_skip "Skipping blessing requests test"
-            return 0
-        else
-            # Not a failure: this e2e test needs credentials the environment
-            # does not have. mark_skip, or the runner counts it as a pass.
-            mark_skip "requires POLIS_BASE_URL"
-            return 0
-        fi
-    fi
-
-    # Initialize
-    "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
-
-    if should_skip_network; then
-        log "  [SKIP-NETWORK] Skipping actual API call"
-        log "  [OK] Test setup validated, network call skipped"
-        mark_skip "Skipping actual API call"
-        return 0
-    fi
-
-    # Query blessing requests
-    local result
-    result=$("$POLIS_BIN" --json blessing requests 2>&1)
-    local exit_code=$?
-
-    if [[ $exit_code -ne 0 ]]; then
-        local error_code
-        error_code=$(echo "$result" | jq -r '.error.code // "UNKNOWN"' 2>/dev/null)
-
-        if [[ "$error_code" == "API_ERROR" || "$error_code" == "NETWORK_ERROR" ]]; then
-            log "  [WARN] Network/API error - discovery service may not be available"
-            mark_skip "Network/API error - discovery service may not be available"
-            return 0
-        fi
-
-        log_error "Blessing requests command failed: $error_code"
-        return 1
-    fi
-
-    # Validate response format
-    assert_valid_json "$result" || return 1
-    assert_json_success "$result" "blessing-requests" || return 1
-    assert_json_has_field "$result" ".data.count" || return 1
-    assert_json_has_field "$result" ".data.requests" || return 1
-
+    out=$(as alice.example --json blessing requests)
+    assert_json_success "$out" "blessing-requests" || { log_error "$out"; return 1; }
     # The envelope must never carry the discovery service's wire key.
-    if echo "$result" | jq -e '.data.records' > /dev/null 2>&1; then
-        log_error "[FAIL] .data.records present - DS wire key leaked into the CLI contract"
-        return 1
-    fi
+    assert_equals "false" "$(echo "$out" | jq '.data | has("records")')" "no .data.records" || return 1
+    assert_equals "1" "$(echo "$out" | jq '.data.count')" "one request" || return 1
+    assert_equals "$COMMENT_URL|$COMMENT_VERSION|$POST_URL|bob.example" \
+        "$(echo "$out" | jq -r '.data.requests[0] | [.comment_url, .comment_version, .in_reply_to, .author] | join("|")')" \
+        "the request names bob's comment" || return 1
 
-    local count
-    count=$(echo "$result" | jq -r '.data.count')
-    log "  Pending requests: $count"
+    # The table shows the hash that grant and deny take.
+    out=$(as alice.example blessing requests)
+    [[ "$out" == *"$(short_hash_of "$COMMENT_VERSION")"* ]] || { log_error "the table has no hash: $out"; return 1; }
 
-    # count must describe the array actually returned
-    local actual
-    actual=$(echo "$result" | jq -r '.data.requests | length')
-    if [[ "$count" != "$actual" ]]; then
-        log_error "[FAIL] .data.count is $count but .data.requests has $actual entries"
-        return 1
-    fi
-
-    # Item shape, asserted only when there is an item to assert on
-    if [[ "$count" -gt 0 ]]; then
-        assert_json_has_field "$result" ".data.requests[0].id" || return 1
-        assert_json_has_field "$result" ".data.requests[0].comment_url" || return 1
-        assert_json_has_field "$result" ".data.requests[0].comment_version" || return 1
-        assert_json_has_field "$result" ".data.requests[0].in_reply_to" || return 1
-        assert_json_has_field "$result" ".data.requests[0].author" || return 1
-        assert_json_has_field "$result" ".data.requests[0].created_at" || return 1
-        log "  [OK] Request item shape matches the documented contract"
-    else
-        log "  No requests returned - item shape not exercised"
-    fi
-
-    log "  [OK] Blessing requests retrieved successfully"
-    return 0
+    # Bob's own comment is not a request for bob to decide.
+    assert_equals "0" "$(requests_of bob.example)" "bob has no request" || return 1
 }
 
-# Test: Full blessing workflow (grant)
 test_blessing_grant() {
-    setup_test_env "blessing_grant"
-    trap teardown_test_env EXIT
+    local COMMENT_VERSION COMMENT_URL out blessed=sites/alice.example/content/pub.polis.core/comment/blessed.json
+    bob_comments || return 1
 
-    # Check prerequisites
-    if ! check_e2e_prerequisites; then
-        if should_skip_network; then
-            log "  [SKIP-NETWORK] Skipping blessing grant test"
-            mark_skip "Skipping blessing grant test"
-            return 0
-        else
-            # Not a failure: this e2e test needs credentials the environment
-            # does not have. mark_skip, or the runner counts it as a pass.
-            mark_skip "requires POLIS_BASE_URL"
-            return 0
-        fi
-    fi
+    # Only the post's author can decide it.
+    out=$(as bob.example --json blessing grant "$COMMENT_VERSION")
+    assert_equals "NOT_FOUND" "$(echo "$out" | jq -r '.error.code')" "bob cannot bless his own comment" || return 1
 
-    # Initialize
-    "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
-
-    if should_skip_network; then
-        log "  [SKIP-NETWORK] Skipping actual API call"
-        log "  [OK] Test setup validated, network call skipped"
-        mark_skip "Skipping actual API call"
-        return 0
-    fi
-
-    # First, get pending requests
-    local requests_result
-    requests_result=$("$POLIS_BIN" --json blessing requests 2>&1)
-
-    if ! echo "$requests_result" | jq -e '.data.requests[0]' > /dev/null 2>&1; then
-        log "  No pending blessing requests to test with"
-        log "  [SKIP] Skipping grant test - no requests available"
-        mark_skip "Skipping grant test - no requests available"
-        return 0
-    fi
-
-    # Get the first request's comment_version (hash)
-    local comment_version short_hash
-    comment_version=$(echo "$requests_result" | jq -r '.data.requests[0].comment_version')
-    # Format as short hash for display (first 6 + last 6 chars, minus sha256: prefix)
-    local hash_only="${comment_version#sha256:}"
-    short_hash="${hash_only:0:6}-${hash_only: -6}"
-    log "  Testing with request hash: $short_hash"
-
-    # Grant the blessing using short hash
-    local grant_result
-    grant_result=$("$POLIS_BIN" --json blessing grant "$short_hash" 2>&1)
-    local exit_code=$?
-
-    if [[ $exit_code -ne 0 ]]; then
-        local error_code
-        error_code=$(echo "$grant_result" | jq -r '.error.code // "UNKNOWN"' 2>/dev/null)
-        log "  Grant command returned error: $error_code"
-
-        # Some errors are acceptable in test environment
-        if [[ "$error_code" == "NOT_FOUND" || "$error_code" == "ALREADY_PROCESSED" ]]; then
-            log "  [OK] Grant command handled edge case correctly"
-            return 0
-        fi
-
-        if [[ "$error_code" == "API_ERROR" ]]; then
-            log "  [WARN] API error - discovery service issue"
-            mark_skip "API error - discovery service issue"
-            return 0
-        fi
-
-        return 1
-    fi
-
-    # Validate response
-    assert_valid_json "$grant_result" || return 1
-    assert_json_success "$grant_result" "blessing-grant" || return 1
-
-    # Verify response has comment_version (not comment_id)
-    if echo "$grant_result" | jq -e '.data.comment_version' > /dev/null 2>&1; then
-        log "  Response includes comment_version field"
-    else
-        log_error "Response missing comment_version field"
-        return 1
-    fi
-
-    # Verify blessed-comments.json was updated
-    if [[ -f "content/pub.polis.core/comment/blessed.json" ]]; then
-        local blessed_count
-        blessed_count=$(jq '.comments | length' content/pub.polis.core/comment/blessed.json 2>/dev/null || echo "0")
-        log "  Blessed comments count: $blessed_count"
-    fi
-
-    log "  [OK] Blessing grant completed"
-    return 0
+    out=$(as alice.example --json blessing grant "$(short_hash_of "$COMMENT_VERSION")")
+    assert_json_success "$out" "blessing-grant" || { log_error "$out"; return 1; }
+    assert_equals "$COMMENT_VERSION" "$(echo "$out" | jq -r '.data.comment_version')" "the version granted" || return 1
+    assert_equals "$COMMENT_URL" "$(jq -r '.comments[].blessed[].url' "$blessed")" "blessed.json has the comment" || return 1
+    assert_equals "0" "$(requests_of alice.example)" "nothing is left waiting" || return 1
+    assert_equals "granted" "$(curl -s "$DISCOVERY_SERVICE_URL/v1/relationships" | jq -r '.records[0].status')" \
+        "the discovery service has the grant"
 }
 
-# Test: Full blessing workflow (deny)
 test_blessing_deny() {
-    setup_test_env "blessing_deny"
-    trap teardown_test_env EXIT
+    local COMMENT_VERSION COMMENT_URL out blessed=sites/alice.example/content/pub.polis.core/comment/blessed.json
+    bob_comments || return 1
 
-    # Check prerequisites
-    if ! check_e2e_prerequisites; then
-        if should_skip_network; then
-            log "  [SKIP-NETWORK] Skipping blessing deny test"
-            mark_skip "Skipping blessing deny test"
-            return 0
-        else
-            # Not a failure: this e2e test needs credentials the environment
-            # does not have. mark_skip, or the runner counts it as a pass.
-            mark_skip "requires POLIS_BASE_URL"
-            return 0
-        fi
-    fi
-
-    # Initialize
-    "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
-
-    if should_skip_network; then
-        log "  [SKIP-NETWORK] Skipping actual API call"
-        log "  [OK] Test setup validated, network call skipped"
-        mark_skip "Skipping actual API call"
-        return 0
-    fi
-
-    # First, get pending requests
-    local requests_result
-    requests_result=$("$POLIS_BIN" --json blessing requests 2>&1)
-
-    if ! echo "$requests_result" | jq -e '.data.requests[0]' > /dev/null 2>&1; then
-        log "  No pending blessing requests to test with"
-        log "  [SKIP] Skipping deny test - no requests available"
-        mark_skip "Skipping deny test - no requests available"
-        return 0
-    fi
-
-    # Get the first request's comment_version (hash)
-    local comment_version short_hash
-    comment_version=$(echo "$requests_result" | jq -r '.data.requests[0].comment_version')
-    # Format as short hash for display (first 6 + last 6 chars, minus sha256: prefix)
-    local hash_only="${comment_version#sha256:}"
-    short_hash="${hash_only:0:6}-${hash_only: -6}"
-    log "  Testing with request hash: $short_hash"
-
-    # Deny the blessing using short hash
-    local deny_result
-    deny_result=$("$POLIS_BIN" --json blessing deny "$short_hash" 2>&1)
-    local exit_code=$?
-
-    if [[ $exit_code -ne 0 ]]; then
-        local error_code
-        error_code=$(echo "$deny_result" | jq -r '.error.code // "UNKNOWN"' 2>/dev/null)
-        log "  Deny command returned error: $error_code"
-
-        # Some errors are acceptable in test environment
-        if [[ "$error_code" == "NOT_FOUND" || "$error_code" == "ALREADY_PROCESSED" ]]; then
-            log "  [OK] Deny command handled edge case correctly"
-            return 0
-        fi
-
-        if [[ "$error_code" == "API_ERROR" ]]; then
-            log "  [WARN] API error - discovery service issue"
-            mark_skip "API error - discovery service issue"
-            return 0
-        fi
-
-        return 1
-    fi
-
-    # Validate response
-    assert_valid_json "$deny_result" || return 1
-    assert_json_success "$deny_result" "blessing-deny" || return 1
-
-    # Verify response has comment_version (not comment_id)
-    if echo "$deny_result" | jq -e '.data.comment_version' > /dev/null 2>&1; then
-        log "  Response includes comment_version field"
-    else
-        log_error "Response missing comment_version field"
-        return 1
-    fi
-
-    log "  [OK] Blessing deny completed"
-    return 0
+    out=$(as alice.example --json blessing deny "$(short_hash_of "$COMMENT_VERSION")")
+    assert_json_success "$out" "blessing-deny" || { log_error "$out"; return 1; }
+    assert_equals "$COMMENT_VERSION" "$(echo "$out" | jq -r '.data.comment_version')" "the version denied" || return 1
+    assert_equals "0" "$(jq '[.comments[]?.blessed[]?] | length' "$blessed")" "blessed.json is empty" || return 1
+    assert_equals "0" "$(requests_of alice.example)" "nothing is left waiting" || return 1
+    # A denial is public to nobody, so an unsigned query must not show it as granted.
+    assert_equals "0" "$(curl -s "$DISCOVERY_SERVICE_URL/v1/relationships" | jq -r '.count')" "nothing was granted"
 }
 
-# Test: Verify hash format validation
 test_blessing_hash_validation() {
-    setup_test_env "blessing_hash_validation"
-    trap teardown_test_env EXIT
-
-    # Initialize
-    "$POLIS_BIN" --json init > /dev/null 2>&1 || return 1
-
-    # Test with invalid hash format (old numeric ID)
-    local result
-    result=$("$POLIS_BIN" --json blessing grant "42" 2>&1)
-
-    # Should fail with NOT_FOUND since numeric IDs no longer work
-    local error_code
-    error_code=$(echo "$result" | jq -r '.error.code // "UNKNOWN"' 2>/dev/null)
-
-    if [[ "$error_code" == "NOT_FOUND" || "$error_code" == "INVALID_INPUT" ]]; then
-        log "  [OK] Numeric ID correctly rejected (error: $error_code)"
-    else
-        # If we got a different error, that's also acceptable in test env
-        log "  Got error code: $error_code (acceptable)"
-    fi
-
-    # Test with invalid short hash format
-    result=$("$POLIS_BIN" --json blessing grant "invalid-hash" 2>&1)
-    error_code=$(echo "$result" | jq -r '.error.code // "UNKNOWN"' 2>/dev/null)
-
-    if [[ "$error_code" == "NOT_FOUND" || "$error_code" == "INVALID_INPUT" ]]; then
-        log "  [OK] Invalid hash format handled correctly"
-    else
-        log "  Got error code: $error_code (acceptable)"
-    fi
-
-    log "  [OK] Hash validation tests completed"
-    return 0
+    local COMMENT_VERSION COMMENT_URL hash out
+    bob_comments || return 1
+    for hash in 42 invalid-hash; do
+        out=$(as alice.example --json blessing grant "$hash")
+        assert_equals "NOT_FOUND" "$(echo "$out" | jq -r '.error.code')" "grant $hash" || return 1
+    done
+    assert_equals "1" "$(requests_of alice.example)" "the request still waits"
 }
 
-# Run tests
-run_test "Comment with Beseech" test_comment_with_beseech
-run_test "Blessing Requests" test_blessing_requests
-run_test "Blessing Grant" test_blessing_grant
-run_test "Blessing Deny" test_blessing_deny
-run_test "Blessing Hash Validation" test_blessing_hash_validation
+# Bash cannot evaluate the site's rules, so a follow decides no comment: one
+# waiting still waits, and one the owner denied stays denied.
+test_follow_decides_no_comment() {
+    local COMMENT_VERSION COMMENT_URL out
+    bob_comments || return 1
+    out=$(as alice.example --json follow https://bob.example)
+    assert_json_success "$out" "follow" || { log_error "$out"; return 1; }
+    assert_equals "1" "$(requests_of alice.example)" "the comment still waits" || return 1
+
+    out=$(as alice.example --json blessing deny "$COMMENT_VERSION")
+    assert_json_success "$out" "blessing-deny" || { log_error "$out"; return 1; }
+    as alice.example --json unfollow https://bob.example > /dev/null
+    as alice.example --json follow https://bob.example > /dev/null
+    assert_equals "0" "$(curl -s "$DISCOVERY_SERVICE_URL/v1/relationships" | jq -r '.count')" "the denial stands"
+}
+
+test_notifications_list_own_requests() {
+    local COMMENT_VERSION COMMENT_URL out
+    bob_comments || return 1
+    out=$(as bob.example --json notifications)
+    assert_json_success "$out" "notifications" || { log_error "$out"; return 1; }
+    assert_equals "bob.example|$POST_URL|$COMMENT_URL" \
+        "$(echo "$out" | jq -r '.data.pending_blessings[] | [.author, .in_reply_to, .comment_url] | join("|")')" \
+        "bob's request is listed" || return 1
+
+    # He cannot bless his own comment, so the text suggests no blessing command.
+    out=$(as bob.example notifications)
+    [[ "$out" == *"Your Comments Awaiting a Blessing (1)"*"$COMMENT_URL"*"$POST_URL"* && "$out" != *"polis blessing"* ]] ||
+        { log_error "the text does not say whose comment waits: $out"; return 1; }
+}
+
+run_test "Comment with Beseech" "with_two_sites test_comment_with_beseech"
+run_test "Blessing Requests" "with_two_sites test_blessing_requests"
+run_test "Blessing Grant" "with_two_sites test_blessing_grant"
+run_test "Blessing Deny" "with_two_sites test_blessing_deny"
+run_test "Blessing Hash Validation" "with_two_sites test_blessing_hash_validation"
+run_test "Follow Decides No Comment" "with_two_sites test_follow_decides_no_comment"
+run_test "Notifications List Own Requests" "with_two_sites test_notifications_list_own_requests"

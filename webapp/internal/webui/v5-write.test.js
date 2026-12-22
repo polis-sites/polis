@@ -113,3 +113,32 @@ test('an empty write says what to do next, with the one button that does it', ()
         assert.ok(v.text && v.button && v.act, JSON.stringify(s));
     }
 });
+
+test('waiting comments on posts past the listed ones are found, and the count is what the list can show', async () => {
+    const post = (n, waiting) => ({ type: 'post', url: '/posts/20261110/p' + n + '.html', waiting });
+    const pages = { a: { ok: true, items: [post(3), post(4, 2)], next: 'b' }, b: { ok: true, items: [post(5, 1)], next: 'c' }, c: { ok: true, items: [post(6)], next: '' } };
+    const asked = [];
+    const ask = async (c) => { asked.push(c); return pages[c]; };
+    // Every waiting comment has its post on the first page: nothing more is asked.
+    assert.deepStrictEqual(await w.olderWaiting([post(1, 1)], 'a', 1, ask), { posts: [], all: false });
+    assert.deepStrictEqual(asked, []);
+    // Two more wait on an older post: it stops once they are found.
+    let got = await w.olderWaiting([post(1, 1)], 'a', 3, ask);
+    assert.deepStrictEqual(got.posts.map((p) => p.url), ['/posts/20261110/p4.html']);
+    assert.deepStrictEqual(asked, ['a']);
+    // One waits on a post that is gone: it reaches the last post and says so.
+    got = await w.olderWaiting([post(1, 1)], 'a', 5, ask);
+    assert.strictEqual(got.all, true);
+    const s = { picked: [], waitingOn: true, waiting: 4, totals: {}, items: { post: [post(1, 1), post(2)] }, older: got.posts };
+    assert.strictEqual(w.waitingSum(w.waitingOf(s)), 4);
+    assert.deepStrictEqual(w.counts(s), { post: 3, comment: 0, waiting: 4 });
+    // A page that fails is not the end: the count keeps the whole total.
+    assert.strictEqual((await w.olderWaiting([], 'a', 1, async () => ({ ok: false, items: [] }))).all, false);
+});
+
+test('two sites\' comments with the same file name are two comments: one waiting hides neither', () => {
+    const c = (site, blessed) => ({ url: 'https://' + site + '/content/pub.polis.core/comment/20261214/pub-post-20261214.md', author_domain: site, blessed });
+    const theirs = c('vdibart.example', false), mine = c('me.example', true);
+    const rows = w.thread([theirs], [theirs, mine], 'me.example');
+    assert.deepEqual(rows.map((r) => [r.c.author_domain, r.state]), [['vdibart.example', 'waiting'], ['me.example', 'blessed']]);
+});

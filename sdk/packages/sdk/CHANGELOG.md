@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2]
+
+- The default `resolveLink` sends only a post's links to the site's other posts to your website. It sent every
+  link to the site there, so a post's links to the site's feed, terms, app or a comment answered 404 on your website;
+  they now stay on the site, where those pages are. A post's own path (e.g. `/writing/my-post`) is recognised from the
+  site's index, which is read only when a link might be one.
+
 ## [0.3.1]
 
 - `getComments(post)` asks for a post's comments by its signed source, which is what a comment points at. It

@@ -113,7 +113,7 @@ func TestUnmarkedRelationshipRequestCarriesNoMarkerKeys(t *testing.T) {
 // made by this package's signer — verify over them. The DS side is
 // discovery-service/core/handlers/relationships.test.ts.
 func TestRelationshipSignatureMatchesTheSharedContractFixture(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "discovery-service", "core", "contract-fixtures", "relationship-signature.json"))
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "general", "reference", "contract", "relationship-signature.json"))
 	if err != nil {
 		skipWithoutDS(t)
 		t.Fatalf("read fixture: %v", err)

@@ -5,6 +5,30 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.75.0] - 2026-12-22
+
+The root `CHANGELOG.md` gives this release in full.
+
+### Security
+
+- What `polis` signs when it registers a post, comment, tag, attestation or site with the discovery service now includes the time it was signed, so a copy of an earlier registration can't be sent again to undo what you did later. The discovery service refuses such a copy from every version and no longer publishes those signatures. If you run your own site, upgrade: from an older version, re-publishing a comment you unpublished, or registering again after `polis unregister`, is refused, and requests without a signed time may later be refused altogether.
+
+### Added
+
+- `polis validate --all` checks every item of a site over the network.
+
+### Changed
+
+- `polis validate <url>` checks a site's newest 300 items (posts, comments, attestations, tags) by publication date, and says in its note and in `--json`'s items how many it left out.
+- A `429` or `503` for a site's identity document ends `polis validate` as refused, saying when to try again, with no display-website check after it. A `429` part way through leaves the items it covers not checked rather than failed, and the run stops asking.
+- `polis register` no longer sends a name; the discovery service reads it from the site's `.well-known/polis`.
+- [Webapp] polis.pub's share card says what its front page says: a gathering place for the open web.
+
+### Fixed
+
+- [Webapp] Comments waiting for your blessing show up in write. The app looked for them under a post's page address, while a comment names the post by its signed source, so the list was empty beside a count of what was waiting. It now recognises every address a post has had, and a post's comment count includes comments not yet blessed.
+- `polis notifications` says the waiting comments are yours, and names each comment and the post it is on. It was headed "Pending Blessing Requests", told you to run `polis blessing grant`, and began each line `#<nil>`. `--json` is unchanged.
+
 ## [0.74.0] - 2026-12-21
 
 The root `CHANGELOG.md` gives this release in full.

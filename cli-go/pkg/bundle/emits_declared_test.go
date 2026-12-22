@@ -136,10 +136,21 @@ func allEmittedEventTypes(t *testing.T, root string) map[string][]string {
 		filepath.Join(root, "cli-go"),
 		filepath.Join(root, "webapp"),
 	})
-	for typ, sites := range scanDSEmittedEventTypes(t, filepath.Join(root, "discovery-service")) {
+	for typ, sites := range scanDSEmittedEventTypes(t, dsTree(root)) {
 		emitted[typ] = append(emitted[typ], sites...)
 	}
 	return emitted
+}
+
+// dsTree is the discovery service's source, which lives in its own repository:
+// POLIS_DS_REPO if set, else a checkout of it beside this one (../polis-ds).
+// Where neither exists (the public repository, CI) the DS halves of these
+// checks skip, saying so.
+func dsTree(root string) string {
+	if p := os.Getenv("POLIS_DS_REPO"); p != "" {
+		return p
+	}
+	return filepath.Join(root, "..", "polis-ds")
 }
 
 func requireRepoWithDS(t *testing.T) string {
@@ -148,8 +159,8 @@ func requireRepoWithDS(t *testing.T) string {
 	if root == "" {
 		t.Skip("not the planning repo layout — the cross-module scan cannot run here")
 	}
-	if _, err := os.Stat(filepath.Join(root, "discovery-service")); err != nil {
-		t.Skip("discovery-service is not present in this checkout")
+	if _, err := os.Stat(dsTree(root)); err != nil {
+		t.Skip("the discovery service source (POLIS_DS_REPO, or ../polis-ds) is not present")
 	}
 	return root
 }
@@ -212,7 +223,7 @@ func TestDiscoveryServiceEventsAreDeclaredOrNamedAsPending(t *testing.T) {
 	for _, e := range core.AllEmittedEvents() {
 		declared[e] = true
 	}
-	emitted := scanDSEmittedEventTypes(t, filepath.Join(root, "discovery-service"))
+	emitted := scanDSEmittedEventTypes(t, dsTree(root))
 	if len(emitted) == 0 {
 		t.Fatal("the DS scanner found no emitEvent call sites — it has stopped working")
 	}

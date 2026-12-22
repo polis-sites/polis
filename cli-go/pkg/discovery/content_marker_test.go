@@ -23,7 +23,7 @@ type contentMarkerFixture struct {
 // discovery service verifies the same fixture (content_marker.test.ts). The
 // unmarked vectors are the pre-marker bytes and never move.
 func TestContentRequestCanonicalBytesMatchTheSharedFixture(t *testing.T) {
-	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "discovery-service", "core", "contract-fixtures", "content-marker-signature.json"))
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "general", "reference", "contract", "content-marker-signature.json"))
 	if err != nil {
 		// The public repository: the discovery service is closed source and
 		// absent there, as is plans/. Anywhere else a missing fixture fails.
@@ -47,17 +47,14 @@ func TestContentRequestCanonicalBytesMatchTheSharedFixture(t *testing.T) {
 		switch c.Kind {
 		case "register":
 			meta, _ := r["metadata"].(map[string]interface{})
-			b, err := MakeContentCanonicalJSONMarked(str("type"), str("url"), str("version"), str("author"), meta, m)
+			b, err := (&ContentRegisterRequest{
+				Type: str("type"), URL: str("url"), Version: str("version"), Author: str("author"),
+				Metadata: meta, Agent: m.Agent, Grant: m.Grant,
+			}).CanonicalJSON()
 			if err != nil {
 				t.Fatal(err)
 			}
 			got = string(b)
-			if m.Agent == "" {
-				plain, _ := MakeContentCanonicalJSON(str("type"), str("url"), str("version"), str("author"), meta)
-				if string(plain) != got {
-					t.Errorf("%s: the unmarked builder moved", c.Name)
-				}
-			}
 		case "unpublish":
 			got = MakeContentUnpublishCanonicalJSONMarked(str("type"), str("url"), str("timestamp"), m)
 			if m.Agent == "" && MakeContentUnpublishCanonicalJSON(str("type"), str("url"), str("timestamp")) != got {
@@ -73,7 +70,7 @@ func TestContentRequestCanonicalBytesMatchTheSharedFixture(t *testing.T) {
 // A half marker is never signed or sent.
 func TestAHalfMarkerIsRefusedOnContentRequests(t *testing.T) {
 	half := AgentMarker{Agent: "Claude"}
-	if _, err := MakeContentCanonicalJSONMarked("pub.polis.post", "https://a.example/p.md", "v", "a.example", nil, half); err == nil {
+	if _, err := NewContentRegistration(nil, "pub.polis.post", "https://a.example/p.md", "v", "a.example", nil, half); err == nil {
 		t.Error("a half marker was signed into a registration")
 	}
 	if MakeContentUnpublishCanonicalJSONMarked("pub.polis.post", "https://a.example/p.md", "t", half) != "" {

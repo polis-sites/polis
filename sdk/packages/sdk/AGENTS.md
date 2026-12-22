@@ -71,8 +71,10 @@ to match them. Sanitize as polis does: never let `style` from a post through.
 
 - **Data hooks**, in `createPolis({ hooks })`: `transformPost(post)` (change it before you get it),
   `resolveImage(src, post)` (default: site-relative images become absolute on the source site, so they load
-  on your domain), `resolveLink(href, post)` (default: links to the site's own posts point at the same path
-  on your website), `resolvePath(pagePath, post)` (default: each post at its address, `post.pagePath`; return
+  on your domain), `resolveLink(href, post)` (default: a link in a post to another of the site's posts goes to
+  the same path on your website; every other link to the site (its feed, its terms, its app, a comment) stays on
+  the site, where those pages are), `resolvePath(pagePath, post)` (default: each post at its address,
+  `post.pagePath`; return
   your own path to put it elsewhere, and `route` answers its address with a 308 to yours, or with
   `fallback: 'serve'` serves it there too).
 - **Content events**, from the webhook: `onPublish`, `onUpdate`, `onUnpublish`, `onPing` (see

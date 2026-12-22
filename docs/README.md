@@ -15,6 +15,8 @@ its design stops.
 | [Architecture overview](general/concepts/architecture.md) | **start here**: what polis is, where a site can run, how people and software reach it, and what a discovery service does |
 | [Get started](general/guides/get-started.md) | make a site: on polis.pub, on this computer, on GitHub Pages or on Vercel |
 | [Vision](general/vision.md) | why polis exists, and what works today |
+| [Plain answers](general/plain-answers.md) | the questions people ask first: your key, moderation, who pays, deleting a post, no blockchain |
+| [polis beside Nostr, AT Protocol, ActivityPub and others](general/concepts/compared.md) · [Roadmap](general/roadmap.md) | what each neighbour does better, and what polis doesn't do: by design, not yet, or undecided |
 | [Glossary](general/reference/glossary.md) · [Names you will meet](#names-you-will-meet) | polis's words, and the names of the software around a site |
 | [AGENTS.md](../AGENTS.md) | for an LLM helping someone, or anyone arriving from a *"Pull the thread"* marker in the source |
 

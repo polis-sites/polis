@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
-	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	sitepkg "github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/stream"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
@@ -98,27 +97,9 @@ func Register(r *Record, id string, privateKey []byte, cfg *DiscoveryConfig) err
 		meta["subject_version"] = r.Subject.Version
 	}
 
-	// Canonical JSON matching the DS's buildContentCanonicalJSON:
-	// {type, url, version, author, metadata}. Same byte sequence on both sides.
-	canonical, err := discovery.MakeContentCanonicalJSON(
-		TypeName, contentURL, r.Version, author, meta,
-	)
+	payload, err := discovery.NewContentRegistration(privateKey, TypeName, contentURL, r.Version, author, meta, discovery.AgentMarker{})
 	if err != nil {
-		return fmt.Errorf("canonical JSON: %w", err)
-	}
-
-	sig, err := signing.SignContent(canonical, privateKey)
-	if err != nil {
-		return fmt.Errorf("sign registration: %w", err)
-	}
-
-	payload := map[string]interface{}{
-		"type":      TypeName,
-		"url":       contentURL,
-		"version":   r.Version,
-		"author":    author,
-		"metadata":  meta,
-		"signature": sig,
+		return err
 	}
 
 	body, err := json.Marshal(payload)

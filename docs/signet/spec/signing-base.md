@@ -686,7 +686,7 @@ A second implementation is compatible when it can:
 | Blessing list | `cli-go/pkg/metadata/blessed_signature.go` |
 | Attestation | `cli-go/pkg/attestation/attestation.go` |
 | Actor registry | `cli-go/pkg/actor/registry.go` |
-| Test vectors (`test-vectors.json`) | `cli-go/pkg/conformance/` — generated from the rows above, checked on every test run |
+| Test vectors (`test-vectors.json`) | `cli-go/pkg/conformance/` — generated from the rows above, checked on every test run; the bash CLI and the discovery service each check their own verifier against the same file |
 
 ## See also
 

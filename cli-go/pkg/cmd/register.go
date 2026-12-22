@@ -17,7 +17,6 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
 	"github.com/polis-sites/polis/cli-go/pkg/projection"
 	"github.com/polis-sites/polis/cli-go/pkg/publish"
-	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/stream"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
@@ -117,13 +116,7 @@ func confirmRegisterDespiteDisplay(domain string, c projection.OverlapCheck, all
 const owedLimit = time.Minute
 
 func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []byte, display *projection.OverlapCheck) {
-	// Get author_name from .well-known/polis (email is private, not sent to DS)
-	var authorName string
-	if wk, err := site.LoadWellKnown(storage.At(dir)); err == nil {
-		authorName = wk.AuthorName
-	}
-
-	result, err := client.Until(time.Now().Add(announceWait)).RegisterSite(domain, privKey, "", authorName)
+	result, err := client.Until(time.Now().Add(announceWait)).RegisterSite(domain, privKey)
 	if err != nil {
 		if strings.Contains(err.Error(), "WELLKNOWN_FETCH_FAILED") {
 			if jsonOutput {

@@ -23,8 +23,8 @@ never commits or pushes anything.
 ./tests/run_tests.sh --json
 ```
 
-A full run reports 0 failures and a few skips: the blessing end-to-end tests skip unless the
-site they use is registered with a discovery service.
+A full run reports 0 failures and 0 skips. Without python3, the tests that need a stand-in
+discovery service skip.
 
 ## How It Works
 
@@ -49,12 +49,10 @@ Command sequences:
 - `test_post_workflow.sh` - Full init → post → republish cycle
 
 ### E2E Tests (`--category e2e`)
-End-to-end tests with real API calls:
-- `test_blessing_workflow.sh` - Comment and blessing workflow
-
-**Prerequisites for E2E tests:**
-- `POLIS_BASE_URL` environment variable set
-- A site registered with a reachable discovery service (otherwise these tests skip)
+Whole workflows between two sites, with no network:
+- `test_blessing_workflow.sh` - One site comments on another's post, and the post's author sees
+  the request and grants or denies it. The discovery service is a python3 stand-in that checks
+  signatures and who may see a request, as the real one does
 
 ## Options
 

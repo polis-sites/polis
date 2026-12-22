@@ -4,8 +4,6 @@ package discovery
 
 import (
 	"encoding/json"
-	"errors"
-	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -25,22 +23,17 @@ func repoRoot(t *testing.T) string {
 	return filepath.Join(filepath.Dir(file), "..", "..", "..")
 }
 
-// skipWithoutDS skips a contract test in the public repository, where the
-// discovery service source (and the shared fixtures beside it) is not present.
-// Anywhere the DS tree exists, a missing fixture still fails.
-func skipWithoutDS(t *testing.T) {
-	t.Helper()
-	if _, err := os.Stat(filepath.Join(repoRoot(t), "discovery-service")); errors.Is(err, fs.ErrNotExist) {
-		t.Skip("the shared contract fixtures live with the discovery service source, which is not in this repository")
-	}
-}
+// skipWithoutDS is kept for its callers: the shared contract fixtures are in
+// this repository (docs/general/reference/contract/, the discovery service
+// pins the same copies), so a missing fixture always fails.
+func skipWithoutDS(t *testing.T) { t.Helper() }
 
 // TestWitnessCanonicalMatchesTheSharedContractFixture pins the witness signing
 // bytes to the same fixture the DS signer is tested against. If the two sides
 // ever disagree about a field list or the canonical form, every witness the DS
 // issues stops verifying here, and this is where it shows.
 func TestWitnessCanonicalMatchesTheSharedContractFixture(t *testing.T) {
-	data, err := os.ReadFile(filepath.Join(repoRoot(t), "discovery-service", "core", "contract-fixtures", "witness-canonical.json"))
+	data, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "general", "reference", "contract", "witness-canonical.json"))
 	if err != nil {
 		skipWithoutDS(t)
 		t.Fatalf("read fixture: %v", err)

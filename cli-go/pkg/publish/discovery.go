@@ -179,30 +179,13 @@ func register(site storage.Site, result *PublishResult, privateKey []byte, dsURL
 			signing.MarkdownSigningBase(string(data), signing.TypePost))
 	}
 
-	// Build canonical JSON for signing
-	canonical, err := discovery.MakeContentCanonicalJSONMarked(
-		"pub.polis.post", postURL, result.Version, author, metadata, marker,
-	)
+	// Signed once: the retry below sends the same bytes, which the service
+	// answers as a success when the first attempt was accepted after all.
+	req, err := discovery.NewContentRegistration(privateKey, "pub.polis.post", postURL, result.Version, author, metadata, marker)
 	if err != nil {
-		return fmt.Errorf("canonical JSON: %w", err)
+		return err
 	}
-
-	sig, err := signing.SignContent(canonical, privateKey)
-	if err != nil {
-		return fmt.Errorf("sign: %w", err)
-	}
-
 	client := discovery.NewClient(dsURL).Until(deadline)
-	req := &discovery.ContentRegisterRequest{
-		Type:      "pub.polis.post",
-		URL:       postURL,
-		Version:   result.Version,
-		Author:    author,
-		Metadata:  metadata,
-		Signature: sig,
-		Agent:     marker.Agent,
-		Grant:     marker.Grant,
-	}
 
 	// Retry once on transient failures (e.g., DS timeout fetching public key).
 	// EXCEPT rate limits: a 429/503 won't recover within the 3s retry delay (the

@@ -34,6 +34,10 @@ Your polis site is still the real site, and your website is a display of it. So 
 - the index and every **signed source**: the post files your website reads, and anyone can check;
 - the pages of comments you write on other people's posts, and the app at `/_/`.
 
+The SDK keeps a post's links pointing the right way: a link in a post to another of the site's posts goes to the same
+path on your website; every other link to the site (its feed, its terms, its app, a comment) stays on the site, where
+those pages are.
+
 **Post pages move.** While your website is authorised, a request for a post page on polis.pub answers one permanent
 redirect (308) to the same post on your website. Search engines then see one copy of each post, at your domain. Withdraw
 the website and polis.pub serves your post pages again.
