@@ -96,7 +96,7 @@ func (h *BlessingHandler) Process(events []discovery.StreamEvent, state interfac
 			}
 
 		case "pub.polis.comment.blessing.granted":
-			// R20-C-F4 (2026-05-18): autoblessed events require a
+			// Autoblessed events require a
 			// valid DS attestation. Pre-fix, verification failures
 			// were logged but the entry was still merged into
 			// blessingMap — an attacker could emit a fake autobless

@@ -97,10 +97,6 @@ var queryOperation = apidesc.Operation{
 	RequiredQuery: []string{"pql"},
 }
 
-// QueryOperation is the query operation's description, for tests and for
-// whatever describes this API.
-func QueryOperation() apidesc.Operation { return queryOperation }
-
 // handleQuery serves GET /v1/query?pql=<sentence> by handing the host's PQL
 // handler the /pql/<sentence> request it would have got, asking for JSON.
 func (h *handlers) handleQuery(w http.ResponseWriter, r *http.Request, site storage.Site) {

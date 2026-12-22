@@ -41,7 +41,7 @@ var detachedPackages = []string{
 	"pkg/cache/upkeep", "pkg/actor", "pkg/agent", "pkg/attestation",
 	"pkg/site", "pkg/license", "pkg/bundle", "pkg/following", "pkg/policy",
 	"pkg/hooks", "pkg/notification", "pkg/feed", "pkg/ops", "pkg/version",
-	// ⭐ Added 2026-10-02 by Vincent's scope ruling. These four were found by a
+	// ⭐ Added 2026-10-02 by vdibart's scope ruling. These four were found by a
 	// review to have direct calls and sit OUTSIDE this list, so a bare call in
 	// them failed nothing — verified by injecting os.ReadFile into pkg/cache and
 	// watching the census pass.

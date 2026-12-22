@@ -460,8 +460,8 @@ body[data-sec="write"]:not(.focus) .pill.has { display: none; }  /* "N waiting" 
 .kinds button b { font: 500 12px var(--font-mono); margin-right: 2px; }
 /* Waiting is a state, not a kind: after a hairline, with the red dot while anything waits. */
 .kinds .ksep { width: 1px; height: 16px; background: var(--line); margin: 0 3px; }
-.kinds .newk { display: inline-flex; align-items: center; gap: 4px; }
-.kinds .newk.has::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #c2412d; margin-right: 2px; }
+.kinds .newk { display: inline-flex; align-items: baseline; gap: 4px; }   /* baseline, so its count sits with the other filters' counts */
+.kinds .newk.has::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #c2412d; margin-right: 2px; align-self: center; }
 /* Filters at rest, formatting while writing: one swaps for the other (write's, and gather's while
    replying in focus mode). */
 body:not(.focus) .tbar .fmt { display: none; }
@@ -856,7 +856,7 @@ body[data-sec="enhance"] .views button.on { color: var(--peach-soft); }
 body.msg-nopw .pwline { display: block; }
 .unlock { display: none; cursor: default; margin-bottom: 10px; box-shadow: 0 0 0 1px var(--pink); }
 body.msg-locked .unlock { display: block; animation: rise .4s var(--ease) both; }
-/* Locked: the whole list blurred behind the unlock card, nothing recognisable or clickable (Vincent, 2026-11-17). */
+/* Locked: the whole list blurred behind the unlock card, nothing recognisable or clickable (vdibart, 2026-11-17). */
 body.msg-locked .feed.convos { filter: blur(7px); opacity: .55; pointer-events: none; user-select: none; }
 .unlock .lk { position: absolute; left: 22px; top: 24px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--bg-light); color: var(--pink-soft); }
 .unlock .lk svg, .earlier .eh svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
@@ -921,7 +921,7 @@ body.msg-locked .feed.convos { filter: blur(7px); opacity: .55; pointer-events: 
 /* The agent's mark is one more fact in the date's own type, not a badge (2.1). */
 .item .hd .by-agent, .item .hd .by-agent:visited { white-space: nowrap; color: var(--text-muted); position: relative; top: .5px; text-decoration: none; }
 .item .hd .by-agent:hover { text-decoration: underline; }
-/* The agents notice, at the top of enhance (Vincent 2026-11-20): what an agent the owner connects can do,
+/* The agents notice, at the top of enhance (vdibart 2026-11-20): what an agent the owner connects can do,
    and the three steps to connect one. The owner can put it away (remembered in this browser). */
 .mcpnote { position: relative; margin: 0; padding: 20px 50px 18px 22px; border-radius: 14px; background: rgba(138, 108, 4, .06); border: 1px solid rgba(110, 86, 0, .28); }
 .mcpnote[hidden], body.searching .mcpnote { display: none; }

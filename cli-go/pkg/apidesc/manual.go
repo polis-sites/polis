@@ -31,7 +31,7 @@ type ManualEntry struct {
 }
 
 // StepsProvisional is true while the steps name the current app's labels
-// rather than the new UI's spec. ⭐ False since 2026-11-18 (Vincent): the
+// rather than the new UI's spec. ⭐ False since 2026-11-18 (vdibart): the
 // steps are the v5 spec's part 5, named by its labels and linked to its
 // places, and a test holds them to it. Sites still on today's app until
 // cutover are told v5's labels: decided, knowingly.

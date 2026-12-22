@@ -76,7 +76,7 @@
       "name": "legacy-content-path",
       "status": "fail",
       "message": ".polis/content/ exists; should be migrated to .polis/bundles/",
-      "reason": "step-01 (SHAPE/BUNDLE/THEME refactor) — private bundle state moved from .polis/content/<bundle>/ to .polis/bundles/<bundle>/",
+      "reason": "private bundle state moved from .polis/content/<bundle>/ to .polis/bundles/<bundle>/ when bundles, shapes and themes were separated",
       "actions": [
         {
           "op": "move",

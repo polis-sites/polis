@@ -13,9 +13,9 @@ polis is not pol.is, the Computational Democracy Project's open-source tool for 
 
 ## Who you are, and why anyone should believe it
 
-- **Identity: a domain plus a private key.** Your address says where to find you; your key proves it's you. Nobody issues it, and nobody can take it back.
+- **Identity: a domain plus a private key.** Your address says where to find you; your key proves it's you. Nobody issues your key, and no platform can revoke it. Your address is only as permanent as its domain: a `polis.pub` address depends on polis.pub, and an address on your own domain is yours for as long as you hold the domain.
 
-- **Trust you can check, not trust you're asked for.** Every post, comment, follow and licence is signed with your key. A reader doesn't have to trust your host, or us, that you said it.
+- **Trust you can check, not trust you're asked for.** Every post, comment, follow and licence is signed with your site's key, so anyone can check that your site published it and that it hasn't changed since. Hold the key yourself and a reader doesn't have to trust your host, or us, that you said it. On polis.pub, polis.pub holds the key and signs for you, so there a signature vouches for polis.pub's copy; self-hosting with your own key takes us out of it.
 
 - **Transparency: anyone can audit it.** A stranger can fetch a post, fetch your key, walk your site's key history back to its first key, and check every signature, without asking any central service. The background services that keep polis.pub healthy are listed publicly with what each is expected to do, so what they do can be compared with what they say.
 
@@ -156,14 +156,16 @@ curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/inst
 
 The installer checks the release's signature with the polis release key, then the archive against the signed checksums, and installs nothing if either fails. It needs `ssh-keygen` (OpenSSH 8.0+); [SECURITY.md](SECURITY.md#security-best-practices-for-users) shows how to verify a download by hand.
 
+The installer puts `polis-full` on your path under the name `polis`: the CLI and the local web UI (`polis serve`) in one binary.
+
 Four binaries are available on [GitHub Releases](https://github.com/polis-sites/polis/releases):
 
 | Binary | What you get | Size |
 |--------|-------------|------|
-| **`polis`** (recommended) | CLI | ~16 MB |
-| `polis-full` | CLI + local web UI | ~22 MB |
+| **`polis-full`** (recommended; the installer installs it as `polis`) | CLI + local web UI | ~23 MB |
+| `polis` | CLI only | ~17 MB |
 | `polis-server` | Web UI only | ~21 MB |
-| `tailor` | Site migration & health tool for self-hosters | ~11 MB |
+| `tailor` | Site migration & health tool for self-hosters | ~12 MB |
 
 ### Build from source
 

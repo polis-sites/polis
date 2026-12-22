@@ -130,3 +130,27 @@ func TestPublicPQLKeepsItsCORSAndOwnerPQLDoesNot(t *testing.T) {
 		t.Error("an owner-private response carried ACAO *")
 	}
 }
+
+// ⛔ The retired stream and DM routes, and the messages sentence that reaches
+// the same handler in-process, answer 401 to a caller with no owner session.
+// A remote instance with a passkey enrolled: an owner sign-in exists, so a
+// request without its session is unauthenticated, not unconfigured.
+func TestTheRetiredStreamAndDMRoutesRefuseAnUnsignedCaller(t *testing.T) {
+	s, _ := enrolledPasskeyServer(t)
+	h := stack(s)
+	for _, p := range []string{
+		"/api/v1/stream/items?type=dms",
+		"/api/v1/stream/dm",
+		"/api/dm/conversations",
+		"/pql/all+messages+from+all+polis",
+	} {
+		r := httptest.NewRequest(http.MethodGet, p, nil)
+		r.Host = "localhost"
+		r.Header.Set("Sec-Fetch-Site", "same-origin")
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != http.StatusUnauthorized {
+			t.Errorf("unsigned GET %s = %d %s, want 401", p, w.Code, w.Body.String())
+		}
+	}
+}

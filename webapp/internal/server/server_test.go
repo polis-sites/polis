@@ -1594,7 +1594,7 @@ func TestNewReadDSClient_RegisteredAddsAuth(t *testing.T) {
 	}
 }
 
-// TestRunBindIsLoopbackOnly — R18-18 regression guard (2026-05-18).
+// TestRunBindIsLoopbackOnly — regression guard.
 // The non-hosted server's `addr` constant in Run() MUST stay
 // "localhost:" prefixed. Anything else would expose the localhost-
 // trust model (drafts, content, owner-only endpoints served without
@@ -1620,7 +1620,7 @@ func TestRunBindIsLoopbackOnly(t *testing.T) {
 
 	const wantBind = `fmt.Sprintf("localhost:%d", port)`
 	if !strings.Contains(src, wantBind) {
-		t.Errorf("R18-18 regression: server.go must contain the literal %q for the loopback-only bind invariant", wantBind)
+		t.Errorf("regression: server.go must contain the literal %q for the loopback-only bind invariant", wantBind)
 	}
 
 	// Defense in depth — refuse common non-loopback patterns.
@@ -1630,7 +1630,7 @@ func TestRunBindIsLoopbackOnly(t *testing.T) {
 		`Sprintf(":%d", port)`, // empty host = all interfaces
 	} {
 		if strings.Contains(src, bad) {
-			t.Errorf("R18-18 regression: server.go contains non-loopback bind pattern %q", bad)
+			t.Errorf("regression: server.go contains non-loopback bind pattern %q", bad)
 		}
 	}
 }

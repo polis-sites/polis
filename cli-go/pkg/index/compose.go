@@ -20,7 +20,7 @@ import (
 // ContentIndexResult reports what a content-index rebuild did, PER TYPE.
 //
 // ⚠️ The per-type split is the point, not decoration. A silent "8 posts
-// rebuilt" is exactly what let R24-9's comment loss hide for months: the
+// rebuilt" is exactly what let a rebuild that deleted every comment entry go unnoticed for months: the
 // command reported the half it knew about and said nothing about the half it
 // deleted. Preserved counts make the other half visible.
 type ContentIndexResult struct {

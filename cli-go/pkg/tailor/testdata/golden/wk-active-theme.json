@@ -88,7 +88,7 @@
       "name": "registry-migration",
       "status": "fail",
       "message": ".well-known/polis has active_theme; should migrate to registry.json",
-      "reason": "step-01 (SHAPE/BUNDLE/THEME refactor) — active_theme moved from .well-known/polis to .polis/bundles/registry.json (with FQN qualification, e.g. vice → pub.polis.themes.vice)",
+      "reason": "the active theme moved from .well-known/polis to .polis/bundles/registry.json, under its fully qualified name (vice becomes pub.polis.themes.vice)",
       "actions": [
         {
           "op": "migrate",

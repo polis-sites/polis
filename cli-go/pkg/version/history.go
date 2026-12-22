@@ -13,7 +13,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 	"path"
 	"path/filepath"
 	"strings"
@@ -62,6 +61,21 @@ func ParseHistoryFile(path string) (*HistoryFile, error) {
 	}
 	defer file.Close()
 	return parseHistory(file)
+}
+
+// ParseHistory parses a versions file already read.
+func ParseHistory(data []byte) (*HistoryFile, error) {
+	return parseHistory(bytes.NewReader(data))
+}
+
+// MissingCurrent is the CURRENT_HASH a history names without holding an
+// entry for it, or "" when it holds one (or names none). Such a version was
+// never recorded, so it cannot be extracted.
+func (h *HistoryFile) MissingCurrent() string {
+	if h.CurrentHash == "" || h.GetVersion(h.CurrentHash) != nil {
+		return ""
+	}
+	return h.CurrentHash
 }
 
 // parseHistory parses a versions file from r.
@@ -301,136 +315,28 @@ func reconstructForward(targetHash string, history *HistoryFile) (string, error)
 	return content, nil
 }
 
-// applyReversePatch applies a unified diff in reverse.
+// applyReversePatch undoes a unified diff (what `patch -R` does).
 func applyReversePatch(content, diff string) (string, error) {
 	if diff == "" {
 		return content, nil
 	}
-	// The history file's parser drops a diff's last newline; patch refuses a
-	// hunk whose last line has none.
-	if !strings.HasSuffix(diff, "\n") {
-		diff += "\n"
-	}
-
-	// Write content to temp file
-	// NOT the storage interface: a temp file outside the site, for diff/patch.
-	tempContent, err := os.CreateTemp("", "polis-content-*")
+	out, err := applyUnifiedDiff(content, diff, true)
 	if err != nil {
-		return "", err
-	}
-	// NOT the storage interface: a TEMP FILE from os.CreateTemp, outside the site.
-	defer os.Remove(tempContent.Name())
-
-	if _, err := tempContent.WriteString(content); err != nil {
-		_ = tempContent.Close() // the write already failed; that error is the one returned
-		return "", err
-	}
-	if err := tempContent.Close(); err != nil {
-		return "", err
-	}
-
-	// Write diff to temp file
-	tempDiff, err := os.CreateTemp("", "polis-diff-*")
-	if err != nil {
-		return "", err
-	}
-	// NOT the storage interface: a TEMP FILE from os.CreateTemp, outside the site.
-	defer os.Remove(tempDiff.Name())
-
-	if _, err := tempDiff.WriteString(diff); err != nil {
-		_ = tempDiff.Close() // the write already failed; that error is the one returned
-		return "", err
-	}
-	if err := tempDiff.Close(); err != nil {
-		return "", err
-	}
-
-	// Apply reverse patch
-	tempOutput, err := os.CreateTemp("", "polis-output-*")
-	if err != nil {
-		return "", err
-	}
-	// NOT the storage interface: a TEMP FILE from os.CreateTemp, outside the site.
-	defer os.Remove(tempOutput.Name())
-	_ = tempOutput.Close() // empty: patch writes it by name
-
-	cmd := exec.Command("patch", "-R", "-s", "-o", tempOutput.Name(), tempContent.Name(), tempDiff.Name()) //nolint:gosec // G204: diff/patch over temp files this function created; no shell
-	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("failed to apply reverse patch: %w", err)
 	}
-
-	result, err := storage.ReadAtPath(tempOutput.Name())
-	if err != nil {
-		return "", err
-	}
-
-	return string(result), nil
+	return out, nil
 }
 
-// applyForwardPatch applies a unified diff forward.
+// applyForwardPatch applies a unified diff (what `patch` does).
 func applyForwardPatch(content, diff string) (string, error) {
 	if diff == "" {
 		return content, nil
 	}
-	// The history file's parser drops a diff's last newline; patch refuses a
-	// hunk whose last line has none.
-	if !strings.HasSuffix(diff, "\n") {
-		diff += "\n"
-	}
-
-	// Write content to temp file
-	// NOT the storage interface: a temp file outside the site, for diff/patch.
-	tempContent, err := os.CreateTemp("", "polis-content-*")
+	out, err := applyUnifiedDiff(content, diff, false)
 	if err != nil {
-		return "", err
-	}
-	// NOT the storage interface: a TEMP FILE from os.CreateTemp, outside the site.
-	defer os.Remove(tempContent.Name())
-
-	if _, err := tempContent.WriteString(content); err != nil {
-		_ = tempContent.Close() // the write already failed; that error is the one returned
-		return "", err
-	}
-	if err := tempContent.Close(); err != nil {
-		return "", err
-	}
-
-	// Write diff to temp file
-	tempDiff, err := os.CreateTemp("", "polis-diff-*")
-	if err != nil {
-		return "", err
-	}
-	// NOT the storage interface: a TEMP FILE from os.CreateTemp, outside the site.
-	defer os.Remove(tempDiff.Name())
-
-	if _, err := tempDiff.WriteString(diff); err != nil {
-		_ = tempDiff.Close() // the write already failed; that error is the one returned
-		return "", err
-	}
-	if err := tempDiff.Close(); err != nil {
-		return "", err
-	}
-
-	// Apply forward patch
-	tempOutput, err := os.CreateTemp("", "polis-output-*")
-	if err != nil {
-		return "", err
-	}
-	// NOT the storage interface: a TEMP FILE from os.CreateTemp, outside the site.
-	defer os.Remove(tempOutput.Name())
-	_ = tempOutput.Close() // empty: patch writes it by name
-
-	cmd := exec.Command("patch", "-s", "-o", tempOutput.Name(), tempContent.Name(), tempDiff.Name()) //nolint:gosec // G204: diff/patch over temp files this function created; no shell
-	if err := cmd.Run(); err != nil {
 		return "", fmt.Errorf("failed to apply forward patch: %w", err)
 	}
-
-	result, err := storage.ReadAtPath(tempOutput.Name())
-	if err != nil {
-		return "", err
-	}
-
-	return string(result), nil
+	return out, nil
 }
 
 // extractBodyContent extracts content without frontmatter.
@@ -555,29 +461,6 @@ func AppendHistoryAt(site storage.Site, versionsKey, canonicalPath, previousHash
 	st := site.Store()
 	ctx := context.Background()
 
-	// ⭐ THREE ARMS, deliberately: genuinely absent, could-not-tell, and present.
-	// This site made that distinction with os.Stat and errors.Is, and then with
-	// PathAbsent; Stat through the store draws the same line, since its absence
-	// is ErrNotFound and any other failure is "could not tell".
-	_, statErr := st.Stat(ctx, versionsKey)
-	switch {
-	case errors.Is(statErr, storage.ErrNotFound):
-		header := fmt.Sprintf(`# VERSION_FILE_FORMAT=1.0
-# CANONICAL_FILE=%s
-# CURRENT_HASH=sha256:%s
-
-`, canonicalPath, newHash)
-		if err := st.Put(ctx, versionsKey, []byte(header)); err != nil {
-			return err
-		}
-	case statErr != nil:
-		return statErr
-	default:
-		if err := updateCurrentHash(st, versionsKey, newHash); err != nil {
-			return err
-		}
-	}
-
 	// ⛔ The change is recorded against the PREVIOUS VERSION'S TEXT, which is not
 	// always oldBody: `polis republish` after editing the file in place hands
 	// over the edited text as the old one, and a diff of a text against itself
@@ -613,35 +496,40 @@ PARENT=sha256:%s
 %s%s
 `, newHash, timestamp, previousHash, pathLine(postPath)+movedLine(movedFrom), body)
 
-	// ⭐ A version entry is appended to the side-car. The comment that stood
-	// here argued against read-modify-write because it would turn "the kernel
-	// appends" into "last writer wins".
+	// ⛔ ONE WRITE: the CURRENT_HASH header and the entry it names land
+	// together or not at all. They were two writes, header first, so a failure
+	// in between (a missing `diff`, when history ran one) left a header naming
+	// a version the history did not hold, and that version could never be
+	// extracted. The entry is made before the side-car is touched, and the
+	// read-modify-write holds the key lock every writer of this file takes.
 	//
-	// ⛔ But this file has the same two-writer shape as the public index:
-	// updateCurrentHash below REWRITES IT WHOLE to change the CURRENT_HASH
-	// header. So the kernel's append was never atomic against the other
-	// writer, and the story was already last-writer-wins. ⭐⭐ Both now take
-	// the same per-key lock, which is what actually makes it safe.
-	return storage.Append(ctx, st, versionsKey, []byte(entry), storage.WithMode(0644))
-}
-
-// updateCurrentHash rewrites the CURRENT_HASH header line in a side-car file.
-func updateCurrentHash(st storage.Store, versionsKey, newHash string) error {
-	// ⛔ THE SAME LOCK AppendHistory TAKES. This replaces the whole side-car to
-	// change one header line, so without it a concurrent append is clobbered —
-	// losing a version entry, which is the record that makes an edit auditable.
+	// ⭐ THREE ARMS, deliberately: genuinely absent, could-not-tell, and
+	// present. Stat through the store draws the line (its absence is
+	// ErrNotFound, any other failure is "could not tell"), and the locked read
+	// draws it again.
+	if _, statErr := st.Stat(ctx, versionsKey); statErr != nil && !errors.Is(statErr, storage.ErrNotFound) {
+		return statErr
+	}
 	return storage.WithKeyLock(st, versionsKey, func() error {
-		return updateCurrentHashLocked(st, versionsKey, newHash)
+		existing, err := st.Get(ctx, versionsKey)
+		switch {
+		case errors.Is(err, storage.ErrNotFound):
+			existing = []byte(fmt.Sprintf(`# VERSION_FILE_FORMAT=1.0
+# CANONICAL_FILE=%s
+# CURRENT_HASH=sha256:%s
+
+`, canonicalPath, newHash))
+		case err != nil:
+			return err // never read as an empty file
+		default:
+			existing = withCurrentHash(existing, newHash)
+		}
+		return st.Put(ctx, versionsKey, append(existing, entry...), storage.WithMode(0644))
 	})
 }
 
-func updateCurrentHashLocked(st storage.Store, versionsKey, newHash string) error {
-	ctx := context.Background()
-	content, err := st.Get(ctx, versionsKey)
-	if err != nil {
-		return err
-	}
-
+// withCurrentHash is a side-car with its CURRENT_HASH header line naming newHash.
+func withCurrentHash(content []byte, newHash string) []byte {
 	lines := strings.Split(string(content), "\n")
 	for i, line := range lines {
 		if strings.HasPrefix(line, "# CURRENT_HASH=") {
@@ -649,62 +537,14 @@ func updateCurrentHashLocked(st storage.Store, versionsKey, newHash string) erro
 			break
 		}
 	}
-
-	return st.Put(ctx, versionsKey, []byte(strings.Join(lines, "\n")))
+	return []byte(strings.Join(lines, "\n"))
 }
 
-// computeUnifiedDiff computes a unified diff between old and new content via the
-// system `diff -u`. Returns the diff output, or empty string if identical.
+// computeUnifiedDiff is the unified diff from old to new content, in the
+// form `diff -u` writes, or "" if they are the same. It runs no program, so
+// version history works where there is no `diff` (a stock Windows).
 func computeUnifiedDiff(oldContent, newContent string) (string, error) {
-	// NOT the storage interface: a temp file or directory outside the site.
-	tmpDir, err := os.MkdirTemp("", "polis-diff-*")
-	if err != nil {
-		return "", fmt.Errorf("failed to create temp dir: %w", err)
-	}
-	// NOT the storage interface: a temp DIRECTORY outside the site.
-	defer os.RemoveAll(tmpDir)
-	_ = os.Chmod(tmpDir, 0700) //nolint:gosec // G302: a directory: 0700 is owner-only; MkdirTemp already made it 0700; this only restates it
-
-	oldFile, err := os.CreateTemp(tmpDir, "old-*.txt")
-	if err != nil {
-		return "", fmt.Errorf("failed to create temp file for old content: %w", err)
-	}
-	defer oldFile.Close()
-
-	newFile, err := os.CreateTemp(tmpDir, "new-*.txt")
-	if err != nil {
-		return "", fmt.Errorf("failed to create temp file for new content: %w", err)
-	}
-	defer newFile.Close()
-
-	if _, err := oldFile.WriteString(oldContent); err != nil {
-		return "", fmt.Errorf("failed to write old content: %w", err)
-	}
-	if err := oldFile.Close(); err != nil {
-		return "", fmt.Errorf("failed to close old content file: %w", err)
-	}
-
-	if _, err := newFile.WriteString(newContent); err != nil {
-		return "", fmt.Errorf("failed to write new content: %w", err)
-	}
-	if err := newFile.Close(); err != nil {
-		return "", fmt.Errorf("failed to close new content file: %w", err)
-	}
-
-	cmd := exec.Command("diff", "-u", oldFile.Name(), newFile.Name()) //nolint:gosec // G204: diff/patch over temp files this function created; no shell
-	output, err := cmd.Output()
-
-	// diff returns exit code 1 when files differ, which is expected.
-	if err != nil {
-		if exitErr, ok := err.(*exec.ExitError); ok {
-			if exitErr.ExitCode() == 1 {
-				return string(output), nil
-			}
-		}
-		return "", fmt.Errorf("diff command failed: %w", err)
-	}
-
-	return string(output), nil
+	return unifiedDiff(oldContent, newContent), nil
 }
 
 // MoveHistory moves a post's version history with the post (its path

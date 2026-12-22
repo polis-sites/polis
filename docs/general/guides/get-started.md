@@ -148,4 +148,4 @@ What the instance can sign, and what you keep: [who holds your key](../security/
 - Write and manage your site in the app: [the user manual](../../webapp/user/user-manual.md).
 - Every command: [the command reference](../../cli/user/command-reference.md).
 - Change how it looks: [themes](themes.md).
-- Build your own website from a polis site: [the JavaScript SDK](../../../sdk/packages/sdk/README.md).
+- Build your own website from a polis site: [your own website](your-own-website.md).

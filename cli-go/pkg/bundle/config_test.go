@@ -212,19 +212,6 @@ func writeWellKnown(t *testing.T, siteDir string, fields map[string]interface{})
 	os.WriteFile(filepath.Join(wkDir, "polis"), data, 0644)
 }
 
-func readWellKnown(t *testing.T, siteDir string) map[string]interface{} {
-	t.Helper()
-	data, err := os.ReadFile(filepath.Join(siteDir, ".well-known", "polis"))
-	if err != nil {
-		t.Fatalf("read well-known: %v", err)
-	}
-	var m map[string]interface{}
-	if err := json.Unmarshal(data, &m); err != nil {
-		t.Fatalf("parse well-known: %v", err)
-	}
-	return m
-}
-
 // The well-known half of the migration (stripping the legacy field) lives in
 // pkg/site and is tested there; these cover the registry half.
 

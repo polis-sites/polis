@@ -41,7 +41,7 @@ with the discovery service yet.
 
 // handleBranchAnnounce is `polis branch announce`.
 //
-// ⚠️ MECHANICALLY CORRECT, NOT USEFUL YET (Vincent, 2026-11-08). The DS checks
+// ⚠️ MECHANICALLY CORRECT, NOT USEFUL YET (vdibart, 2026-11-08). The DS checks
 // the announcement properly and delivers the event, but nothing prompts an
 // owner to run this: it depends on them knowing to, after `polis register`,
 // with only a hint line from `polis branch deploy` to tell them. Making the

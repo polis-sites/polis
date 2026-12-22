@@ -16,7 +16,7 @@ var ErrNotASource = errors.New("in_reply_to must name a post or comment on a pol
 const commentDir = "content/pub.polis.core/comment/"
 
 // SourceAddress is the signed source a comment replies to, from any address
-// it was given (Vincent, 2026-11-30: "a comment should only ever point to the
+// it was given (vdibart, 2026-11-30: "a comment should only ever point to the
 // signed source"):
 //
 //   - a post's or comment's signed source stays as it is (.html becomes .md);

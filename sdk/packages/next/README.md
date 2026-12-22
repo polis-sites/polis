@@ -16,7 +16,8 @@ npm install @polis-pub/sdk @polis-pub/next
 | `polisPostRedirect` | A landing route for links that carry only a post's source (`?source=…`), from before polis.pub linked to posts directly |
 | `PolisComments` (`@polis-pub/next/comments`) | polis's comments and follow widget for one post |
 
-See `@polis-pub/sdk`'s AGENTS.md for how polis works and what every page showing a post must carry.
+See `@polis-pub/sdk`'s AGENTS.md for how polis works and what every page showing a post must carry, and
+[your own website](https://github.com/polis-sites/polis/blob/main/docs/general/guides/your-own-website.md) for the owner's side: what stays on polis.pub, and checking it from outside.
 
 ## Set it up
 

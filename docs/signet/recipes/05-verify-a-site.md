@@ -72,7 +72,7 @@ content.attestations: the site's index lists no attestations…
 Something changes a post on the server without re-signing it:
 
 ```bash
-POST_FILE=$(find "$SITE_DIR/content" -name 'hello.md' | head -1)
+POST_FILE=$(find "$SITE_DIR/content" -name 'hello.md' -not -path '*/.versions/*')
 printf '\nA line added by hand, outside polis.\n' >> "$POST_FILE"
 ```
 

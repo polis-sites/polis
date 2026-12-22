@@ -1436,7 +1436,7 @@ func setupTestSite(t *testing.T, dir string) {
 	os.WriteFile(filepath.Join(contentDir, "index.jsonl"), []byte(""), 0644)
 }
 
-// ── R16-12 SSRF on in_reply_to URL ──────────────────────────────────
+// ── SSRF on in_reply_to URL ──────────────────────────────────────────
 
 func TestReplyURLAllowed_RejectsInternalAndUnsafe(t *testing.T) {
 	cases := []struct {
@@ -1474,7 +1474,7 @@ func TestReplyURLAllowed_RejectsInternalAndUnsafe(t *testing.T) {
 	}
 }
 
-// R23-1: the template engine does not HTML-escape, so commenter-controlled
+// The template engine does not HTML-escape, so commenter-controlled
 // reply-context fields must be escaped before render. This guards the
 // escape + URL-scheme-check applied in sanitizeReplyContextForRender.
 func TestSanitizeReplyContextForRender_EscapesAndSchemeChecks(t *testing.T) {
@@ -1515,7 +1515,7 @@ func TestSanitizeReplyContextForRender_EscapesAndSchemeChecks(t *testing.T) {
 	}
 }
 
-// R23-1: safeRenderURL keeps dangerous URI schemes out of rendered href/meta
+// safeRenderURL keeps dangerous URI schemes out of rendered href/meta
 // attributes while allowing http/https/mailto and relative URLs.
 func TestSafeRenderURL(t *testing.T) {
 	cases := []struct {
@@ -1559,7 +1559,7 @@ func TestFetchReplyContextFull_BlocksSSRFTargets(t *testing.T) {
 	}
 }
 
-// ── R19-1, R19-2 reply-context cache hardening ──────────────────────
+// ── Reply-context cache hardening ─────────────────────────────────
 
 // errAllRoundTripper makes any HTTP call fail. Use it to assert that
 // a cache-hit path does NOT touch the network.
@@ -1569,7 +1569,7 @@ func (errAllRoundTripper) RoundTrip(*http.Request) (*http.Response, error) {
 	return nil, fmt.Errorf("test stub: HTTP fetch should not have happened on a cache-hit path")
 }
 
-// TestLoadOrFetchReplyContext_PartialEntryHits — R19-2 regression
+// TestLoadOrFetchReplyContext_PartialEntryHits — regression
 // guard. A cached entry with Title + Excerpt but empty BodyMD must
 // count as a cache hit; pre-fix the BodyMD!="" predicate forced a
 // re-fetch on every call, defeating the cache's purpose for the
@@ -1607,7 +1607,7 @@ func TestLoadOrFetchReplyContext_PartialEntryHits(t *testing.T) {
 }
 
 // stubRoundTripper returns a deterministic .md body for any GET so
-// FetchReplyContextFull can succeed in the R19-1 race test without
+// FetchReplyContextFull can succeed in the concurrent-write test without
 // real network I/O.
 type stubRoundTripper struct{}
 
@@ -1643,10 +1643,10 @@ func (c *countingRoundTripper) RoundTrip(req *http.Request) (*http.Response, err
 	return stubRoundTripper{}.RoundTrip(req)
 }
 
-// TestLoadOrFetchReplyContext_SingleflightDeduplicates — R19-3
+// TestLoadOrFetchReplyContext_SingleflightDeduplicates
 // regression guard. N concurrent callers for the SAME URL must
 // trigger exactly one underlying HTTP fetch via the singleflight
-// group. Pre-R19-3, each caller would fetch independently, wasting
+// group. Without it, each caller would fetch independently, wasting
 // origin bandwidth.
 func TestLoadOrFetchReplyContext_SingleflightDeduplicates(t *testing.T) {
 	dir := t.TempDir()
@@ -1693,7 +1693,7 @@ func TestLoadOrFetchReplyContext_SingleflightDeduplicates(t *testing.T) {
 	}
 }
 
-// TestLoadOrFetchReplyContext_NegativeCacheBlocksRefetch — R19-4
+// TestLoadOrFetchReplyContext_NegativeCacheBlocksRefetch
 // regression guard. After a failed fetch, the next call for the
 // same URL must short-circuit (not re-fetch) until the negative
 // entry expires.
@@ -1736,7 +1736,7 @@ func TestLoadOrFetchReplyContext_NegativeCacheBlocksRefetch(t *testing.T) {
 	}
 }
 
-// TestLoadOrFetchReplyContext_ConcurrentWritesAllPersist — R19-1
+// TestLoadOrFetchReplyContext_ConcurrentWritesAllPersist
 // regression guard. N concurrent callers each fetch a distinct URL;
 // every entry must survive the cache write. Pre-fix the load+save
 // sequence dropped 4 out of every 5 entries because each caller's

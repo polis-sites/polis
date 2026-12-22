@@ -56,7 +56,7 @@ All core packages live in `cli-go/pkg/`. Grouped by concern:
 | `bundle/` | Bundle loading, registry, fixture install (`pub.polis.core`) |
 | `pql/` | PQL sentence parsing and composition: the site's parser, behind `/pql/<sentence>` and `/v1/query` (the discovery service's TypeScript parser is its sibling; both pass one golden corpus) |
 | `sitemap/` | Sitemap generation |
-| `webfont/` | The v5 shape's own copy of its default fonts, for a site that serves its fonts itself |
+| `webfont/` | polis's own copy of every font its pages draw in (the v5 font catalog, and polis.pub's own pages' families), each with its licence; a site serves its theme's families itself from `/fonts/` |
 | `atom/` | Atom serialisation of a v5 site's `feed.xml` (what goes in it is the renderer's) |
 | **Site state** | |
 | `site/` | Site initialization, `.well-known/polis`, key history |

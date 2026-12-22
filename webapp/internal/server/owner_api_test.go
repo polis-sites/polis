@@ -44,7 +44,7 @@ func TestTheOwnerOnlyActionsAreOwnerOnlyOperations(t *testing.T) {
 	if strings.Join(ids, " ") != strings.Join(want, " ") {
 		t.Errorf("owner-only operations = %v, want %v", ids, want)
 	}
-	// ⛔ The three a leaked token must never do (Vincent, 2026-11-17).
+	// ⛔ The three a leaked token must never do (vdibart, 2026-11-17).
 	sort.Strings(signInOnly)
 	if got := strings.Join(signInOnly, " "); got != "agent.make_token dm.change_password dm.new_key dm.rewrap_earlier dm.set_password site.download site.rotate_key" {
 		t.Errorf("sign-in-only = %q, want the download, making a token, rotating the key and every change to the messages key", got)
@@ -115,6 +115,96 @@ func TestOwnerOnlyOperationsRefuseAgents(t *testing.T) {
 		if code := send(t, h, c.method, c.path, full, c.body); code == http.StatusUnauthorized || code == http.StatusForbidden {
 			t.Errorf("the owner's full token: %s %s = %d, want it allowed", c.method, c.path, code)
 		}
+	}
+}
+
+// ⭐ A token is listed with the scopes it was made with: ["full"] stays
+// ["full"] (it is stored with none), never the empty list making refuses.
+func TestATokenIsListedWithTheScopesItWasMadeWith(t *testing.T) {
+	s, h := queryRoutes(t)
+	s.BoundToLoopback = true
+	s.launch = testLaunch()
+	do := func(method, body string) (int, string) {
+		req := httptest.NewRequest(method, "/v1/agents/tokens", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Sec-Fetch-Site", "same-origin")
+		req.Header.Set(owner.LaunchSecretHeader, testLaunchSecret)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w.Code, w.Body.String()
+	}
+	made := map[string][]string{}
+	for name, scopes := range map[string]string{"everything": `["full"]`, "reader": `["read"]`} {
+		code, body := do("POST", `{"name":"`+name+`","scopes":`+scopes+`}`)
+		if code != http.StatusOK && code != http.StatusCreated {
+			t.Fatalf("make %s = %d %s", name, code, body)
+		}
+		var resp struct {
+			Data struct {
+				Key struct {
+					ID     string   `json:"id"`
+					Scopes []string `json:"scopes"`
+				} `json:"key"`
+			} `json:"data"`
+			Key struct {
+				ID     string   `json:"id"`
+				Scopes []string `json:"scopes"`
+			} `json:"key"`
+		}
+		_ = json.Unmarshal([]byte(body), &resp)
+		key := resp.Key
+		if key.ID == "" {
+			key = resp.Data.Key
+		}
+		if key.ID == "" {
+			t.Fatalf("make %s answered no key: %s", name, body)
+		}
+		made[key.ID] = key.Scopes
+		if name == "everything" && strings.Join(key.Scopes, ",") != "full" {
+			t.Errorf("made with [\"full\"], answered scopes %v", key.Scopes)
+		}
+	}
+	code, body := do("GET", "")
+	if code != http.StatusOK {
+		t.Fatalf("list = %d %s", code, body)
+	}
+	var list struct {
+		Keys []struct {
+			ID     string   `json:"id"`
+			Scopes []string `json:"scopes"`
+		} `json:"keys"`
+		Data struct {
+			Keys []struct {
+				ID     string   `json:"id"`
+				Scopes []string `json:"scopes"`
+			} `json:"keys"`
+		} `json:"data"`
+	}
+	_ = json.Unmarshal([]byte(body), &list)
+	keys := list.Keys
+	if len(keys) == 0 {
+		keys = list.Data.Keys
+	}
+	want := map[string]string{}
+	for id, sc := range made {
+		want[id] = strings.Join(sc, ",")
+	}
+	found := 0
+	for _, k := range keys {
+		w, ok := want[k.ID]
+		if !ok {
+			continue
+		}
+		found++
+		if len(k.Scopes) == 0 || strings.Join(k.Scopes, ",") != w {
+			t.Errorf("token %s listed with scopes %v, made with %s", k.ID, k.Scopes, w)
+		}
+	}
+	if found != len(made) {
+		t.Errorf("listed %d of the %d tokens made: %s", found, len(made), body)
+	}
+	if !strings.Contains(body, `"scopes":["full"]`) {
+		t.Errorf("the full token is not listed as [\"full\"]: %s", body)
 	}
 }
 

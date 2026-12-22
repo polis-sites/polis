@@ -486,10 +486,10 @@ func writeFile(site storage.Site, f *FollowingFile) error {
 		return fmt.Errorf("failed to marshal following.json: %w", err)
 	}
 
-	// R23-6: write atomically so a crash mid-write can't leave a truncated
+	// Write atomically so a crash mid-write can't leave a truncated
 	// following.json. Mode stays 0644 — this is PUBLIC served content
 	// (content/pub.polis.core/follow/), so self-hosters serving it via nginx/
-	// Apache under a different user must be able to read it (the R11-17 lesson:
+	// Apache under a different user must be able to read it (self-hosters\x27 lesson:
 	// don't tighten public-facing files to 0600).
 	//
 	// ⭐ Through the site: on a blob backend the Put is the atomic write, and

@@ -414,10 +414,10 @@ func verifyHash(body, currentVersion string) HashResult {
 
 	// ⚠️ DELIBERATELY NOT sitecheck.VerifyHash. That predicate — the one Patrol
 	// and Judge run — also accepts a raw-byte hash; this one accepts only the
-	// canonical form (R20-C-F9, below). The divergence is real and unreconciled.
+	// canonical form (see below). The divergence is real and unreconciled.
 
 	// Canonicalize and hash the body. The non-canonical raw-byte fallback that
-	// once lived here was removed (R20-C-F9): dual-accepting both canonical and
+	// once lived here was removed: dual-accepting both canonical and
 	// raw-byte hashes widened the collision surface without serving a real
 	// backwards-compatibility need — every signing path canonicalizes before
 	// hashing, so any historical raw-byte hash on disk was a bug to be surfaced,

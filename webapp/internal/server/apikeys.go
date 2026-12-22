@@ -30,10 +30,13 @@ type apiKeyView struct {
 	Grant string `json:"grant,omitempty"`
 }
 
+// ⭐ A full key is stored with no scopes (absent means full, so keys made
+// before scopes existed keep working), and is listed as ["full"], the name it
+// was made with: an empty list reads as a scopeless key, which making refuses.
 func viewOf(k ops.APIKey) apiKeyView {
 	scopes := k.Scopes
-	if scopes == nil {
-		scopes = []string{}
+	if k.Unscoped() {
+		scopes = []string{apidesc.ScopeFull}
 	}
 	return apiKeyView{ID: k.ID, Name: k.Name, Scopes: scopes, CreatedAt: k.CreatedAt, Grant: k.Grant}
 }

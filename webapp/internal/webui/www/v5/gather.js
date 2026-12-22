@@ -29,12 +29,12 @@
     event: 'all activity from all polis',
   };
   // ⭐ The owner's own posts and comments are in the latest from my network
-  // too, in date order with everyone else's (Vincent, 2026-12-07: a new post
+  // too, in date order with everyone else's (vdibart, 2026-12-07: a new post
   // that is missing from where the owner reads everyone else's reads as a
   // failed publish). Gather asks for them beside its network sentences.
   // ⛔ "my network" itself is unchanged and never names the owner: that is
   // the sentence's meaning everywhere else (PQL, webhooks, agents), and the
-  // server strips the owner's items from it (R20-4), which is also what keeps
+  // server strips the owner's items from it, which is also what keeps
   // an own comment from showing twice. Own items are never new: new is about
   // what the network wrote.
   var MINE = {
@@ -249,7 +249,7 @@
   var SEARCH = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
   var CLOSE = '<svg class="x" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>';
   var CHEV = '<svg class="chev" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5l3-3"/></svg>';
-  // ⚠️ The first two icons are to be revisited (Vincent, 2026-11-25).
+  // ⚠️ The first two icons are to be revisited (vdibart, 2026-11-25).
   var SCOPE_ICON = {
     network: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="16.8" cy="9.2" r="2.5"/><path d="M15.6 14.4c2.6-.3 4.4 1.3 4.9 4.6"/></svg>',
     polis: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.3 2.4 3.4 5.2 3.4 8.5s-1.1 6.1-3.4 8.5c-2.3-2.4-3.4-5.2-3.4-8.5s1.1-6.1 3.4-8.5z"/></svg>',
@@ -465,7 +465,7 @@
   function cardKey(it) { return kindOfItem(it) + ':' + (it.id || it.url || ''); }
 
   // arrive puts what arrived while the owner is in gather into what it shows
-  // (v4 waited for a click; Vincent 2026-11-20): the counts take it, and the
+  // (v4 waited for a click; vdibart 2026-11-20): the counts take it, and the
   // cards a view shows go in at the top, each with its new dot, the reader's
   // place held. The menu dot stays lit until the owner has seen them.
   function arrive(byKind) {
@@ -701,7 +701,7 @@
   function openReply(card, cm) {
     // Replying in the card: the reply, then the other comments, under the
     // post. ⛔ The post's own show more / show less is not touched: whether
-    // its body is open and whether its comments are are separate (Vincent,
+    // its body is open and whether its comments are are separate (vdibart,
     // 2026-12-01).
     Card.openThread(card, { thread: loadThread });
     var inner = card.querySelector('.thread-in');
@@ -756,7 +756,7 @@
     if (ctx.placeBox) ctx.placeBox(false);
     var mine = ++st.manage.seq;
     // latest=site: each site's latest post as that site itself says it, the
-    // same answer the public following card shows (Vincent, 2026-11-26).
+    // same answer the public following card shows (vdibart, 2026-11-26).
     var r = await ctx.api.query('all profiles from my network', { limit: 200, latest: 'site' });
     if (mine !== st.manage.seq || st.scope !== 'manage') return;
     if (!r.ok) { mlist.innerHTML = '<p class="cm-none"></p>'; mlist.firstChild.textContent = r.error; return; }

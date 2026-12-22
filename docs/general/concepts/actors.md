@@ -430,7 +430,8 @@ protocol rule, and a site that fails one still verifies. Each fails the check:
 
 **Infrastructure:**
 - Volume mount writable with adequate free space
-- Stale archives (90+ days)
+- Stale archives (90+ days): Reaper deletes them daily, so one reported here means a deletion failed
+  (`reaper.alert.archive_delete_failed`)
 - Root-level SSH/shell artifacts (`.ssh/`, shell rc and profile files, shell and REPL histories)
 - Policy validation: every rule parses, and no rule duplicates or contradicts another
 
@@ -1126,13 +1127,16 @@ principles.*
 - Cancels pending blessings when reaping
 - Cleans expired magic links, widget tokens and sessions from the database
 - Cleans stale rate-limiter entries
+- Deletes an account's archive once it is more than 90 days old, logging each deletion
+  (`reaper.archive_deleted`)
 
 ### What it does NOT do
 
 - **It never reaches a verified account**, and so never reaches a system actor's site: an actor site's
   account is verified. **It does not consult the actor registry**; the exclusion is by category, not by
   location or list.
-- **It never simply deletes.** Every reap is archived first.
+- **It never simply deletes a site.** Every reap is archived first; only the archive, after 90 days,
+  is deleted outright.
 - **It never strips keys at reap time**; the grace period needs them for reinstatement.
 - **It does not evict a reaped author's comments from other sites' caches.** Those persist, for
   durability, and a reap emits no cache tombstone.
@@ -1140,8 +1144,9 @@ principles.*
 
 ### Key design decisions
 
-- **Archive-first, destroy-never.** Reaped data is compressed to an archive, never simply deleted.
-  Archives persist for audit and legal purposes.
+- **Archive first, then a fixed retention.** Reaped data is compressed to an archive, never simply
+  deleted, and the archive is kept 90 days (counted from the day it was written, which a later key strip
+  does not reset), then deleted.
 - Key stripping happens at the moment of reclaim, not at reap time: the grace period requires keys to be
   present for reinstatement. It is the only irreversible step.
 - Reaper is the only actor that directly depends on the database and the email service.

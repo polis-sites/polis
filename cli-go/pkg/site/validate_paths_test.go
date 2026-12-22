@@ -14,7 +14,7 @@ import (
 // ⛔⛔ NO VALIDATION ERROR MAY CARRY AN ABSOLUTE PATH, AND THIS IS A SECURITY
 // CONTROL, NOT TIDINESS.
 //
-// R18-12 (2026-05-18): /api/status returned errors containing hosted-disk paths
+// /api/status returned errors containing hosted-disk paths
 // like /data/tenants/<handle>/.well-known/polis, handing the hosted filesystem
 // layout to any owner session — and to any future XSS against the SPA.
 //
@@ -41,7 +41,7 @@ func TestValidateReportsRelativePathsOnly(t *testing.T) {
 			continue
 		}
 		if filepath.IsAbs(e.Path) {
-			t.Errorf("%s reported an ABSOLUTE path %q — R18-12 exists to stop exactly this "+
+			t.Errorf("%s reported an ABSOLUTE path %q — the scrub exists to stop exactly this "+
 				"leaking the hosted filesystem layout to an owner session", e.Code, e.Path)
 		}
 		if strings.Contains(e.Path, dir) {

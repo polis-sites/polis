@@ -369,10 +369,10 @@ type Server struct {
 	// SaveCAS guards the on-disk revision but has a documented TOCTOU between its read-back
 	// and write (see dm/cas.go); the contract requires the server to serialize the whole
 	// load→mutate→SaveCAS sequence per tenant. Each tenant has its own *Server, so a
-	// per-Server mutex is exactly per-tenant (DM-8).
+	// per-Server mutex is exactly per-tenant.
 	dmKeyringMu sync.Mutex
 
-	// RestrictDMEgress enables the outbound DM SSRF guard (DM-4): when true, DM send /
+	// RestrictDMEgress enables the outbound DM SSRF guard: when true, DM send /
 	// recipient-key / protection-status reject recipient URLs that aren't https to a safe
 	// public host (no IPs, loopback, .internal, ports), and connect only to public
 	// addresses once resolved (dm.PublicOnly). Set true by the hosted multi-tenant entry
@@ -873,7 +873,7 @@ func (l *Logger) Debug(format string, args ...interface{}) {
 // Event names use the pub.polis.* namespace for cross-system consistency.
 //
 // ⭐ `pub.polis.security.*` events go out on `source: security`, where the
-// security dashboards look for them (R24-18); everything else on `webapp`.
+// security dashboards look for them; everything else on `webapp`.
 func (l *Logger) Event(event string, fields map[string]interface{}) {
 	source := "webapp"
 	if strings.HasPrefix(event, "pub.polis.security.") {
@@ -930,7 +930,7 @@ func (l *Logger) EventWithSource(source, event string, fields map[string]interfa
 			// ⛔ THE SCHEMA FIELDS ARE NOT THE CALLER'S TO SET. `action` is the
 			// event name, `source` says which component logged it and `ts` when
 			// — a caller field of any of those names used to overwrite the real
-			// one (C19, R1-6), so a record could claim a source it did not come
+			// one, so a record could claim a source it did not come
 			// from. The caller's value is kept under `context_*`.
 			if schemaLogFields[k] {
 				k = "context_" + k
@@ -1443,6 +1443,7 @@ func (s *Server) newPageRenderer() (*render.PageRenderer, error) {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		DiscoveryOff:      s.discoveryOff,
 	})
 }
 
@@ -1479,6 +1480,7 @@ func (s *Server) RenderSite() error {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		DiscoveryOff:      s.discoveryOff,
 	})
 	if err != nil {
 		s.LogError("Failed to create renderer: %v", err)
@@ -1741,7 +1743,8 @@ func (s *Server) LoadEnv() {
 	// First, try the site (where webapp/config.json and keys live)
 	data, err = s.readKey(".env")
 	if err == nil {
-		log.Printf("[i] Loaded .env from data directory: %s", filepath.Join(s.DataDir, ".env"))
+		envPath = filepath.Join(s.DataDir, ".env")
+		log.Printf("[i] Loaded .env from data directory: %s", envPath)
 	}
 
 	// If not found, try current working directory
@@ -1776,6 +1779,7 @@ func (s *Server) LoadEnv() {
 	// and returning here is how a remote instance used to boot with no base URL.
 	if err != nil {
 		data = nil
+		envPath = "" // no file was read
 	}
 
 	// Parse .env file (simple KEY=VALUE format, one per line)
@@ -1823,7 +1827,7 @@ func (s *Server) LoadEnv() {
 		}
 		// ⚠️ Both set and different is rare and confusing, so say so. ⛔ Name
 		// the KEY, never the values: a .env is where credentials live.
-		if inFile && fromFile != "" && fromFile != fromProcess {
+		if envPath != "" && inFile && fromFile != "" && fromFile != fromProcess {
 			log.Printf("[i] %s is set in both the process environment and %s; the process environment wins", key, envPath)
 		}
 		env[key] = fromProcess
@@ -2439,7 +2443,7 @@ func (s *Server) syncFeed() {
 	items := handler.Process(result.Events)
 	log.Printf("[feed-sync] processed %d events -> %d feed items", len(result.Events), len(items))
 
-	// Merge into cache. R21: cursor advances regardless of how many of
+	// Merge into cache. The cursor advances regardless of how many of
 	// the newly-added items survived pruning. Older intent (hold cursor
 	// when pruning dropped new items, on the theory that older items
 	// would age out and the next re-fetch would succeed) is permanently
@@ -2750,7 +2754,7 @@ func Run(webFS fs.FS, dataDir string, opts ...RunOptions) {
 		routes = editorRoutes(server, webFS)
 	}
 
-	// R18-18 (2026-05-18): bind is HARDCODED to `localhost` so the
+	// Bind is HARDCODED to `localhost` so the
 	// localhost server can't accidentally be exposed on a non-loopback
 	// interface. The owner is a request over loopback that presents the
 	// per-launch secret (launch.go, owner.LoopbackProvider); loopback alone
@@ -2958,18 +2962,6 @@ func extractDomainFromURL(rawURL string) string {
 		return ""
 	}
 	return u.Hostname()
-}
-
-// isPostIndexEntry reports whether an index.jsonl entry is a post.
-//
-// Keys on `type`, falling back to the source path for entries written before
-// the field was reliably set. Everything else — comment, tag, attestation, a
-// type this build has never heard of — is not a post.
-func isPostIndexEntry(entryType, path string) bool {
-	if entryType != "" {
-		return entryType == "post"
-	}
-	return strings.HasPrefix(path, "content/pub.polis.core/post/") || strings.HasPrefix(path, "posts/")
 }
 
 // APIPointerEnv switches on the `api` pointer in .well-known/polis: "1" on,

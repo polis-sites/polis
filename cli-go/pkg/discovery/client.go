@@ -283,7 +283,7 @@ type ContentRegisterResponse struct {
 
 // ContentUnregisterRequest is the request to unregister content.
 //
-// R20-C-F1 (2026-05-18): Timestamp added — DS requires it for replay
+// Timestamp added — DS requires it for replay
 // defense; signed canonical includes it; freshness ±5min.
 type ContentUnregisterRequest struct {
 	Type      string `json:"type"`
@@ -347,7 +347,7 @@ type ContentQueryResponse struct {
 
 // RelationshipUpdateRequest updates a relationship status.
 //
-// R20-C-F2 (2026-05-18): Timestamp added — DS requires it for replay
+// Timestamp added — DS requires it for replay
 // defense; signed canonical includes it; freshness ±5min.
 type RelationshipUpdateRequest struct {
 	Type      string `json:"type"`
@@ -509,7 +509,7 @@ func (c *Client) RegisterContent(req *ContentRegisterRequest) (*ContentRegisterR
 
 // UnregisterContent removes content from the discovery service.
 //
-// R20-C-F1 (2026-05-18): callers must pass the same `timestamp` they
+// Callers must pass the same `timestamp` they
 // used when building the canonical for `signature`. DS rejects
 // timestamps further than ±5min from server clock.
 func (c *Client) UnregisterContent(contentType, contentURL, timestamp, signature string) error {
@@ -564,7 +564,7 @@ func (c *Client) UnregisterContentMarked(contentType, contentURL, timestamp, sig
 // For posts, this cascades blessing changes (blessed→orphaned, pending→denied).
 // For comments, this resets the comment's blessing to 'pending'.
 //
-// R20-C-F1 (2026-05-18): callers must pass the same `timestamp` they
+// Callers must pass the same `timestamp` they
 // used when building the canonical for `signature`.
 func (c *Client) UnpublishContent(contentType, contentURL, timestamp, signature string) error {
 	return c.UnpublishContentMarked(contentType, contentURL, timestamp, signature, AgentMarker{})
@@ -955,7 +955,7 @@ func (c *Client) FetchLatestCommentsCtx(ctx context.Context, urls []string) (map
 // UpdateRelationship updates a relationship status (grant/deny blessing).
 // The privateKey is used to sign the request payload.
 //
-// R20-C-F2 (2026-05-18): a fresh ISO 8601 timestamp is added to the
+// A fresh ISO 8601 timestamp is added to the
 // canonical payload at signing time. DS validates within ±5min of
 // server clock to defeat replay; captured grant signatures can no
 // longer be re-submitted later to revert a deny back to granted.
@@ -1107,7 +1107,7 @@ type contentCanonicalPayload struct {
 // Must match DS buildRelationshipCanonicalJSON:
 // {type, source_url, target_url, action, timestamp}
 //
-// R20-C-F2 (2026-05-18): timestamp added for replay defense. DS
+// Timestamp added for replay defense. DS
 // rejects timestamps further than ±5min from server clock.
 //
 // `agent` and `grant` follow `timestamp`, ⛔ OMITTED WHEN EMPTY,
@@ -1152,7 +1152,7 @@ func MakeContentCanonicalJSONMarked(contentType, contentURL, version, author str
 // content unregistration signing. Must match DS
 // buildContentUnregisterCanonicalJSON: {type, url, timestamp}.
 //
-// R20-C-F1 (2026-05-18): timestamp added for replay defense.
+// Timestamp added for replay defense.
 func MakeContentUnregisterCanonicalJSON(contentType, contentURL, timestamp string) string {
 	return MakeContentUnregisterCanonicalJSONMarked(contentType, contentURL, timestamp, AgentMarker{})
 }
@@ -1278,7 +1278,7 @@ type SiteUnregisterResponse struct {
 // siteRegistrationPayload is the canonical payload structure for site
 // registration / unregistration signing.
 //
-// R20-C-F3 (2026-05-18): `Timestamp` is omitempty so the register
+// `Timestamp` is omitempty so the register
 // flow continues to produce the legacy `{version, action, domain}`
 // canonical (register is naturally non-replayable because DS upserts
 // by domain). For `unregister` the caller populates Timestamp; DS
@@ -1311,7 +1311,7 @@ type siteRegisterRequest struct {
 
 // siteUnregisterRequest is the full request payload for the sites-unregister endpoint.
 //
-// R20-C-F3 (2026-05-18): Timestamp added — DS requires it for replay
+// Timestamp added — DS requires it for replay
 // defense; signed canonical includes it; freshness ±5min.
 type siteUnregisterRequest struct {
 	Version   int    `json:"version"`
@@ -1502,7 +1502,7 @@ func (c *Client) RegisterSite(domain string, privateKey []byte, email, authorNam
 
 // UnregisterSite unregisters a domain from the discovery service.
 //
-// R20-C-F3 (2026-05-18): a fresh ISO 8601 timestamp is added to the
+// A fresh ISO 8601 timestamp is added to the
 // canonical payload at signing time. DS validates within ±5min of
 // server clock to defeat replay; a captured unregister signature can
 // no longer be re-submitted later to delete a re-registered site.

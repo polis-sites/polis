@@ -372,6 +372,7 @@ func unpublishStreamCascade(dir, postPath string) error {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		DiscoveryOff:      dsOff(),
 	})
 	if err != nil {
 		return fmt.Errorf("create renderer: %w", err)

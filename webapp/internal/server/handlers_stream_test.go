@@ -37,6 +37,13 @@ func (errTransport) RoundTrip(*http.Request) (*http.Response, error) {
 
 func TestMain(m *testing.M) {
 	render.DefaultHTTPClient = &http.Client{Transport: errTransport{}}
+	// ⭐ The tests describe a site's own .env; a value exported in the shell
+	// that runs them (DISCOVERY_SERVICE_URL=none, as the docs suggest for
+	// trying things) would win over it and fail them. A test that means the
+	// process environment sets it itself, with t.Setenv.
+	for _, key := range envKeys {
+		_ = os.Unsetenv(key)
+	}
 	os.Exit(m.Run())
 }
 
@@ -1861,7 +1868,7 @@ func TestStreamItems_TypeDrafts(t *testing.T) {
 	}
 	for _, it := range items {
 		m := it.(map[string]interface{})
-		// R20-13: drafts now ride the post renderer (Type:"post" +
+		// Drafts now ride the post renderer (Type:"post" +
 		// Draft:true flag) — the v4 renderers map has no 'draft'
 		// entry, so emitting the old type silently dropped them.
 		if m["type"] != "post" {
@@ -1979,7 +1986,7 @@ func TestStreamItems_ScopeMyMutuals(t *testing.T) {
 	}
 }
 
-// TestComputeMutualsSet_CacheHit — R17 final-review item #5. Cache
+// TestComputeMutualsSet_CacheHit: the cache
 // returns the SAME map across consecutive calls when neither source
 // file's mtime has changed (and TTL hasn't expired). Identity check:
 // post-cache calls return the very same map reference.

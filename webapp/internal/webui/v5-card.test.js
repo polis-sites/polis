@@ -270,7 +270,7 @@ test('a site with a display website is shown by it, its polis site still reachab
   assert.strictEqual(card.parts(Object.assign({}, item, { display_url: 'https://evil.example/x' }), ctx).out, item.url);
 });
 
-// ⛔ The body and the comments are separate (Vincent, 2026-12-01): replying
+// ⛔ The body and the comments are separate (vdibart, 2026-12-01): replying
 // never opens the body (no "show less" appears), folding the body never closes
 // the comments, and an open body never shows the thread.
 test('the body\'s show more / show less and the comments never move each other', () => {

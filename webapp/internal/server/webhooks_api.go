@@ -21,7 +21,7 @@ import (
 // posts from me") and a URL that is sent a signed POST whenever the
 // sentence's answer changes.
 //
-// ⭐ WHO MAY MAKE ONE (Vincent, 2026-11-26). The owner, live at once. A
+// ⭐ WHO MAY MAKE ONE (vdibart, 2026-11-26). The owner, live at once. A
 // connected agent (the integrations scope: configuring how the site connects
 // to other services is administrative, its own consent, never publishing) makes
 // a live one only to a website this site has authorised to display it (a live
@@ -192,7 +192,7 @@ func readSubscriptionID(w http.ResponseWriter, r *http.Request) (string, bool) {
 }
 
 // ownedByCaller: the owner may act on any subscription; an agent only on one
-// its own grant made (Vincent, 2026-11-27: the owner's webhooks stay theirs).
+// its own grant made (vdibart, 2026-11-27: the owner's webhooks stay theirs).
 // It answers the refusal itself.
 func (s *Server) ownedByCaller(w http.ResponseWriter, r *http.Request, id string) bool {
 	live := ops.GrantFrom(r.Context())

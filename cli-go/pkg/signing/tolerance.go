@@ -4,7 +4,6 @@ package signing
 
 import (
 	"encoding/json"
-	"fmt"
 	"reflect"
 	"sort"
 	"strconv"
@@ -282,12 +281,4 @@ func knownFields(t reflect.Type) (exact, folded map[string]reflect.StructField) 
 		}
 	}
 	return known, lower
-}
-
-// Describe renders a field list for a log line or a finding message.
-func Describe(unrecognised []string) string {
-	if len(unrecognised) == 0 {
-		return ""
-	}
-	return fmt.Sprintf("%d unrecognised signed field(s): %s", len(unrecognised), strings.Join(unrecognised, ", "))
 }

@@ -18,7 +18,7 @@ import (
 // author's apostrophes from `'Foo'` (which the escaper stores bare, since
 // apostrophes are legal unquoted YAML) and collapsed `\\` to `\` inside a
 // quoted value (which the escaper never escapes). Both renamed the post on
-// republish, the R3-1 symptom.
+// republish.
 func TestUnquoteIsTheExactInverseOfEscape(t *testing.T) {
 	handPicked := []string{
 		// The families that regressed.

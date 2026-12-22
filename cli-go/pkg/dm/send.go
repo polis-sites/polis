@@ -48,10 +48,10 @@ type cachedKey struct {
 
 const keyCacheTTL = 1 * time.Hour
 
-// maxKeyCacheEntries caps the sender's recipient-key cache (DM-12). The cache is keyed by
+// maxKeyCacheEntries caps the sender's recipient-key cache. The cache is keyed by
 // recipient domain (caller-chosen); the TTL only gates reuse, not eviction, so without a cap
 // a long-lived process that DMs many distinct domains grows it unbounded. On insert past the
-// cap we drop expired entries, then evict the oldest. Owned by R23-5.
+// cap we drop expired entries, then evict the oldest.
 const maxKeyCacheEntries = 2048
 
 // NewSender creates a Sender for delivering DMs from the given tenant site dir.
@@ -288,7 +288,7 @@ func (s *Sender) deliver(recipientURL string, envelope MessageEnvelope) error {
 	req.Header.Set("Content-Type", "application/json")
 
 	// Add signed request headers for instance-to-instance auth. The signature binds the
-	// recipient domain + a digest of THIS envelope body (DM-2), so a captured header can't
+	// recipient domain + a digest of THIS envelope body, so a captured header can't
 	// be replayed against a different recipient or with a swapped body.
 	if err := s.addSignedHeaders(req, "deliver", extractDomain(recipientURL), body); err != nil {
 		return fmt.Errorf("sign request: %w", err)
@@ -360,7 +360,7 @@ func (s *Sender) FetchProtectionStatus(recipientURL string) (*ProtectionStatus, 
 
 // addSignedHeaders adds X-Polis-Domain, X-Polis-Signature, X-Polis-Timestamp
 // headers for instance-to-instance authentication. recipientDomain + body are folded into
-// the signed canonical (DM-2) but NOT sent on the wire — the receiver re-derives the
+// the signed canonical but NOT sent on the wire — the receiver re-derives the
 // recipient from its own configured domain and the body digest from the bytes it received,
 // so neither is attacker-spoofable.
 func (s *Sender) addSignedHeaders(req *http.Request, action, recipientDomain string, body []byte) error {
@@ -389,7 +389,7 @@ func (s *Sender) addSignedHeaders(req *http.Request, action, recipientDomain str
 // MakeDeliverAuthCanonicalJSON creates the canonical signed-request JSON (envelope v2).
 // It binds the action, the SENDER domain, the RECIPIENT domain, the timestamp, and a
 // base64 SHA-256 digest of the request body — so a captured signature can't be replayed
-// against a different recipient or with a swapped body (DM-2 / R20-C-F5). The byte form is
+// against a different recipient or with a swapped body. The byte form is
 // frozen: field order is exactly action, body_sha256, domain, recipient, timestamp. Do not
 // reorder or reformat (PROTOCOL.md §"Canonical signing form").
 func MakeDeliverAuthCanonicalJSON(action, domain, recipient, timestamp, bodySHA256 string) ([]byte, error) {
@@ -501,7 +501,7 @@ func (s *Sender) fetchRecipientKey(recipientURL string) ([]byte, [32]byte, int, 
 
 	epoch := wk.PublicKeyMessages.Current.Epoch
 
-	// Cache (bounded — DM-12).
+	// Cache (bounded).
 	s.keyCacheMu.Lock()
 	if _, exists := s.keyCache[domain]; !exists && len(s.keyCache) >= maxKeyCacheEntries {
 		s.evictKeyCacheLocked()
@@ -517,7 +517,7 @@ func (s *Sender) fetchRecipientKey(recipientURL string) ([]byte, [32]byte, int, 
 	return publicKeySSH, x25519PK, epoch, nil
 }
 
-// evictKeyCacheLocked frees room in the key cache (DM-12): it first drops every expired
+// evictKeyCacheLocked frees room in the key cache: it first drops every expired
 // entry, and if that freed nothing, evicts the single oldest entry. Caller holds keyCacheMu.
 func (s *Sender) evictKeyCacheLocked() {
 	now := time.Now()

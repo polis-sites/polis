@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -106,7 +107,8 @@ Run from ANYWHERE — no site, no key, nothing but HTTPS (the stranger's check):
                                 declaration about you) What did I allow? (your
                                 custody grants, and whether each was withdrawn)
     --operator <domain>         Read this operator's declarations (default: the
-                                operator your newest standing grant names)
+                                operator your newest standing grant names, else
+                                the newest declarer the discovery service names)
     --ds <url>                  Discovery service to read events from (default:
                                 DISCOVERY_SERVICE_URL, else the default; none
                                 means no events are read)
@@ -850,15 +852,22 @@ func printCustodyCheck(c *actor.CustodyCheck) {
 			for _, e := range ev.SignedByOther {
 				fmt.Printf("  - #%s %s  signed by %s, authority: %s\n", e.ID, e.Type, e.SignedBy, e.Authority)
 			}
+			states := []string{}
 			for _, a := range ev.AgentActs {
 				state := ""
 				if a.GrantState != "" {
-					state = " (" + a.GrantState + ")"
+					state = " (service's record of the grant: " + a.GrantState + ")"
+					if !slices.Contains(states, a.GrantState) {
+						states = append(states, a.GrantState)
+					}
 				}
 				fmt.Printf("  - #%s %s  signed with your key by agent %s, under grant %s%s\n", a.ID, a.Type, a.Agent, a.Grant, state)
 			}
 			if ev.SignedByAgent > len(ev.AgentActs) {
 				fmt.Printf("  (%d more agent act(s) not listed)\n", ev.SignedByAgent-len(ev.AgentActs))
+			}
+			for _, st := range states {
+				fmt.Printf("  %s: %s\n", st, actor.GrantStateMeaning(st))
 			}
 		}
 	}

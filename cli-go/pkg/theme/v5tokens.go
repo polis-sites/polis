@@ -22,9 +22,9 @@ package theme
 //     shape from a fixed list, and every texture is drawn here, by polis,
 //     from its settings. Nothing a theme sets can make a reader's browser
 //     fetch anything (a font is a name, and the shape builds its address).
-//  5. V5FontsHref and V5MarkStyle are what render needs besides the
-//     stylesheet: the fonts' address, and the site's mark in the theme's
-//     colours.
+//  5. V5FontFamilies and V5MarkStyle are what render needs besides the
+//     stylesheet: the families the site serves (pkg/webfont), and the site's
+//     mark in the theme's colours.
 //
 // It follows the v5 design's theme token contract (spec part 6), with the
 // tokens added on 2026-11-16 to carry the approved designs, and action and
@@ -38,6 +38,8 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+
+	"github.com/polis-sites/polis/cli-go/pkg/webfont"
 )
 
 // V5Kind is what a token holds.
@@ -162,20 +164,18 @@ func v5Token(name string) (V5Token, bool) {
 	return V5Token{}, false
 }
 
-// V5Fonts is the font catalog: the families a theme may name, and how each
-// is asked of Google Fonts (weights the shape uses, as real weights, never a
+// V5Fonts is the font catalog: the families a theme may name, each served by
+// the site itself from polis's own copy (webfont.Families, the one list; each
+// file draws every weight the shape uses as a real weight, never a
 // synthesised bold). A name outside it falls back to the default font
 // (fontFallsBack), so a catalog refresh can never break a theme.
-var V5Fonts = map[string]string{
-	"Inter":            "Inter:wght@400;500;600;700",
-	"Newsreader":       "Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500",
-	"JetBrains Mono":   "JetBrains+Mono:wght@400;500",
-	"Space Grotesk":    "Space+Grotesk:wght@400;500;600;700",
-	"Playfair Display": "Playfair+Display:ital,wght@0,400;0,500;0,600;0,700;1,400;1,600",
-	"Lora":             "Lora:ital,wght@0,400;0,500;0,600;0,700;1,400;1,500",
-	"IBM Plex Sans":    "IBM+Plex+Sans:wght@400;500;600;700",
-	"Source Serif 4":   "Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,700;1,8..60,400",
-}
+var V5Fonts = func() map[string]bool {
+	m := map[string]bool{}
+	for _, f := range webfont.Families {
+		m[f] = true
+	}
+	return m
+}()
 
 // v5FontFallback is the stack after a family: a serif or a sans.
 var v5FontFallback = map[string]string{
@@ -594,24 +594,11 @@ func fontStack(family string) string {
 	return fmt.Sprintf("'%s', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif", family)
 }
 
-// V5FontsHref is the address of the fonts a theme's pages use: built by the
-// shape from the catalog, never named by a theme. JetBrains Mono is always
-// there (dates, code).
-func V5FontsHref(t *V5Theme) string {
-	families := []string{t.Get("font-ui"), t.Get("font-content")}
-	if h := t.Get("font-heading"); h != "content" {
-		families = append(families, h)
-	}
-	families = append(families, "JetBrains Mono")
-	seen := map[string]bool{}
-	var q []string
-	for _, f := range families {
-		if spec, ok := V5Fonts[f]; ok && !seen[f] {
-			seen[f] = true
-			q = append(q, "family="+spec)
-		}
-	}
-	return "https://fonts.googleapis.com/css2?" + strings.Join(q, "&") + "&display=swap"
+// V5FontFamilies is the families a theme's pages draw in, from the catalog,
+// never an address: the site serves them itself (webfont.SiteFamilies), and
+// JetBrains Mono is always there (dates, code).
+func V5FontFamilies(t *V5Theme) []string {
+	return webfont.SiteFamilies(t.Get("font-ui"), t.Get("font-content"), t.Get("font-heading"))
 }
 
 // V5MarkStyle is the inline fill of the site's own mark when the theme sets

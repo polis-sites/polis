@@ -630,7 +630,7 @@
           ms.hidden = false;
         }
         // ⭐ A mark is the avatar alone: no initial over it (the mockups'
-        // letters were placeholders, Vincent 2026-11-17).
+        // letters were placeholders, vdibart 2026-11-17).
         me.textContent = '';
         var st = avatarStyle(site.data.avatar, function (s) { return root.btoa(s); });
         if (st) me.setAttribute('style', st);

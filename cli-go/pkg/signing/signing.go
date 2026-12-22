@@ -371,9 +371,9 @@ func parsePrivateKey(pemData []byte) (ed25519.PrivateKey, error) {
 
 	// Copy the bytes out of the PEM block. Without this, the returned
 	// PrivateKey aliases readBytes's slice into block.Bytes — and a
-	// subsequent ZeroKey on the returned slice (R11-7's defer in
+	// subsequent ZeroKey on the returned slice (the defer in
 	// SignContent and elsewhere) would zero bytes inside the caller's
-	// PEM buffer, defeating R11-7's zeroization on the original buffer
+	// PEM buffer, defeating the zeroization on the original buffer
 	// and breaking idempotent re-sign with the same buffer.
 	out := make([]byte, len(privKeyBytes))
 	copy(out, privKeyBytes)
@@ -581,8 +581,8 @@ func Ed25519PrivateKeyToX25519(privateKeyPEM []byte) ([32]byte, error) {
 		return [32]byte{}, fmt.Errorf("parse private key: %w", err)
 	}
 	x, err := Ed25519PrivateKeyBytesToX25519(privKey)
-	// DM-15 (R20-C-F6): zero the parsed private key once we've derived the X25519 scalar.
-	// parsePrivateKey returns a fresh copy (R16-13), so this doesn't disturb the caller.
+	// Zero the parsed private key once we've derived the X25519 scalar.
+	// parsePrivateKey returns a fresh copy, so this doesn't disturb the caller.
 	for i := range privKey {
 		privKey[i] = 0
 	}
@@ -606,7 +606,7 @@ func Ed25519PrivateKeyBytesToX25519(privKey ed25519.PrivateKey) ([32]byte, error
 
 	var x25519Key [32]byte
 	copy(x25519Key[:], h[:32])
-	// DM-15 (R20-C-F6): zero the private intermediates (seed + SHA-512 buffer) instead of
+	// Zero the private intermediates (seed + SHA-512 buffer) instead of
 	// leaving 32+64 bytes of key-derived material in the heap until GC.
 	for i := range seed {
 		seed[i] = 0

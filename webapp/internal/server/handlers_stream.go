@@ -692,17 +692,11 @@ func (s *Server) handleStreamItems(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// step-06/6.c review follow-up (review concern #1): tighten the
-	// with=pending-blessing constraint to require scope=all-polis.
-	// The "comments to bless" preset (comment icon → 6.e) surfaces
-	// inbound blessing requests from anyone in the network — so
-	// pairing pending-blessing with any other scope is nonsensical.
-	// Locking the contract here prevents a silent-accept-then-ignore
-	// footgun when the data wiring lands.
-	// TODO(step-06/6.e): wire to blessing.FetchPendingRequests for
-	// the actual data path (currently with=pending-blessing parses
-	// but is a no-op on the cache filter — preset returns all
-	// network comments unfiltered until 6.e).
+	// with=pending-blessing requires scope=all-polis: the "comments to
+	// bless" items are the inbound blessing requests, from anyone in the
+	// network, so pairing it with any other scope means nothing. The
+	// filter itself is applied below, from the discovery service's
+	// pending-requests list (blessing.FetchPendingRequests).
 	if withParam == "pending-blessing" && scopeKind != "all-polis" {
 		writeStreamError(w, http.StatusBadRequest,
 			"with=pending-blessing requires scope=all-polis")
@@ -932,7 +926,7 @@ func (s *Server) handleStreamItems(w http.ResponseWriter, r *http.Request) {
 				items = s.withDSPostSearch(r, items, term)
 			}
 		}
-		// R20-4: drop self-authored items from cross-scope views
+		// Drop self-authored items from cross-scope views
 		// (my-network, all-polis, my-mutuals, @other-handle). The
 		// network feed cache picks up own comments via
 		// pub.polis.comment.blessing.granted events (Actor=granter,
@@ -953,10 +947,7 @@ func (s *Server) handleStreamItems(w http.ResponseWriter, r *http.Request) {
 			}
 			items = filtered
 		}
-		// R22 #5: with=pending-blessing actually filters now. Earlier
-		// shape parsed the param but didn't apply it (TODO comment
-		// upstream); the "comments to bless" preset surfaced every
-		// network comment, blessed or not. Cross-reference cache items
+		// with=pending-blessing: cross-reference cache items
 		// against the live DS pending-requests list and keep only the
 		// ones still awaiting our action.
 		if withParam == "pending-blessing" && s.PrivateKey != nil && s.DiscoveryURL != "" {
@@ -1246,13 +1237,13 @@ func (s *Server) handleStreamItemsDrafts(w http.ResponseWriter, sortBy string, l
 	// for the entry meta-line (date + byline). Without them the
 	// stream renderer left drafts with no visible timestamp and no
 	// byline — the cards looked stripped compared to published
-	// posts (R20-10).
+	// posts.
 	type draftItem struct {
 		ID      string `json:"id"`
 		Type    string `json:"type"`
 		Title   string `json:"title,omitempty"`
 		Excerpt string `json:"excerpt,omitempty"`
-		// R23 #9: ship the rendered HTML so the SPA stream can show
+		// Ship the rendered HTML so the SPA stream can show
 		// the formatted body in place. Drafts have no canonical URL
 		// to lazy-fetch, so without this the renderer fell back to a
 		// plain-text excerpt.
@@ -1319,7 +1310,7 @@ func (s *Server) handleStreamItemsDrafts(w http.ResponseWriter, sortBy string, l
 			item.Title, item.Excerpt, item.BodyHTML = draftTitleAndBody(string(content))
 		}
 		// Empty draft: substitute a placeholder so the renderer's title
-		// chrome stays consistent across all entries (R20-10). A draft with
+		// chrome stays consistent across all entries. A draft with
 		// any text has the title publishing would give it.
 		if item.Title == "" {
 			item.Title = "(untitled draft)"
@@ -1474,16 +1465,17 @@ func (s *Server) handleStreamItemsProfiles(w http.ResponseWriter, r *http.Reques
 //     The truncation lives on the owner's disk via the at-rest
 //     encrypted index (DecryptIndexPreviews unwraps server-side).
 //
-// Auth posture (TODO — flagged for 6.k auth-aware nav work):
+// Auth posture: owner only, decided by the owner gate before this runs.
 //
-//	This endpoint inherits the parent /api/v1/stream/items posture
-//	(no explicit auth check). On localhost the binary is owner-trust by
-//	construction. On hosted, session auth at the routing layer ensures
-//	only the tenant's authenticated session reaches their polis-server.
-//	DM previews are the most sensitive surface yet exposed via this
-//	endpoint, so the implicit-trust assumption is worth tightening
-//	alongside 6.k's broader auth-aware rewrite — likely a per-handler
-//	session check before any DM data is read.
+//	No HTTP route reaches this handler directly. /api/v1/stream/items,
+//	/api/v1/stream/dm and /api/dm/conversations are not registered (the
+//	v4 owner app that called them is deleted), and the owner gate refuses
+//	every /api/ path not on its public list before the mux sees it: 401
+//	without the owner's session, 403 where no owner sign-in is set up
+//	(TestTheRetiredStreamAndDMRoutesRefuseAnUnsignedCaller). The handler
+//	is reached in-process from the PQL handler (/pql/ and /v1/query), and
+//	a sentence naming messages is owner-private there (PQLRequiresOwner:
+//	type dms), so the gate refuses it to anyone but the owner.
 //
 // Items shape conforms to renderDM in shapes/v4/stream.js:
 //   - meta.type = "dm", meta.conversation_id (renderer dataset hook)
@@ -3594,7 +3586,7 @@ func draftTitleAndBody(content string) (title, excerpt, bodyHTML string) {
 			excerpt = string(r[:200]) + "..."
 		}
 	}
-	// R23 #9: render the body so the stream can show the formatted draft in
+	// Render the body so the stream can show the formatted draft in
 	// place; the title has its own slot.
 	if rendered, err := render.MarkdownToHTML(strings.Join(body, "\n")); err == nil {
 		bodyHTML = rendered

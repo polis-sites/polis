@@ -14,7 +14,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// ⛔ ".polis can not be world-readable under any circumstances" (Vincent,
+// ⛔ ".polis can not be world-readable under any circumstances" (vdibart,
 // 2026-10-01). This is the end-to-end guard for that, and it is deliberately
 // NOT a test of the storage interface: it initialises a real site and inspects
 // what is on disk, so it holds no matter which code path created a directory or

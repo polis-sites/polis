@@ -144,13 +144,6 @@ func (h DSKeyHistory) Lookup(keyID string) (DSKeyHistoryEntry, bool) {
 // from before the history existed. Keys are then fetched by id, as before.
 var ErrNoDSKeyHistory = fmt.Errorf("the discovery service publishes no key history")
 
-// FetchDSKeyHistory reads ds's .well-known/polis and returns its published key
-// history, verified. ErrNoDSKeyHistory when it publishes none; any other error
-// when it publishes one that does not verify.
-func FetchDSKeyHistory(hc *http.Client, ds, requestID string) (*DSKeyHistory, error) {
-	return fetchDSKeyHistory(hc, ds, requestID, "")
-}
-
 // fetchDSKeyHistory is FetchDSKeyHistory naming the caller's role in the
 // User-Agent (UserAgent).
 func fetchDSKeyHistory(hc *http.Client, ds, requestID, role string) (*DSKeyHistory, error) {

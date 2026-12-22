@@ -160,7 +160,7 @@ func TestClone_RejectsTraversalInBundleAndLicencePointers(t *testing.T) {
 // STARTS with the target's — `<target>-evil` for `<target>` — is outside the
 // clone folder, and a containment check written as a string prefix accepts it.
 // Nothing else in this file pins that: swapping filepath.Rel for a bare
-// strings.HasPrefix passes every other case here (round 1, R1-1).
+// strings.HasPrefix passes every other case here.
 func TestClone_RejectsSiblingDirectoryWithTheTargetsNameAsPrefix(t *testing.T) {
 	parent := t.TempDir()
 	target := filepath.Join(parent, "clone")

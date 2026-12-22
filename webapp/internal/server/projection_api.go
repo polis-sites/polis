@@ -24,7 +24,7 @@ import (
 // discovery service, which witnesses it). One implementation, pkg/projection,
 // which `polis projection` calls too.
 //
-// ⭐ AN AGENT SETS IT UP; THE OWNER SIGNS IT (Vincent, 2026-11-26). Listing and
+// ⭐ AN AGENT SETS IT UP; THE OWNER SIGNS IT (vdibart, 2026-11-26). Listing and
 // checking a website are open to a read-scoped token, so a connected agent can
 // do every step but one. Authorising (which signs a statement that a website
 // speaks for the owner) and withdrawing are OwnerOnly: the owner's own sign-in

@@ -94,7 +94,7 @@
       "name": "legacy-theme-locations",
       "status": "fail",
       "message": "legacy theme dirs exist; should be removed",
-      "reason": "step-01 (SHAPE/BUNDLE/THEME refactor) — shipped themes now live at .polis/bundles/<bundle>/themes/; their old copies in site/themes/ and .polis/themes/ are removed on upgrade (forced-upgrade policy), and a theme of your own is kept",
+      "reason": "shipped themes now live at .polis/bundles/<bundle>/themes/; their old copies in site/themes/ and .polis/themes/ are removed on upgrade, and a theme of your own is kept",
       "actions": [
         {
           "op": "remove",

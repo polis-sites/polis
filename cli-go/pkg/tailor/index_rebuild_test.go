@@ -60,9 +60,10 @@ Nice.
 	return siteDir, commentLine
 }
 
-// R24-9's second half. Tailor carried its own posts-only rebuilder and compared
-// whole-file content against it, so a site with blessed comments mismatched
-// FOREVER — "Content index needs rebuild" on every cycle, permanently.
+// The second half of the rebuild that deleted every comment entry. Tailor
+// carried its own posts-only rebuilder and compared whole-file content against
+// it, so a site with blessed comments mismatched FOREVER — "Content index
+// needs rebuild" on every cycle, permanently.
 func TestCheckIndexRebuild_PassesOnASiteWithBlessedComments(t *testing.T) {
 	siteDir, _ := seedSiteWithBlessedComment(t)
 

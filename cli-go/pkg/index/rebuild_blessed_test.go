@@ -55,7 +55,7 @@ func unverifiedClient(url string) *discovery.Client {
 	return c
 }
 
-// TestRebuildPreservesVersionPins is R24-2's regression test. Rebuild with a DS
+// TestRebuildPreservesVersionPins is a regression test: a rebuild once dropped them. Rebuild with a DS
 // that knows the same blessings but no pins; the pins must survive.
 func TestRebuildPreservesVersionPins(t *testing.T) {
 	dataDir := t.TempDir()

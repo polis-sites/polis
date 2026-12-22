@@ -43,6 +43,7 @@ var realPathCalls = map[string]struct {
 	"cli-go/pkg/theme/loader.go":              {1, "an EMPTY legacy theme directory still means the tenant needs migrating, which a listing cannot see"},
 	"cli-go/pkg/stream/store.go":              {2, "migrates a state file to its current name with a rename, which the interface does not have"},
 	"cli-go/pkg/feed/cache.go":                {1, "streams the cache through a file handle; a store with no filesystem takes the whole value in one Put"},
+	"cli-go/pkg/patrol/spam.go":               {1, "the spam scan reads at most a fixed prefix of each post through a file handle, as the interface has no ranged read; a store with no filesystem is read whole and cut to the same prefix"},
 	"webapp/internal/server/site_validate.go": {1, "polis validate's local form reads the site's directory, as the CLI does on the owner's machine; a store with no filesystem gets no local report and is told why"},
 }
 

@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/polis-sites/polis/cli-go/pkg/owner"
@@ -131,6 +132,12 @@ func (l *launch) middleware(next http.Handler) http.Handler {
 			}
 			q.Del(launchCodeParam)
 			target := r.URL.Path
+			// ⛔ Only ever a path on this server: "//host/x" or "/\host" is
+			// read by a browser as another host, and the code need not even be
+			// right for this redirect to happen.
+			if !strings.HasPrefix(target, "/") || strings.HasPrefix(target, "//") || strings.Contains(target, "\\") {
+				target = "/"
+			}
 			if enc := q.Encode(); enc != "" {
 				target += "?" + enc
 			}

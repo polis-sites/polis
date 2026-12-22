@@ -143,7 +143,7 @@
     // is is a question there, so it carries the owner's handle (1.5, the
     // handle), and an agent's mark is write's alone (2.1). Without this, an
     // agent-made post read "· by <agent>" beside the owner's mark, as if the
-    // agent had written it under its own name (Vincent, 2026-12-11).
+    // agent had written it under its own name (vdibart, 2026-12-11).
     var asWrite = mine && ctx.section !== 'gather';
     if (asWrite) {
       p.first.time = fullDate(item.published);
@@ -158,7 +158,7 @@
       p.first.tools = kind === 'event' ? [] : ['edit'];
     } else {
       p.first.handle = shown ? hostOf(shown) : author;
-      // The mark and the handle go to that person's site (Vincent, 2026-11-17):
+      // The mark and the handle go to that person's site (vdibart, 2026-11-17):
       // its display website when it has one.
       p.who = shown || (item.author_url && /^https?:\/\//.test(item.author_url) ? item.author_url : (author ? 'https://' + author : ''));
       if (shown) p.first.polisSite = author;
@@ -464,7 +464,7 @@
       root.requestAnimationFrame(function () { ex.style.maxHeight = ''; });
     }
     // ⛔ Folding the body leaves the comments as they are: the two are
-    // separate (Vincent, 2026-12-01).
+    // separate (vdibart, 2026-12-01).
     card.classList.remove('open', 'stuck');
     var f = card.querySelector('.fold');
     if (f) f.textContent = '';

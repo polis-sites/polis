@@ -141,7 +141,7 @@ type DSConfig struct {
 
 // ContentType declares a single content type within a bundle.
 //
-// Private types (R18-14, 2026-05-18): the `Private` flag marks
+// Private types: the `Private` flag marks
 // content types whose data is owner-private — reads must require
 // auth even on the v1 API. The webapp's
 // `webapp/internal/api/router.go:isPrivateContentType` reads this flag

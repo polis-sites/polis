@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.0] - 2026-12-21
+
+A release about **what a site asks of anyone else.** A v5 page loads its fonts from the site itself, and its security policy allows no Google host. A site with no discovery service carries no polis.pub widget unless you turn it on, and `polis init` says what a self-hosted site contacts and how to turn each off. The discovery service keeps no IP addresses for its rate limits, says which release it runs, and has a page listing everything it knows about you. Version history no longer needs `diff` and `patch`, so editing a post on Windows keeps its history.
+
+### Added
+
+- **[Docs] What the discovery service knows about you.** A [new page](docs/ds/what-it-knows.md) lists every table and log the discovery service keeps, how long it keeps each, who can read it, and what deleting an account removes.
+- **[Docs] Your own website, showing your polis site.** [A guide](docs/general/guides/your-own-website.md) to the two ways of having your polis writing at a domain of your own.
+- **[All] The discovery service's `/health` says what it runs**: its release and the git tree hash of its source, to anyone who asks.
+- **[All] The discovery service deletes an account in one step.** Its operator can delete everything a deleted account did (its registration, key history, content, blessing decisions and stream events, archived ones included) in one transaction, and keep what other sites did.
+- **[Webapp] polis.pub deletes a removed account's archive** 90 days after it was made.
+
+### Changed
+
+- **[All] Fonts come from the site itself, never Google.** Every v5 page loads its theme's fonts from the site's own `/fonts/`, each family with its SIL Open Font License text beside it, and the page's security policy allows no Google host. polis.pub's own pages do the same. `polis site set fonts` takes `site` (the default) or `system` (the reader's own fonts); `google` is no longer offered. A site you host yourself switches at its next render.
+- **[All] No discovery service, no widget.** A site with `DISCOVERY_SERVICE_URL=none` renders no polis.pub widget, and its pages' security policy no longer allows it, unless you run `polis site set widget on`. A comment or follow made through the widget could not reach you without a discovery service.
+- **[CLI] `polis init` says what a self-hosted site contacts**: what publishing sends the discovery service and what you get for it, that pages load polis.pub's widget, and how to turn each off.
+- **[CLI] Version history no longer needs `diff` and `patch`**, so editing a post on Windows keeps its history. If a post's version ever fails to record, `polis post` and `polis republish` now fail and say so (the post is saved and signed) instead of warning.
+- **[All] The discovery service's rate limits keep no IP addresses.** It counts each client under a hash salted daily, keeps the counts two hours instead of a week, and logs a refusal under the hash.
+- **[CLI] Tailor's report says what each upgrade check is for in plain words.** What the checks do is unchanged (see *Tailor*).
+- **[Webapp] Widget 1.8.1.** Its source links the repository at its current address, `github.com/polis-sites/polis`. It behaves as 1.8.0 did, and polis.pub goes on serving 1.8.0's exact bytes to pages that name it.
+- **[Webapp] polis.pub's `llms.txt`** says that polis is developed in a private repository and published here at each release.
+
+### Removed
+
+- **[CLI] Exported Go functions that nothing called.** A program importing these packages loses `cache.Refresh`, `cache.EnforceTTL`, `discovery.FetchDSKeyHistory`, `discovery.VerifyRegistrationAttestation` (use the `…With` forms), `dispatch.SinkFunc`, `owner.SessionProvider`, `pql.IsPostAddress`, `provision.Unsupported` and `provision.ErrUnsupported`, `releasekey.Verify` (use `VerifyWith`), `signing.Describe`, `storage.StoreHostLabel`, `theme.ExtractPalette` and `webfont.Has`. No command changes.
+- **[Bash] About 470 lines of shell functions nothing called**, most of them left behind by the removed domain-migration command. No command changes.
+
+### Fixed
+
+- **[CLI] `polis validate` reports a post whose version history lost its current version.** It used to say nothing was wrong.
+- **[All] Read without JavaScript** (reader mode, a text browser), a v5 home page no longer shows its placeholder tokens, and polis.pub/gather says it needs JavaScript instead of saying nothing matched.
+- **[Webapp] A full-access token made with `"scopes": ["full"]` is listed with `"scopes": ["full"]`.** It was listed with `"scopes": []`.
+- **[Webapp] `polis serve` names the file** in its warning that a setting is in both the environment and the site's `.env`, and says nothing when no file was read.
+- **[Webapp] Six tests failed when `DISCOVERY_SERVICE_URL=none` was exported**, as the docs suggest for trying things out. They pass either way.
+- **[Bash] `polis --help` lists `unpublish`.**
+- **[Bash] `polis init` made `.polis` and its key folder readable by your group** under a common umask of 002. They are now readable only by you (folders 0700, the key 0600), whatever your umask.
+- **[Docs] The 0.73.1 notes named a `polis theme list` command, which doesn't exist.** The list that marks your own themes `own` is the site API's theme list. `polis site set theme` and `polis validate` accept your own themes, as 0.73.1 said.
+
+### Tailor
+
+**Self-hosters: update `tailor`.** Its report now explains each upgrade check in plain words, where it used to name internal work labels. No check does anything different. Install the new `polis` and `tailor` yourself (`tailor` reports a newer release, and does not download it), run `tailor` to see what it would change, then `tailor --apply`; `--list`, `--only` and `--skip` pick the steps. The guide: [upgrade a site](docs/cli/user/upgrade-a-site.md).
+
 ## [0.73.1] - 2026-12-20
 
 A patch release. **The one-line install now gives you `polis serve`**, a theme of your own works on a site you host yourself, `polis validate` and `polis extract` no longer give wrong answers, and the JavaScript SDK's reads are fixed. Most of the documentation was rewritten: one page to get started, one for hosting your own site, a tour of a site file by file, and a CLI reference that opens with installing. The security pages are corrected on one point to know: clients trust the discovery service for what its stream says (see *Security*).

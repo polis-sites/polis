@@ -12,6 +12,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/actor"
 	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/following"
 	"github.com/polis-sites/polis/cli-go/pkg/license"
 	"github.com/polis-sites/polis/cli-go/pkg/metadata"
@@ -173,8 +174,9 @@ func thirdPartyValues(name string) []string {
 }
 
 // handleSiteSetThirdParty is `polis site set fonts|widget|following-latest
-// <value>`: what the site's public pages ask of anyone else (Google Fonts,
-// polis.pub's widget, the sites it follows). It records the choice in the
+// <value>`: what the site's public pages ask of anyone else (polis.pub's
+// widget, the sites it follows), and whether they draw in web fonts at all
+// (always the site's own copy) or the reader's own. It records the choice in the
 // registry and renders the site with it.
 func handleSiteSetThirdParty(dir, name, value string) {
 	site := storage.At(dir)
@@ -183,6 +185,11 @@ func handleSiteSetThirdParty(dir, name, value string) {
 	}
 	value = strings.ToLower(strings.TrimSpace(value))
 	logCLIAction("site.third_party_update", map[string]interface{}{"setting": name, "value": value})
+	if name == "widget" && value == "on" && dsOff() {
+		// stderr, so a --json answer on stdout stays one document.
+		fmt.Fprintln(os.Stderr, "[i] The widget is on although the discovery service is off ("+discovery.EnvVar+"="+discovery.NoneValue+
+			"): comments and follows made through it will not reach you")
+	}
 	rendered := false
 	var renderErr error
 	if r, err := newCascadeRenderer(dir); err != nil {

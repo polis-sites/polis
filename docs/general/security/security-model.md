@@ -1041,14 +1041,10 @@ other `.xml` a reader could fetch is reported. As with the others, nothing is mo
   operator can unlist a site (it leaves the directory and its pages carry `noindex`). A new site is listed from
   the start and nothing is unlisted automatically, so a bad site is promoted until the operator acts.
 
-**What would force a move.** The alternative is to put user sites on a separate registrable domain, submitted
-to the Public Suffix List, with accounts staying on `polis.pub`. A site's address is its identity: it is in
-every signature's site address, its key history and its projections, so that move is a protocol migration of
-the whole fleet, and it was not done for launch. It becomes necessary, and will be done, if either of these
-happens:
-
-1. **Any tenant-authored script is allowed on `polis.pub`**, by any feature, for any reason; or
-2. **A Safe Browsing incident**: `polis.pub` or a tenant is flagged.
+**The alternative considered.** User sites could live on a separate registrable domain, submitted to the
+Public Suffix List, with accounts staying on `polis.pub`, so that a browser isolates every site from every
+other. A site's address is its identity: it is in every signature's site address, its key history and its
+projections, so that move is a protocol migration of the whole fleet. It was not done for launch.
 
 ### 8.16 A Remote Instance
 
@@ -1148,6 +1144,7 @@ Integration with hardware security modules (HSMs) or hardware keys:
 
 | Date | Change |
 |------|--------|
+| 2026-12-21 | Section 8.15: a separate domain for user sites is described as the alternative considered, without named triggers |
 | 2026-12-19 | Section 8.11: every public route of a site's server has a per-client limit, the capability descriptor and enrolment included; sign-in and recovery refusals now carry `Retry-After` |
 | 2026-12-18 | Section 4: why the signed formats sharing the namespace `file` cannot be read as one another, the two exceptions (a content unregister and unpublish sign the same bytes; a signed query is not bound to its path), and that a new signed type takes its own namespace. Section 5: why the discovery service's key id sits outside its signature (a lookup hint that fails closed), and the service's own signed key history. Added 8.14 (browser security headers: HSTS preload, `Referrer-Policy`, `Permissions-Policy`; comment images shown as links) and 8.15 (tenants share `polis.pub`'s domain: why, the single control and what enforces it, what it does not cover, and what would force a separate user-site domain) |
 | 2026-12-12 | Section 8.11: a login email's 6-digit code can be re-used, for 2 minutes after it signs someone in and within its 5 tries, but only by the page that used it: the page sends a random retry value with the code, and only a request carrying the same value is signed in again. A lost answer on a flaky network no longer strands the person, and to anyone else (someone who saw the code) it stays single-use; the emailed link stays single-use |

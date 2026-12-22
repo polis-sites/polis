@@ -9,10 +9,10 @@ import (
 	"strings"
 )
 
-// ValidateRecipientURL is the outbound SSRF guard for the DM send path (DM-4): it requires
+// ValidateRecipientURL is the outbound SSRF guard for the DM send path: it requires
 // an https URL whose host passes ValidateDomain (no IPs, loopback, .internal, .local, ports,
 // path separators, single-label hosts). The inbound deliver path has guarded its sender
-// domain since R11-8; the outbound path (recipient_url chosen by a — possibly hostile,
+// domain for longer; the outbound path (recipient_url chosen by a — possibly hostile,
 // multi-tenant — caller) had no equivalent, letting a tenant drive the shared server to GET
 // cloud-metadata / internal hosts. Enforce this at the request boundary (webapp handlers /
 // ops dispatch) rather than deep in the package, so localhost dev + the interop tests, which
@@ -43,7 +43,7 @@ func ValidateDomain(domain string) error {
 		return fmt.Errorf("empty domain")
 	}
 
-	// Reject path separators, traversal sequences, and null bytes (DM-5). A verified sender
+	// Reject path separators, traversal sequences, and null bytes. A verified sender
 	// domain is used directly as a conversation directory name (Mailbox.convDir →
 	// filepath.Join), and built into URLs; an honest url.Hostname() never contains these, so
 	// rejecting them is unconditional defense-in-depth against path traversal / injection.

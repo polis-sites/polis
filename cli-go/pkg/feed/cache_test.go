@@ -1213,7 +1213,7 @@ func TestMergeItemsResult_DetectsPruneLoss(t *testing.T) {
 	}
 }
 
-// TestCacheManager_UpdateExcerpts — R17 final-review item #4. UpdateExcerpts
+// TestCacheManager_UpdateExcerpts: UpdateExcerpts
 // applies per-item excerpt updates atomically under the cache mutex,
 // preserving items that aren't in the update map. Closes the
 // concurrent-fetch overwrite race that SaveItems(items) carries.
@@ -1362,7 +1362,7 @@ func TestCacheManager_UpdateExcerpts_RaceFreeWithMerge(t *testing.T) {
 	}
 }
 
-// TestList_OversizeLine_Skipped — R20-B-S2 regression guard
+// TestList_OversizeLine_Skipped — regression guard
 // (2026-05-18). A single feed entry that exceeds the default
 // bufio.Scanner buffer (64KB) used to return bufio.ErrTooLong from
 // listLocked, which the caller surfaced as an error — bricking the
@@ -1415,7 +1415,7 @@ func TestList_OversizeLine_Skipped(t *testing.T) {
 	// before the oversize line. The oversize line is dropped.
 	items, err := cm.List()
 	if err != nil {
-		t.Fatalf("R20-B-S2 regression: List returned error on oversize line: %v", err)
+		t.Fatalf("regression: List returned error on oversize line: %v", err)
 	}
 	if len(items) == 0 {
 		t.Errorf("expected at least 1 valid item after oversize skip; got 0")

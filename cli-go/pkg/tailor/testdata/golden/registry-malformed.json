@@ -70,7 +70,7 @@
       "name": "bundle-reference-payload",
       "status": "fail",
       "message": "reference payload needs install or refresh",
-      "reason": "step-01 (SHAPE/BUNDLE/THEME refactor) — the reference payload (shapes + themes) ships embedded in the binary and is installed per-tenant at .polis/bundles/pub.polis.core/; version-gated refresh on each upgrade",
+      "reason": "the shapes and themes polis ships are embedded in the binary and installed per site at .polis/bundles/pub.polis.core/; they are refreshed when the installed copy is older than the binary",
       "actions": [
         {
           "op": "update",

@@ -275,7 +275,7 @@ func TestPublishFailsRatherThanSilentlyWideningTheGrant(t *testing.T) {
 	}
 }
 
-// ⭐ RIDE-ALONG (R24-11). index.jsonl is the machine-readable face of the site,
+// ⭐ RIDE-ALONG. index.jsonl is the machine-readable face of the site,
 // and a consumer reading it should not have to fetch the markdown to learn what
 // it may do with a work. The entry's terms are a PROJECTION of the frontmatter
 // block, so they must appear the moment the post does — not after a rebuild.

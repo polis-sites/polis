@@ -276,7 +276,33 @@ test_init_existing_gitignore() {
     return 0
 }
 
+# Test: .polis and the private key are owner-only whatever the umask
+test_init_private_modes_under_open_umask() {
+    setup_test_env "init_private_modes"
+    trap teardown_test_env EXIT
+
+    local mask path want got
+    for mask in 002 000; do
+        mkdir "site_$mask" && cd "site_$mask" || return 1
+        ( umask "$mask" && "$POLIS_BIN" --json init >/dev/null 2>&1 ) || {
+            echo "  init failed under umask $mask" >&2
+            return 1
+        }
+        for path in .polis:700 .polis/keys:700 .polis/keys/id_ed25519:600; do
+            want="${path##*:}"
+            got=$(stat -c '%a' "${path%:*}" 2>/dev/null || stat -f '%Lp' "${path%:*}")
+            if [ "$got" != "$want" ]; then
+                echo "  umask $mask: ${path%:*} is $got, want $want" >&2
+                return 1
+            fi
+        done
+        cd .. || return 1
+    done
+    return 0
+}
+
 # Run tests
+run_test "Init Private Modes Under An Open Umask" test_init_private_modes_under_open_umask
 run_test "Init Keeps The Key Out Of An Existing Repository" test_init_existing_gitignore
 run_test "Write Active Theme Accepts Both Forms" test_write_active_theme_accepts_both_forms
 run_test "Random Theme Never Reserved" test_random_theme_never_reserved

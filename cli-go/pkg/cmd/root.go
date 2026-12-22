@@ -535,9 +535,9 @@ Commands related to local configuration:
   polis site set theme <name>     Switch to another of the site's themes (one
                                   its shape can draw; reserved themes refused)
                                   and render the site with it
-  polis site set fonts <google|site|system>
-                                  Where the pages' fonts come from: Google
-                                  Fonts (default), the site itself, or none
+  polis site set fonts <site|system>
+                                  The site's own copy of its theme's fonts
+                                  (default), or the reader's system fonts
   polis site set widget <on|off>  Include polis.pub's comment and follow
                                   widget (default on)
   polis site set following-latest <on|off>

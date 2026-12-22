@@ -118,6 +118,7 @@ func handleRender(args []string) {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		DiscoveryOff:      dsOff(),
 	})
 	if err != nil {
 		exitError("Failed to create renderer: %v", err)

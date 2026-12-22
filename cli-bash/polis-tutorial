@@ -26,11 +26,7 @@ NC='\033[0m'
 # =============================================================================
 
 FAKE_AUTHOR="alice@example.com"
-FAKE_SITE="https://alice.example.com"
 FAKE_HASH="sha256:a3b5c7d9e1f2g3h4i5j6k7l8m9n0"
-FAKE_SHORT_HASH="a3b5c7d9"
-FAKE_DATE="2026-01-05"
-FAKE_TIMESTAMP="2026-01-05T10:30:45Z"
 
 # =============================================================================
 # HELPER FUNCTIONS

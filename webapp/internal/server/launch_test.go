@@ -175,3 +175,27 @@ func TestALocalServerRefusesABareLoopbackRequest(t *testing.T) {
 		t.Error("a bare loopback request downloaded the site")
 	}
 }
+
+// ⛔ The redirect after a launch code names a path on this server, never
+// another host, whatever path the link carried.
+func TestTheLaunchRedirectNeverLeavesThisServer(t *testing.T) {
+	l, err := newLaunch(8765)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := l.middleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusOK) }))
+	for _, c := range []struct{ path, query, want string }{
+		{"//evil.example/x", launchCodeParam + "=guess", "/"},
+		{"/\\evil.example", launchCodeParam + "=guess", "/"},
+		{"/_/\\x", launchCodeParam + "=guess&a=1", "/?a=1"},
+		{"/_/write", launchCodeParam + "=guess&a=1", "/_/write?a=1"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/", nil)
+		req.URL.Path, req.URL.RawQuery = c.path, c.query
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusSeeOther || w.Header().Get("Location") != c.want {
+			t.Errorf("%q = %d → %q, want 303 → %q", c.path, w.Code, w.Header().Get("Location"), c.want)
+		}
+	}
+}

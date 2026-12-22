@@ -13,6 +13,16 @@ They do not share a **feature set**.
 > ⚠️ **A whole site is not interchangeable.** `polis init` in bash makes a site with only the old blog shape (v3): it
 > writes none of the bundle files the Go CLI does, so Go's `polis validate` reports them missing, and bash cannot render
 > a v5 site. Start a new site with the Go CLI.
+>
+> On a site bash's `polis init` just made, Go's `polis validate` (local) fails exactly these two checks, and passes or
+> skips the rest:
+>
+> | Check | What it reports | Why |
+> |---|---|---|
+> | `bundle.declared` | `pub.polis.core declares content/pub.polis.core/bundle.json, which is not there` | bash writes the `bundles` pointer into `.well-known/polis` and not the bundle manifest it points at. The manifest is generated from the Go CLI's built-in bundle declaration, which bash does not carry, and a hand-kept copy in bash would drift from it |
+> | `bundle.json` | `missing` | the same file, checked for its required fields |
+>
+> A site started with the Go CLI's `polis init` has the manifest from the start.
 
 ## Command matrix
 
@@ -56,7 +66,7 @@ They do not share a **feature set**.
 | `init`: the author's name | ⚠️ publishes git's `user.name` (or `Unknown`) as `author_name` without asking. Not fixed in bash yet | asks for it in an interactive terminal, nothing pre-filled; otherwise only `--author`, never a name from the machine |
 | `init` flags | `--site-title` plus path flags (`--posts-dir`, `--comments-dir`, `--keys-dir`, `--versions-dir`, …) | `--site-title` `--author` `--email` `--theme` `--license`; no path flags — paths are fixed by the bundle |
 | `init`: `.nojekyll` and `.env` | ✅ writes an empty `.nojekyll` (a correctness fix: without it a bash site pushed to GitHub Pages lost `.well-known/` and `.versions/` to Jekyll). ❌ writes no `.env` (it writes a `.env.example` instead); not ported to bash | ✅ writes an empty `.nojekyll`, and a `.env` (mode `0600`, only when absent) recording `POLIS_BASE_URL` when it is set |
-| `init`: the discovery service | says nothing about it. Not ported to bash | ✅ prints one line naming the discovery service the site will use (`https://ds.polis.pub` unless `DISCOVERY_SERVICE_URL` names another) and how to run without one (`DISCOVERY_SERVICE_URL=none`), and asks nothing; `--json` names it as `discovery_service` (`null` when off) |
+| `init`: the discovery service | says nothing about it. Not ported to bash | ✅ prints one line naming the discovery service the site will use (`https://ds.polis.pub` unless `DISCOVERY_SERVICE_URL` names another), what publishing sends it (the site's address, its key, a notice of each post) and what that gives (comments, notifications, the directory), polis.pub's widget, and how to turn off each (`DISCOVERY_SERVICE_URL=none`, `polis site set widget off`), and asks nothing; `--json` names it as `discovery_service` (`null` when off) |
 | `tag apply`: a name it changes | stores the normalised name and says only `Tagged … with '<stored>'`. Not ported to bash | ✅ also says, in one line, that it stored a different name from the one given; `--json` adds `requested`, the name as given |
 | `index --json` | `{version, posts, comments}`; entries of any other type dropped | envelope with `data.entries` and `data.count`, every type |
 | `blessing grant` / `deny <ref>` | `<ref>` is a full version or a **short hash** (prefix/suffix match); grant also checks the comment URL is reachable first | `<ref>` is the full version or the comment URL — no short hashes, no reachability check. Both resolve the pending request from it before telling the discovery service |
@@ -491,6 +501,4 @@ This is useful for:
 - `docs/general/concepts/content-system.md` — **the `index.jsonl` entry schema**, which both
   implementations write
 
-⚠️ **Dead bash code, not a divergence:** `update_domain_in_blessed_comments` and
-`update_domain_in_comment_file` are left over from a removed domain-migration command and have no caller.
-The first also filters on a `.posts` key `blessed.json` does not have. Neither CLI moves a site in place; the Go CLI's `polis branch` continues one at a new address, and bash has no counterpart (see `branch` above).
+⚠️ **Neither CLI moves a site in place.** The Go CLI's `polis branch` continues one at a new address, and bash has no counterpart (see `branch` above).

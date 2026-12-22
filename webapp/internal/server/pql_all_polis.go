@@ -110,7 +110,7 @@ func (s *Server) allPolisLatest(r *http.Request, f *pql.Filter, transport url.Va
 	if offset < 0 {
 		offset = 0
 	}
-	// ⭐ per_site=1: one card per site (Vincent, 2026-11-26), for posts. One busy
+	// ⭐ per_site=1: one card per site (vdibart, 2026-11-26), for posts. One busy
 	// site would otherwise fill the view: on polis.pub, 93 of the latest 100
 	// posts were one site's. The latest perSiteWindow posts are read, each
 	// site's newest is kept, and it says how many more that site has among them

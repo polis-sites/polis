@@ -55,3 +55,23 @@ func TestEveryFoldedV5CardCarriesV5FoldedOpening(t *testing.T) {
 		t.Errorf("V5FoldedOpening = %q, want the opening lines without the title heading", got)
 	}
 }
+
+// A folded card keeps its paragraphs: one <p> each, as the open card shows
+// them, never the opening run together as one.
+func TestAFoldedV5CardKeepsItsParagraphs(t *testing.T) {
+	got := v5Opening("Test post to prove a point.\n\nSomeone knows what\nthat means & why.\n")
+	if want := "<p>Test post to prove a point.</p><p>Someone knows what that means &amp; why.</p>"; got != want {
+		t.Errorf("v5Opening = %q, want %q", got, want)
+	}
+	if got := v5Opening(""); got != "<p></p>" {
+		t.Errorf("v5Opening of nothing = %q, want an empty paragraph", got)
+	}
+	long := strings.Repeat("A sentence that runs on for a while. ", 8) + "\n\n" + strings.Repeat("More words in the second one. ", 12)
+	got = v5Opening(long)
+	if strings.Count(got, "<p>") != 2 || !strings.HasSuffix(got, ".</p>") {
+		t.Errorf("a long two-paragraph opening = %q, want both paragraphs, cut at a sentence", got)
+	}
+	if n := len([]rune(htmlTagPattern.ReplaceAllString(got, ""))); n > 420 {
+		t.Errorf("the opening carries %d characters, want at most 420", n)
+	}
+}

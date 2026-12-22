@@ -67,6 +67,43 @@ const (
 	WithdrawalUnknown = "unknown"
 )
 
+// Where the operator whose declarations were read came from.
+const (
+	OperatorGiven      = "given"
+	OperatorGranted    = "granted"
+	OperatorDiscovered = "discovered"
+)
+
+// Grant states the discovery service records beside an agent's act.
+const (
+	GrantStateLive      = "live"
+	GrantStateWithdrawn = "withdrawn"
+	GrantStateNotFound  = "not-found"
+	GrantStateUnknown   = "unknown"
+)
+
+// GrantStateMeaning says in plain words what a recorded grant state means.
+// ⚠️ It describes the discovery service's own records at the moment it
+// recorded the act, never the grant itself: "not-found" is common for a grant
+// that is published and live on the site but was never registered there.
+func GrantStateMeaning(state string) string {
+	switch state {
+	case GrantStateLive:
+		return "the discovery service had this grant on record when it recorded the act"
+	case GrantStateWithdrawn:
+		return "the discovery service had a withdrawal of this grant on record when it recorded the act"
+	case GrantStateNotFound:
+		return "the discovery service had no record of this grant when it recorded the act. " +
+			"That is about its records, not about the grant: a grant that is published on your site " +
+			"but was never registered with the service reads this way. Open the grant's address to see whether it is published"
+	case GrantStateUnknown:
+		return "the discovery service could not read its own records of this grant when it recorded the act"
+	case "":
+		return ""
+	}
+	return "a state this version does not know: the discovery service's own recording"
+}
+
 // Finding kinds for the custody check.
 const (
 	FindingDeclarationSignatureInvalid = "declaration_signature_invalid"
@@ -148,8 +185,9 @@ type CustodyCheck struct {
 	Site string `json:"site"`
 	// Operator is the operator whose declarations were read, when there was one.
 	Operator string `json:"operator,omitempty"`
-	// OperatorSource is "given" (named by the person running the check) or
-	// "granted" (the subject of the site's newest standing grant).
+	// OperatorSource is "given" (named by the person running the check),
+	// "granted" (the subject of the site's newest standing grant) or
+	// "discovered" (the newest declarer the discovery service names).
 	OperatorSource string          `json:"operator_source,omitempty"`
 	Declarations   []CustodyRecord `json:"declarations"`
 	Grants         []CustodyRecord `json:"grants"`
@@ -185,18 +223,30 @@ func CheckCustody(siteDomain, givenOperator, dsURL string, fetch Fetcher) *Custo
 	operator := bareDomain(givenOperator)
 	switch {
 	case operator != "":
-		c.OperatorSource = "given"
+		c.OperatorSource = OperatorGiven
 	default:
 		operator = newestStandingGrantee(c.Grants)
 		if operator != "" {
-			c.OperatorSource = "granted"
+			c.OperatorSource = OperatorGranted
+			break
+		}
+		// ⭐ DISCOVERY, NOT PROOF: a hosted site usually publishes no custody
+		// grant of its own, so ask the discovery service who has registered a
+		// declaration about it. Its answer only names where to look; what is
+		// shown is read from that operator's site and verified against that
+		// operator's key, as for a named one.
+		if strings.TrimSpace(dsURL) != "" {
+			operator = c.declarerAtDS(fetch, strings.TrimRight(dsURL, "/"))
+			if operator != "" {
+				c.OperatorSource = OperatorDiscovered
+			}
 		}
 	}
 
 	// ---- "What does this helper do?" — the operator's declaration, against
 	// the OPERATOR's key.
 	if operator == "" {
-		c.note("no operator was named and %s publishes no standing custody grant, so no declaration was read. "+
+		c.note("no operator was named, %s publishes no standing custody grant, and no discovery service that was asked names a declaration about it, so no declaration was read. "+
 			"That describes what is published, not whether anyone holds the key: a self-hosted site has nothing to declare "+
 			"and looks exactly like this. Pass --operator <domain> to read a specific operator's declarations", c.Site)
 	} else {
@@ -220,6 +270,56 @@ func CheckCustody(siteDomain, givenOperator, dsURL string, fetch Fetcher) *Custo
 		c.Events = readCustodyEvents(fetch, strings.TrimRight(dsURL, "/"), c.Site)
 	}
 	return c
+}
+
+// declarerAtDS asks the discovery service which operators have registered a
+// custody declaration about the site, and returns the newest one's domain, or
+// "". A failure to ask is a note, never a finding.
+func (c *CustodyCheck) declarerAtDS(fetch Fetcher, dsURL string) string {
+	q := url.Values{}
+	q.Set("type", attestation.TypeName)
+	q.Set("metadata.predicate", attestation.PredicateCustody)
+	q.Set("metadata.subject", "https://"+c.Site)
+	q.Set("limit", "50")
+	body, err := fetch(dsURL + "/v1/content?" + q.Encode())
+	if err != nil {
+		c.note("could not ask %s who declares custody of %s: %v", dsURL, c.Site, err)
+		return ""
+	}
+	var resp struct {
+		Records []struct {
+			Actor     string `json:"actor"`
+			CreatedAt string `json:"created_at"`
+		} `json:"records"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		c.note("%s's answer about who declares custody of %s does not parse: %v", dsURL, c.Site, err)
+		return ""
+	}
+	newest, newestAt := "", ""
+	seen := map[string]bool{}
+	for _, r := range resp.Records {
+		d := bareDomain(r.Actor)
+		if d == "" || d == c.Site {
+			continue
+		}
+		seen[d] = true
+		if newest == "" || r.CreatedAt > newestAt {
+			newest, newestAt = d, r.CreatedAt
+		}
+	}
+	if len(seen) > 1 {
+		others := []string{}
+		for d := range seen {
+			if d != newest {
+				others = append(others, d)
+			}
+		}
+		sort.Strings(others)
+		c.note("%s also names declarations about %s by %s; pass --operator <domain> to read one of those",
+			dsURL, c.Site, strings.Join(others, ", "))
+	}
+	return newest
 }
 
 func (c *CustodyCheck) note(format string, args ...interface{}) {

@@ -593,7 +593,7 @@
 
   // ---------- Following: the one card with no page of its own ----------
   const fill = (tmpl, slots) => tmpl.replace(/⟪(\w+)⟫/g, (m, k) => (k in slots ? slots[k] : ''));
-  // ⭐ Each followed site's latest post comes from THAT SITE (Vincent, 2026-11-24: "the polis way"): the
+  // ⭐ Each followed site's latest post comes from THAT SITE (vdibart, 2026-11-24: "the polis way"): the
   // reader's browser asks each site its own newest post (/pql/all+posts+by+date?limit=1, a public JSON
   // answer every polis site gives other pages), never this site's server or the discovery service. A
   // site that does not answer (a self-hosted one that lets no other page read it) shows its address alone.
@@ -641,7 +641,7 @@
     const t = Date.parse(iso || '');
     return isNaN(t) ? '' : new Date(t).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   };
-  // The card's order (Vincent, 2026-11-24): most recent post first, then by handle; every site with no
+  // The card's order (vdibart, 2026-11-24): most recent post first, then by handle; every site with no
   // post to show (none, no answer, or not asked yet) follows, by handle. The handle is the address
   // without a leading "www.". The follow file keeps its own order (oldest follow first); only the card sorts.
   const handleOf = (d) => d.toLowerCase().replace(/^www\./, '');

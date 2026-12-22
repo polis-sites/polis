@@ -174,7 +174,7 @@ func TestVerifyHash(t *testing.T) {
 		}
 	})
 
-	// R20-C-F9: verifyHash used to dual-accept both canonical and raw-byte
+	// verifyHash used to dual-accept both canonical and raw-byte
 	// hashes; the raw-byte fallback is removed. A hash computed over the
 	// non-canonicalized body must now report 'mismatch' even when the body
 	// canonicalization is non-trivial (here: trailing whitespace differs from

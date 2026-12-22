@@ -11,7 +11,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 )
 
-// R23-2. The Go CLI and the bash CLI are independent publishers, and each
+// The Go CLI and the bash CLI are independent publishers, and each
 // rebuilds the signed canonical by hand — bash in `jq`, under a CRITICAL
 // comment pointing at Go's struct. They do not have to agree for either to
 // verify, because the discovery service rebuilds the canonical from whatever a

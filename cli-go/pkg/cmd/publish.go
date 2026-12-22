@@ -436,5 +436,6 @@ func newCascadeRenderer(dir string) (*render.PageRenderer, error) {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		DiscoveryOff:      dsOff(),
 	})
 }

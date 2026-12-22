@@ -10,7 +10,7 @@ This document explains how Discovery Service (DS) registration works in polis, w
 
 ⚠️ **Unregistering later does not undo a registration.** It stops new writes, but what the DS already holds about the site stays — see [What Happens When You Unregister](#what-happens-when-you-unregister).
 
-Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your IP address hits the DS like any HTTP client, and those requests appear in server logs. The promise is about **what the DS tells other people**, not about what its server can see.
+Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your request reaches the DS like any HTTP client's, and Fly.io and Cloudflare, which carry it, see your IP address. The DS itself writes no client address down: what it keeps, table by table and log by log, is in [What the discovery service knows about you](../../ds/what-it-knows.md). The promise is about **what the DS tells other people**, not about what its server can see.
 
 The discovery service's source is not published, so running your own is not yet an option (see [Self-Hosting a Discovery Service](#self-hosting-a-discovery-service) below).
 
@@ -57,7 +57,7 @@ In short: **you can read the network and publish your own site without registeri
 
 ## Rate Limits for Public Reads
 
-The DS applies IP-based rate limits to its public read endpoints. These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](../../ds/developer/api-reference.md#ip-based-limits).
+The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`) and a keyless `/health`. These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](../../ds/developer/api-reference.md#ip-based-limits).
 
 These limits are per IP address, counted in fixed one-hour windows. If you exceed them, the DS returns HTTP 429 with a `Retry-After` header giving the seconds until the window resets.
 
@@ -79,32 +79,42 @@ This file is the **local source of truth** for "is this site registered?" Every 
 ## What your pages ask of others
 
 The discovery service is not the only party a site talks to. A reader's browser, opening a page of a v5 site,
-also asks three others for something unless the owner says not to. Each learns, from the request alone, the
+also asks two others for something unless the owner says not to. Each learns, from the request alone, the
 reader's IP address, their browser's user agent and (in its `Referer`, cut to the site's origin by default
 browser policy) which site they are reading.
 
 | What | Asked of | When | What it sends and does | Turn it off |
 |---|---|---|---|---|
-| **Fonts** | Google Fonts (`fonts.googleapis.com`, `fonts.gstatic.com`) | every page | the stylesheet and font files for the theme's fonts; Google sees every page view | `polis site set fonts site` (the site serves its own copy of Inter, Newsreader and JetBrains Mono, under the SIL Open Font License, from `/fonts/`; a theme's other fonts draw in their fallback) or `polis site set fonts system` (no web font) |
-| **The widget** | polis.pub (`/widget-<version>.js`) | every page | the script that draws Follow and the reply box. It reads who the reader is from this browser's own storage, never from the page. Beyond the script itself it asks polis.pub for nothing: a reader it knows has their **own site** asked whether they follow this one (its public `following.json`), a follow or a reply is made there, and polis.pub is only visited when the reader chooses to make a site | `polis site set widget off`: the page has no comment or follow buttons |
+| **The widget** | polis.pub (`/widget-<version>.js`) | every page | the script that draws Follow and the reply box. It reads who the reader is from this browser's own storage, never from the page. Beyond the script itself it asks polis.pub for nothing: a reader it knows has their **own site** asked whether they follow this one (its public `following.json`), a follow or a reply is made there, and polis.pub is only visited when the reader chooses to make a site | `polis site set widget off`: the page has no comment or follow buttons. With `DISCOVERY_SERVICE_URL=none` it is off unless the owner ran `polis site set widget on` |
 | **Followed sites' latest posts** | each site the owner follows | the following page | one request per followed site, from the reader's browser, for its latest post (`/pql/all+posts+by+date?limit=1`, no cookies); each followed site learns someone is reading the list | `polis site set following-latest off`: the list shows the sites alone |
+
+⭐ **Fonts ask no one.** A v5 site serves its theme's fonts itself, from `/fonts/`: polis ships each family of the
+font catalog (Google Fonts' own latin and latin-ext files, WOFF2) with its SIL Open Font License text beside it,
+and a render writes only the families the site's theme names. `polis site set fonts system` draws in the reader's
+own fonts instead. Sites loaded their fonts from Google Fonts until polis 0.74.0; a site's pages stop naming
+Google at its next render.
 
 ⭐ **The widget is pinned.** Its tag carries an `integrity` hash, so a reader's browser runs it only if
 polis.pub serves exactly the bytes the page was rendered with; polis.pub cannot hand a self-hosted site's
 readers anything else. polis.pub keeps serving every version a page names with its hash, so an older page's
 widget keeps working after the widget changes.
 
-With all three off, no page makes a reader's browser fetch anything from another origin. Links are not
+With both off, no page makes a reader's browser fetch anything from another origin. Links are not
 fetches: *verify* (validate.polis.pub), *a polis site* (polis.pub) and a commenter's site are only visited if the
 reader follows them, and an image a post embeds is the author's own choice. ⚠️ The blog (v3) and stream (v4)
 shapes, which are no longer offered, do not read these settings.
 
 ⭐ **The security policy follows the choices.** A self-hosted server (`polis serve`, or a remote instance's
-server) sends each public page a Content-Security-Policy that allows Google Fonts only while the site uses them,
-and polis.pub only while the widget or the following page's requests are on; with all three off it names no
-other origin at all. A v3 or v4 site keeps the full policy, since those shapes load both regardless. ⚠️ Pages a
-deployment serves as static files (a remote instance on Vercel) carry the full policy its routing was
-provisioned with.
+server) sends each public page a Content-Security-Policy that allows no font origin but the site's own, and
+polis.pub only while the widget or the following page's requests are on; with both off it names no other origin
+at all. ⚠️ Until a render has written the site's own fonts (its pages predate 0.74.0), Google Fonts stays
+allowed, so those pages keep their fonts until `polis render` or the next publish. A v3 or v4 site keeps Google
+Fonts and polis.pub allowed, since those shapes load both regardless. ⚠️ Pages a deployment serves as static
+files (a remote instance on Vercel) carry the policy its routing was provisioned with; one provisioned before
+0.74.0 still allows Google Fonts, which its pages no longer use.
+
+⭐ **polis.pub's own pages** (the front page, gather, validate, the legal and `/for/` pages, why.polis.pub) draw
+their fonts from polis.pub's `/fonts/`, and their policy allows no Google host.
 
 ⭐ **Your own app asks no third party either.** The owner app (`/_/`) draws in Inter and Newsreader served by
 your own instance, under `/_/v5/fonts/`, on every instance, polis.pub included: opening it asks Google nothing.
@@ -122,5 +132,5 @@ The discovery service is closed source for now, so running your own is not docum
 | Writes are split | The site's own signed files are always written; the DS is told only when registered |
 | Local marker, no network check | `.polis/ds/{domain}/registration.json` checked by filesystem stat |
 | Unregister removes the registration | DS deletes the registration record and its key history; content, relationship and stream records remain |
-| Rate-limited public reads | IP-based limits on all DS read endpoints |
-| Pages ask no third party, on request | `polis site set fonts site\|system`, `widget off`, `following-latest off` |
+| Rate-limited public reads | IP-based limits on the DS's read endpoints (not its own description, operator policies or keyless `/health`) |
+| Pages ask no third party for fonts; for anything else, on request | fonts served from the site's own `/fonts/`; `widget off`, `following-latest off` |

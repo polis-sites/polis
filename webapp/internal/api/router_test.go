@@ -286,7 +286,7 @@ func TestDMProtectionStatusRequiresAuth(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
-	// DM-7: signed-only action — without a signed request it is refused with 403
+	// Signed-only action — without a signed request it is refused with 403
 	// (not fallen through to Bearer/401).
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403 for unsigned protection_status, got %d: %s", w.Code, w.Body.String())
@@ -749,7 +749,7 @@ func TestErrorFormat(t *testing.T) {
 	}
 }
 
-// TestIsPrivateContentType_Parity — R18-14 (2026-05-18) CI guard.
+// TestIsPrivateContentType_Parity — CI guard.
 // The webapp's `isPrivateContentType` allowlist (for v1 API read
 // auth) MUST stay in parity with every ContentType in the bundle
 // manifest that ships `Private: true`. Pre-fix the allowlist was a

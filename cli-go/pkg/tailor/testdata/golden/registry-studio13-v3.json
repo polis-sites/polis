@@ -323,7 +323,7 @@
       "name": "studio13-rename-migration",
       "status": "fail",
       "message": "active_theme needs migration to studio13-nk",
-      "reason": "step-02/2.0 renamed the old studio13 theme to studio13-nk to free the studio13 name for a future v4-era CSS-only theme; blog-shape tenants on pre-rename studio13 need to migrate to preserve their visual identity",
+      "reason": "the old studio13 theme was renamed studio13-nk to free the studio13 name for a CSS-only stream theme; a blog-shape site still on the old studio13 is moved to studio13-nk so it keeps its look",
       "actions": [
         {
           "op": "migrate",

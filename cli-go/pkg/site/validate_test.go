@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// TestValidate_ScrubsAbsolutePaths — R18-12 regression guard. The
+// TestValidate_ScrubsAbsolutePaths — regression guard. The
 // ValidationResult emitted by Validate must NOT contain absolute
 // hosted filesystem paths in error Path fields. Pre-fix /api/status
 // returned errors carrying `/data/tenants/<handle>/.well-known/polis`
@@ -46,12 +46,12 @@ func TestValidate_ScrubsAbsolutePaths(t *testing.T) {
 			continue // empty path is fine
 		}
 		if filepath.IsAbs(e.Path) {
-			t.Errorf("errors[%d] (%s): Path is absolute (%q); R18-12 expects relative",
+			t.Errorf("errors[%d] (%s): Path is absolute (%q); want relative",
 				i, e.Code, e.Path)
 		}
 		// Specifically the tempDir prefix must not appear.
 		if strings.Contains(e.Path, tempDir) {
-			t.Errorf("errors[%d] (%s): Path contains absolute siteDir prefix (%q); R18-12 regression",
+			t.Errorf("errors[%d] (%s): Path contains absolute siteDir prefix (%q); regression",
 				i, e.Code, e.Path)
 		}
 	}
@@ -63,7 +63,7 @@ func TestValidate_ScrubsAbsolutePaths(t *testing.T) {
 		t.Fatalf("marshal: %v", err)
 	}
 	if strings.Contains(string(jsonBytes), tempDir) {
-		t.Errorf("R18-12: serialized ValidationResult still contains absolute tempDir path %q\nbody: %s", tempDir, jsonBytes)
+		t.Errorf("serialized ValidationResult still contains absolute tempDir path %q\nbody: %s", tempDir, jsonBytes)
 	}
 }
 

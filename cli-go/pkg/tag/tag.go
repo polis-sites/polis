@@ -507,12 +507,12 @@ func writeTagFile(site storage.Site, key string, tf *TagFile) error {
 	}
 	data = append(data, '\n')
 
-	// R23-6: write atomically (tmp+rename) so a crash mid-write can't leave a
+	// Write atomically (tmp+rename) so a crash mid-write can't leave a
 	// truncated tag file. Mode stays 0644 — tag files are PUBLIC served content
-	// (content/pub.polis.core/tag/), so don't tighten to 0600 (R11-17 lesson).
+	// (content/pub.polis.core/tag/), so don't tighten to 0600: self-hosters serve it through another user\x27s web server.
 	// ⭐ Through the site, so a tag lands in whatever the instance stores its
 	// content on. ⚠️ Mode stays 0644 — tag files are PUBLIC served content, so
-	// do not tighten to 0600 (the R11-17 lesson) — and on a backend with no
+	// do not tighten to 0600 — and on a backend with no
 	// modes it is ignored by declaration.
 	if err := atomicfile.Write(context.Background(), site, key, data, 0644); err != nil {
 		return fmt.Errorf("write tag file: %w", err)

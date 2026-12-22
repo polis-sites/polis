@@ -151,8 +151,9 @@ func TestInitRecordsTheBaseURLInDotEnvForTheNextShell(t *testing.T) {
 	}
 }
 
-// init names the discovery service the site will use and how to run without
-// one, in one line, and asks nothing about it.
+// init names the discovery service the site will use, what registering sends
+// and gives, polis.pub's widget, and how to turn each off, in one line, and
+// asks nothing about it.
 func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
 	oldDataDir, oldJSON, oldDS := dataDir, jsonOutput, discoveryURL
 	defer func() { dataDir, jsonOutput, discoveryURL = oldDataDir, oldJSON, oldDS }()
@@ -187,13 +188,19 @@ func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
 	if len(got) != 1 || !strings.Contains(got[0], DefaultDiscoveryServiceURL) || !strings.Contains(got[0], "DISCOVERY_SERVICE_URL=none") {
 		t.Errorf("default DS: want one line naming %s and DISCOVERY_SERVICE_URL=none, got %q", DefaultDiscoveryServiceURL, got)
 	}
+	// What registering sends and gives, the widget, and how to turn it off.
+	for _, want := range []string{"address", "public key", "each post", "comments reach you", "directory", "polis.pub's widget", "polis site set widget off"} {
+		if len(got) == 1 && !strings.Contains(got[0], want) {
+			t.Errorf("default DS: the line does not say %q: %q", want, got[0])
+		}
+	}
 	got = lines(run("https://ds.example.org"))
 	if len(got) != 1 || !strings.Contains(got[0], "https://ds.example.org") || !strings.Contains(got[0], "DISCOVERY_SERVICE_URL=none") {
 		t.Errorf("configured DS: want one line naming it and DISCOVERY_SERVICE_URL=none, got %q", got)
 	}
 	got = lines(run(""))
-	if len(got) != 1 || !strings.Contains(got[0], "none (DISCOVERY_SERVICE_URL=none)") {
-		t.Errorf("DS off: want one line saying the site runs without one, got %q", got)
+	if len(got) != 1 || !strings.Contains(got[0], "none (DISCOVERY_SERVICE_URL=none)") || !strings.Contains(got[0], "no polis.pub widget") {
+		t.Errorf("DS off: want one line saying the site runs without one, and without the widget, got %q", got)
 	}
 	for _, l := range got {
 		if strings.Contains(l, "?") {

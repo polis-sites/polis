@@ -117,7 +117,7 @@ func TestWriteErrorVariousStatuses(t *testing.T) {
 
 // ── handleDispatchError ────────────────────────────────────────────────
 
-// TestHandleDispatchErrorMapping — R18-15 (2026-05-18): every branch
+// TestHandleDispatchErrorMapping: every branch
 // of handleDispatchError now returns a generic, category-keyed
 // message. Pre-fix, the matched sub-cases (not-configured, invalid,
 // not-found, unsupported-action) echoed err.Error() verbatim;
@@ -168,15 +168,15 @@ func TestHandleDispatchErrorMapping(t *testing.T) {
 				t.Errorf("error %q: expected code %q, got %q", tt.errMsg, tt.expectedErr, errObj["code"])
 			}
 
-			// R18-15: response body must NOT contain the raw error
+			// Response body must NOT contain the raw error
 			// text — that's the whole point of the scrub.
 			respMsg, _ := errObj["message"].(string)
 			if strings.Contains(respMsg, tt.errMsg) {
-				t.Errorf("R18-15 regression: error %q echoed in response message %q", tt.errMsg, respMsg)
+				t.Errorf("regression: error %q echoed in response message %q", tt.errMsg, respMsg)
 			}
 			// And specifically no absolute paths leaked.
 			if strings.Contains(respMsg, "/data/") {
-				t.Errorf("R18-15 regression: response message contains absolute /data/ path: %q", respMsg)
+				t.Errorf("regression: response message contains absolute /data/ path: %q", respMsg)
 			}
 		})
 	}
@@ -532,14 +532,14 @@ func TestHandleDMDeliverNoAuth(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
-	// DM-7: deliver is a signed-only action. Without X-Polis-Domain it is refused with
+	// Deliver is a signed-only action. Without X-Polis-Domain it is refused with
 	// 403 (signed request required) — it does NOT fall through to Bearer auth.
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403 for DM deliver without a signed request, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
-// TestHandleDMDeliverBearerRejected is the DM-7 regression: a valid Bearer API key must
+// TestHandleDMDeliverBearerRejected is a regression test: a valid Bearer API key must
 // NOT authorize `deliver`. The generic-action Bearer path took `sender_domain` from the
 // body unverified; closing it forces the cryptographic signed-request branch.
 func TestHandleDMDeliverBearerRejected(t *testing.T) {

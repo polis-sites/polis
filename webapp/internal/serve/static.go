@@ -258,7 +258,7 @@ func ServeTenantPublicGated(
 	}
 
 	// Map root to index.html. ⛔ The root SERVES the home page, with 200 and no
-	// redirect (Vincent, 2026-11-17, an SEO review: / used to answer a browser
+	// redirect (vdibart, 2026-11-17, an SEO review: / used to answer a browser
 	// or crawler with a 302 to /pql/all+posts+by+date, whose canonical was /
 	// again, a loop). /index.html is the same page under a second address, so
 	// it redirects to / (one page, one address), keeping the query.

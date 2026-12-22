@@ -581,6 +581,11 @@ It answers three plain questions:
 | **What did I allow?** | her own `custody-grant` records, withdrawals followed | ⭐ **her key** |
 | **Who did this?** | her events at a discovery service, with `signed_by`, `authority` and a user agent's marker (`agent`, `grant`), so an act her agent signed with her key is not counted as hers | ⚠️ **nothing — the service's own recording** |
 
+Without `--operator`, the declarations read are those of the operator her newest standing `custody-grant`
+names, else those of the newest operator the discovery service names as having registered a `custody`
+declaration about her. ⚠️ **The service's answer is discovery, not proof:** it only says where to look,
+and the declaration is read from that operator's site and verified against that operator's key as before.
+
 If the operator declares `as-tenant`, anything signed with her key may be hers or the operator's, and
 only she knows which. If it declares `co-signed`, **something signed only with her key that she did not
 do herself contradicts the declaration** — and that contradiction is the whole point of having one.

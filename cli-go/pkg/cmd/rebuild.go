@@ -77,7 +77,7 @@ func handleRebuild(args []string) {
 	if ci := result.ContentIndex; ci != nil {
 		fmt.Printf("  Content index: %d entries\n", ci.Total)
 		// ⚠️ Say what was PRESERVED as well as what was rebuilt. A silent
-		// "8 posts rebuilt" is what let R24-9's comment loss hide.
+		// "8 posts rebuilt" is how a rebuild that deleted every comment entry went unnoticed.
 		printCounts("    rebuilt", ci.Rebuilt)
 		printCounts("    preserved", ci.Preserved)
 		printCounts("    skipped", ci.Skipped)

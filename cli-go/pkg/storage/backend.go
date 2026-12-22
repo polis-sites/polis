@@ -173,16 +173,6 @@ func normaliseStoreID(id string) string {
 	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(id), "store_"))
 }
 
-// StoreHostLabel returns the label a store id contributes to a Blob hostname
-// (normalised, lowercase), or false when id is not a store id. ⛔ Anything that
-// builds a Blob URL from a configured id goes through this or isStoreID.
-func StoreHostLabel(id string) (string, bool) {
-	if !isStoreID(id) {
-		return "", false
-	}
-	return normaliseStoreID(id), true
-}
-
 // isStoreID reports whether id, with any leading "store_", is a store id in
 // the normalised form once lowercased: letters and digits only, nothing to
 // trim.

@@ -59,7 +59,7 @@ const maxConfirmation = 64 << 10
 // pages and sends a request for one to <website><route>?source=<the post's
 // signed source URL>, where the website (the polis SDK) maps it to its own
 // address for the post. It may be set for every source (top level) or for one
-// (on a source entry); the more specific wins (Vincent, 2026-11-28). With
+// (on a source entry); the more specific wins (vdibart, 2026-11-28). With
 // none, the redirect goes to the website's home page.
 type Confirmation struct {
 	V       string   `json:"v"`

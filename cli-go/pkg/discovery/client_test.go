@@ -885,7 +885,7 @@ func TestMakeKeyRotationCanonicalJSON_KeyOrder(t *testing.T) {
 	}
 }
 
-// TestMakeContentUnregisterCanonicalJSON — R20-C-F1 (2026-05-18):
+// TestMakeContentUnregisterCanonicalJSON:
 // canonical now includes `timestamp` for replay defense.
 func TestMakeContentUnregisterCanonicalJSON(t *testing.T) {
 	result := MakeContentUnregisterCanonicalJSON(

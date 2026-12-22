@@ -926,12 +926,6 @@ type ThemePalette struct {
 // cssColorVar matches CSS custom property declarations like --color-bg: #1a1525;
 var cssColorVar = regexp.MustCompile(`^\s*--color-([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{3,8})\s*;`)
 
-// ExtractPalette reads a theme's CSS file from a directory and extracts 5
-// representative colors: bg, text, two accent colors, and cyan.
-func ExtractPalette(themeDir, themeName string) ThemePalette {
-	return extractPalette(dirSource(themeDir), themeName)
-}
-
 // extractPalette is ExtractPalette over a source, so a theme inside a site's
 // store is read through the store. An empty or unreadable source yields a
 // palette with no colors.

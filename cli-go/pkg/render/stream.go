@@ -678,7 +678,7 @@ func (r *PageRenderer) renderStreamFile(focus template.PostData, siblingsAbove, 
 	ctx.CanonicalURL = r.buildURL(strings.TrimPrefix(focus.URL, "/"))
 	if outPath == "index.html" {
 		// ⛔ The home page's canonical is the site's root, never its newest
-		// post (Vincent, 2026-11-17, an SEO review: a home page canonical to a
+		// post (vdibart, 2026-11-17, an SEO review: a home page canonical to a
 		// post told search engines the home page was a copy of that post, and
 		// / once redirected to a view whose canonical was / again). This
 		// replaces D-CANONICAL for the index only; a post's page stays

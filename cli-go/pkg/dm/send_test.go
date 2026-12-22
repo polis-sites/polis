@@ -314,7 +314,7 @@ func TestMakeDeliverAuthCanonicalJSON(t *testing.T) {
 		t.Errorf("timestamp = %q", parsed["timestamp"])
 	}
 
-	// Frozen byte order (DM-2): field order must be action, body_sha256, domain, recipient,
+	// Frozen byte order: field order must be action, body_sha256, domain, recipient,
 	// timestamp — cross-implementation interop depends on it.
 	const want = `{"action":"deliver","body_sha256":"BODYHASH=","domain":"alice.example.com","recipient":"bob.example.com","timestamp":"2026-03-07T10:00:00Z"}`
 	if string(data) != want {

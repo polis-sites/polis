@@ -12,7 +12,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// ⛔ ".polis MUST NOT be world-readable under any circumstances" (Vincent,
+// ⛔ ".polis MUST NOT be world-readable under any circumstances" (vdibart,
 // 2026-10-01). site.Init has encoded the same split since the beginning — 0700 at
 // or under .polis, 0755 elsewhere — but nothing enforced it, and Put creating a
 // parent at 0755 would have broken it silently. On a shared host, 0755 on

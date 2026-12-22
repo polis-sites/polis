@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// ⛔ ".polis can not be world-readable under any circumstances" (Vincent,
+// ⛔ ".polis can not be world-readable under any circumstances" (vdibart,
 // 2026-10-01). pkg/site guards that for a fresh init and pkg/medic for a heal.
 // Tailor needs its own, because its policy converge WRITES under .polis and is a
 // third way a directory there comes into existence.

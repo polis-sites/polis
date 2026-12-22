@@ -13,36 +13,52 @@ import (
 //
 // ⭐ Three choices, each the owner's, each in the registry (private):
 //
-//   - fonts: "google" (the default: Google Fonts serves them, and so learns of
-//     every page view), "site" (the site serves its own copy of the shape's
-//     fonts, pkg/webfont) or "system" (no web font at all: the reader's own).
+//   - fonts: "site" (the default: the site serves its own copy of the fonts
+//     its theme names, pkg/webfont) or "system" (no web font at all: the
+//     reader's own). ⚠️ "google" (Google Fonts serves them, and so learns of
+//     every page view) was the default until the sites served their own; it
+//     is no longer offered, and a registry naming it reads as "site". No
+//     registry could hold it: a default is stored as absent.
 //   - widget: "on" (the default: polis.pub's comment and follow widget, which
 //     the page loads from polis.pub) or "off" (no widget: the page has no
-//     comment or follow buttons).
+//     comment or follow buttons). ⚠️ A site with no discovery service
+//     (DISCOVERY_SERVICE_URL=none) renders no widget unless its owner said
+//     "on" in so many words (WidgetOn): a comment or follow made through it
+//     could never reach the owner. So "on" is stored as given, not as absent.
 //   - following-latest: "on" (the default: the following page asks each
 //     followed site for its latest post, from the reader's browser) or "off"
 //     (it lists the sites alone).
 //
 // ⛔ The defaults are what every site did before these existed, so a site whose
-// owner never chooses renders exactly as before.
+// owner never chooses renders as before, except that its fonts are its own.
 
 // Fonts settings.
 const (
-	FontsGoogle = "google"
 	FontsSite   = "site"
 	FontsSystem = "system"
 )
 
 // ThirdParty is a site's choices, with the defaults filled in.
 type ThirdParty struct {
-	Fonts           string // FontsGoogle, FontsSite or FontsSystem
+	Fonts           string // FontsSite or FontsSystem
 	Widget          bool   // the polis.pub widget is on the page
+	WidgetChosen    bool   // the owner set the widget "on" in so many words (not just never chose)
 	FollowingLatest bool   // the following page asks followed sites for their latest post
+}
+
+// WidgetOn reports whether a page carries polis.pub's widget. With the
+// discovery service switched off it does only when the owner set it on
+// explicitly: nothing a reader did through it could reach the owner.
+func (tp ThirdParty) WidgetOn(discoveryOff bool) bool {
+	if discoveryOff {
+		return tp.Widget && tp.WidgetChosen
+	}
+	return tp.Widget
 }
 
 // DefaultThirdParty is what a site that never chose gets.
 func DefaultThirdParty() ThirdParty {
-	return ThirdParty{Fonts: FontsGoogle, Widget: true, FollowingLatest: true}
+	return ThirdParty{Fonts: FontsSite, Widget: true, FollowingLatest: true}
 }
 
 // LoadThirdParty reads the site's choices. A missing registry, or one that
@@ -54,11 +70,11 @@ func LoadThirdParty(site storage.Site) ThirdParty {
 	if err != nil {
 		return tp
 	}
-	switch reg.Fonts {
-	case FontsSite, FontsSystem:
-		tp.Fonts = reg.Fonts
+	if reg.Fonts == FontsSystem {
+		tp.Fonts = FontsSystem
 	}
 	tp.Widget = reg.Widget != "off"
+	tp.WidgetChosen = reg.Widget == "on"
 	tp.FollowingLatest = reg.FollowingLatest != "off"
 	return tp
 }
@@ -69,13 +85,15 @@ var ThirdPartySettings = []struct {
 	Name   string
 	Values []string
 }{
-	{"fonts", []string{FontsGoogle, FontsSite, FontsSystem}},
+	{"fonts", []string{FontsSite, FontsSystem}},
 	{"widget", []string{"on", "off"}},
 	{"following-latest", []string{"on", "off"}},
 }
 
 // SetThirdParty records one choice. A default value is stored as absent, so a
-// site that sets a choice back leaves its registry as it was.
+// site that sets a choice back leaves its registry as it was, except the
+// widget's "on", which is kept as said: with no discovery service it is what
+// puts the widget on the page (WidgetOn).
 func SetThirdParty(site storage.Site, name, value string) error {
 	value = strings.ToLower(strings.TrimSpace(value))
 	var allowed []string
@@ -99,7 +117,7 @@ func SetThirdParty(site storage.Site, name, value string) error {
 		return fmt.Errorf("load registry: %w", err)
 	}
 	stored := value
-	if value == allowed[0] {
+	if value == allowed[0] && name != "widget" {
 		stored = ""
 	}
 	switch name {

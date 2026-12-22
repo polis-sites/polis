@@ -13,6 +13,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/webfont"
 )
 
 // RenderedAgainstKey is the record of the payload a site's pages were last
@@ -27,8 +28,9 @@ type renderedAgainst struct {
 // PayloadDigest is a digest of everything the binary ships that a site's
 // rendered pages are drawn from: the site's active shape and theme as
 // installed in its bundle (each file the reference payload ships for them,
-// read from the site), the shared theme files, and the shape and widget
-// versions the pages name.
+// read from the site), the shared theme files, the shape and widget
+// versions the pages name, and the version of the fonts a site serves
+// (pkg/webfont), which every v5 page names.
 //
 // ⛔ NOT a shape version. Deploys have changed v5.css, v5.js and person.html
 // without moving V5ShapeVersion, so a version alone said "nothing changed"
@@ -43,8 +45,8 @@ func PayloadDigest(site storage.Site) string {
 	}
 	themeName, _ := bundle.GetActiveThemeName(site)
 	h := sha256.New()
-	fmt.Fprintf(h, "shape\x00%s\x00theme\x00%s\x00widget\x00%s\x00v4\x00%s\x00v5\x00%s\x00",
-		shape, themeName, WidgetVersion, bundle.StreamShapeVersion, bundle.V5ShapeVersion)
+	fmt.Fprintf(h, "shape\x00%s\x00theme\x00%s\x00widget\x00%s\x00v4\x00%s\x00v5\x00%s\x00fonts\x00%s\x00",
+		shape, themeName, WidgetVersion, bundle.StreamShapeVersion, bundle.V5ShapeVersion, webfont.Version)
 
 	const core = "pub.polis.core"
 	dirs := []string{"themes/_shared"}

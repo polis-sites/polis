@@ -292,7 +292,7 @@ func securityHeadersMiddleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "SAMEORIGIN")
-		// R18-21: default-fail-closed CSP for HTML paths. Specific
+		// Default-fail-closed CSP for HTML paths. Specific
 		// handlers (spaHandler) override this with the admin-SPA
 		// nonce-bearing variant before writing the response body.
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
@@ -376,7 +376,7 @@ func CSPAdminSPA(nonce string) string {
 // response and stored in the context, where NewDSClient and NewAuthDSClient
 // read it to send it on to the discovery service.
 //
-// ⚠️ Shared by the self-hosted middleware and the hosted edge (R24-20: hosted
+// ⚠️ Shared by the self-hosted middleware and the hosted edge (hosted
 // tenant requests used to carry no id at all). An inbound id goes verbatim into
 // log lines and outbound headers, so anything but a short token is replaced.
 func WithRequestID(w http.ResponseWriter, r *http.Request) (*http.Request, string) {

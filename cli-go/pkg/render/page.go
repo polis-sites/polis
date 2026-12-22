@@ -47,20 +47,20 @@ import (
 //
 // The mutex is NOT held
 // across the outbound HTTP fetch — only the cache load + write
-// halves. The fetch itself is lock-free; R19-3 (singleflight, below)
+// halves. The fetch itself is lock-free; the singleflight group (below)
 // closes the duplicate-fetch race for same-URL callers separately.
 // The invariant: every entry that gets written stays in the
 // cache.
 var replyCacheMu sync.Mutex
 
-// ── R19-3: singleflight ─────────────────────────────────────────────
+// ── Singleflight ───────────────────────────────────────────────────
 //
 // replyFetchGroup de-duplicates concurrent calls to FetchReplyContextFull
 // for the same URL. Without this, 5 parallel comment-thread renderers
 // pointing at the same parent post each fire an independent HTTP
-// request — wasting origin bandwidth and amplifying R19-1's
+// request — wasting origin bandwidth and amplifying the
 // write-write race (more concurrent writers = more lost entries
-// pre-R19-1 fix; after R19-1 the entries survive but the duplicate
+// before the save was serialized; now the entries survive but the duplicate
 // fetches are still pure waste).
 //
 // In-place equivalent of golang.org/x/sync/singleflight — kept inline
@@ -105,7 +105,7 @@ func (g *replyFetchGroupT) Do(key string, fn func() (ReplyContextEntry, bool)) (
 	return c.val, c.ok
 }
 
-// ── R19-4: negative cache for failed fetches ────────────────────────
+// ── Negative cache for failed fetches ───────────────────────────
 //
 // In-memory map of URL → expiry-time for recent fetch failures. A
 // comment-thread parent post whose origin is permanently down
@@ -124,8 +124,8 @@ func (g *replyFetchGroupT) Do(key string, fn func() (ReplyContextEntry, bool)) (
 // the API change.
 //
 // In-memory only — survives process restarts NOT. Survives long
-// enough for one tenant's render bursts, which is all R19-4 was
-// scoped to address.
+// enough for one tenant's render bursts, which is all it is
+// meant to cover.
 
 const replyNegativeCacheTTL = 15 * time.Minute
 
@@ -221,7 +221,7 @@ var BlessedCacheFiller func(site storage.Site, commentURL string) bool
 // Tour: https://github.com/polis-sites/polis/blob/main/docs/handbook/foreign-site-widget.md
 // Map:  https://github.com/polis-sites/polis/blob/main/AGENTS.md
 // ───────────────────────────────────────────────────────────────────────
-const WidgetVersion = "1.8.0"
+const WidgetVersion = "1.8.1"
 
 // WidgetIntegrity is the Subresource Integrity hash (sha384, base64) of the
 // file polis.pub serves at /widget-<WidgetVersion>.js. A v5 page carries it on
@@ -230,7 +230,7 @@ const WidgetVersion = "1.8.0"
 // site's readers anything else. ⛔ It moves with WidgetVersion and only with
 // it; the hosted package's tests fail when it does not match the widget it
 // embeds.
-const WidgetIntegrity = "sha384-rkt6GedbZMTDoxkuT9MtyDjRaKI73wWWWISpVsEHRt2ZgmH8SogVFTFN0OVehWXo"
+const WidgetIntegrity = "sha384-R8YaLelVI3Tl+kGkmXRQyHtQB3Xv0p4fFarG6r2aqIWxuDp0FXncpDITLZsy1VBx"
 
 // WidgetScriptTag is the widget's tag, as a v5 page carries it.
 func WidgetScriptTag() string {
@@ -262,6 +262,13 @@ type PageConfig struct {
 	// commenter's avatar falls back to the derived one. `polis branch` renders
 	// this way, because it runs before the site has an address of its own.
 	Offline bool
+
+	// DiscoveryOff is a site with no discovery service
+	// (DISCOVERY_SERVICE_URL=none). Its v5 pages carry no polis.pub widget
+	// unless the owner set the widget on explicitly
+	// (bundle.ThirdParty.WidgetOn): a comment or follow made through it could
+	// never reach the owner.
+	DiscoveryOff bool
 }
 
 // PageRenderer renders polis pages using templates.
@@ -494,7 +501,7 @@ func (r *PageRenderer) RenderFile(path string, fileType string, force bool) (str
 				r.config.Site, ctx.InReplyToURL, r.replyCache, r.config.Offline,
 			)
 		}
-		// R23-1: escape the commenter-controlled / remotely-fetched reply-context
+		// Escape the commenter-controlled / remotely-fetched reply-context
 		// fields before they reach the (non-escaping) template engine. Done here,
 		// after every functional use of the URLs (the .md→.html rewrite above and
 		// the fetch/cache lookup both need the raw URL).
@@ -1042,7 +1049,7 @@ func (r *PageRenderer) buildPublicIndex() ([]template.PostData, []template.Comme
 			}
 			comments = append(comments, template.CommentData{
 				URL: "/" + htmlPath,
-				// R23-1: TargetAuthor + Preview land unescaped in comment-item.html
+				// TargetAuthor + Preview land unescaped in comment-item.html
 				// ({{target_author}}, {{preview}}); the engine doesn't HTML-escape.
 				// entry.Title can be remote/blessed content, so escape both here.
 				TargetAuthor:   html.EscapeString(extractDomain(inReplyToURL)),
@@ -1672,7 +1679,7 @@ func replyURLAllowed(rawURL string) bool {
 // HTML-escaping (see template.Engine.substituteVariables), so these fields —
 // the `in_reply_to` frontmatter (URL) and the Title/Excerpt/Domain fetched
 // verbatim from a remote origin — would otherwise be a stored-XSS vector on
-// the host tenant's origin (R23-1). Title/Excerpt/Domain are HTML-escaped;
+// the host tenant's origin. Title/Excerpt/Domain are HTML-escaped;
 // the URLs are scheme-checked (so `javascript:`/`data:`/etc. can't produce a
 // clickable XSS href) and then HTML-escaped (so a quote can't break out of the
 // href/meta attribute). v4 (the stream shape) is unaffected — its client-side
@@ -1686,7 +1693,7 @@ func sanitizeReplyContextForRender(ctx *template.RenderContext) {
 }
 
 // safeRenderURL gates a commenter-controlled URL before it is rendered into an
-// href/attribute context (R23-1). It is intentionally MORE permissive than
+// href/attribute context. It is intentionally MORE permissive than
 // replyURLAllowed — that gate guards the server-side fetch (SSRF) and requires
 // http/https + a real public host; this gate only needs to keep dangerous URI
 // schemes (javascript:, data:, vbscript:, file:) out of the rendered markup,
@@ -1831,14 +1838,14 @@ func FetchReplyContextFull(htmlURL string) (entry ReplyContextEntry, ok bool) {
 // fetches return ok=false; the cache is NOT written for failures so
 // retries get a fresh attempt next call.
 //
-// Concurrency: load + save halves are serialized via replyCacheMu
-// (R19-1). The outbound HTTP fetch is NOT held under the mutex —
+// Concurrency: load + save halves are serialized via replyCacheMu.
+// The outbound HTTP fetch is NOT held under the mutex —
 // concurrent same-URL fetches still race to write (last write wins
-// on the duplicate), but R19-3 (singleflight) will close that gap.
+// on the duplicate), but the singleflight group below closes that gap.
 // The invariant this mutex preserves: every entry that gets written
 // stays in the cache.
 //
-// Cache-hit predicate (R19-2): any present entry counts as a hit,
+// Cache-hit predicate: any present entry counts as a hit,
 // regardless of whether BodyMD is populated. The remaining live
 // caller (buildCommentThreadEnrichments in handlers_stream.go) only
 // consumes Title + Excerpt, which partial entries already have. The
@@ -1855,7 +1862,7 @@ func LoadOrFetchReplyContext(site storage.Site, htmlURL string, ttl time.Duratio
 	replyCacheMu.Unlock()
 
 	if present {
-		// Hit — check TTL. R19-2: dropped the BodyMD!="" gate. Any
+		// Hit — check TTL. There is no BodyMD!="" gate. Any
 		// present entry is good enough for the remaining caller's
 		// Title + Excerpt consumption.
 		if ttl <= 0 {
@@ -1870,7 +1877,7 @@ func LoadOrFetchReplyContext(site storage.Site, htmlURL string, ttl time.Duratio
 		}
 	}
 
-	// R19-4: short-circuit if a recent fetch for this URL failed.
+	// Short-circuit if a recent fetch for this URL failed.
 	// Avoids burning 3s per render on every dead origin (deleted post,
 	// dead tenant, intermittent network). Returns whatever cached
 	// entry we have (possibly partial) along with ok=false to signal
@@ -1879,21 +1886,21 @@ func LoadOrFetchReplyContext(site storage.Site, htmlURL string, ttl time.Duratio
 		return entry, false
 	}
 
-	// R19-3: singleflight — concurrent same-URL callers share one
+	// Singleflight — concurrent same-URL callers share one
 	// outbound HTTP request. The first caller fetches and writes the
 	// result; subsequent callers receive the same return values from
 	// replyFetchGroup.Do.
 	fetched, ok := replyFetchGroup.Do(htmlURL, func() (ReplyContextEntry, bool) {
 		got, fetchOK := FetchReplyContextFull(htmlURL)
 		if !fetchOK {
-			// R19-4: record the failure so subsequent calls short-
+			// Record the failure so subsequent calls short-
 			// circuit. Uniform 15min TTL — see replyNegativeCacheTTL
 			// for the rationale on not differentiating by error class.
 			replyNegativeCachePut(htmlURL)
 			return got, false
 		}
 		// Write-side: re-load fresh under the lock so concurrent
-		// fetches' writes don't clobber each other (R19-1). Without
+		// fetches' writes don't clobber each other. Without
 		// this re-load, an old cache snapshot from another call site
 		// could overwrite entries written by parallel callers between
 		// our read and write.

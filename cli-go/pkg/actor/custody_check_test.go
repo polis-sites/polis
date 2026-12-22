@@ -328,3 +328,41 @@ func TestCustodyCheckSplitsAgentActsFromYours(t *testing.T) {
 		t.Fatalf("half marker counted as an agent act: %+v", ev)
 	}
 }
+
+// ⭐ A hosted site publishes no custody grant of its own, so with no operator
+// named the check asks the discovery service who has registered a declaration
+// about it, then reads and verifies that declaration at the operator's site.
+func TestCustodyCheckFindsTheDeclarerThroughTheDiscoveryService(t *testing.T) {
+	w := newCustodyWorld(t)
+	w.declaration(cwTenant, "2026-09-14T00:00:00Z")
+	w.files[cwDS+"/v1/content?limit=50&metadata.predicate=pub.polis.attestation.custody&metadata.subject=https%3A%2F%2F"+cwTenant+"&type=pub.polis.attestation"] =
+		[]byte(`{"count":1,"records":[{"actor":"` + cwOperator + `","created_at":"2026-09-14T00:00:00Z"}]}`)
+
+	c := CheckCustody(cwTenant, "", cwDS, w.fetch)
+	if c.Operator != cwOperator || c.OperatorSource != OperatorDiscovered {
+		t.Fatalf("operator = %q (%s), want %s discovered; notes %v", c.Operator, c.OperatorSource, cwOperator, c.Notes)
+	}
+	if len(c.Declarations) != 1 || c.Declarations[0].Signature != "valid" {
+		t.Fatalf("declarations = %+v, want the operator's verified declaration", c.Declarations)
+	}
+
+	// The service's answer is a pointer only: a declarer it names that
+	// publishes nothing about her yields nothing, and no finding.
+	w.files[cwDS+"/v1/content?limit=50&metadata.predicate=pub.polis.attestation.custody&metadata.subject=https%3A%2F%2F"+cwTenant+"&type=pub.polis.attestation"] =
+		[]byte(`{"count":1,"records":[{"actor":"bob.example","created_at":"2026-09-15T00:00:00Z"}]}`)
+	c = CheckCustody(cwTenant, "", cwDS, w.fetch)
+	if c.Operator != "bob.example" || len(c.Declarations) != 0 || len(c.Findings) != 0 {
+		t.Fatalf("check = %+v, want bob.example read and nothing declared", c)
+	}
+}
+
+func TestGrantStateMeaningIsPlainWords(t *testing.T) {
+	for _, st := range []string{GrantStateLive, GrantStateWithdrawn, GrantStateNotFound, GrantStateUnknown, "something-new"} {
+		if GrantStateMeaning(st) == "" {
+			t.Fatalf("no meaning for %q", st)
+		}
+	}
+	if !strings.Contains(GrantStateMeaning(GrantStateNotFound), "never registered") {
+		t.Fatalf("not-found does not say a published grant can read this way: %q", GrantStateMeaning(GrantStateNotFound))
+	}
+}

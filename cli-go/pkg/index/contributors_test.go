@@ -75,8 +75,8 @@ func indexEntries(t *testing.T, dataDir string) []map[string]any {
 	return out
 }
 
-// Tag and attestation are contributors to the same file. Closes R24-6's
-// remaining half: three signed content types were published with nothing to
+// Tag and attestation are contributors to the same file. That closes a
+// gap: three signed content types were published with nothing to
 // tell a third party they exist.
 func TestRebuildAll_IndexesEveryContentType(t *testing.T) {
 	dataDir := seedFourTypes(t)

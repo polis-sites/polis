@@ -1215,6 +1215,28 @@ Purge events matching filters (combined with AND). At least one filter is requir
 }
 ```
 
+### POST /v1/admin/sites/delete
+
+Deletes everything the service holds that a site did, for an account deletion, in one transaction, and keeps what
+other sites did. What goes and what stays, table by table, is in [What the discovery service knows about
+you](../what-it-knows.md#when-a-polispub-account-is-deleted). Unlike a site's own unregister, it succeeds on a site that
+has registered content. Audited (`delete_site`) with the domain and the row counts only. `400` for a missing or invalid
+domain, `404` when the service holds nothing for it.
+
+```json
+// Request
+{ "domain": "gone.example.com" }
+
+// Response 200: rows deleted, per table
+{
+  "domain": "gone.example.com",
+  "deleted": {
+    "registration": 1, "key_history": 2, "content": 40, "blessings": 6,
+    "events": 12, "archived_events": 30, "rate_limits": 0
+  }
+}
+```
+
 ### POST /v1/admin/ds-keys/handover
 
 The first step of rotating the DS's own signing key. The running DS signs, with the key it holds, a handover
@@ -1240,21 +1262,32 @@ history's current key, or when the key or key id is already in the history (an i
 
 ### GET /health
 
-Health check. Every caller gets `status` and `service`. ⚠️ The diagnostics (uptime, counts, database latency) are meant for
-requests from inside the deployment only, but `ds.polis.pub` currently sends them to everyone. They hold no personal data; don't
-build on them.
+Health check. Every caller gets `status`, `service`, and what the service says it runs: `version`, the polis release
+number, and `source`, the git tree hash of each folder the service is built from (`core`, `schema`, `server`) at the
+deployed commit. A service built outside the operator's deploy script answers `"version": "unstamped"` and
+`"source": null`. How to check `source` against the published code: [Checking what
+runs](../what-it-knows.md#checking-what-runs). The diagnostics (uptime, counts, database latency) go only to a request
+carrying the operator's API key (`Authorization: Bearer <key>`, the key the admin API takes); don't build on them.
 
 ```json
-// External response 200
-{
-  "status": "ok",
-  "service": "polis-ds"
-}
-
-// Internal response 200
+// Response 200
 {
   "status": "ok",
   "service": "polis-ds",
+  "version": "0.74.0",
+  "source": {
+    "core": "<40-hex git tree hash>",
+    "schema": "<40-hex git tree hash>",
+    "server": "<40-hex git tree hash>"
+  }
+}
+
+// Response 200, with the operator key: the same, plus the diagnostics
+{
+  "status": "ok",
+  "service": "polis-ds",
+  "version": "0.74.0",
+  "source": { "core": "…", "schema": "…", "server": "…" },
   "uptime_seconds": 12345,
   "registered_sites": 42,
   "stream": {
@@ -1390,7 +1423,8 @@ A rate limit bounds how fast a domain writes; a quota bounds how much it can add
 | Stream query (incl. batch, unified, PQL) | 1200/hr |
 | Stream health | 300/hr |
 | DS public key | 30/hr |
-| Admin (all) | 30/hr |
+| Admin (all, counted before the operator key is checked, so a refused key counts) | 30/hr |
+| `/health` presenting a key, right or wrong (a keyless `/health` is not limited) | 30/hr |
 
 ---
 

@@ -67,9 +67,9 @@ func TestMailboxReceivedRoundTrip(t *testing.T) {
 	}
 }
 
-// TestMailboxReceivedDedupesOnMessageID is the DM-3 regression: a replayed wire envelope
+// TestMailboxReceivedDedupesOnMessageID is a regression test: a replayed wire envelope
 // (same transport nonce → same message ID) must be stored exactly once. Re-ports the dedup
-// guarantee lost when the legacy Store was removed (was R20-C-F7).
+// guarantee lost when the legacy Store was removed.
 func TestMailboxReceivedDedupesOnMessageID(t *testing.T) {
 	mb := NewMailbox(storage.At(t.TempDir()))
 	myPub, myDEK := epochKP(t)
@@ -108,7 +108,7 @@ func TestMailboxReceivedDedupesOnMessageID(t *testing.T) {
 	}
 }
 
-// TestMailboxReadResilientToCorruptBox is the DM-6 regression: a single undecryptable box
+// TestMailboxReadResilientToCorruptBox is a regression test: a single undecryptable box
 // (DEK present, but the tag fails) is flagged per-message and the rest of the conversation
 // still reads — it must not error the whole batch (a thread-level DoS).
 func TestMailboxReadResilientToCorruptBox(t *testing.T) {
@@ -146,7 +146,7 @@ func TestMailboxReadResilientToCorruptBox(t *testing.T) {
 	}
 }
 
-// TestMailboxConcurrentReplayDedup is the DM-3 + DM-14 regression under contention: many
+// TestMailboxConcurrentReplayDedup is the replay-dedup and per-tree-lock regression test under contention: many
 // concurrent appends of the SAME wire envelope (same nonce → same ID) must still land
 // exactly one message, with no race (run with -race).
 func TestMailboxConcurrentReplayDedup(t *testing.T) {

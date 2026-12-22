@@ -1627,7 +1627,12 @@ Only `pub.polis.attestation` records are accepted today. Exits `1` when there is
 | `verify --custody` | `polis actor verify --custody <domain> [--operator <domain>] [--ds <url>]` | **A site's own check of custody** ([`custody.md` §12.5](../../signet/spec/custody.md#125--how-the-tenant-checks--and-what-is-honestly-independent)) — run it from your own machine. *What does this helper do?* — the operator's signed declarations about the site, verified against the operator's key. *What did I allow?* — the site's custody grants, verified against its own key, withdrawals followed. *Who did this?* — the site's events at a discovery service, with who signed each and under what authority, as the service recorded them; those signed with the site's key split into **by you** and **by an agent under a grant** (the agent marker, each act listed with the grant it cites) |
 
 `--operator` names the operator whose declarations to read; without it, the operator the site's newest
-standing grant names is used, and with neither, no declaration is read. `--ds` defaults to
+standing grant names is used, else the newest operator the discovery service names as having registered a
+custody declaration about the site (a pointer only: the declaration is read from that operator's site and
+verified against its key). With none of these, no declaration is read. Beside each agent act is the
+service's record of the grant it cites, and the output says what that state means: ⚠️ `not-found` is about
+the service's records, not the grant, and a grant that is published on the site but was never registered
+with the service reads that way. `--ds` defaults to
 `DISCOVERY_SERVICE_URL`, else `https://ds.polis.pub`. ⚠️ **It verifies records, not events:** the event
 list is the discovery service's own recording, and the service holds only recent events. The only
 findings are declarations or grants whose signatures do not verify — a missing declaration, a withdrawn
@@ -2030,7 +2035,7 @@ polis site set language pt-BR
 polis site set avatar --bg '#8766aa' --fg '#ffffff' --pattern rings
 polis site set avatar --clear
 polis site set theme vice
-polis site set fonts site
+polis site set fonts system
 polis site set widget off
 polis site set following-latest off
 polis site rewrite-unsigned content/pub.polis.core/follow/following.json
@@ -2051,12 +2056,15 @@ polis site rewrite-unsigned content/pub.polis.core/follow/following.json
   shape cannot draw. A refusal names the themes that may be chosen. If the render fails the theme stays switched;
   run `polis render`. With `--json` the envelope's `data` is `{"theme": …, "rendered": true|false}`. There is no command to
   change the shape.
-- `site set fonts <google|site|system>`, `site set widget <on|off>` and `site set following-latest <on|off>` choose
-  what the site's public pages ask of anyone else: where their fonts come from (Google Fonts, the default; the site's
-  own copy, written into `/fonts/`; or none, the reader's own), whether they load polis.pub's comment and follow
-  widget (default on), and whether the following page asks each followed site for its latest post (default on).
+- `site set fonts <site|system>`, `site set widget <on|off>` and `site set following-latest <on|off>` choose
+  what the site's public pages ask of anyone else: whether they draw in web fonts (`site`, the default: the site's
+  own copy of its theme's fonts, written into `/fonts/` with their licences; or `system`, the reader's own; either
+  way no one else is asked; `google` was a choice before 0.74.0 and is refused now), whether they load polis.pub's comment and follow
+  widget (default on, except with the discovery service off: see below), and whether the following page asks each followed site for its latest post (default on).
   Each records the choice in `.polis/bundles/registry.json` (`fonts`, `widget`, `following_latest`; a default is
-  stored as absent) and renders the site. With all three away from their defaults a page fetches nothing from
+  stored as absent, except the widget's `on`, which is kept as said) and renders the site. With
+  `DISCOVERY_SERVICE_URL=none` a page carries no widget unless the owner ran `polis site set widget on`, because a
+  comment or follow made through it could never reach them; the command says so when it is set that way. With the widget and following-latest off a page fetches nothing from
   any other origin. What each sends, and to whom: [What your pages ask of others](../../general/security/registration-and-privacy.md#what-your-pages-ask-of-others).
   With `--json` the envelope's `data` is `{"setting": …, "value": …, "rendered": true|false}`. ⚠️ Only the v5
   shape reads them; the unsupported blog (v3) and stream (v4) shapes render as before.

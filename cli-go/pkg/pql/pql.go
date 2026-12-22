@@ -79,10 +79,6 @@ var adjectives = []modifierClause{{[]string{"blessed"}, "blessed"}}
 // characters that would break the sentence's URL form (+ ? # and spaces).
 var postAddressPattern = regexp.MustCompile(`^https://[A-Za-z0-9.-]+(/[^\s+?#]*)?$`)
 
-// IsPostAddress reports whether a Filter's scope is a post address (the
-// scope of "on").
-func IsPostAddress(scope string) bool { return postAddressPattern.MatchString(scope) }
-
 // typeToInternal maps friendly aliases to internal values. Only messages->dms
 // is remapped; the rest pass through. Fully-qualified event types bypass this
 // map (see eventTypePattern).

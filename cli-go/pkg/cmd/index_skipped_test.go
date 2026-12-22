@@ -21,7 +21,7 @@ func TestIndexCommand_ReportsSkippedLines(t *testing.T) {
 	if _, err := site.Init(storage.At(dir), site.InitOptions{BaseURL: "https://maya.example", SiteTitle: "maya"}); err != nil {
 		t.Fatal(err)
 	}
-	// `null` parses, and would otherwise be listed as an empty entry (R1-5).
+	// `null` parses, and would otherwise be listed as an empty entry.
 	body := "{\"type\":\"post\",\"path\":\"a.md\"}\ngarbage\n{\"type\":\"post\",\"path\":\"b.md\"}\nnull\n"
 	if err := os.WriteFile(storage.At(dir).Path(index.IndexKey(storage.At(dir))), []byte(body), 0644); err != nil {
 		t.Fatal(err)

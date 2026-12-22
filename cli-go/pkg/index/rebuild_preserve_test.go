@@ -81,7 +81,7 @@ func readIndexLines(t *testing.T, dataDir string) []string {
 	return out
 }
 
-// R24-9. A regenerator that knows ONE source must not own the WHOLE file.
+// A regenerator that knows ONE source must not own the WHOLE file.
 // `--posts` walks post/ only; comments reach index.jsonl by a different route
 // (comment.MoveComment appends on blessing), so a whole-file overwrite deletes
 // every one of them.

@@ -2,6 +2,9 @@
 
 The Discovery Service (DS) is the coordination layer for the polis decentralized network. Individual polis sites are fully independent — they own their content and serve it from their own domains. The DS enables interaction between sites.
 
+**What it keeps about you, table by table and log by log, and for how long:** [What the discovery service knows
+about you](what-it-knows.md).
+
 **You don't need to run one.** A site uses the one at `ds.polis.pub`, or none at all. These pages are for a developer
 reading its API, and a reviewer checking what it may and may not do; it never decides a blessing or acts for a site.
 
@@ -51,13 +54,13 @@ The StorageAdapter interface is the boundary between business logic and persiste
 | `ds_registered_sites` | Site registry (domain, registry URL, owner signature, service attestation) |
 | `ds_key_history` | Per-domain Ed25519 key rotation history |
 | `ds_content_metadata` | Content index (posts, comments with URL, version, witness countersignature) |
-| `ds_relationship_metadata` | Relationships (blessings, following with status) |
+| `ds_relationship_metadata` | Blessings and their status (a follow is a stream event in `ds_events`, not a row here) |
 | `ds_events` | Event stream (ordered, typed events with cursors) |
 | `ds_events_archive` | Events moved out of `ds_events` after the retention window (90 days by default) |
 | `ds_operator_policies` | Operator policy rules (allow/deny, replaces the legacy `admin_blocked_*` tables) |
 | `admin_audit_log` | Audit trail of operator admin actions |
 | `admin_ds_keys` | This service's own signing keys, current and past, for verifying old attestations |
-| `admin_rate_limits` | Rate-limit counters, per domain and per client IP |
+| `admin_rate_limits` | Rate-limit counters, per domain and per client (under a salted hash of the address, never the address), kept two hours |
 
 A view, `ds_sites_with_activity`, backs `GET /v1/sites/list`.
 
@@ -72,6 +75,7 @@ and how to verify one, is in [admin/deployment.md](admin/deployment.md). Anyone 
 
 | Document | Audience | Description |
 |----------|----------|-------------|
+| [what-it-knows.md](what-it-knows.md) | Everyone | What the DS keeps, how long, who can read it, and how to check what runs |
 | [admin/deployment.md](admin/deployment.md) | Operators | Overview: what a deployment consists of, and how to verify one |
 | [admin/configuration.md](admin/configuration.md) | Operators | Overview: the admin API's operator-policy model, and what an operator can tune |
 | [developer/api-reference.md](developer/api-reference.md) | Developers | Complete REST API reference (30+ endpoints) |

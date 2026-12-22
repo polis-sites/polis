@@ -261,7 +261,7 @@ func TestBlessingHandler_FullLifecycle(t *testing.T) {
 	}
 }
 
-// TestBlessingHandler_AutoblessNoAttestation_Dropped — R20-C-F4
+// TestBlessingHandler_AutoblessNoAttestation_Dropped
 // (2026-05-18). Pre-fix, autobless events without ds_attestation
 // were "processed without warning" as a legacy concession. An
 // attacker could emit a fake autobless event with no attestation
@@ -298,7 +298,7 @@ func TestBlessingHandler_AutoblessNoAttestation_Dropped(t *testing.T) {
 
 	bs := result.(*BlessingState)
 	if len(bs.Blessings) != 0 {
-		t.Errorf("R20-C-F4 regression: autobless event without attestation produced %d blessings; expected 0", len(bs.Blessings))
+		t.Errorf("regression: autobless event without attestation produced %d blessings; expected 0", len(bs.Blessings))
 	}
 }
 
@@ -306,7 +306,7 @@ func TestBlessingHandler_AutoblessNoAttestation_Dropped(t *testing.T) {
 // events use comment_url/in_reply_to instead of source_url/target_url.
 // Regression test: these events must not be silently skipped.
 //
-// Post-R20-C-F4 (2026-05-18): the event now requires a valid
+// The event now requires a valid
 // ds_attestation. Stand up a fake DS that signs the canonical with a
 // known key; the handler verifies and processes the entry.
 func TestBlessingHandler_AutoblessCommentURLFields(t *testing.T) {
@@ -465,7 +465,7 @@ func TestBlessingHandler_AutoblessWithValidAttestation_Processes(t *testing.T) {
 	}
 }
 
-// TestBlessingHandler_AutoblessWithInvalidAttestation_Drops — R20-C-F4
+// TestBlessingHandler_AutoblessWithInvalidAttestation_Drops
 // (2026-05-18). Pre-fix invalid attestations were "warn-only" — the
 // event got processed anyway. Now they're dropped.
 func TestBlessingHandler_AutoblessWithInvalidAttestation_Drops(t *testing.T) {
@@ -535,12 +535,12 @@ func TestBlessingHandler_AutoblessWithInvalidAttestation_Drops(t *testing.T) {
 		t.Fatalf("Process should not fail on bad attestation: %v", err)
 	}
 
-	// R20-C-F4: event must be DROPPED on invalid attestation. The
+	// Event must be DROPPED on invalid attestation. The
 	// pre-fix "warn-only" posture admitted a forgery vector — an
 	// attacker emitting an autobless event with a self-signed
 	// attestation would have it accepted as granted.
 	bs := result.(*BlessingState)
 	if len(bs.Blessings) != 0 {
-		t.Errorf("R20-C-F4 regression: invalid attestation produced %d blessings; expected 0", len(bs.Blessings))
+		t.Errorf("regression: invalid attestation produced %d blessings; expected 0", len(bs.Blessings))
 	}
 }

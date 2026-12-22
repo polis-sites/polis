@@ -190,12 +190,12 @@ func TestParsePrivateKey(t *testing.T) {
 	}
 }
 
-// TestParsePrivateKey_DoesNotAliasPEMBuffer is a regression test for R16-13.
+// TestParsePrivateKey_DoesNotAliasPEMBuffer is a regression test.
 // The returned PrivateKey must be a copy of the bytes from the PEM block,
 // not a slice aliasing into it. Otherwise ZeroKey on the returned key (e.g.,
 // SignContent's defer) zeroes bytes inside the caller's PEM buffer, which:
 //
-//	(a) defeats R11-7's separate ZeroKey-of-the-PEM-buffer path, and
+//	(a) defeats the separate ZeroKey-of-the-PEM-buffer path, and
 //	(b) breaks idempotent re-sign with the same buffer.
 func TestParsePrivateKey_DoesNotAliasPEMBuffer(t *testing.T) {
 	privKeyPEM, _, _ := GenerateKeypair()

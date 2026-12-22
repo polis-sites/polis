@@ -95,7 +95,7 @@ func TestSaveAndLoad(t *testing.T) {
 	}
 }
 
-// R23-6: following.json is PUBLIC served content (content/pub.polis.core/follow/),
+// following.json is PUBLIC served content (content/pub.polis.core/follow/),
 // written atomically (tmp+rename) but it must stay world-readable (0644) so
 // self-hosters serving via nginx/Apache under a different user can read it.
 // Pins the mode against a future "harden to 0600" that would break serving,

@@ -156,7 +156,7 @@ func TestVerifyContent_NoFrontmatterIsAParseError(t *testing.T) {
 }
 
 // The raw-byte fallback is the ACTORS' behaviour and must stay until it is
-// retired deliberately — pkg/verify already dropped it (R20-C-F9) and the two
+// retired deliberately — pkg/verify already dropped it and the two
 // have not been reconciled.
 func TestVerifyHash_AcceptsCanonicalAndRawBytes(t *testing.T) {
 	body := "line one\r\nline two   \n"

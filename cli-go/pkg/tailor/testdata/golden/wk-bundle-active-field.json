@@ -100,7 +100,7 @@
       "name": "bundle-active-fields",
       "status": "fail",
       "message": "legacy 'active' field present; should be stripped",
-      "reason": "step-01 cleanup C1+C4 — the legacy 'active' boolean on bundles was always true and unread; removed from the struct, must be stripped from existing tenant files",
+      "reason": "the old 'active' flag on installed bundles was always true and never read (a listed bundle is an active one), so it is stripped from existing files",
       "actions": [
         {
           "op": "update",

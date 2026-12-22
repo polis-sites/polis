@@ -108,7 +108,7 @@ func PublishEvent(eventType string, payload map[string]interface{}, privateKey [
 		return fmt.Errorf("could not extract domain from base URL")
 	}
 
-	// R23-2: a freshness field, so a captured POST /v1/stream cannot be
+	// A freshness field, so a captured POST /v1/stream cannot be
 	// replayed for ever once the discovery service stops accepting events
 	// without one.
 	//

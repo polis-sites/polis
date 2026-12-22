@@ -128,7 +128,7 @@ func TestRunUnpublish_PostSurvivesTwoPublishUnpublishCycles(t *testing.T) {
 // A title whose quoting the publisher never added survives untouched. ⛔ `\'Foo\'`
 // is the case the first UnquoteYAMLString regressed: the
 // escaper leaves apostrophes bare, the tolerant unquote stripped them, and the
-// post came back renamed with two headings — the R3-1 symptom, reintroduced by
+// post came back renamed with two headings — the original republish bug, reintroduced by
 // the fix for it.
 func TestRunUnpublish_PostKeepsTitlePunctuationTheEscaperLeavesAlone(t *testing.T) {
 	dir, privKey := setupUnpublishSite(t)

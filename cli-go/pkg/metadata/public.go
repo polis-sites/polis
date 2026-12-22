@@ -240,7 +240,7 @@ func readIndexLinesAt(site storage.Site, key string) ([]indexLine, error) {
 		}
 		// ⚠️ Decoded into a POINTER so a literal `null` — valid JSON, and no
 		// error — comes back nil instead of the zero entry, and is counted as
-		// skipped rather than read as an entry (round 1, R1-5). ⚠️ The rule is
+		// skipped rather than read as an entry. ⚠️ The rule is
 		// exactly that: an empty object `{}` IS an entry here, field-less as it
 		// is, because nothing distinguishes it from a line this build cannot
 		// model yet.

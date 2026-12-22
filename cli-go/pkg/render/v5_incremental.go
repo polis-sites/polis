@@ -18,7 +18,7 @@ package render
 // (a frontmatter-only edit leaves the version alone).
 //
 // ⭐ Byte-identical to a full render, with one stated exception: the toolbar's
-// counts on a page the change did not rewrite stay as they were (Vincent,
+// counts on a page the change did not rewrite stay as they were (vdibart,
 // 2026-11-22). The controller replaces them from /pql/ as the page loads.
 //
 // ⛔ A change the record cannot bound renders the whole site: no record, a

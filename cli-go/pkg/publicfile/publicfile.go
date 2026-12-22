@@ -40,16 +40,21 @@ var ServedExtensions = map[string]bool{
 var ScriptCapableExtensions = map[string]bool{".js": true, ".svg": true, ".xml": true}
 
 // RootFiles are files served by EXACT NAME, whatever their extension, with
-// their type: robots.txt because a protocol names it, and the three font
-// licences because the SIL Open Font License asks that the licence travel with
+// their type: robots.txt because a protocol names it, and the font licences
+// (one per family a site may be served, pkg/webfont) because the SIL Open Font License asks that the licence travel with
 // the fonts, and a site serving its own fonts (/fonts/, pkg/webfont) serves
 // them. ⛔ Never `.txt` as an extension: a stray notes.txt in a site directory
 // must not become public.
 var RootFiles = map[string]string{
-	"robots.txt":                  "text/plain; charset=utf-8",
-	"fonts/OFL-Inter.txt":         "text/plain; charset=utf-8",
-	"fonts/OFL-Newsreader.txt":    "text/plain; charset=utf-8",
-	"fonts/OFL-JetBrainsMono.txt": "text/plain; charset=utf-8",
+	"robots.txt":                    "text/plain; charset=utf-8",
+	"fonts/OFL-Inter.txt":           "text/plain; charset=utf-8",
+	"fonts/OFL-Newsreader.txt":      "text/plain; charset=utf-8",
+	"fonts/OFL-JetBrainsMono.txt":   "text/plain; charset=utf-8",
+	"fonts/OFL-SpaceGrotesk.txt":    "text/plain; charset=utf-8",
+	"fonts/OFL-PlayfairDisplay.txt": "text/plain; charset=utf-8",
+	"fonts/OFL-Lora.txt":            "text/plain; charset=utf-8",
+	"fonts/OFL-IBMPlexSans.txt":     "text/plain; charset=utf-8",
+	"fonts/OFL-SourceSerif4.txt":    "text/plain; charset=utf-8",
 	// The v5 link preview image (render.ShareCardKey). By exact name, so no
 	// other PNG in a site directory becomes public. Not script-capable.
 	"og.png": "image/png",

@@ -28,7 +28,7 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.73.1"
+VERSION="0.74.0"
 WELL_KNOWN_DIR=".well-known"
 # The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
 # and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.
@@ -176,7 +176,6 @@ init_config
 
 # Colors for output
 GREEN='\033[0;32m'
-BLUE='\033[0;34m'
 CYAN='\033[0;36m'
 RED='\033[0;31m'
 BOLD='\033[1m'
@@ -367,19 +366,24 @@ cmd_init() {
     local files_created=()
 
     # Create directory structure (bundle-based layout)
-    mkdir -p "$keys_dir"
+    #
+    # .polis holds the private key, drafts and logs, so it and the key directory
+    # are created owner-only whatever the caller's umask (the Go CLI makes them
+    # 0700 too). The chmod covers a .polis that already existed.
+    ( umask 077 && mkdir -p ".polis" "$keys_dir" \
+        ".polis/bundles/pub.polis.core/posts/drafts" \
+        ".polis/bundles/pub.polis.core/comments/drafts" \
+        ".polis/bundles/pub.polis.core/comments/pending" \
+        ".polis/bundles/pub.polis.core/comments/denied" \
+        ".polis/logs" )
+    chmod 700 ".polis" "$keys_dir"
     mkdir -p "$posts_dir"
     mkdir -p "$comments_dir"
     mkdir -p "$following_dir"
     mkdir -p "$snippets_dir"
     mkdir -p "$themes_dir"
     mkdir -p "$WELL_KNOWN_DIR"
-    mkdir -p ".polis/bundles/pub.polis.core/posts/drafts"
-    mkdir -p ".polis/bundles/pub.polis.core/comments/drafts"
-    mkdir -p ".polis/bundles/pub.polis.core/comments/pending"
-    mkdir -p ".polis/bundles/pub.polis.core/comments/denied"
     mkdir -p "content/pub.polis.core/tag"
-    mkdir -p ".polis/logs"
 
     dirs_created=("$keys_dir" "$posts_dir" "$comments_dir" "$following_dir" "$snippets_dir" "$themes_dir" "$WELL_KNOWN_DIR")
     success_human "Created directory structure"
@@ -1487,126 +1491,6 @@ fetch_root_post_for_comment() {
     return 1
 }
 
-# ============================================================================
-# DOMAIN MIGRATION HELPERS
-# ============================================================================
-
-# Fetch public key from a domain's .well-known/polis
-# Args: $1 = domain (e.g., "example.com")
-# Returns: public key string or empty on failure
-fetch_domain_public_key() {
-    local domain="$1"
-    local wellknown_url="https://${domain}/.well-known/polis"
-
-    local response=$(curl -s --max-time 10 "$wellknown_url" 2>/dev/null)
-    if [ -z "$response" ]; then
-        return 1
-    fi
-
-    local public_key=$(echo "$response" | jq -r '.public_key // empty' 2>/dev/null)
-    if [ -n "$public_key" ] && [ "$public_key" != "null" ]; then
-        echo "$public_key"
-        return 0
-    fi
-
-    return 1
-}
-
-# Update domain references in following.json
-# Args: $1 = old_domain, $2 = new_domain
-update_domain_in_following() {
-    local old_domain="$1"
-    local new_domain="$2"
-
-    if [ ! -f "$FOLLOWING_INDEX" ]; then
-        return 0
-    fi
-
-    local temp_file="${FOLLOWING_INDEX}.tmp"
-    # SIGNET: drop any signature. following.json is signed by the Go CLI and the
-    # webapp, and jq's "|=" preserves every top-level key it wasn't told about —
-    # so without this, editing the roster here would leave the OLD signature
-    # sitting over NEW content. That file loads and does not verify, which is a
-    # HIGH-severity alert for a human to chase over an edit that was completely
-    # legitimate.
-    #
-    # Degrading to UNSIGNED is the honest outcome and reports OK: unsigned is a
-    # fact, not a defect. Bash does not sign this file (it has no signing path
-    # for it), so removing the stale claim is the whole of what it can correctly
-    # do. The user's next follow/unfollow via the Go CLI or the webapp re-signs.
-    #
-    # Stamp .version for the same reason, in the other direction: it names who
-    # last WROTE the file. Leaving a Go-written generator string on a file bash
-    # just edited is the same false claim, mirrored — so bash records
-    # itself, as "polis-cli/$VERSION".
-    jq --arg old "https://$old_domain" \
-       --arg new "https://$new_domain" \
-       --arg gen "polis-cli/$VERSION" \
-       '.following |= map(if .url | startswith($old) then .url = ($new + (.url | ltrimstr($old))) else . end) | del(.signature) | .version = $gen' \
-       "$FOLLOWING_INDEX" > "$temp_file" 2>/dev/null
-
-    if [ $? -eq 0 ]; then
-        mv "$temp_file" "$FOLLOWING_INDEX"
-        return 0
-    else
-        rm -f "$temp_file"
-        return 1
-    fi
-}
-
-# Update domain references in blessed-comments.json
-# Args: $1 = old_domain, $2 = new_domain
-update_domain_in_blessed_comments() {
-    local old_domain="$1"
-    local new_domain="$2"
-
-    if [ ! -f "$BLESSED_COMMENTS" ]; then
-        return 0
-    fi
-
-    local temp_file="${BLESSED_COMMENTS}.tmp"
-    # Update both post URLs and blessed comment URLs
-    # del(.signature): rewriting URLs changes signed content.
-    # ⚠️ This filter also targets `.posts`, and blessed.json has no such key —
-    # it is `.comments[].blessed[]`. jq errors on null, the exit check below
-    # discards the temp file, and the rename never happens, so this function has
-    # silently done nothing for its whole life. Left as found, rather than
-    # fixed blind.
-    jq --arg old "https://$old_domain" \
-       --arg new "https://$new_domain" \
-       'del(.signature) | .posts |= map(
-           (if .url | startswith($old) then .url = ($new + (.url | ltrimstr($old))) else . end) |
-           .blessed |= map(if .url | startswith($old) then .url = ($new + (.url | ltrimstr($old))) else . end)
-       )' \
-       "$BLESSED_COMMENTS" > "$temp_file" 2>/dev/null
-
-    if [ $? -eq 0 ]; then
-        mv "$temp_file" "$BLESSED_COMMENTS"
-        return 0
-    else
-        rm -f "$temp_file"
-        return 1
-    fi
-}
-
-# Update domain references in a comment markdown file (frontmatter only)
-# Args: $1 = file path, $2 = old_domain, $3 = new_domain
-update_domain_in_comment_file() {
-    local file="$1"
-    local old_domain="$2"
-    local new_domain="$3"
-
-    if [ ! -f "$file" ]; then
-        return 1
-    fi
-
-    # Use sed to replace domain in frontmatter URLs
-    # Note: This updates in-reply-to URLs, not the canonical_url (that's the commenter's domain)
-    sed -i.bak "s|https://$old_domain/|https://$new_domain/|g" "$file"
-    rm -f "${file}.bak"
-    return 0
-}
-
 # Fetch comment content and extract excerpt (first ~100 chars)
 fetch_comment_excerpt() {
     local comment_url="$1"
@@ -1975,11 +1859,6 @@ Author may not have polis properly configured."
     echo "$identity"
 }
 
-# Backward compat alias
-fetch_author_email_from_wellknown() {
-    fetch_author_identity_from_wellknown "$@"
-}
-
 # Fetch all blessing relationships for a specific author on current user's posts
 # Args: $1 = author_identity (domain or email), $2 = status_filter (optional: "pending", "granted", "denied", or empty for all)
 # Returns: JSON array of relationship records (echoed to stdout)
@@ -2259,25 +2138,6 @@ is_following() {
     [ "$count" -gt 0 ]
 }
 
-# Check if a comment URL is already in blessed-comments.json
-# Args: $1 = comment_url
-# Returns: 0 (true) if blessed, 1 (false) otherwise
-is_comment_blessed() {
-    local comment_url="$1"
-    local blessed_file="$BLESSED_COMMENTS"
-
-    if [ ! -f "$blessed_file" ]; then
-        return 1
-    fi
-
-    # Check if URL exists in any blessed array
-    local count=$(jq --arg url "$comment_url" \
-        '[.comments[].blessed[] | select(.url == $url)] | length' \
-        "$blessed_file" 2>/dev/null || echo "0")
-
-    [ "$count" -gt 0 ]
-}
-
 # ============================================================================
 # NOTIFICATION HELPERS
 # ============================================================================
@@ -2392,19 +2252,6 @@ is_notification_type_enabled() {
 
     local enabled=$(jq -r --arg t "$type" '.preferences.enabled_types // [] | index($t) != null' "$manifest")
     [ "$enabled" = "true" ]
-}
-
-# Check if domain is muted
-is_domain_muted() {
-    local domain="$1"
-    local manifest="$NOTIFICATIONS_MANIFEST"
-
-    if [ ! -f "$manifest" ]; then
-        return 1
-    fi
-
-    local muted=$(jq -r --arg d "$domain" '.preferences.muted_domains // [] | index($d) != null' "$manifest")
-    [ "$muted" = "true" ]
 }
 
 # ============================================================================
@@ -2662,30 +2509,6 @@ clone_blessed_comments() {
     printf '%s\n' "${cached_urls[@]}" | jq -R . | jq -s . > "$target_dir/.blessed-urls-temp.json"
 
     echo "$count"
-}
-
-# Check if a comment URL exists in the discovery service
-# Args: $1 = comment_url
-# Returns: the comment URL itself if found (used as identifier in unified API), or empty
-get_comment_id_by_url() {
-    local comment_url="$1"
-
-    # URL encode the comment_url
-    local encoded_url=$(jq -rn --arg url "$comment_url" '$url | @uri')
-
-    # Use content-check to verify the comment exists
-    local response=$(curl -s \
-        "${POLIS_CONTENT_CHECK_ENDPOINT}?type=pub.polis.comment&url=${encoded_url}")
-
-    # Check if we got a valid response with exists=true
-    local exists=$(echo "$response" | jq -r '.exists // false' 2>/dev/null)
-
-    if [ "$exists" != "true" ]; then
-        return 1
-    fi
-
-    # In the unified API, the comment URL is the identifier (no numeric IDs)
-    echo "$comment_url"
 }
 
 # Get all blessed comment URLs from a specific author domain
@@ -3012,107 +2835,6 @@ sign_file() {
     echo "$sig"
 }
 
-# Re-sign a file with current key (preserves all metadata, updates signature)
-# Works for both posts and comments
-resign_file() {
-    local input_file="$1"
-
-    if [ ! -f "$input_file" ]; then
-        return 1
-    fi
-
-    if ! has_frontmatter "$input_file"; then
-        return 1
-    fi
-
-    # Extract existing metadata
-    local title=$(extract_frontmatter_field "$input_file" "title")
-    local original_published=$(extract_frontmatter_field "$input_file" "published")
-    local content_type=$(extract_frontmatter_field "$input_file" "type")
-    local current_version=$(extract_frontmatter_field "$input_file" "current-version")
-
-    # Extract content without frontmatter
-    local content_only=$(mktemp)
-    extract_content_without_frontmatter "$input_file" > "$content_only"
-
-    # Extract existing version history
-    local version_history=$(extract_version_history "$input_file")
-
-    # Build frontmatter (without signature)
-    local frontmatter_template
-    if [ "$content_type" = "comment" ]; then
-        # Extract in-reply-to section for comments
-        local in_reply_to=$(extract_in_reply_to "$input_file")
-        frontmatter_template="---
-title: $title
-type: comment
-published: $original_published
-generator: polis-cli/$VERSION
-in-reply-to:
-$in_reply_to
-current-version: $current_version
-version-history:
-$version_history
----"
-    else
-        frontmatter_template="---
-title: $title
-published: $original_published
-generator: polis-cli/$VERSION
-current-version: $current_version
-version-history:
-$version_history
----"
-    fi
-
-    # Create temporary file with frontmatter + content (for signing)
-    # Note: content_only already includes the blank line separator after frontmatter
-    local temp_file=$(mktemp)
-    echo "$frontmatter_template" > "$temp_file"
-    cat "$content_only" >> "$temp_file"
-
-    # Sign the file
-    local signature=$(sign_file "$temp_file")
-
-    # Create final frontmatter with signature
-    local frontmatter
-    if [ "$content_type" = "comment" ]; then
-        local in_reply_to=$(extract_in_reply_to "$input_file")
-        frontmatter="---
-title: $title
-type: comment
-published: $original_published
-generator: polis-cli/$VERSION
-in-reply-to:
-$in_reply_to
-current-version: $current_version
-version-history:
-$version_history
-signature: $signature
----"
-    else
-        frontmatter="---
-title: $title
-published: $original_published
-generator: polis-cli/$VERSION
-current-version: $current_version
-version-history:
-$version_history
-signature: $signature
----"
-    fi
-
-    # Write back to file
-    # Note: content_only already includes the blank line separator
-    echo "$frontmatter" > "$input_file"
-    cat "$content_only" >> "$input_file"
-
-    # Clean up temp files
-    rm -f "$temp_file" "$content_only"
-
-    return 0
-}
-
 # Update .well-known/polis: the new public_key AND the appended key-history
 # entry, in ONE jq expression.
 #
@@ -3338,7 +3060,7 @@ _emit_stream_event() {
         return 0
     fi
 
-    # R23-2: stamp a freshness field INSIDE the payload, so a captured POST
+    # Stamp a freshness field INSIDE the payload, so a captured POST
     # cannot be replayed once the discovery service stops accepting events
     # without one. It goes inside rather than beside because a sibling field is
     # verified once and then discarded — a stored event carries the service's
@@ -7147,45 +6869,6 @@ signature: $signature
 }
 
 # ============================================================================
-# SNIPPET COMMAND
-# ============================================================================
-# DOMAIN MIGRATION COMMAND
-# ============================================================================
-
-# Detect current domain from existing published files
-detect_current_domain() {
-    # Check posts first
-    local file
-    for file in $(find "$POSTS_DIR" -name "*.md" -type f 2>/dev/null | head -5); do
-        local url=$(extract_frontmatter_field "$file" "canonical_url")
-        if [ -n "$url" ]; then
-            extract_domain_from_url "$url"
-            return 0
-        fi
-    done
-
-    # Check comments
-    for file in $(find "$COMMENTS_DIR" -name "*.md" -type f 2>/dev/null | head -5); do
-        local url=$(extract_frontmatter_field "$file" "canonical_url")
-        if [ -n "$url" ]; then
-            extract_domain_from_url "$url"
-            return 0
-        fi
-    done
-
-    # Fallback: check .well-known/polis endpoints
-    if [ -f "$WELL_KNOWN_DIR/polis" ]; then
-        local posts_url=$(jq -r '.endpoints.posts // empty' "$WELL_KNOWN_DIR/polis" 2>/dev/null)
-        if [ -n "$posts_url" ]; then
-            extract_domain_from_url "$posts_url"
-            return 0
-        fi
-    fi
-
-    return 1
-}
-
-# ============================================================================
 # SITE REGISTRATION COMMANDS
 # ============================================================================
 
@@ -8426,21 +8109,6 @@ escape_for_replacement() {
     printf '%s' "$str"
 }
 
-# Substitute template variables
-substitute_template() {
-    local template="$1"
-    local -n vars=$2  # nameref to associative array
-
-    local result="$template"
-    for key in "${!vars[@]}"; do
-        local value="${vars[$key]}"
-        # Escape special characters in value for sed
-        value=$(printf '%s' "$value" | sed 's/[&/\]/\\&/g')
-        result=$(echo "$result" | sed "s|{{${key}}}|${value}|g")
-    done
-    echo "$result"
-}
-
 # Extract body from a file (not content string)
 extract_body_from_file() {
     local file="$1"
@@ -8849,114 +8517,6 @@ cmd_tag_delete() {
     else
         success "Deleted tag '$name'"
     fi
-}
-
-# Render blessed comments for a post
-# Returns HTML string via stdout; stdout is captured by caller
-render_blessed_comments() {
-    local post_url="$1"
-    local blessed_html=""
-    local count=0
-
-    # Check if blessed-comments.json exists
-    if [ ! -f "$BLESSED_COMMENTS" ]; then
-        echo ""
-        return
-    fi
-
-    # Get blessed comments for this post
-    # Use -c for compact output (one JSON object per line)
-    # Try both .md and .html extensions since blessed-comments.json might have either
-    local comments_json
-    local post_url_md="${post_url%.html}.md"
-    local post_url_html="${post_url%.md}.html"
-    comments_json=$(jq -c --arg url "$post_url" --arg url_md "$post_url_md" --arg url_html "$post_url_html" \
-        '.comments[] | select(.post == $url or .post == $url_md or .post == $url_html) | .blessed[]' "$BLESSED_COMMENTS" 2>/dev/null)
-
-    if [ -z "$comments_json" ]; then
-        echo ""
-        return
-    fi
-
-    # Process each blessed comment (one JSON object per line)
-    while IFS= read -r comment_data; do
-        [ -z "$comment_data" ] && continue
-
-        local comment_url=$(echo "$comment_data" | jq -r '.url // empty')
-        [ -z "$comment_url" ] && continue
-
-        # Try to fetch/find the comment content
-        local comment_content=""
-        local comment_file=""
-
-        # Check if it's a local comment (same domain)
-        local base_url="${POLIS_BASE_URL%/}"  # Remove trailing slash
-        if [[ "$comment_url" == "${base_url}"* ]]; then
-            # Extract path from URL and find local file
-            local url_path="${comment_url#${base_url}}"
-            url_path="${url_path#/}"  # Remove leading slash(es)
-            url_path="${url_path#/}"  # Handle double slash case
-            if [ -f "$url_path" ]; then
-                comment_file="$url_path"
-                comment_content=$(cat "$comment_file")
-            fi
-        fi
-
-        # If not found locally, try to fetch remotely
-        if [ -z "$comment_content" ]; then
-            comment_content=$(curl -sL "$comment_url" 2>/dev/null)
-        fi
-
-        # If we found content, render it
-        if [ -n "$comment_content" ]; then
-            local c_title=$(echo "$comment_content" | grep '^title:' | head -1 | sed 's/^title: *//')
-            local c_published=$(echo "$comment_content" | grep '^published:' | head -1 | sed 's/^published: *//')
-            local c_body=$(extract_body_from_content "$comment_content")
-            # Strip leading blank lines
-            c_body=$(echo "$c_body" | sed '/./,$!d')
-            local c_html=$(echo "$c_body" | pandoc -f markdown -t html 2>/dev/null || echo "$c_body")
-
-            # Get author info from URL
-            local author_domain=$(echo "$comment_url" | sed 's|https\?://||' | cut -d'/' -f1)
-            local author_name="$author_domain"
-
-            # Try to get site_title from author's .well-known/polis
-            if [[ "$comment_url" == "${base_url}"* ]]; then
-                # Local comment - use our .well-known/polis
-                if [ -f "$WELL_KNOWN_DIR/polis" ]; then
-                    local local_title=$(jq -r '.site_title // empty' "$WELL_KNOWN_DIR/polis" 2>/dev/null)
-                    [ -n "$local_title" ] && author_name="$local_title"
-                fi
-            else
-                # Remote comment - try to fetch their .well-known/polis
-                local remote_polis=$(curl -sL "https://$author_domain/.well-known/polis" 2>/dev/null)
-                if [ -n "$remote_polis" ]; then
-                    local remote_title=$(echo "$remote_polis" | jq -r '.site_title // empty' 2>/dev/null)
-                    [ -n "$remote_title" ] && author_name="$remote_title"
-                fi
-            fi
-
-            declare -A comment_vars=(
-                [author_name]="$author_name"
-                [author_url]="https://$author_domain"
-                [published]="$c_published"
-                [published_human]="$(format_date_human "$c_published")"
-                [content]="$c_html"
-                [url]="$comment_url"
-            )
-
-            local comment_html="${TEMPLATES[comment_inline]}"
-            for key in "${!comment_vars[@]}"; do
-                local escaped_val=$(escape_for_replacement "${comment_vars[$key]}")
-                comment_html="${comment_html//\{\{$key\}\}/$escaped_val}"
-            done
-
-            blessed_html+="$comment_html"
-            ((++count))  # Pre-increment to avoid set -e exit when count=0
-        fi
-    done <<< "$comments_json"
-
-    echo "$blessed_html"
 }
 
 # Resolve a snippet path within a specific directory
@@ -10042,7 +9602,6 @@ main() {
     if [[ "$JSON_MODE" == true ]]; then
         # Disable colors in JSON mode
         GREEN=''
-        BLUE=''
         RED=''
         NC=''
     fi
@@ -10135,6 +9694,7 @@ main() {
             echo "  polis comment <file> [url]      Create a comment on a post"
             echo "  polis comment - <url>           Comment from stdin (use --filename, --title for options)"
             echo "  polis republish <file>          Update an already-published file (auto-detects type)"
+            echo "  polis unpublish <path>          Take a published post off your site"
             echo "  polis preview <url>             Preview a post or comment at a URL with signature verification"
             echo "  polis extract <file> <hash>     Reconstruct a specific version of a file"
             echo ""

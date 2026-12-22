@@ -45,7 +45,7 @@ func testReceiver(t *testing.T) (*Receiver, []byte, []byte, []byte, []byte) {
 	rl := NewRateLimiter(10, 100)
 	rcv := NewReceiver(privPEM, pubSSH, "bob.example.com", storage.At(siteDir), rl)
 
-	// DM-1: inject a fake sender-key fetcher so box_pub authentication passes for the
+	// Inject a fake sender-key fetcher so box_pub authentication passes for the
 	// canonical test sender (epoch 0, key derived from senderPriv — matching buildEnvelope).
 	// Tests exercising the failure path override this.
 	rcv.FetchSenderKeys = fakeSenderKeys(t, senderPriv, senderPub, 0)
@@ -134,7 +134,7 @@ func buildEnvelope(t *testing.T, rcv *Receiver, senderPrivPEM, senderPubSSH []by
 	return data
 }
 
-// TestReceiveMessage_RejectsUnauthenticatedBoxPub is the DM-1 regression: an envelope whose
+// TestReceiveMessage_RejectsUnauthenticatedBoxPub is a regression test: an envelope whose
 // box_pub is NOT the sender's published messages key (the impersonation primitive — a third
 // party replays a valid signed deliver header but attaches an attacker-generated box_pub and
 // a box sealed under it) must be rejected at receive time, before storage.
@@ -449,7 +449,7 @@ func TestVerifySignedRequest_ValidSignature(t *testing.T) {
 	}
 }
 
-// TestVerifySignedRequest_BindsRecipientAndBody is the DM-2 regression: a signature is
+// TestVerifySignedRequest_BindsRecipientAndBody is a regression test: a signature is
 // valid only for the exact recipient domain + body it was signed over. Replaying the same
 // headers against a different recipient, or with a swapped body, must fail.
 func TestVerifySignedRequest_BindsRecipientAndBody(t *testing.T) {

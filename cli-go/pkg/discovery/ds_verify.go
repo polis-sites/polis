@@ -336,7 +336,7 @@ func (s sortedMap) MarshalJSON() ([]byte, error) {
 // Returns nil if valid, error if verification fails (or if the
 // attestation is missing).
 //
-// R20-C-F4 (2026-05-18): previously this returned nil on empty
+// Previously this returned nil on empty
 // attestation as a legacy-record concession. Combined with the
 // caller in `cli-go/pkg/stream/blessing.go` (which logged
 // verification errors but merged the entry into blessingMap
@@ -404,22 +404,6 @@ func VerifyAutoblessAttestation(
 // be checked against. ⛔ A caller reports it as NOT CHECKED, never as invalid:
 // the attestation was not examined, and an unreachable DS says nothing about it.
 var ErrDSKeyUnavailable = errors.New("discovery service key unavailable")
-
-// VerifyRegistrationAttestation verifies a site's registration service
-// attestation: the DS's signature over the register canonical for domain, made
-// with the DS key keyID (the site-check response's attestation_key_id).
-//
-// ⭐ The consumer pattern is VerifyAutoblessAttestation's — rebuild the
-// canonical, fetch the DS key, verify — with the key fetched BY ID,
-// so an attestation made before a DS key rotation still verifies. An empty
-// keyID (a registration older than key ids) falls back to the DS's current key.
-//
-// A nil error means the attestation verifies. An error wrapping
-// ErrDSKeyUnavailable means it could not be checked; any other error means it
-// does not verify.
-func VerifyRegistrationAttestation(hc *http.Client, dsURL, domain string, registrationVersion int, keyID, attestation, requestID string) error {
-	return VerifyRegistrationAttestationWith(NewDSKeys(hc, requestID), dsURL, domain, registrationVersion, keyID, attestation)
-}
 
 // VerifyRegistrationAttestationWith is VerifyRegistrationAttestation with the
 // DS key taken from keys, so a run that checks many sites fetches each DS key

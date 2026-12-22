@@ -176,7 +176,8 @@ whichever sentence there is, for the owner or their agent to pass on. ⛔ Neithe
 
 It proves which display the owner authorised; it does not stop anyone copying what is published.
 
-To build one in JavaScript, the [SDK](../../../sdk/packages/sdk/README.md) reads a site, and its
+How to build one, what stays on the polis site, and a working example: [your own website](../../general/guides/your-own-website.md).
+In JavaScript, the [SDK](../../../sdk/packages/sdk/README.md) reads a site, and its
 [Next.js package](../../../sdk/packages/next/README.md) serves the projection file and receives the webhooks below. A
 ten-step walk through a real one is at [vdibart.com/build](https://vdibart.com/build).
 

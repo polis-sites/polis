@@ -3,16 +3,15 @@
 package render
 
 import (
-	"html"
-
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/theme"
 	"github.com/polis-sites/polis/cli-go/pkg/webfont"
 )
 
-// What a v5 page asks of anyone other than the site: its fonts (Google Fonts,
-// unless the owner chose the site's own copy or the reader's system fonts),
-// polis.pub's widget (unless the owner left it out), and, on the following
+// What a v5 page asks of anyone other than the site: never its fonts (the
+// site serves its own copy, pkg/webfont, or the owner chose the reader's
+// system fonts), but polis.pub's widget (unless the owner left it out, or the site has no
+// discovery service and the owner did not ask for it), and, on the following
 // page, each followed site's latest post (unless the owner said not to). The
 // owner's choices are in the registry (bundle.LoadThirdParty); a site that
 // never chose renders as it always has.
@@ -26,35 +25,37 @@ func (r *PageRenderer) v5ThirdParty() bundle.ThirdParty {
 	return *r.thirdParty
 }
 
-// v5FontsTags is the page head's fonts: Google's stylesheet (with its two
-// preconnects, as every v5 page always carried them), the site's own, or
-// nothing.
+// v5FontFamilies is the families the theme's pages draw in, which the site
+// serves itself.
+func (r *PageRenderer) v5FontFamilies() []string { return theme.V5FontFamilies(r.v5theme) }
+
+// v5FontsTags is the page head's fonts: the site's own stylesheet, its
+// address versioned by its bytes (so a theme naming other families is a new
+// address), or nothing when the owner chose the reader's system fonts.
 func (r *PageRenderer) v5FontsTags() string {
-	switch r.v5ThirdParty().Fonts {
-	case bundle.FontsSite:
-		return `<link rel="stylesheet" href="/` + webfont.StylesheetKey + `?v=` + webfont.Version + `">`
-	case bundle.FontsSystem:
+	if r.v5ThirdParty().Fonts == bundle.FontsSystem {
 		return ""
 	}
-	return `<link rel="preconnect" href="https://fonts.googleapis.com">` + "\n" +
-		`<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>` + "\n" +
-		`<link rel="stylesheet" href="` + html.EscapeString(theme.V5FontsHref(r.v5theme)) + `">`
+	css := webfont.Stylesheet(r.v5FontFamilies()...)
+	return `<link rel="stylesheet" href="/` + webfont.StylesheetKey + `?v=` + webfont.StylesheetVersion(css) + `">`
 }
 
 // v5WidgetTag is the widget's script tag, carrying its integrity hash, or
-// nothing when the owner left the widget out.
+// nothing when the owner left the widget out, or the site has no discovery
+// service and the owner did not set the widget on explicitly.
 func (r *PageRenderer) v5WidgetTag() string {
-	if !r.v5ThirdParty().Widget {
+	if !r.v5ThirdParty().WidgetOn(r.config.DiscoveryOff) {
 		return ""
 	}
 	return WidgetScriptTag()
 }
 
-// installV5Fonts writes the site's own copy of the fonts when it serves them
-// itself. A site that does not keeps whatever it has (nothing names it).
+// installV5Fonts writes the site's own copy of the families its theme draws
+// in. A site on system fonts keeps whatever it has (nothing names it). ⚠️ It
+// needs r.v5theme, so it runs after the theme is read.
 func (r *PageRenderer) installV5Fonts() error {
-	if r.v5ThirdParty().Fonts != bundle.FontsSite {
+	if r.v5ThirdParty().Fonts == bundle.FontsSystem {
 		return nil
 	}
-	return webfont.Install(r.config.Site)
+	return webfont.Install(r.config.Site, r.v5FontFamilies()...)
 }

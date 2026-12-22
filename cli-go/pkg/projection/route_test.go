@@ -8,7 +8,7 @@ import (
 )
 
 // The landing route may be set for every source or for one; the more specific
-// wins (Vincent, 2026-11-28). A source is an address or an object.
+// wins (vdibart, 2026-11-28). A source is an address or an object.
 func TestTheMoreSpecificLandingRouteWins(t *testing.T) {
 	c, err := ParseConfirmation([]byte(`{"v":"pub.polis.projection.v1","posts":"/polis/post",
 		"sources":["https://vdibart.polis.pub",{"site":"https://bob.polis.pub","posts":"/bob/post"},{"site":"https://carol.polis.pub"}]}`))

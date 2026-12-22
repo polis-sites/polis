@@ -247,7 +247,7 @@ func parsePayload(r *http.Request) (map[string]any, error) {
 
 // handleDispatchError maps dispatch errors to HTTP responses.
 //
-// R18-15 (2026-05-18): EVERY branch now returns a generic, category-
+// EVERY branch now returns a generic, category-
 // keyed message. Pre-fix the matched sub-cases (not-configured,
 // invalid, not-found, unsupported-action) echoed `err.Error()`
 // verbatim. Downstream packages (dm, following, publish) wrap errors
@@ -259,7 +259,7 @@ func parsePayload(r *http.Request) (map[string]any, error) {
 // short, fixed message that describes the category. The full `err`
 // is logged server-side via `pub.polis.api.dispatch_error` keyed by
 // `request_id` so operators can correlate without leaking layout.
-// Mirrors the previous default arm's posture (R16-15) — completes
+// Mirrors the previous default arm's posture — completes
 // the scrub.
 func (h *handlers) handleDispatchError(w http.ResponseWriter, r *http.Request, err error) {
 	msg := err.Error()

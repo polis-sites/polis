@@ -186,15 +186,6 @@ func (f *fakeVercelAPI) deleteEnvID(id string) bool {
 	return true
 }
 
-func (f *fakeVercelAPI) envIDOf(k string) string {
-	for id, kk := range f.envID {
-		if kk == k {
-			return id
-		}
-	}
-	return ""
-}
-
 func (f *fakeVercelAPI) route(w http.ResponseWriter, r *http.Request) {
 	// ⛔ Every call must be authorised, so a missing header fails here rather
 	// than in production.

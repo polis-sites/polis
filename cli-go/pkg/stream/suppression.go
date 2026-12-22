@@ -91,7 +91,7 @@ func LogSuppressedEmit(eventType, reason, actor string, context map[string]inter
 	if reason == "not_registered_locally" && os.Getenv("POLIS_DIAGNOSE_SUPPRESSIONS") != "1" {
 		return
 	}
-	const action = "pub.polis.emit.suppressed" // the stack-wide name field (C20); never `event`
+	const action = "pub.polis.emit.suppressed" // the stack-wide name field; never `event`
 	rec := map[string]interface{}{
 		"ts":         time.Now().UTC().Format(time.RFC3339),
 		"action":     action,

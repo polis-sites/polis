@@ -10,7 +10,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/signing"
 )
 
-// ⛔ THIS IS THE TEST R23-2 EXISTS BECAUSE OF.
+// ⛔ THIS IS THE TEST THE STREAM EVENT'S FRESHNESS FIELD EXISTS BECAUSE OF.
 //
 // The obvious way to add freshness to a stream event is a sibling field, next
 // to `type` and `payload` — which is what every other signed write on the

@@ -990,6 +990,7 @@ func (s *Server) handleRenderPage(w http.ResponseWriter, r *http.Request) {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		DiscoveryOff:      s.discoveryOff,
 	})
 	if err != nil {
 		s.LogError("Render page: failed to create renderer: %v", err)
@@ -1808,7 +1809,7 @@ func (s *Server) handleDMSetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// DM-8: serialize the whole load→mutate→SaveCAS sequence per tenant (covers the
+	// Serialize the whole load→mutate→SaveCAS sequence per tenant (covers the
 	// SaveCAS read-back/write TOCTOU and the two-step server_dek clear below).
 	s.dmKeyringMu.Lock()
 	defer s.dmKeyringMu.Unlock()
@@ -1914,7 +1915,7 @@ func (s *Server) handleDMRewrapPassword(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	// DM-8: serialize per-tenant keyring mutation (see set-password).
+	// Serialize per-tenant keyring mutation (see set-password).
 	s.dmKeyringMu.Lock()
 	defer s.dmKeyringMu.Unlock()
 

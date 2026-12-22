@@ -349,7 +349,7 @@ func CheckAction(rec *attestation.Record, source, givenOperator string, fetch Fe
 		if verr != nil {
 			detail += " (" + verr.Error() + ")"
 		}
-		// R2-1: a rotated actor whose own chain cannot be used must not read as
+		// A rotated actor whose own chain cannot be used must not read as
 		// the operator's tampering — a failure after a rotation is never
 		// indistinguishable from it (sitecheck/resolve.go).
 		if signerKeys.ChainNote != "" {

@@ -54,7 +54,8 @@ its design stops.
 
 | Page | What it is for |
 |---|---|
-| [The JavaScript SDK](../sdk/packages/sdk/README.md) | **start here**: read a site, and publish to it, from your own code (`@polis-pub/sdk` on npm) |
+| [Your own website](general/guides/your-own-website.md) | **start here**: a website of your own that displays a polis site, what stays on polis.pub, and a working example with no framework |
+| [The JavaScript SDK](../sdk/packages/sdk/README.md) | read a site, and publish to it, from your own code (`@polis-pub/sdk` on npm) |
 | [The Next.js package](../sdk/packages/next/README.md) | a Next.js site drawn from a polis site |
 | [Webhooks](api/developer/reference.md#webhooks) | have the site tell your website when something changes |
 | [The token contract](general/concepts/themes.md#the-token-contract) | the design values a site publishes, to style your website to match |
@@ -92,7 +93,7 @@ polis.pub is run.*
 | [Security model](general/security/security-model.md) · [Known issues](general/security/known-issues.md) | the threat model and attack analysis; what a signature does not prove |
 | [Identity](signet/concepts/identity.md) · [Verification](signet/concepts/verification.md) · [Projection](signet/concepts/projection.md) · [Assertions](signet/concepts/assertions.md) · [Trust](signet/concepts/trust.md) · [Delegation](signet/concepts/delegation.md) | the concepts |
 | [Key history](signet/spec/key-history.md) · [Custody](signet/spec/custody.md) · [Delegation](signet/spec/delegation.md) · [Witnesses](signet/spec/witness.md) · [did:web](signet/spec/did-web.md) | each states what it does **not** claim |
-| [Who holds your key](general/security/who-holds-your-key.md) · [Policy and licence](general/concepts/policy-and-licence.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Registration and privacy](general/security/registration-and-privacy.md) | custody, rules against terms, confidentiality, and what the discovery service learns |
+| [Who holds your key](general/security/who-holds-your-key.md) · [Policy and licence](general/concepts/policy-and-licence.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [What the discovery service knows about you](ds/what-it-knows.md) | custody, rules against terms, confidentiality, and what the discovery service learns, table by table |
 | [How polis.pub is run](ops/README.md) · [The operator's manual](ops/admin/operator-guide.md) · [The actors](general/concepts/actors.md) · [The hosted service](ops/admin/hosted-service.md) | what an operator takes on by holding other people's keys, and the background jobs, by design |
 | [Discovery service deployment](ds/admin/deployment.md) · [configuration](ds/admin/configuration.md) · [What Judge could not verify](signet/guides/network-health.md) | what a discovery service operator can tune and check; a hosted fleet's health read from outside |
 | [Check it yourself](signet/recipes/05-verify-a-site.md) · [Verify a follow file by hand](signet/recipes/14-verify-signed-edges.md) | a site you do not own, trusting nothing |

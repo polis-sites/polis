@@ -1848,7 +1848,7 @@ run from anywhere with no site and no key. Shape (values abridged):
       "signed_by_you": 19,
       "signed_by_agent": 3,
       "agent_acts": [
-        { "id": "…", "type": "pub.polis.comment.blessing.granted", "created_at": "…", "agent": "rosie", "grant": "https://alice.polis.pub/content/pub.polis.core/attestation/….json", "grant_state": "active" }
+        { "id": "…", "type": "pub.polis.comment.blessing.granted", "created_at": "…", "agent": "rosie", "grant": "https://alice.polis.pub/content/pub.polis.core/attestation/….json", "grant_state": "live" }
       ],
       "not_recorded": 0,
       "authority": { "self": 22, "none": 1 },
@@ -1863,8 +1863,10 @@ run from anywhere with no site and no key. Shape (values abridged):
 }
 ```
 
-- **`operator_source`** — `given` (`--operator`) or `granted` (the subject of the site's newest grant
-  that verifies and is not withdrawn). Absent, with a note, when there was neither.
+- **`operator_source`** — `given` (`--operator`), `granted` (the subject of the site's newest grant
+  that verifies and is not withdrawn) or `discovered` (the newest operator the discovery service names as
+  having registered a custody declaration about the site: a pointer, the declaration itself verified
+  against that operator's key). Absent, with a note, when there was none of these.
 - **`declarations[]` / `grants[]`** — newest first. `signature` is `valid`, `invalid`, `unsigned` or
   `unknown`; `key_note` is present when a **retired** key verified the record. `withdrawal` is
   `not_withdrawn`, `withdrawn` or `unknown` (the issuer's withdrawals could not all be read).
@@ -1877,7 +1879,9 @@ run from anywhere with no site and no key. Shape (values abridged):
   `signed_by_you` and `signed_by_agent`**: an act a user agent (Rosie) signed with your key under your
   grant carries the agent marker, which the service copies from the signed act into the event
   payload, and `agent_acts` lists up to 50 of them with the grant each cites and the service's
-  `grant_state` (`active`, `withdrawn`, `not-found`, `unknown`). A marker needs both `agent` and
+  `grant_state` (`live`, `withdrawn`, `not-found`, `unknown`: what the service's own records held when it
+  recorded the act; `not-found` means it held none, which a published grant that was never registered
+  there also reads as). A marker needs both `agent` and
   `grant`. ⚠️ `signed_by_you` still includes anything your operator signed as you — an operator
   actor never carries a marker. `error` is set when the service could not be
   read — **not a finding**. `truncated` is set when more events exist than were read.

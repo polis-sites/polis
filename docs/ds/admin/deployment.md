@@ -60,7 +60,8 @@ DS_URL="https://your-ds.example.com"
 
 # Health check (liveness only — does not touch the database)
 curl "$DS_URL/health"
-# → {"status":"ok","service":"polis-ds", …}   (ds.polis.pub also answers with uptime, counts and database latency)
+# → {"status":"ok","service":"polis-ds","version":"…","source":"…"}   (version "unstamped" and source null in an unstamped build)
+# With the operator key (-H "Authorization: Bearer $OPERATOR_API_KEY") it adds uptime, counts and database latency
 
 # Readiness (pings the database; 503 with "not_ready" if it does not answer)
 curl "$DS_URL/ready"

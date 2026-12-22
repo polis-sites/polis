@@ -938,7 +938,7 @@ func TestCommentCountDisplayInRecentPosts(t *testing.T) {
 	}
 }
 
-// ── R16-10 partial path traversal regression ────────────────────────
+// ── Partial path traversal regression ───────────────────────────────
 
 func TestValidatePartialPath_RejectsTraversal(t *testing.T) {
 	cases := []struct {

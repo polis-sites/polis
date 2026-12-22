@@ -20,8 +20,7 @@ func TestReadPublicIndex_CountsMalformedLines(t *testing.T) {
 	os.MkdirAll(filepath.Dir(path), 0755)
 	// ⚠️ `null` is VALID JSON and unmarshals into the struct without error,
 	// leaving the zero entry — an index line that becomes an entry with no
-	// type and no path. It is not an entry; it is a line we could not use
-	// (round 1, R1-5).
+	// type and no path. It is not an entry; it is a line we could not use.
 	body := `{"type":"post","path":"a.md","published":"2026-01-01T00:00:00Z"}
 not json at all
 

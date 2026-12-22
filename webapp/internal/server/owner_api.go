@@ -28,7 +28,7 @@ import (
 // MCP tools leave it out. ⛔ Some are SignInOnly as well, refused to every
 // token, the owner's full-access one included: the download (the archive
 // holds the private key), making a token (it would outlive the revocation of
-// the token that made it) and rotating the key (Vincent, 2026-11-17); and
+// the token that made it) and rotating the key (vdibart, 2026-11-17); and
 // every change to the messages key (setting or changing the password, a
 // fresh key, re-wrapping an earlier one), since a leaked token could
 // otherwise overwrite the wraps and lock the owner out of their messages for

@@ -44,7 +44,7 @@
     return token;
   }
 
-  // ── R18-8: RECOGNITION IS SHARED, AUTHORISATION IS NOT ───────────────
+  // ── RECOGNITION IS SHARED, AUTHORISATION IS NOT ─────────────────────
   //
   // Two cookies, and they are not the same kind of thing:
   //
@@ -86,8 +86,9 @@
     } catch (e) { return ''; }
   }
 
-  // retireSharedToken deletes a pre-R18-8 apex-scoped token, keeping its value
-  // for THIS origin so the site the user is on right now keeps working.
+  // retireSharedToken deletes an apex-scoped token from before tokens were
+  // per-origin, keeping its value for THIS origin so the site the user is on
+  // right now keeps working.
   //
   // ⛔ Without this the fix does nothing for existing visitors until the old
   // cookie expires — which it was set to do in a YEAR. The cookie is already
@@ -149,8 +150,8 @@
     try {
       document.cookie = 'polis_instance=' + sharedCookieOpts(0);
       // Clear the token in BOTH scopes: this origin's, and any apex-scoped one
-      // left over from before R18-8. Missing either leaves a live bearer token
-      // behind on a sign-out.
+      // left over from before tokens were per-origin. Missing either leaves a
+      // live bearer token behind on a sign-out.
       document.cookie = 'polis_widget_token=' + originCookieOpts(0);
       document.cookie = 'polis_widget_token=' + sharedCookieOpts(0);
     } catch (e) {}

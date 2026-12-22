@@ -38,7 +38,7 @@ That something is the **serve-time nav injection**. It draws your way home. The 
    │   │         data-post-url="…" data-author="…">              ◄─── 2 │  │
    │   │  <footer class="foot"> terms · verify … a polis site           │  │
    │   │  <div id="polis-nav-root"></div>                        ◄─── 1 │  │
-   │   │  <script src="https://polis.pub/widget-1.8.0.js"               │  │
+   │   │  <script src="https://polis.pub/widget-1.8.1.js"               │  │
    │   │          integrity="sha384-..." crossorigin defer>             │  │
    │   │                                                                │  │
    │   └────────────────────────────────────────────────────────────────┘  │
@@ -100,7 +100,7 @@ Every page of a v5 site is the shape's frame ([`cli-go/pkg/bundle/fixtures/pub.p
 where the renderer puts the tag, with its integrity hash ([`render/v5_thirdparty.go`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/render/v5_thirdparty.go), `WidgetScriptTag` in `page.go`):
 
 ```html
-<script src="https://polis.pub/widget-1.8.0.js" integrity="sha384-…" crossorigin="anonymous" defer></script>
+<script src="https://polis.pub/widget-1.8.1.js" integrity="sha384-…" crossorigin="anonymous" defer></script>
 ```
 
 or nothing, when the owner left the widget out (`polis site set widget off`): the page then has no Follow and no reply box, and asks polis.pub for nothing.
@@ -198,7 +198,7 @@ And an opened post's card has a reply place under its comments, written by the r
 
 Without script, the fallback link says where to reply from; the widget covers it when it loads. A post's own page has one reply place. On a page of many items, a folded card has none, and when the reader opens one in place the shape's controller (`v5.js`) calls `window.PolisWidget.mount` on the opened card's reply place.
 
-Every visitor — anonymous or logged-in — gets the script tag, at a versioned URL (`/widget-1.8.0.js`). ⭐ A v5 page carries its **integrity** hash in the rendered HTML (`render.WidgetIntegrity`), so the pin holds wherever the page is served from, a self-hosted site included: if the bytes polis.pub (or anything between it and the reader) serves are not exactly those, the browser refuses to execute them. A v3 or v4 page has none in its HTML, and the hosted server adds one at serve time (2.b).
+Every visitor — anonymous or logged-in — gets the script tag, at a versioned URL (`/widget-1.8.1.js`). ⭐ A v5 page carries its **integrity** hash in the rendered HTML (`render.WidgetIntegrity`), so the pin holds wherever the page is served from, a self-hosted site included: if the bytes polis.pub (or anything between it and the reader) serves are not exactly those, the browser refuses to execute them. A v3 or v4 page has none in its HTML, and the hosted server adds one at serve time (2.b).
 
 *On a v4 site* the places are `#polis-widget-follow` below the host's bio and `#polis-widget` below a post ([`shapes/v4/stream.html`](https://github.com/polis-sites/polis/blob/main/cli-go/pkg/bundle/fixtures/pub.polis.core/shapes/v4/stream.html)), neither marked `data-shape="v5"`, and the widget draws them in its older style.
 
@@ -223,7 +223,7 @@ func init() {
 }
 ```
 
-The widget is two files embedded into the hosted binary at compile time and served as one: its headless core, then its drawing, so one integrity hash covers both. The SHA-384 hash is computed once at init. When `polis.pub` serves `/widget-1.8.0.js`, it streams those bytes. When it serves a tenant's HTML page, `injectWidgetIntegrity` finds the `<script src="https://polis.pub/widget-` tag and inserts `integrity="sha384-..."`, the hash of what that tag's own address answers (skipping a tag that already has one, which every v5 page's does), so the browser will refuse to run anything that doesn't match. A hosted test holds the embedded bundle's hash equal to `render.WidgetIntegrity`, the one a v5 page is rendered with. Only a v3 or v4 page served by anything other than the hosted server has no integrity attribute.
+The widget is two files embedded into the hosted binary at compile time and served as one: its headless core, then its drawing, so one integrity hash covers both. The SHA-384 hash is computed once at init. When `polis.pub` serves `/widget-1.8.1.js`, it streams those bytes. When it serves a tenant's HTML page, `injectWidgetIntegrity` finds the `<script src="https://polis.pub/widget-` tag and inserts `integrity="sha384-..."`, the hash of what that tag's own address answers (skipping a tag that already has one, which every v5 page's does), so the browser will refuse to run anything that doesn't match. A hosted test holds the embedded bundle's hash equal to `render.WidgetIntegrity`, the one a v5 page is rendered with. Only a v3 or v4 page served by anything other than the hosted server has no integrity attribute.
 
 ### 2.c State machine (`webapp/internal/hosted/widget/core.js` and `widget.js`)
 
@@ -261,7 +261,7 @@ The nav does not use these cookies. Whether it appears is decided on the server,
 // Update this constant when widget.js changes. Theme snippets reference it via
 // the {{widget_version}} template variable, so they never need manual version bumps.
 // ...
-const WidgetVersion = "1.8.0"
+const WidgetVersion = "1.8.1"
 ```
 
 The render pipeline stamps the version into every emitted HTML page (the v5 renderer writes the whole tag into the frame's `{{widget}}`; the v3 and v4 templates use `{{widget_version}}`), so the `<script src="…/widget-X.Y.Z.js">` always points at the version that was current at publish time. The hosted server's `serveWidgetJS` handles versioned requests:

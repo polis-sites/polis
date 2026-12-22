@@ -163,9 +163,9 @@ func TestGrant_HookFailure_DoesNotBlockGrant(t *testing.T) {
 // Concurrent grants — full DS + local-index correctness
 // ============================================================================
 
-// Pins down the post-R22 contract: concurrent Grants on the same
+// Pins down the contract: concurrent Grants on the same
 // post must (1) each succeed on DS, (2) each land in the local
-// blessed.json index. The R22 fix (commit pending) added a
+// blessed.json index. A fix added a
 // package-level mutex in `cli-go/pkg/metadata` so that
 // AddBlessedComment's load+modify+save cycle no longer loses entries
 // when multiple goroutines race.
@@ -227,7 +227,7 @@ func TestGrant_ConcurrentGrants_AllEntriesLandInIndex(t *testing.T) {
 		t.Errorf("Grant returned %d errors under concurrent calls; expected 0", got)
 	}
 
-	// Contract assertion (3) [post-R22 fix]: every grant lands in the
+	// Contract assertion (3) [since the fix]: every grant lands in the
 	// local index. The metadata package serializes
 	// AddBlessedComment's load+modify+save through a package-level
 	// mutex, so concurrent callers no longer clobber each other's
@@ -245,7 +245,7 @@ func TestGrant_ConcurrentGrants_AllEntriesLandInIndex(t *testing.T) {
 		}
 	}
 	if total != grants {
-		t.Errorf("local index kept %d/%d entries; expected all %d (R22 fix regressed?)", total, grants, grants)
+		t.Errorf("local index kept %d/%d entries; expected all %d (the fix regressed?)", total, grants, grants)
 	}
 }
 

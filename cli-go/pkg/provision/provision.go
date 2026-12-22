@@ -29,7 +29,6 @@ package provision
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -343,17 +342,3 @@ const (
 	StateFailed   State = "failed"
 	StateGone     State = "gone"
 )
-
-// ErrUnsupported is returned by an operation a platform genuinely cannot
-// perform.
-//
-// ⛔ IT IS NOT A SHRUG. An implementation returns it only where the operation
-// has no meaning on that platform — and says so in the message — rather than
-// silently succeeding. ⚠️ A caller that ignores it builds an instance that
-// looks provisioned and is not.
-var ErrUnsupported = errors.New("provision: unsupported on this platform")
-
-// Unsupported builds an ErrUnsupported that names the platform and the reason.
-func Unsupported(platform, op, why string) error {
-	return fmt.Errorf("%w: %s cannot %s: %s", ErrUnsupported, platform, op, why)
-}

@@ -21,6 +21,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"github.com/polis-sites/polis/cli-go/pkg/tag"
 	"github.com/polis-sites/polis/cli-go/pkg/theme"
+	"github.com/polis-sites/polis/cli-go/pkg/version"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
@@ -663,6 +664,9 @@ func checkContentTree(r *Report, id, siteDir, dir string, pubKey []byte, chain *
 		if res.Hash == HashMismatch {
 			findings = append(findings, fmt.Sprintf("%s: body does not match its current-version hash", rel))
 		}
+		if f := historyFinding(treeStore, rel); f != "" {
+			findings = append(findings, f)
+		}
 	}
 
 	if examined == 0 {
@@ -675,6 +679,26 @@ func checkContentTree(r *Report, id, siteDir, dir string, pubKey []byte, chain *
 		return
 	}
 	r.passNoting(id, FamilyContent, detail, examined, retiredNotes...)
+}
+
+// historyFinding is what is wrong with the version history beside the file
+// at key, or "" when nothing is (or it has none). ⛔ A history whose current
+// version has no entry is a failure: that version was never recorded and can
+// never be extracted, and the publish that lost it may have said nothing (on
+// Windows, before history stopped running `diff`, every edit did).
+func historyFinding(st storage.Store, key string) string {
+	data, err := st.Get(context.Background(), version.VersionsKey(key, ".versions"))
+	if err != nil {
+		return "" // no history; an unreadable one is not this check's question
+	}
+	h, err := version.ParseHistory(data)
+	if err != nil {
+		return fmt.Sprintf("%s: its version history does not parse — %v", key, err)
+	}
+	if missing := h.MissingCurrent(); missing != "" {
+		return fmt.Sprintf("%s: its version history names %s as the current version but holds no entry for it, so that version cannot be extracted (republishing the post records its text as a new version)", key, missing)
+	}
+	return ""
 }
 
 // recordTally is what one pass over a set of signed JSON records found — the

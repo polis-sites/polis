@@ -33,6 +33,13 @@ func renderV5Site(t *testing.T, themeName string) string {
 // the site after the fixture is written and before it is rendered.
 func renderV5SiteAt(t *testing.T, dir, themeName string, extra func(dir string)) {
 	t.Helper()
+	renderV5SiteWith(t, dir, themeName, extra, nil)
+}
+
+// renderV5SiteWith is renderV5SiteAt with configure run on the renderer's
+// configuration before it is made.
+func renderV5SiteWith(t *testing.T, dir, themeName string, extra func(dir string), configure func(*PageConfig)) {
+	t.Helper()
 	setupStreamTestSite(t, dir)
 	if err := bundle.SetActiveShapeName(storage.At(dir), "v5"); err != nil {
 		t.Fatal(err)
@@ -72,7 +79,7 @@ func renderV5SiteAt(t *testing.T, dir, themeName string, extra func(dir string))
 		}
 		return nil
 	})
-	r, err := NewPageRenderer(PageConfig{
+	cfg := PageConfig{
 		Site:              storage.At(dir),
 		BaseURL:           "https://example.com",
 		PostsSourceDir:    "content/pub.polis.core/post",
@@ -80,7 +87,11 @@ func renderV5SiteAt(t *testing.T, dir, themeName string, extra func(dir string))
 		CommentsSourceDir: "content/pub.polis.core/comment",
 		CommentsMountDir:  "comments",
 		Offline:           true,
-	})
+	}
+	if configure != nil {
+		configure(&cfg)
+	}
+	r, err := NewPageRenderer(cfg)
 	if err != nil {
 		t.Fatalf("NewPageRenderer: %v", err)
 	}
@@ -188,7 +199,7 @@ func TestV5ViewsPageCarriesWhatTheControllerDraws(t *testing.T) {
 	for _, want := range []string{
 		`data-for="posts"`, `data-for="comments"`, `data-for="following"`,
 		`<b data-count="posts">3</b> <span data-noun="post">posts</span>`, `<b data-count="comments">2</b> <span data-noun="comment">comments</span>`,
-		`<template id="v5-following">`, `<template id="v5-person">`, "⟪rows⟫", "⟪domain⟫",
+		`<script type="text/html" id="v5-following">`, `<script type="text/html" id="v5-person">`, "⟪rows⟫", "⟪domain⟫",
 	} {
 		if !strings.Contains(string(index), want) {
 			t.Errorf("index.html lacks %q", want)
@@ -201,7 +212,7 @@ func TestV5ViewsPageCarriesWhatTheControllerDraws(t *testing.T) {
 			t.Errorf("a post's own page should carry the home page's toolbar; it lacks %q", want)
 		}
 	}
-	if strings.Contains(string(post), "<template") {
+	if strings.Contains(string(post), `id="v5-following"`) {
 		t.Error("only index.html carries the following card's templates")
 	}
 	if strings.Contains(string(post), `class="back"`) || strings.Contains(string(post), "← all") {
@@ -209,6 +220,34 @@ func TestV5ViewsPageCarriesWhatTheControllerDraws(t *testing.T) {
 	}
 	if !strings.Contains(string(post), `class="way on" href="/"`) {
 		t.Error("the menu's posts link should still lead to the posts, for a reader with no script")
+	}
+}
+
+// TestV5SlotsAreNeverPageText: the following card's slots (⟪name⟫) live only
+// in its data blocks, which no reader mode or text browser prints. In a
+// <template> they were inert in a browser, but printed as text by anything
+// that reads the page without one.
+func TestV5SlotsAreNeverPageText(t *testing.T) {
+	dir := renderV5Site(t, "especial-light")
+	index, _ := os.ReadFile(filepath.Join(dir, "index.html"))
+	page := string(index)
+	if strings.Contains(page, "<template") {
+		t.Error("index.html should carry no <template>: a text browser prints its slots")
+	}
+	for _, id := range []string{"v5-following", "v5-person"} {
+		open := `<script type="text/html" id="` + id + `">`
+		i := strings.Index(page, open)
+		if i < 0 {
+			t.Fatalf("index.html lacks %s", open)
+		}
+		j := strings.Index(page[i:], "</script>")
+		if j < 0 {
+			t.Fatalf("%s is never closed", id)
+		}
+		page = page[:i] + page[i+j+len("</script>"):]
+	}
+	if strings.Contains(page, "⟪") {
+		t.Errorf("a slot is outside the data blocks: %q", page[strings.Index(page, "⟪"):][:60])
 	}
 }
 

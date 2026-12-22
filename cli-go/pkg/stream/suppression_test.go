@@ -69,7 +69,7 @@ func TestLogSuppressedEmit_StructuredJSON(t *testing.T) {
 			t.Errorf("field %q = %v, want %q", k, rec[k], want)
 		}
 	}
-	// C20: the stack-wide schema carries the name in `action`. An `event`
+	// The stack-wide schema carries the name in `action`. An `event`
 	// field is what builds before the v4 cutover wrote, and a query on
 	// `action` never sees it.
 	if _, ok := rec["event"]; ok {

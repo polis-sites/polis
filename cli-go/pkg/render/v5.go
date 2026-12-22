@@ -94,20 +94,20 @@ func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 	if err := theme.CopyV5Controller(r.config.Site); err != nil {
 		return nil, fmt.Errorf("write v5 controller: %w", err)
 	}
-	if err := r.installV5Fonts(); err != nil {
-		return nil, fmt.Errorf("write v5 fonts: %w", err)
-	}
 	if err := writeShareCard(r.config.Site); err != nil {
 		return nil, err
 	}
 	// The theme's values, with the site's own over them, reach the pages too:
-	// the fonts' address, and the site's mark in the theme's colours. A
+	// the fonts the site serves, and the site's mark in the theme's colours. A
 	// refused definition draws in the polis default, as styles.css does.
 	r.v5theme, _, _ = theme.LoadV5SiteTheme(r.config.Site, r.themeName)
 	if r.v5theme != nil {
 		for _, f := range r.v5theme.FellBack {
 			fmt.Fprintf(os.Stderr, "[!] theme %s: font not offered (%s); the default font is used\n", r.themeName, f)
 		}
+	}
+	if err := r.installV5Fonts(); err != nil {
+		return nil, fmt.Errorf("write v5 fonts: %w", err)
 	}
 
 	posts, comments, err := r.loadV5Items()
@@ -487,7 +487,7 @@ func (r *PageRenderer) v5ItemVars(page, published string, open bool) map[string]
 // templates are index.html's only. ⭐ An item's own page carries the same
 // toolbars as the home page, and no "← all posts": it is the stream at that
 // item, loading newer and older around it, so landing on it is the same as
-// scrolling the home page down to it (Vincent 2026-11-20). The menu's lit
+// scrolling the home page down to it (vdibart 2026-11-20). The menu's lit
 // section is still a link to its view, for a reader with no script.
 func (r *PageRenderer) writeV5Page(page, section string, single bool, cards, title, head, templates string, counts ...v5Counts) error {
 	page = strings.TrimPrefix(page, "/")
@@ -697,9 +697,12 @@ func v5Toolbars(c v5Counts) string {
 	return b.String()
 }
 
-// v5Templates are the following card and its row, as <template>s for the
-// controller to fill: each slot the script fills is ⟪name⟫, and the script
-// escapes what it puts there.
+// v5Templates are the following card and its row, for the controller to
+// fill: each slot the script fills is ⟪name⟫, and the script escapes what it
+// puts there. They are data blocks (<script type="text/html">), never run and
+// never shown: a <template> is inert in a browser, but reader modes and text
+// browsers print its text, slots and all. The controller reads either kind
+// through innerHTML, so a page rendered before this still works.
 func (r *PageRenderer) v5Templates() (string, error) {
 	name := r.getAuthorName()
 	if name == "" {
@@ -724,8 +727,15 @@ func (r *PageRenderer) v5Templates() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return `<template id="v5-following">` + strings.TrimSpace(card) + `</template>` +
-		`<template id="v5-person">` + strings.TrimSpace(row) + `</template>`, nil
+	// A data block ends at the first "</script", whatever its case; every
+	// value in it is escaped, so only a template itself could carry one.
+	for _, t := range []string{card, row} {
+		if strings.Contains(strings.ToLower(t), "</script") {
+			return "", fmt.Errorf("the following card's templates must not contain </script")
+		}
+	}
+	return `<script type="text/html" id="v5-following">` + strings.TrimSpace(card) + `</script>` +
+		`<script type="text/html" id="v5-person">` + strings.TrimSpace(row) + `</script>`, nil
 }
 
 // v5FollowingSum is the following card's one sentence: where the list lives,
@@ -783,7 +793,7 @@ const v5ViewNeedsScriptMark = "<!--!polis:view-needs-script-->\n"
 // change; only their colours do.
 func (r *PageRenderer) v5Mark() string {
 	// ⛔ The owner's own avatar wins: a site whose owner chose its colours is
-	// drawn in them, as its favicon and every other surface draw it (Vincent,
+	// drawn in them, as its favicon and every other surface draw it (vdibart,
 	// 2026-11-17: the theme's peach beside the tab's teal was wrong). A theme's
 	// mark style is for a site whose owner chose none.
 	if r.loadLocalAvatarConfig().BG != "" {
@@ -1099,9 +1109,10 @@ func V5FoldedOpening(src string, comment bool) string {
 // v5Opening is a folded card's words: the item's opening lines, about one
 // paragraph cut at a sentence, as plain text. A neighbour never carries an
 // item's full words, so no page repeats another's text (4.2, SEO rule 3);
-// opening the card fetches its page for the rest.
+// opening the card fetches its page for the rest. Its paragraphs stay
+// paragraphs, one <p> each, so a folded card reads as the open one does.
 func v5Opening(markdown string) string {
-	text := MarkdownToPlainText(markdown, 600)
+	text := strings.Join(v5PlainParagraphs(markdown), "\n\n")
 	if len([]rune(text)) > 420 {
 		r := []rune(text)[:420]
 		cut := string(r)
@@ -1119,7 +1130,40 @@ func v5Opening(markdown string) string {
 			text = cut + "…"
 		}
 	}
-	return "<p>" + html.EscapeString(strings.TrimSpace(text)) + "</p>"
+	var out strings.Builder
+	for _, p := range strings.Split(strings.TrimSpace(text), "\n\n") {
+		if p = strings.TrimSpace(p); p != "" {
+			out.WriteString("<p>" + html.EscapeString(p) + "</p>")
+		}
+	}
+	if out.Len() == 0 {
+		return "<p></p>"
+	}
+	return out.String()
+}
+
+// v5BlockEnd is the end of a block in rendered markdown: where one of a folded
+// card's paragraphs ends.
+var v5BlockEnd = regexp.MustCompile(`(?i)</(p|h[1-6]|li|blockquote|pre|div|tr|dt|dd)>|<br\s*/?>|<hr\s*/?>`)
+
+// v5PlainParagraphs is markdown as plain text, one string per block (a
+// paragraph, a heading, a list item), each with its whitespace collapsed.
+func v5PlainParagraphs(markdown string) []string {
+	if strings.TrimSpace(markdown) == "" {
+		return nil
+	}
+	rendered, err := MarkdownToHTML(markdown)
+	if err != nil {
+		rendered = html.EscapeString(markdown)
+	}
+	var paras []string
+	for _, block := range v5BlockEnd.Split(rendered, -1) {
+		text := html.UnescapeString(htmlTagPattern.ReplaceAllString(block, ""))
+		if text = strings.TrimSpace(whitespacePattern.ReplaceAllString(text, " ")); text != "" {
+			paras = append(paras, text)
+		}
+	}
+	return paras
 }
 
 // writeV5Index writes the home page: the top of the posts stream (4.2), the

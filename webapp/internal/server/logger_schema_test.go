@@ -45,7 +45,7 @@ func captureLoggerJSON(t *testing.T, fn func(l *Logger)) []map[string]interface{
 	return <-done
 }
 
-// C19: `action` is the event name across the stack. A caller's own `action`
+// `action` is the event name across the stack. A caller's own `action`
 // field used to overwrite it, so the record vanished from every query on its
 // name. The caller's value is kept, renamed.
 func TestLoggerEventNameIsNeverOverwrittenByACallerAction(t *testing.T) {
@@ -67,7 +67,7 @@ func TestLoggerEventNameIsNeverOverwrittenByACallerAction(t *testing.T) {
 	}
 }
 
-// R1-6: `source` and `ts` are schema fields too. A caller field of either name
+// `source` and `ts` are schema fields too. A caller field of either name
 // used to overwrite them — a record claiming to come from somewhere it did not.
 func TestLoggerSchemaFieldsAreNeverOverwrittenByCallerFields(t *testing.T) {
 	recs := captureLoggerJSON(t, func(l *Logger) {
@@ -95,7 +95,7 @@ func TestLoggerSchemaFieldsAreNeverOverwrittenByCallerFields(t *testing.T) {
 	}
 }
 
-// R24-18: security events belong on the security stream. They were logged on
+// Security events belong on the security stream. They were logged on
 // `source: webapp`, so every `source == "security"` dashboard missed them.
 func TestLoggerSecurityEventsUseSourceSecurity(t *testing.T) {
 	recs := captureLoggerJSON(t, func(l *Logger) {

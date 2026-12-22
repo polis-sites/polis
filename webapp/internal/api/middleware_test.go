@@ -284,13 +284,13 @@ func TestDMDeliverWithoutSignedHeadersRejected(t *testing.T) {
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, req)
 
-	// DM-7: deliver is signed-only — no fall-through to Bearer. Refused with 403.
+	// Deliver is signed-only — no fall-through to Bearer. Refused with 403.
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403 when no signed request, got %d: %s", w.Code, w.Body.String())
 	}
 }
 
-// R18-13: the FQN form `pub.polis.dm` must enter the signed-request branch
+// The FQN form `pub.polis.dm` must enter the signed-request branch
 // just like the short form `dm`; pre-fix the FQN path fell through to Bearer
 // auth (which always 401'd remote senders) — same outcome, but the gate vs.
 // Engine.resolveTypeName mismatch was a smell. Asserts the FQN form returns

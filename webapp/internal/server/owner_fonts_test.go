@@ -94,10 +94,10 @@ func stripComments(page string) string {
 	return regexp.MustCompile(`(?s)<!--.*?-->`).ReplaceAllString(page, "")
 }
 
-// ⭐ The self-hosted server's policy for a public page allows a font or widget
-// origin only when the site uses it: a v5 site that serves its own fonts and
-// leaves the widget out is allowed neither Google nor polis.pub, and each
-// choice brings back exactly its own origins.
+// ⭐ The self-hosted server's policy for a public page allows a widget origin
+// only when the site uses it, and a v5 site no font origin at all (its fonts
+// are its own): a v5 site that leaves the widget out is allowed neither Google
+// nor polis.pub, and each choice brings back exactly its own origins.
 func TestTheSelfHostedPolicyAllowsOnlyTheOriginsTheSiteUses(t *testing.T) {
 	s := newConfiguredServer(t)
 	if err := bundle.SetActiveShapeName(s.Site(), V5ShapeName); err != nil {
@@ -119,18 +119,23 @@ func TestTheSelfHostedPolicyAllowsOnlyTheOriginsTheSiteUses(t *testing.T) {
 		}
 	}
 
-	if got := policy(); got != csp.TenantContent() {
-		t.Errorf("a v5 site that never chose: %s, want the full policy", got)
+	// ⚠️ Until a render has written the site's own fonts its pages still name
+	// Google's (rendered before the sites served their own), so Google stays
+	// allowed; once written, no Google host.
+	if got := policy(); !strings.Contains(got, "https://fonts.gstatic.com") {
+		t.Errorf("a v5 site whose pages predate its own fonts: %s, want Google Fonts still allowed", got)
+	}
+	if err := webfont.Install(s.Site(), webfont.SiteFamilies("Inter", "Newsreader")...); err != nil {
+		t.Fatal(err)
+	}
+	if got := policy(); got != csp.TenantContent() || strings.Contains(got, "googleapis") || strings.Contains(got, "gstatic") {
+		t.Errorf("a v5 site that never chose: %s, want the default policy, naming no Google host", got)
 	}
 	set("fonts", bundle.FontsSite)
 	set("widget", "off")
 	set("following-latest", "off")
 	if got := policy(); got != csp.TenantContentFor(csp.Origins{}) || strings.Contains(got, "googleapis") || strings.Contains(got, "polis.pub") {
 		t.Errorf("a site using no third party: %s", got)
-	}
-	set("fonts", bundle.FontsGoogle)
-	if got := policy(); !strings.Contains(got, "https://fonts.googleapis.com") || strings.Contains(got, "polis.pub") {
-		t.Errorf("Google Fonts alone: %s", got)
 	}
 	set("fonts", bundle.FontsSystem)
 	set("widget", "on")
@@ -149,13 +154,13 @@ func TestTheSelfHostedPolicyAllowsOnlyTheOriginsTheSiteUses(t *testing.T) {
 	}
 
 	// ⚠️ A v3 or v4 site's pages load Google Fonts and the widget whatever the
-	// registry says, so it keeps every origin.
+	// registry says (their templates are unchanged), so it keeps every origin.
 	if err := bundle.SetActiveShapeName(s.Site(), "pub.polis.shapes.v4"); err != nil {
 		t.Fatal(err)
 	}
 	set("fonts", bundle.FontsSite)
 	set("widget", "off")
-	if got := policy(); got != csp.TenantContent() {
-		t.Errorf("a v4 site: %s, want the full policy", got)
+	if got := policy(); got != csp.TenantContentFor(csp.AllOrigins) {
+		t.Errorf("a v4 site: %s, want every origin", got)
 	}
 }

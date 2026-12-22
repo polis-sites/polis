@@ -7,6 +7,9 @@ To get that far, start with [get started](get-started.md), which takes you throu
 covers what comes next: what to upload, publishing again, backups, upgrades, a new key, and running with no
 discovery service.
 
+Want your own design at your own domain while polis.pub goes on running your site? That isn't self-hosting:
+see [your own website, showing your polis site](your-own-website.md).
+
 ## What to upload, and what never to
 
 Your site folder is both what you publish and where your private key lives. A static host serves whatever it is given,
@@ -114,6 +117,19 @@ had ([key history](../../signet/spec/key-history.md)).
 
 Use the command line for this on your own computer: the app's **Rotate** can't finish it when no discovery service is
 set.
+
+## What your site contacts by default
+
+Two things outside your site are on by default, and `polis init` names both:
+
+| What | Default | What it sends or loads | How to turn it off |
+|---|---|---|---|
+| **The discovery service** | `https://ds.polis.pub` | Publishing sends it your site's address, its public key and a notice of each post, so comments reach you, you get notifications, and the directory can list you | `DISCOVERY_SERVICE_URL=none` in your site's `.env` (or `DISCOVERY_SERVICE_URL` set to another service's URL) |
+| **polis.pub's widget** | on | Your pages load polis.pub's script for Follow and reply, pinned by an integrity hash | `polis site set widget off` |
+
+With the discovery service off, your pages carry no widget either, because a comment or follow made through it could
+never reach you. If you want it anyway, `polis site set widget on` puts it back. What else a page can ask of other
+sites, and how to stop each: [registration and privacy](../security/registration-and-privacy.md).
 
 ## Running with no discovery service
 

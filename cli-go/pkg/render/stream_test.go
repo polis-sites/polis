@@ -261,7 +261,7 @@ func TestRenderAll_StreamTitleTags(t *testing.T) {
 //     <head>.
 //
 // (The original Phase B ADD-1 also asserted on `.entry-comments-badge`
-// in the focus meta-line. R27 — commit 1c076b4 — retired that badge in
+// in the focus meta-line. Commit 1c076b4 retired that badge in
 // favor of the `.timeline-dot` add-comment affordance, so the badge
 // assertions were dropped.)
 func TestRenderAll_StreamBlessedCommentsPanel(t *testing.T) {
@@ -341,7 +341,7 @@ func TestRenderAll_StreamBlessedCommentsPanel(t *testing.T) {
 // JS-driven appends work uniformly).
 //
 // (Originally also asserted that the focus comment-badge gained an
-// `.is-empty` class — R27, commit 1c076b4, retired that badge entirely
+// `.is-empty` class — commit 1c076b4 retired that badge entirely
 // in favor of the `.timeline-dot` add-comment affordance, so those
 // assertions were dropped.)
 func TestRenderAll_StreamBlessedCommentsPanel_Empty(t *testing.T) {
@@ -876,8 +876,8 @@ func TestRenderAll_StreamSinglePost(t *testing.T) {
 	// entries. Pre-4.a this assertion checked for `.stream-siblings`, which
 	// was the separate sibling section; that's now collapsed into `.stream`.
 	assertContains(t, indexHTML, `class="stream"`, "stream container present")
-	// And the focus entry itself uses the unified .entry shape. R27
-	// (fix(stream): R27 rapid-fire, commit 1c076b4) added `entry--commentable`
+	// And the focus entry itself uses the unified .entry shape. Commit
+	// 1c076b4 added `entry--commentable`
 	// to the focus class list when the timeline-dot replaced the right-side
 	// .entry-comments-badge as the add-comment affordance.
 	assertContains(t, indexHTML, "entry entry--post entry--commentable is-focused", "focus entry uses unified grammar")
@@ -1107,7 +1107,7 @@ func TestRenderAll_StreamCanonical(t *testing.T) {
 		t.Errorf("alpha canonical incorrectly points at charlie")
 	}
 
-	// Index: canonical is the site's root, never its newest post (Vincent,
+	// Index: canonical is the site's root, never its newest post (vdibart,
 	// 2026-11-17, an SEO review; it replaced D-CANONICAL for the index).
 	indexHTML := mustReadFile(t, filepath.Join(tempDir, "index.html"))
 	wantIndex := `<link rel="canonical" href="https://example.com/">`

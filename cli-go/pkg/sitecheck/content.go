@@ -361,7 +361,7 @@ func WrapBase64(s string, width int) string {
 // VerifyHash checks whether body matches an expected SHA-256 hash, accepting
 // EITHER the canonicalized body or the raw bytes.
 //
-// ⚠️ pkg/verify deliberately accepts only the canonical form (R20-C-F9: the
+// ⚠️ pkg/verify deliberately accepts only the canonical form (the
 // raw-byte fallback widened the collision surface for no live need). The two
 // have not been reconciled, and this one is the ACTORS' behaviour — Patrol and
 // Judge both accept the fallback today, so tightening it here would change what

@@ -3,33 +3,47 @@
 package server
 
 import (
+	"context"
 	"net/http"
 	"strings"
 
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/csp"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	"github.com/polis-sites/polis/cli-go/pkg/webfont"
 )
 
 // siteOrigins is which third parties this site's public pages use, and so the
 // only ones its security policy allows.
 //
-// ⭐ A v5 site's are its owner's choices (bundle.LoadThirdParty): Google Fonts
-// unless it serves its own fonts or the reader's, polis.pub's widget unless it
-// left it out, other polis.pub sites while its following page asks them for
+// ⭐ A v5 site's are its owner's choices (bundle.LoadThirdParty): never a font
+// origin (its fonts are its own, or the reader's), polis.pub's widget unless it
+// left it out (or the site has no discovery service and the owner did not set
+// the widget on explicitly, as its pages then carry none), other polis.pub sites while its following page asks them for
 // their latest post. ⚠️ A v3 or v4 site's pages load Google Fonts and the
 // widget whatever the registry says (those shapes are unsupported and render as
 // they always have), so they keep every origin.
-func siteOrigins(site storage.Site) csp.Origins {
+func siteOrigins(site storage.Site, discoveryOff bool) csp.Origins {
 	if !SiteOnV5(site) {
 		return csp.AllOrigins
 	}
 	tp := bundle.LoadThirdParty(site)
 	return csp.Origins{
-		GoogleFonts:  tp.Fonts == bundle.FontsGoogle,
-		Widget:       tp.Widget,
+		GoogleFonts:  tp.Fonts != bundle.FontsSystem && !ownFontsWritten(site),
+		Widget:       tp.WidgetOn(discoveryOff),
 		PolisNetwork: tp.FollowingLatest,
 	}
+}
+
+// ownFontsWritten says whether a render has written the site's own fonts.
+// ⚠️ TRANSITIONAL: a v5 site's pages named Google Fonts until the sites served
+// their own, and a self-hosted server does not re-render on upgrade, so a site
+// whose pages predate that (no fonts/fonts.css yet) keeps Google Fonts allowed
+// until its next full render (`polis render`, or the next publish), rather
+// than drawing in fallback fonts meanwhile.
+func ownFontsWritten(site storage.Site) bool {
+	ok, err := site.Store().Exists(context.Background(), webfont.StylesheetKey)
+	return err == nil && ok
 }
 
 // sitePolicyMiddleware narrows the public pages' security policy to the
@@ -50,7 +64,7 @@ func (s *Server) sitePolicyMiddleware(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		next.ServeHTTP(&policyWriter{ResponseWriter: w, site: s.Site}, r)
+		next.ServeHTTP(&policyWriter{ResponseWriter: w, site: s.Site, discoveryOff: s.discoveryOff}, r)
 	})
 }
 
@@ -58,8 +72,9 @@ func (s *Server) sitePolicyMiddleware(next http.Handler) http.Handler {
 // response's header is written.
 type policyWriter struct {
 	http.ResponseWriter
-	site  func() storage.Site
-	wrote bool
+	site         func() storage.Site
+	discoveryOff bool
+	wrote        bool
 }
 
 func (p *policyWriter) WriteHeader(code int) {
@@ -68,7 +83,7 @@ func (p *policyWriter) WriteHeader(code int) {
 		h := p.Header()
 		ct := h.Get("Content-Type")
 		if h.Get("Content-Security-Policy") == csp.TenantContent() && (ct == "" || strings.HasPrefix(ct, "text/html")) {
-			h.Set("Content-Security-Policy", csp.TenantContentFor(siteOrigins(p.site())))
+			h.Set("Content-Security-Policy", csp.TenantContentFor(siteOrigins(p.site(), p.discoveryOff)))
 		}
 	}
 	p.ResponseWriter.WriteHeader(code)

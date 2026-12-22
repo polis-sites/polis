@@ -7,12 +7,21 @@ import (
 	"testing"
 )
 
-// ⛔ The full policy is byte for byte the one deployments' static routing and
-// polis.pub already carry.
+// ⛔ The policy deployments' static routing and polis.pub carry, byte for
+// byte: no style or font origin but the site's own.
 func TestTenantContentIsUnchanged(t *testing.T) {
-	const want = "default-src 'self'; script-src 'self' https://polis.pub; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://polis.pub https://*.polis.pub; frame-src 'none'; frame-ancestors 'self' https://polis.pub https://*.polis.pub; object-src 'none'; base-uri 'self'; form-action 'self'"
+	const want = "default-src 'self'; script-src 'self' https://polis.pub; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self' https://polis.pub https://*.polis.pub; frame-src 'none'; frame-ancestors 'self' https://polis.pub https://*.polis.pub; object-src 'none'; base-uri 'self'; form-action 'self'"
 	if got := TenantContent(); got != want {
 		t.Errorf("TenantContent changed:\n got %s\nwant %s", got, want)
+	}
+	for _, google := range []string{"googleapis", "gstatic"} {
+		if strings.Contains(TenantContent(), google) {
+			t.Errorf("the tenant policy names %s", google)
+		}
+	}
+	// A v3 or v4 site's pages still name Google Fonts.
+	if all := TenantContentFor(AllOrigins); !strings.Contains(all, "https://fonts.googleapis.com") || !strings.Contains(all, "https://fonts.gstatic.com") {
+		t.Errorf("the v3/v4 policy lost Google Fonts: %s", all)
 	}
 }
 

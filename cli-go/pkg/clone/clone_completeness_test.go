@@ -294,7 +294,7 @@ func TestClone_ReportsTypesItCannotEnumerate(t *testing.T) {
 	}
 }
 
-// R24-6's remaining half. Three signed content types were published with no way
+// Three signed content types were published with no way
 // for a third party to discover they exist — index.jsonl carried posts and
 // comments, and nothing enumerated tag or attestation. Both are now
 // contributors to the same file, so a clone collects them like any other

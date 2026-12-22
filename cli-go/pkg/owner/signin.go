@@ -142,15 +142,6 @@ func SignedIn(inst Instance, token string) bool {
 	return err == nil
 }
 
-// SessionProvider names the provider that opened a live session, or "".
-func SessionProvider(inst Instance, token string) string {
-	s, err := session(inst, token)
-	if err != nil {
-		return ""
-	}
-	return s.Provider
-}
-
 // SignedInWithin reports whether token is a live session opened no more than d
 // ago. ⭐ For acts that outlive a session — enrolling or removing a way to sign
 // in — a fresh sign-in is required, so a stolen 12-hour session cannot add its

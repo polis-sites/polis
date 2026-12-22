@@ -53,7 +53,7 @@ type BundleRegistry struct {
 	Notifications []NotificationRule `json:"notifications,omitempty"`
 	// Fonts, Widget and FollowingLatest are the site's choices about what its
 	// public pages ask of anyone else (thirdparty.go). Absent is the default
-	// (Google Fonts, the polis.pub widget, followed sites asked for their
+	// (the site's own fonts, the polis.pub widget, followed sites asked for their
 	// latest post), so a registry that never chose saves byte-identically.
 	Fonts           string `json:"fonts,omitempty"`
 	Widget          string `json:"widget,omitempty"`

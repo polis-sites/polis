@@ -309,7 +309,7 @@ func TestMarkdownToHTML_JavascriptURLStripped(t *testing.T) {
 	}
 }
 
-// R20-D-S4: bluemonday's isURLAttribute list omits <source>, so its global
+// bluemonday's isURLAttribute list omits <source>, so its global
 // URL-scheme allowlist doesn't reach `<source src>`. The .Matching pattern
 // added in markdown.go must reject dangerous schemes there.
 func TestMarkdownToHTML_SourceSrcDangerousSchemesStripped(t *testing.T) {

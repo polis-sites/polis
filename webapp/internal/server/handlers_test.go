@@ -14,6 +14,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/mode"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"io/fs"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -2822,7 +2823,7 @@ func TestSecurityHeaders(t *testing.T) {
 	}
 }
 
-// R18-21: securityHeadersMiddleware sets a default tenant-content CSP on
+// securityHeadersMiddleware sets a default tenant-content CSP on
 // non-API paths and skips CSP on /api/* (JSON responses don't need it).
 func TestSecurityHeaders_CSP(t *testing.T) {
 	cases := []struct {
@@ -2872,7 +2873,7 @@ func TestSecurityHeaders_CSP(t *testing.T) {
 	}
 }
 
-// R18-21: GenerateCSPNonce must return distinct values per call and be
+// GenerateCSPNonce must return distinct values per call and be
 // long enough for the CSP3 minimum (128 bits / ~22 base64 chars).
 func TestGenerateCSPNonce_Distinct(t *testing.T) {
 	seen := map[string]bool{}
@@ -2891,7 +2892,7 @@ func TestGenerateCSPNonce_Distinct(t *testing.T) {
 	}
 }
 
-// R18-21: CSPTenantContent and CSPAdminSPA shape checks.
+// CSPTenantContent and CSPAdminSPA shape checks.
 func TestCSPTenantContent_Shape(t *testing.T) {
 	csp := CSPTenantContent()
 	mustContain := []string{
@@ -2905,7 +2906,7 @@ func TestCSPTenantContent_Shape(t *testing.T) {
 		// must admit *.polis.pub so the cross-visit nav and the
 		// auth-aware widget mount both work.
 		"connect-src 'self' https://polis.pub https://*.polis.pub",
-		// R20-D-S1: defense against clickjacking on tenant pages.
+		// Defense against clickjacking on tenant pages.
 		// X-Frame-Options is only set for /_/* (admin SPA) in hosted
 		// mode; tenant public pages need frame-ancestors. Allows
 		// embedding from polis.pub + any *.polis.pub (widget pattern).
@@ -3443,5 +3444,34 @@ func TestContentServesThePublishedSource(t *testing.T) {
 		if w.Code != http.StatusOK || w.Body.String() != body {
 			t.Errorf("GET /%s = %d %q, want 200 %q", rel, w.Code, w.Body.String(), body)
 		}
+	}
+}
+
+// ⭐ The both-set warning names the .env it read, and says nothing when no
+// file was read.
+func TestLoadEnv_BothSetWarningNamesTheFile(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	t.Setenv("DISCOVERY_SERVICE_URL", "none")
+
+	s := newTestServer(t)
+	envPath := filepath.Join(s.DataDir, ".env")
+	if err := os.WriteFile(envPath, []byte("DISCOVERY_SERVICE_URL=https://file.example\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s.LoadEnv()
+	if !strings.Contains(buf.String(), "set in both the process environment and "+envPath+";") {
+		t.Errorf("the warning does not name %s: %q", envPath, buf.String())
+	}
+	if s.DiscoveryURL != "" {
+		t.Errorf("the process environment's none did not win: %q", s.DiscoveryURL)
+	}
+
+	buf.Reset()
+	s = newTestServer(t)
+	s.LoadEnv()
+	if strings.Contains(buf.String(), "set in both") {
+		t.Errorf("a warning with no file read: %q", buf.String())
 	}
 }

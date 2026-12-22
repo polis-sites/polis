@@ -19,9 +19,9 @@ import (
 const (
 	// maxDMPayloadSize is the maximum encrypted message size (64KB).
 	maxDMPayloadSize = 64 * 1024
-	// timestampWindow bounds signed-request freshness (DM-11). Tightened from 5m to 2m now
-	// that the signature binds recipient + body (DM-2) and receipt dedups on message ID
-	// (DM-3): the only thing the window must tolerate is honest clock skew between sites,
+	// timestampWindow bounds signed-request freshness. Tightened from 5m to 2m now
+	// that the signature binds recipient + body and receipt dedups on message ID:
+	// the only thing the window must tolerate is honest clock skew between sites,
 	// not a generous replay budget. ±2m via Abs below.
 	timestampWindow = 2 * time.Minute
 )
@@ -38,7 +38,7 @@ type Receiver struct {
 
 	// FetchSenderKeys returns a sender domain's identity public key (OpenSSH) and its
 	// signed public_key_messages block, used to authenticate an incoming box_pub against
-	// the sender's published keys (DM-1). Nil → a default .well-known/polis fetch. Tests
+	// the sender's published keys. Nil → a default .well-known/polis fetch. Tests
 	// inject a fake.
 	FetchSenderKeys func(domain string) (identityPubSSH []byte, block *MessagesKeyBlock, err error)
 }
@@ -99,7 +99,7 @@ func NewReceiver(privateKeyPEM, publicKeySSH []byte, domain string, site storage
 }
 
 // VerifySignedRequestWithLogger verifies a `deliver`-action signed request, binding the
-// recipient domain + body digest (DM-2). recipientDomain is the verifier's OWN configured
+// recipient domain + body digest. recipientDomain is the verifier's OWN configured
 // domain (never the request Host — that's attacker-controlled); body is the raw request body.
 func VerifySignedRequestWithLogger(r *http.Request, recipientDomain string, body []byte, fetchPublicKey func(domain string) ([]byte, error), logger Logger) (string, error) {
 	return VerifySignedRequestForAction(r, "deliver", recipientDomain, body, fetchPublicKey, logger)
@@ -142,7 +142,7 @@ func VerifySignedRequestForAction(r *http.Request, action, recipientDomain strin
 	}
 
 	// Reconstruct canonical JSON using original domain case (caller signed with their case),
-	// binding our own recipient domain + the received body digest (DM-2). A header replayed
+	// binding our own recipient domain + the received body digest. A header replayed
 	// against a different recipient (recipientDomain mismatch) or with a swapped body
 	// (digest mismatch) fails signature verification here.
 	canonicalJSON, err := MakeDeliverAuthCanonicalJSON(action, rawDomain, strings.ToLower(recipientDomain), timestamp, bodyDigest(body))
@@ -308,7 +308,7 @@ func (rcv *Receiver) ReceiveMessage(senderDomain string, envelopeBody []byte, fo
 		return nil, fmt.Errorf("stale recipient_epoch %d (current is %d — refetch messages key and retry)", envelope.RecipientEpoch, kr.Current)
 	}
 
-	// DM-1: authenticate box_pub against the sender's published messages keys. The deliver
+	// Authenticate box_pub against the sender's published messages keys. The deliver
 	// signature covers only {action, domain, timestamp}, not the box — so without this a
 	// party who can present a valid signed header for senderDomain (e.g. by replaying one
 	// observed within the timestamp window) could attach an attacker-generated box_pub and a
@@ -385,7 +385,7 @@ var peerClient = PublicOnly(&http.Client{Timeout: 10 * time.Second})
 
 // fetchSenderKeysDefault fetches a sender domain's identity public key (OpenSSH) and its
 // signed public_key_messages block from .well-known/polis — the default for
-// Receiver.FetchSenderKeys (DM-1 box_pub authentication). Domain is SSRF-validated.
+// Receiver.FetchSenderKeys (box_pub authentication). Domain is SSRF-validated.
 func fetchSenderKeysDefault(domain string) ([]byte, *MessagesKeyBlock, error) {
 	if err := ValidateDomain(domain); err != nil {
 		return nil, nil, fmt.Errorf("invalid domain: %w", err)

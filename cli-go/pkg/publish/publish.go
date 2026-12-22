@@ -75,6 +75,19 @@ type PublishResult struct {
 // ErrPathTaken is a path another post holds, or held.
 var ErrPathTaken = errors.New("another post has that path")
 
+// ErrVersionHistory is a publish whose post was written and signed but whose
+// version history could not record it. ⛔ It is an error, never a warning:
+// a version the history does not hold can never be extracted, and a command
+// that exits 0 over that tells nobody (on Windows, before history stopped
+// running `diff`, every edit lost its version this way).
+var ErrVersionHistory = errors.New("its version history could not record this version")
+
+// versionHistoryError is the error a publish returns when only its history
+// failed: the post itself is written, signed and announced.
+func versionHistoryError(version string, err error) error {
+	return fmt.Errorf("the post is saved and signed as %s, but %w: %v", version, ErrVersionHistory, err)
+}
+
 // pathFree reports whether a post may take key: no file there, and no post
 // lists it among its earlier paths (an old address keeps pointing at its post).
 func pathFree(site storage.Site, key, except string) error {
@@ -481,10 +494,9 @@ version-history:
 	}
 
 	// Initialize version history side-car. Pass content WITHOUT frontmatter.
-	if err := version.InitializeHistoryAt(site, version.VersionsKey(relativePath, ".versions"), relativePath, canonicalBody, hash, timestamp, postPath); err != nil {
-		// Log but don't fail - version history is nice to have
-		fmt.Fprintf(os.Stderr, "[warning] Failed to initialize version history: %v\n", err)
-	}
+	// ⛔ A failure is reported once the rest of the publish is done
+	// (ErrVersionHistory), never only warned about.
+	historyErr := version.InitializeHistoryAt(site, version.VersionsKey(relativePath, ".versions"), relativePath, canonicalBody, hash, timestamp, postPath)
 	meta := &metadata.IndexEntry{
 		Type:           "post",
 		Path:           relativePath,
@@ -520,6 +532,9 @@ version-history:
 	// does: the agent's act reaches the discovery service marked (delegation §7).
 	result.Discovery = announcePost(site, result, privateKey, cfg, marker)
 
+	if historyErr != nil {
+		return result, versionHistoryError(result.Version, historyErr)
+	}
 	return result, nil
 }
 
@@ -883,9 +898,9 @@ signature: %s
 	if moved {
 		movedFrom = postPath
 	}
-	if err := version.AppendHistoryAt(site, version.VersionsKey(targetKey, ".versions"), targetKey, oldHash, hash, updateTimestamp, oldContentWithoutFrontmatter, canonicalBody, targetPath, movedFrom); err != nil {
-		fmt.Fprintf(os.Stderr, "[warning] Failed to update version history: %v\n", err)
-	}
+	// ⛔ A failure is reported once the rest of the republish is done
+	// (ErrVersionHistory), never only warned about.
+	historyErr := version.AppendHistoryAt(site, version.VersionsKey(targetKey, ".versions"), targetKey, oldHash, hash, updateTimestamp, oldContentWithoutFrontmatter, canonicalBody, targetPath, movedFrom)
 
 	// Update index entry
 	if err := UpdateIndexEntryMoved(site, postPath, targetKey, title, "sha256:"+hash); err != nil {
@@ -919,6 +934,9 @@ signature: %s
 	// does: the agent's act reaches the discovery service marked (delegation §7).
 	result.Discovery = announcePost(site, result, privateKey, cfg, marker)
 
+	if historyErr != nil {
+		return result, versionHistoryError(result.Version, historyErr)
+	}
 	return result, nil
 }
 

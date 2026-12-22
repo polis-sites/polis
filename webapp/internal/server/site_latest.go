@@ -17,7 +17,7 @@ import (
 
 // ⭐ EACH SITE'S LATEST POST, AS THAT SITE SAYS, FROM A CACHE (sitelatest).
 // Pages listing sites (gather's people, the owner's manage-my-network) show
-// each site's own latest post (Vincent, 2026-11-26: "use the site itself as the
+// each site's own latest post (vdibart, 2026-11-26: "use the site itself as the
 // source"), never the discovery service's record, and ⛔ a read never fetches:
 // the cache is filled in the background, from the sites' post events on the
 // discovery service's stream and a sweep, and the read only reads it.

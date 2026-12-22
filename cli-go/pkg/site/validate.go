@@ -84,7 +84,7 @@ func Validate(site storage.Site) *ValidationResult {
 	//
 	// ⚠️ THE OUTPUT IS UNCHANGED BY THIS. scrubAbsolutePaths already rewrote
 	// every Path to be relative to the site root — it exists for a security
-	// reason (R18-12: an absolute Path leaked /data/tenants/<handle>/… to any
+	// reason (an absolute Path once leaked /data/tenants/<handle>/… to any
 	// owner session) — so a key IS what the caller already saw. ⭐⭐ The scrub
 	// stays as defence in depth rather than being deleted: it is idempotent,
 	// and it is the control that catches an absolute path a future edit adds.
@@ -187,7 +187,7 @@ func Validate(site storage.Site) *ValidationResult {
 		}
 	}
 
-	// R18-12 (2026-05-18): scrub absolute paths from emitted errors.
+	// Scrub absolute paths from emitted errors.
 	// Pre-fix, /api/status returned errors containing hosted-disk paths
 	// like /data/tenants/<handle>/.well-known/polis — revealing the
 	// hosted filesystem structure to any owner session (and any future

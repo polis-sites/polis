@@ -60,7 +60,7 @@ func TestInteropTwoInstances(t *testing.T) {
 	// signed-request header check (covered elsewhere) and exercises the crypto/storage path.
 	bReceiver := NewReceiver(bPriv, bPub, "b.example.com", storage.At(siteB), NewRateLimiter(1000, 1000))
 
-	// DM-1: B authenticates A's box_pub against A's published messages block. Return A's
+	// B authenticates A's box_pub against A's published messages block. Return A's
 	// real signed block (built from A's keyring) so the authentic end-to-end path is exercised.
 	aKeyring, err := LoadKeyring(storage.At(siteA))
 	if err != nil {

@@ -4,7 +4,7 @@
 // the site, matches it against the site's subscriptions, and delivers it to
 // their sinks, at least once, retrying with backoff.
 //
-// ⭐ IT LIVES IN THE INSTANCE (Vincent, 2026-11-26: "If the dispatcher is a
+// ⭐ IT LIVES IN THE INSTANCE (vdibart, 2026-11-26: "If the dispatcher is a
 // polis.pub handler it's going to be harder to get that to work for
 // self-hosters"). It is library code with three interfaces, and each host
 // supplies only what drives it:
@@ -130,13 +130,6 @@ type Result struct {
 // Sink delivers one event for one subscription.
 type Sink interface {
 	Deliver(ctx context.Context, sub Subscription, ev Event) Result
-}
-
-// SinkFunc adapts a function.
-type SinkFunc func(ctx context.Context, sub Subscription, ev Event) Result
-
-func (f SinkFunc) Deliver(ctx context.Context, sub Subscription, ev Event) Result {
-	return f(ctx, sub, ev)
 }
 
 // Queue holds deliveries until they are done. Implementations must make Put

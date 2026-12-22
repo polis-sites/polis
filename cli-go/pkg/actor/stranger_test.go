@@ -521,7 +521,7 @@ func TestStrangerCheck_CountersignatureMadeBeforeTheActorRotatedIsWeakerNotAFind
 	assertKinds(t, CheckAction(w.action("judge.example", attestation.PredicateIntegrity), "x", "", w.fetch), FindingCountersignatureInvalid)
 }
 
-// R2-4: step 5's two `weaker` cases are told apart by a member, not by prose.
+// Step 5's two `weaker` cases are told apart by a member, not by prose.
 // key_used is present when a RETIRED key verified the step and absent on a
 // current-key pass and on a step that verified nothing.
 func TestStrangerCheck_KeyUsedSeparatesTheTwoWeakerCases(t *testing.T) {
@@ -579,7 +579,7 @@ func TestStrangerCheck_KeyUsedSeparatesTheTwoWeakerCases(t *testing.T) {
 	}
 }
 
-// R2-1: a rotated actor whose OWN key history cannot be used is not the
+// A rotated actor whose OWN key history cannot be used is not the
 // operator's tampering. The finding stands (nothing verified), but its text
 // carries the chain note instead of accusing the operator alone.
 func TestStrangerCheck_UnusableActorChainIsSaidAtStepFive(t *testing.T) {
@@ -600,7 +600,7 @@ func TestStrangerCheck_UnusableActorChainIsSaidAtStepFive(t *testing.T) {
 	}
 }
 
-// R2-2: a `valid` signature over a document carrying members this build does
+// A `valid` signature over a document carrying members this build does
 // not model MUST say they are not covered — at steps 1, 3
 // and 5 alike.
 func TestStrangerCheck_ValidWithUnrecognisedFieldsSaysSo(t *testing.T) {

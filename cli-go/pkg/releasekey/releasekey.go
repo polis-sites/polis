@@ -55,13 +55,8 @@ func Configured(pub string) bool {
 	return strings.HasPrefix(strings.TrimSpace(pub), "ssh-ed25519 ")
 }
 
-// Verify checks sig over checksums with the pinned key and returns the
-// checksums, by name. It refuses an unsigned or tampered checksums.txt.
-func Verify(checksums []byte, sig string) (Checksums, error) {
-	return VerifyWith(PublicKey, checksums, sig)
-}
-
-// VerifyWith is Verify with a given public key: for tests, and for nothing else.
+// VerifyWith checks sig over checksums with the given public key and returns
+// the checksums, by name. It refuses an unsigned or tampered checksums.txt.
 func VerifyWith(pub string, checksums []byte, sig string) (Checksums, error) {
 	if !Configured(pub) {
 		return nil, ErrNotConfigured

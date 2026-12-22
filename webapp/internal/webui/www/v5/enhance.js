@@ -100,7 +100,7 @@
     return mcp || '';
   }
 
-  // MCP_STEPS are the agents notice's steps (Vincent 2026-11-20): how an
+  // MCP_STEPS are the agents notice's steps (vdibart 2026-11-20): how an
   // owner connects an agent of their own, the address shown in the first.
   var MCP_LEAD = 'Claude, ChatGPT, Cursor and other apps that speak MCP can work on your site for you: write and publish posts, reply to comments, change how your site looks. An agent does only what you tick when you connect it, everything it makes carries its mark, and you can disconnect it here at any time.';
   var MCP_STEPS = [
@@ -467,7 +467,7 @@
     if (g === 'agents') {
       var r = f.rosie;
       h += sub('WORKING FOR YOU');
-      // ⭐ Rosie is shown, not switched, here (Vincent 2026-11-19): the row says
+      // ⭐ Rosie is shown, not switched, here (vdibart 2026-11-19): the row says
       // what she does and whether she is on, with no control.
       h += row('rosie', 'Rosie' + (instance(f.caps) === 'polis.pub' ? ' <span class="tag">from polis.pub</span>' : ''), r.on ? 'on' : 'off',
         esc((r.text && r.text.does) || 'Answers comment requests on your posts using your own rules.'), '');

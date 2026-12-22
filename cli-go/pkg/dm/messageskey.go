@@ -111,7 +111,7 @@ func (b *MessagesKeyBlock) EpochEntry(epoch int) (MessagesKeyEntry, bool) {
 	return MessagesKeyEntry{}, false
 }
 
-// VerifyBoxPub authenticates an incoming message's box_pub (DM-1): it must equal the
+// VerifyBoxPub authenticates an incoming message's box_pub: it must equal the
 // sender's published messages key for senderEpoch, where that entry's signature verifies
 // against the sender's identity public key. This binds the box-opening key to the
 // DS-attested identity, so a third party who replays a signed deliver header (which does

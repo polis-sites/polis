@@ -43,7 +43,7 @@ const attestationTypeName = "pub.polis.attestation"
 // ⭐ A projection may have many sources. Any regenerator that knows one source
 // must not own the whole file.
 //
-// That is the rule this file exists to enforce, and R24-9 is what happens
+// That is the rule this file exists to enforce, and this is what happens
 // without it: `rebuildPostsIndex` walked post/ and then overwrote the WHOLE of
 // index.jsonl, deleting every comment entry — which arrives by an entirely
 // different route (comment.MoveComment appends on blessing). Patching the

@@ -401,7 +401,7 @@ func TestHeadHTMLAndLinkHeaderAgreeWithTheTerms(t *testing.T) {
 }
 
 func TestLicenceFileIsPublicReadable(t *testing.T) {
-	// R11-17: self-hosters serve content/ through another user's web server.
+	// Self-hosters serve content/ through another user's web server.
 	priv, _ := testKeys(t)
 	dir := t.TempDir()
 	path := filepath.Join(dir, filepath.FromSlash(DefaultKey))

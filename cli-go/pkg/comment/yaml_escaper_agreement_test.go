@@ -21,7 +21,7 @@ import (
 // comment" — this is that test for this half.
 func TestTheTwoEscapersAgree(t *testing.T) {
 	// Every family escapeYAMLString's rule reacts to, plus the two that a
-	// tolerant inverse silently damaged before R4-1 ('Foo' and backslashes).
+	// tolerant inverse silently damaged ('Foo' and backslashes).
 	cases := []string{
 		"", " ", "  ", "plain title", "Foo: Bar", "Ends with colon:", "a: b: c",
 		"'Foo'", "''", "it's", `"quoted"`, `The "quoted" one`, `"Foo: Bar"`,

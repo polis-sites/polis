@@ -295,7 +295,7 @@ func (h *handlers) routeContent(w http.ResponseWriter, r *http.Request, site sto
 		// Check if this is a signed-request auth (for DM deliver). Accept both
 		// the short form ("dm") and the fully-qualified form ("pub.polis.dm")
 		// so this gate stays aligned with Engine.resolveTypeName, which treats
-		// the two as the same type. Pre-R18-13 the FQN form fell through to
+		// the two as the same type. Before, the FQN form fell through to
 		// Bearer auth (which always 401'd for remote senders); same outcome,
 		// but the gate-vs-resolver mismatch was a smell waiting for a sibling
 		// content type to grow into the same shape.
@@ -307,14 +307,14 @@ func (h *handlers) routeContent(w http.ResponseWriter, r *http.Request, site sto
 			// signed-request headers — never a bearer API key. The signed-request branch
 			// cryptographically establishes the caller domain; the generic Bearer path
 			// (handleContentAction) would take `sender_domain` from the request body
-			// unverified, letting a key holder forge inbound DMs with spoofed attribution
-			// (DM-7). So a request without X-Polis-Domain is refused here rather than
+			// unverified, letting a key holder forge inbound DMs with spoofed attribution.
+			// So a request without X-Polis-Domain is refused here rather than
 			// falling through to Bearer auth.
 			if r.Header.Get("X-Polis-Domain") == "" {
 				writeError(w, http.StatusForbidden, "forbidden", "This action requires a signed site-to-site request (X-Polis-Domain/Signature/Timestamp).")
 				return
 			}
-			// DM-2: the signature binds the recipient domain + body digest. Read the raw
+			// The signature binds the recipient domain + body digest. Read the raw
 			// body once for the digest and reset it so the downstream handler can re-read.
 			// recipientDomain is OUR configured domain (engine.BaseURL), never the request
 			// Host. Body is already capped by the limitBody MaxBytesReader.

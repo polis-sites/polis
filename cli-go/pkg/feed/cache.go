@@ -285,11 +285,11 @@ func (cm *CacheManager) listLocked() ([]CachedFeedItem, error) {
 
 	var items []CachedFeedItem
 	scanner := bufio.NewScanner(file)
-	// R20-B-S2 (2026-05-18): the default bufio.Scanner buffer is 64KB
+	// The default bufio.Scanner buffer is 64KB
 	// and ErrTooLong on a longer line aborts the entire scan — pre-fix
 	// a single oversize feed entry from a followed author (oversize
 	// title / excerpt / body_html, etc.) would brick the reader's feed
-	// view entirely. DS payload cap is 256KB (R15-6), so we set our
+	// view entirely. DS payload cap is 256KB, so we set our
 	// reader cap to match: anything DS accepts must be readable here.
 	// Lines past 1MB are aberrant; skip them individually instead of
 	// killing the whole scan.
@@ -308,7 +308,7 @@ func (cm *CacheManager) listLocked() ([]CachedFeedItem, error) {
 		items = append(items, item)
 	}
 
-	// R20-B-S2: don't fail the whole feed view on a single oversize
+	// Don't fail the whole feed view on a single oversize
 	// line. ErrTooLong indicates a line exceeded our buffer; log and
 	// continue with whatever we already parsed. Other scanner errors
 	// (I/O failure, etc.) are still fatal.
@@ -762,7 +762,7 @@ func (cm *CacheManager) SaveItems(items []CachedFeedItem) error {
 // don't match any cached item are silently skipped (no-op for the
 // caller; matches the best-effort excerpt-fetch shape).
 //
-// Closes R17 final-review item #4 (concurrent excerpt-fetch overwrite).
+// Closes the concurrent excerpt-fetch overwrite.
 // Use this from any path that backfills derived data on a per-item key
 // without intent to add or remove items from the cache.
 func (cm *CacheManager) UpdateExcerpts(updates map[string]string) (int, error) {

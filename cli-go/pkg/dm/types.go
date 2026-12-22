@@ -10,7 +10,7 @@ package dm
 
 // MessageEnvelopeVersion is the current DM wire-envelope schema version. v2 is the hardened
 // protocol: box_pub is authenticated against the sender's published messages key at receipt
-// (DM-1) and the signed-request canonical binds the recipient domain + body digest (DM-2).
+// and the signed-request canonical binds the recipient domain + body digest.
 // v1 (box_pub unverified, signature bound only {action,domain,timestamp}) is retired — there
 // was no live cross-site traffic when v2 landed, so no dual-accept window is carried.
 const MessageEnvelopeVersion = 2

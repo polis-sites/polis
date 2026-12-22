@@ -62,7 +62,8 @@ snapshots. Its background repairs carry no mark, so nothing on the wire tells th
 
 **An account you never confirmed is archived with its key.** polis.pub removes a site whose owner never confirmed their
 email after 14 days, and keeps an archive of it, key included, so it can be recovered. The key is removed from the
-archive only when someone else signs up for that name.
+archive when someone else signs up for that name, and the whole archive, key included, is deleted 90 days after it was
+made.
 
 **What you can check.** A service can publish a signed **custody declaration** about your site, on its
 own site and signed with its own key, saying that it holds your key and how it uses it. From your own
@@ -73,7 +74,8 @@ polis actor verify --custody yourname.polis.pub --operator polis.polis.pub
 ```
 
 `--operator` names the site the service declares from; polis.pub's is `polis.polis.pub`, and it does publish these
-declarations. Leave it out and the check finds none. The command shows the service's declarations about you, the custody records published on your site, and recent events at the
+declarations. Leave it out and the check asks the discovery service who has declared custody of your site, then
+reads and verifies that declaration in the same way. The command shows the service's declarations about you, the custody records published on your site, and recent events at the
 discovery service signed with your key. You are the only one who knows which of those you did yourself;
 something you did not do is the finding. ⛔ **None of this limits what the service can do.** A declaration
 makes custody visible, so a deviation can be noticed and raised; it does not make it smaller. The same

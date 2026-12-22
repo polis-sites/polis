@@ -23,13 +23,13 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-// Per-DM-tree mutation lock (DM-14): the mailbox does load→mutate→save on messages.jsonl,
+// Per-DM-tree mutation lock: the mailbox does load→mutate→save on messages.jsonl,
 // conversation.json, and inbox.json with no in-file locking. A Mailbox is created fresh per
 // request (NewMailbox(...)), so the lock can't live on the struct — it must be keyed
 // by the DM tree at package scope (Mailbox.lockKey: the site's identity and the tree's key). In hosted mode the remote `deliver` path and the local `send`
 // path run concurrently; without this, two simultaneous appends (or an append racing the
-// dedup scan, DM-3) can drop a line or double-store. Mirrors the package-level serialization
-// used for the reply-context cache (R19-1) and blessed.json (R22-1). Owned by R23-4.
+// replay-dedup scan) can drop a line or double-store. Mirrors the package-level serialization
+// used for the reply-context cache and blessed.json.
 var (
 	mailboxLocksMu sync.Mutex
 	mailboxLocks   = map[string]*sync.Mutex{}
@@ -147,7 +147,7 @@ type MailboxMessage struct {
 	// WireNonce is, on a sent message, the nonce of the box that was DELIVERED
 	// (base64): the recipient's message id is MessageIDFromNonce of it, while
 	// this record's own id comes from its box-to-self. Kept so a resend can
-	// reuse it and be stored once at the recipient (DM-3). Private, and outside
+	// reuse it and be stored once at the recipient. Private, and outside
 	// anything signed; absent on messages sent before it was kept, and on
 	// received ones.
 	WireNonce string `json:"wire_nonce,omitempty"`
@@ -175,9 +175,9 @@ type InboxEntry struct {
 
 // DecryptedMessage is a MailboxMessage with its opened plaintext, or Locked=true when
 // the epoch's DEK was not available this session, or Undecryptable=true when the DEK WAS
-// available but the box failed to open (corruption, or — pre-DM-1 — an injected garbage
+// available but the box failed to open (corruption, or — before box_pub was authenticated — an injected garbage
 // box). Undecryptable is per-message: one bad box must not fail the whole conversation
-// read (DM-6), which would be a DoS on the thread.
+// read, which would be a DoS on the thread.
 type DecryptedMessage struct {
 	MailboxMessage
 	Plaintext     string
@@ -347,7 +347,7 @@ var mailboxMessageType = reflect.TypeOf(MailboxMessage{})
 // This must run BEFORE ClearBootstrapServerDEK; it is the "re-encrypt bootstrap messages
 // forward" step of the set-password upgrade. It never writes plaintext to disk.
 func (m *Mailbox) ReencryptBootstrapForward(bootstrapEpoch int, bootstrapDEK [32]byte, currentEpoch int, currentEpochPub [32]byte) (int, error) {
-	unlock := lockDMDir(m.lockKey()) // DM-14: atomic load→re-seal→rewrite across the corpus
+	unlock := lockDMDir(m.lockKey()) // atomic load→re-seal→rewrite across the corpus
 	defer unlock()
 	dirs, err := m.conversationDirs()
 	if err != nil {
@@ -416,17 +416,17 @@ func (m *Mailbox) ReencryptBootstrapForward(bootstrapEpoch int, bootstrapDEK [32
 }
 
 func (m *Mailbox) appendMessage(peer string, msg *MailboxMessage) error {
-	// DM-14: serialize the dedup-scan → append → touchMeta sequence per tenant so a
-	// concurrent same-ID delivery (DM-3) or a parallel append can't drop/double a line.
+	// Serialize the dedup-scan → append → touchMeta sequence per tenant so a
+	// concurrent same-ID delivery or a parallel append can't drop/double a line.
 	unlock := lockDMDir(m.lockKey())
 	defer unlock()
 
-	// Replay dedup (DM-3): a message ID is sha256(transport nonce), so a replayed wire
+	// Replay dedup: a message ID is sha256(transport nonce), so a replayed wire
 	// envelope reuses the nonce → same ID. Skip the append if this ID is already stored —
 	// no second line, no meta touch, no unread bump. Restores the idempotency that lived in
-	// the pre-refactor Store.AppendMessage (R20-C-F7), lost in the Store→Mailbox refactor
-	// (e536f6ea). Pairs with DM-1/DM-2 (which block the *forged* replay; this blocks the
-	// *duplicate* replay).
+	// the pre-refactor Store.AppendMessage, lost in the Store→Mailbox refactor
+	// (e536f6ea). Pairs with box_pub authentication and the signed recipient + body
+	// binding (which block the *forged* replay; this blocks the *duplicate* replay).
 	existing, err := m.LoadMessages(peer)
 	if err != nil {
 		return fmt.Errorf("load existing messages for dedup: %w", err)
@@ -452,7 +452,7 @@ func (m *Mailbox) appendMessage(peer string, msg *MailboxMessage) error {
 	// file, always acquired in that order; nothing takes them the other way.
 	//
 	// ⛔ And the kernel's append bought less than the old comment implied: a
-	// re-seal rewrites this whole file (see the DM-14 sites), so an append was
+	// re-seal rewrites this whole file (see the per-tree lock's other sites), so an append was
 	// never atomic against the other writer either.
 	//
 	// ⭐ The append creates the conversation directory through the site's
@@ -584,7 +584,7 @@ func (m *Mailbox) ReadConversation(peer string, deks map[int][32]byte) ([]Decryp
 			out = append(out, dm)
 			continue
 		}
-		// DM-6: a corrupt/garbage box (bad base64, wrong-length nonce/box_pub, or a failed
+		// A corrupt/garbage box (bad base64, wrong-length nonce/box_pub, or a failed
 		// Poly1305 tag) is flagged on that one message and skipped — never an error that
 		// aborts the whole conversation read. The DEK is present here (absent → Locked above),
 		// so a failure means the stored box is bad, not locked.
@@ -624,7 +624,7 @@ func (m *Mailbox) ReadConversation(peer string, deks map[int][32]byte) ([]Decryp
 
 // MarkRead sets the conversation's read cursor to now.
 func (m *Mailbox) MarkRead(peer string) error {
-	unlock := lockDMDir(m.lockKey()) // DM-14
+	unlock := lockDMDir(m.lockKey())
 	defer unlock()
 	meta, err := m.LoadMeta(peer)
 	if err != nil {
@@ -649,7 +649,7 @@ func unreadCount(msgs []MailboxMessage, readAt string) int {
 // RebuildInbox scans the conversation dirs and writes inbox.json — the derived index.
 // Source of truth is the per-conversation dirs; this just rebuilds the fast list.
 func (m *Mailbox) RebuildInbox() ([]InboxEntry, error) {
-	unlock := lockDMDir(m.lockKey()) // DM-14
+	unlock := lockDMDir(m.lockKey())
 	defer unlock()
 	dirs, err := m.conversationDirs()
 	if err != nil {

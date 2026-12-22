@@ -76,7 +76,7 @@ func forbidFetching(t *testing.T, pass ...string) *noFetching {
 }
 
 // ⭐ The owner's network carries each site's latest post as THAT SITE says it
-// (Vincent, 2026-11-26), from the cache the background filler keeps (the
+// (vdibart, 2026-11-26), from the cache the background filler keeps (the
 // sites the owner follows, swept): a site with no post says so, one that never
 // answered says nothing, a post's address on another site is not taken. ⛔ The
 // read itself asks no one. Each card also wears its site's avatar.

@@ -21,7 +21,7 @@ import (
 // The command used to call site.WithdrawLicense and return, so robots.txt,
 // rsl.xml and the terms page went on asserting terms the site no longer stated
 // — published, machine-readable, and with nothing anywhere that would ever
-// take them down. Vincent found it with one question: "polis license none will
+// take them down. vdibart found it with one question: "polis license none will
 // clean up all the necessary config/generated files correct?"
 //
 // The end state asserted here is the one that matters: after withdrawal the

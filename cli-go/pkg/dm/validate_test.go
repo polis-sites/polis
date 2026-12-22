@@ -56,7 +56,7 @@ func TestValidateDomain(t *testing.T) {
 		{"postgres", true},
 		{"intranet", true},
 
-		// Path separators / traversal / null bytes (DM-5): a verified sender domain is used
+		// Path separators / traversal / null bytes: a verified sender domain is used
 		// as a conversation directory name, so these must never pass.
 		{"evil.com/../../etc", true},
 		{"evil.com/..", true},
@@ -76,7 +76,7 @@ func TestValidateDomain(t *testing.T) {
 	}
 }
 
-// TestValidateRecipientURL is the DM-4 outbound SSRF guard: https + a safe host only.
+// TestValidateRecipientURL is the outbound SSRF guard: https + a safe host only.
 func TestValidateRecipientURL(t *testing.T) {
 	tests := []struct {
 		url     string

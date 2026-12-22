@@ -136,27 +136,6 @@ header() {
 # INPUT HELPERS
 # =============================================================================
 
-# Read a single key without Enter
-# Handles escape sequences for arrow keys
-read_key() {
-    local key
-    IFS= read -rsn1 key
-
-    # Handle escape sequences (arrow keys)
-    if [[ "$key" == $'\x1b' ]]; then
-        read -rsn2 -t 0.1 key 2>/dev/null || true
-        case "$key" in
-            '[A') echo "up" ;;
-            '[B') echo "down" ;;
-            '[C') echo "right" ;;
-            '[D') echo "left" ;;
-            *) echo "escape" ;;
-        esac
-    else
-        echo "$key"
-    fi
-}
-
 # Prompt for confirmation
 confirm() {
     local prompt="$1"
@@ -415,12 +394,6 @@ ui_input() {
     local prompt="$2"
     local default="${3:-}"
     inline_input "$prompt" "$default"
-}
-
-ui_confirm() {
-    local title="$1"
-    local text="$2"
-    inline_confirm "$text"
 }
 
 ui_list_select() {

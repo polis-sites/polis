@@ -38,7 +38,7 @@ func TestACommentIsSignedTheSameWayWhoeverSignsIt(t *testing.T) {
 	if signed.Meta.Author != "maya.example" {
 		t.Errorf("author = %q, want the site's domain", signed.Meta.Author)
 	}
-	// ⛔ A comment points only at the signed source (Vincent, 2026-11-30): the
+	// ⛔ A comment points only at the signed source (vdibart, 2026-11-30): the
 	// page address it was given becomes the source, never page-derived .md.
 	if signed.Meta.InReplyTo != "https://alice.example/content/pub.polis.core/post/20261121/x.md" {
 		t.Errorf("in_reply_to = %q, want the post's signed source", signed.Meta.InReplyTo)

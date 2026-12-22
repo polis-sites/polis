@@ -141,7 +141,7 @@ body.js[data-sec="following"] .tbar[data-for="following"], .tbar.on { display: f
 .sq.on .x { opacity: 1; transform: none; }
 .find { display: none; align-items: center; height: 30px; width: 150px; padding: 0 10px; border-radius: calc(8px * var(--corner)); background: var(--chip); }
 .find.on { display: flex; }
-/* While searching, the field takes the filters' place, never beside them (spec 1.13; Vincent, 2026-11-17). */
+/* While searching, the field takes the filters' place, never beside them (spec 1.13; vdibart, 2026-11-17). */
 .tbar:has(.find.on) .views, .tbar:has(.find.on) .note { display: none; }
 .find input { flex: 1; min-width: 0; border: 0; outline: none; background: none; font: 400 13px var(--font-ui); color: var(--text); -webkit-appearance: none; appearance: none; }
 .find input::placeholder { color: var(--text-muted); opacity: .75; }

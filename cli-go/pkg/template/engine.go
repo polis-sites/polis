@@ -448,7 +448,7 @@ func FormatHumanDateTime(iso string) string {
 	if !ok {
 		return iso
 	}
-	// R23 #17: recent timestamps render as relative ("just now",
+	// Recent timestamps render as relative ("just now",
 	// "X minutes ago", "X hours ago") up to 10 hours back; older
 	// stamps fall through to the absolute "April 23, 2026 · 4:12pm"
 	// format. Mirrors the v3 owner-only dashboard's relative-time

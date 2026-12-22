@@ -211,15 +211,6 @@ func Ingest(st Store, d Descriptor, key string, opts IngestOptions) IngestResult
 	return IngestResult{Stored: true, Verdict: out.Verdict, Source: out.Source}
 }
 
-// Refresh forces a re-fetch even if the key is present. For pinned kinds
-// (blessed) this is rarely used; it is part of the generic contract for
-// TTL/non-pinned kinds. Evict-then-Ingest so the new fetch isn't short-circuited
-// by the idempotency check.
-func Refresh(st Store, d Descriptor, key string, opts IngestOptions) IngestResult {
-	_ = d.Evict(st, key)
-	return Ingest(st, d, key, opts)
-}
-
 // Evict removes a cached entry via the descriptor (idempotent).
 func Evict(st Store, d Descriptor, key string) error {
 	return d.Evict(st, key)
@@ -235,33 +226,6 @@ func VerifyIntegrity(st Store, d Descriptor, key string) IntegrityVerdict {
 		return IntegrityVerdict{Status: "missing"}
 	}
 	return d.VerifyCached(st, key, body, sc)
-}
-
-// EnforceTTL evicts entries whose sidecar ExpiresAt is in the past. Kinds with
-// TTL()==0 (blessed — pinned, never expires) are a no-op.
-func EnforceTTL(st Store, d Descriptor, now time.Time) (evicted int, err error) {
-	if d.TTL() == 0 {
-		return 0, nil
-	}
-	items, err := d.List(st)
-	if err != nil {
-		return 0, err
-	}
-	for _, it := range items {
-		if !it.HasSidecar || it.Sidecar.ExpiresAt == "" {
-			continue
-		}
-		exp, perr := time.Parse(time.RFC3339, it.Sidecar.ExpiresAt)
-		if perr != nil {
-			continue
-		}
-		if now.After(exp) {
-			if e := d.Evict(st, it.Sidecar.SourceURL); e == nil {
-				evicted++
-			}
-		}
-	}
-	return evicted, nil
 }
 
 // GCReport summarizes a garbage-collection pass.

@@ -953,7 +953,7 @@ func checkEmptyMetadataDir(ctx *runContext) CheckResult {
 
 // checkCLIUpdate reports when a newer polis release exists, and how to get it.
 //
-// ⛔ REPORT ONLY (Vincent, 2026-11-14). It used to download polis-full into
+// ⛔ REPORT ONLY (vdibart, 2026-11-14). It used to download polis-full into
 // .polis/bin/ under --apply — from a URL no release ever had, with no checksum,
 // no size cap, and a file nothing ever ran. Tailor's job is the site; the
 // binary is the user's to replace, after verifying the release's signed
@@ -1432,28 +1432,6 @@ func checkWebappViewMode(ctx *runContext) CheckResult {
 
 // ── Helpers for new checks ─────────────────────────────────────────
 
-// appendPolicyRule appends a JSONL rule line to a policy file.
-func appendPolicyRule(path, ruleLine string) error {
-	existing, err := storage.ReadAtPath(path)
-	if err != nil {
-		return err
-	}
-
-	// ⭐ A policy rule is added to whatever is already in the file. It now goes
-	// through the storage seam, which is one behaviour on every backend —
-	// an object store has no append to fall back to.
-	//
-	// ⚠️ THE NEWLINE GUARD IS PART OF THE OPERATION, not decoration. A rules
-	// file that does not end in a newline would otherwise gain a JOINED LINE:
-	// two rules concatenated into one unparseable entry, in a file that
-	// decides who may comment.
-	var prefix []byte
-	if len(existing) > 0 && existing[len(existing)-1] != '\n' {
-		prefix = []byte("\n")
-	}
-	return storage.AppendAtPath(path, append(prefix, []byte(ruleLine+"\n")...), storage.WithMode(0600))
-}
-
 // checkForeignContentInPublicPath enforces the core principle that no content
 // authored by ANOTHER tenant may live in this site's PUBLIC paths. It walks the
 // public comment + post SOURCE trees (content/pub.polis.core/{comment,post}) for
@@ -1843,11 +1821,11 @@ func checkThemeShapesMigration(ctx *runContext) CheckResult {
 // any time a tenant's registry ends up in the pre-rename state (rolled-back
 // config, restored backup, hand-edited FQN). Shape-gated to v3 (empty
 // active_shape treated as v3 per bundle.GetActiveShapeName's default) so a
-// future v4 tenant legitimately picking the new v4-era studio13 (step-02/2.a.1)
+// future v4 tenant legitimately picking the new v4-era studio13
 // is left untouched.
 func checkStudio13RenameMigration(ctx *runContext) CheckResult {
 	name := "studio13-rename-migration"
-	reason := "step-02/2.0 renamed the old studio13 theme to studio13-nk to free the studio13 name for a future v4-era CSS-only theme; blog-shape tenants on pre-rename studio13 need to migrate to preserve their visual identity"
+	reason := "the old studio13 theme was renamed studio13-nk to free the studio13 name for a CSS-only stream theme; a blog-shape site still on the old studio13 is moved to studio13-nk so it keeps its look"
 
 	raw, err := bundle.LoadRegistryRaw(storage.At(ctx.siteDir))
 	if err != nil || raw == nil {
@@ -1995,7 +1973,7 @@ func checkOrphanedThemeDirs(ctx *runContext) CheckResult {
 // Mirror of patrol.checkBundleReferencePayload + medic.HealTenant's reference-payload block.
 func checkBundleReferencePayload(ctx *runContext) CheckResult {
 	const name = "bundle-reference-payload"
-	const reason = "step-01 (SHAPE/BUNDLE/THEME refactor) — the reference payload (shapes + themes) ships embedded in the binary and is installed per-tenant at .polis/bundles/pub.polis.core/; version-gated refresh on each upgrade"
+	const reason = "the shapes and themes polis ships are embedded in the binary and installed per site at .polis/bundles/pub.polis.core/; they are refreshed when the installed copy is older than the binary"
 
 	reg, err := bundle.LoadRegistry(storage.At(ctx.siteDir))
 	if err != nil || reg == nil || reg.NeedsRefresh(bundle.DefaultCoreBundle()) {
@@ -2030,7 +2008,7 @@ func checkBundleReferencePayload(ctx *runContext) CheckResult {
 // Mirror of patrol.checkLegacyContentPath + medic.HealTenant's legacy-content-path block.
 func checkLegacyContentPath(ctx *runContext) CheckResult {
 	const name = "legacy-content-path"
-	const reason = "step-01 (SHAPE/BUNDLE/THEME refactor) — private bundle state moved from .polis/content/<bundle>/ to .polis/bundles/<bundle>/"
+	const reason = "private bundle state moved from .polis/content/<bundle>/ to .polis/bundles/<bundle>/ when bundles, shapes and themes were separated"
 
 	if !site.LegacyPrivateContentExists(storage.At(ctx.siteDir)) {
 		return pass(name, "no legacy .polis/content/ tree")
@@ -2063,7 +2041,7 @@ func checkLegacyContentPath(ctx *runContext) CheckResult {
 // Mirror of patrol.checkRegistryMigration + medic.HealTenant's registry-migration block.
 func checkRegistryMigration(ctx *runContext) CheckResult {
 	const name = "registry-migration"
-	const reason = "step-01 (SHAPE/BUNDLE/THEME refactor) — active_theme moved from .well-known/polis to .polis/bundles/registry.json (with FQN qualification, e.g. vice → pub.polis.themes.vice)"
+	const reason = "the active theme moved from .well-known/polis to .polis/bundles/registry.json, under its fully qualified name (vice becomes pub.polis.themes.vice)"
 
 	if !site.LegacyActiveThemeInWellKnown(storage.At(ctx.siteDir)) {
 		return pass(name, "active_theme already migrated out of .well-known/polis")
@@ -2104,7 +2082,7 @@ func checkRegistryMigration(ctx *runContext) CheckResult {
 // block, which on hosted strip both trees whole: a custom theme cannot run there.
 func checkLegacyThemeLocations(ctx *runContext) CheckResult {
 	const name = "legacy-theme-locations"
-	const reason = "step-01 (SHAPE/BUNDLE/THEME refactor) — shipped themes now live at .polis/bundles/<bundle>/themes/; their old copies in site/themes/ and .polis/themes/ are removed on upgrade (forced-upgrade policy), and a theme of your own is kept"
+	const reason = "shipped themes now live at .polis/bundles/<bundle>/themes/; their old copies in site/themes/ and .polis/themes/ are removed on upgrade, and a theme of your own is kept"
 
 	var actions []Action
 	var keptOwn, movedOwn, backupOnly []string
@@ -2205,13 +2183,13 @@ func checkLegacyThemeLocations(ctx *runContext) CheckResult {
 
 // checkBundleActiveFields strips the legacy "active" boolean from
 // .well-known/polis (bundles.<name>.active) and .polis/bundles/registry.json
-// (installed_bundles[].active). Cleanup C1+C4: listing-is-activation; the
+// (installed_bundles[].active). Listing a bundle is what activates it; the
 // field was always true, never read, and removed from the struct.
 //
 // Mirror of patrol.checkBundleActiveFields + medic.HealTenant's bundle-active-fields block.
 func checkBundleActiveFields(ctx *runContext) CheckResult {
 	const name = "bundle-active-fields"
-	const reason = "step-01 cleanup C1+C4 — the legacy 'active' boolean on bundles was always true and unread; removed from the struct, must be stripped from existing tenant files"
+	const reason = "the old 'active' flag on installed bundles was always true and never read (a listed bundle is an active one), so it is stripped from existing files"
 
 	if !site.LegacyBundleActiveFieldsExist(storage.At(ctx.siteDir)) {
 		return pass(name, "no legacy 'active' field present")
@@ -2255,7 +2233,7 @@ func checkBundleActiveFields(ctx *runContext) CheckResult {
 // HealTenant notification-migration block.
 func checkNotificationRulesMigration(ctx *runContext) CheckResult {
 	const name = "notification-rules-migration"
-	const reason = "step-06/6.f.1 — notification rule declarations moved from public bundle.json (per content type) to private registry.json (flat top-level list) for privacy and bundle-agnosticism"
+	const reason = "notification rule declarations moved from the public bundle.json (one list per content type) to the private registry.json (one flat list), so they are private and belong to no bundle"
 
 	if !bundle.NotificationRulesNeedMigration(storage.At(ctx.siteDir)) {
 		return pass(name, "no per-content-type notification rules in bundle.json")
@@ -2284,7 +2262,7 @@ func checkNotificationRulesMigration(ctx *runContext) CheckResult {
 
 // checkActiveShapeUpgrade reports a site on the blog shape (v3) or the stream
 // (v4) and how to move to the default shape (v5). ⛔ It never switches the
-// shape (Vincent, 2026-11-14, kept 2026-11-22): on hosted and custodied sites
+// shape (vdibart, 2026-11-14, kept 2026-11-22): on hosted and custodied sites
 // Medic moves them (bundle.UpgradeActiveShape), but on a site its owner runs
 // the layout is the owner's choice. Both older shapes are no longer supported,
 // and still render exactly as before ("if someone has v3 or v4 the instance
@@ -2315,10 +2293,10 @@ func checkActiveShapeUpgrade(ctx *runContext) CheckResult {
 // upgrade above in the same pass; no-op for tenants still on v3.
 //
 // Mirror of site.CleanV3LegacyArchives + medic.go HealTenant
-// v3-legacy-archives block. Closes R17-2.
+// v3-legacy-archives block.
 func checkV3LegacyArchives(ctx *runContext) CheckResult {
 	const name = "v3-legacy-archives"
-	const reason = "R17-2 — pre-migration tenants accumulated v3 SHAPE archive HTML (posts/index.html, comments/index.html, tag/index.html, comment/index.html); v4's renderStreamAll doesn't emit or delete them, so static-file fallthrough serves stale content with HTTP 200"
+	const reason = "pre-migration tenants accumulated v3 SHAPE archive HTML (posts/index.html, comments/index.html, tag/index.html, comment/index.html); v4's renderStreamAll doesn't emit or delete them, so static-file fallthrough serves stale content with HTTP 200"
 
 	if !site.V3LegacyArchivesExist(storage.At(ctx.siteDir)) {
 		return pass(name, "no stale v3 archive files (or tenant not on v4)")

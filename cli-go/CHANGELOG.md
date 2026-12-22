@@ -5,6 +5,32 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.74.0] - 2026-12-21
+
+The root `CHANGELOG.md` gives this release in full.
+
+### Changed
+
+- A v5 page loads its theme's fonts from the site's own `/fonts/` (each family with its SIL Open Font License text), and its security policy allows no Google host. `polis site set fonts` takes `site` (the default) or `system`; `google` is no longer offered, and a registry naming it reads as `site`.
+- With `DISCOVERY_SERVICE_URL=none` a page carries no polis.pub widget, and its security policy does not allow it, unless the owner ran `polis site set widget on`.
+- `polis init` says what a self-hosted site contacts (the discovery service, polis.pub's widget) and how to turn each off.
+- Version history records changes without `diff` or `patch`. A post version that fails to record makes `polis post` and `polis republish` fail and say so (the post is saved and signed) instead of warning.
+- Tailor's report explains each upgrade check in plain words instead of internal work labels. No check's behaviour changes.
+- [Webapp] Widget 1.8.1: its source links `github.com/polis-sites/polis`. No change in behaviour.
+
+### Removed
+
+- Exported functions nothing called: `cache.Refresh`, `cache.EnforceTTL`, `discovery.FetchDSKeyHistory`, `discovery.VerifyRegistrationAttestation` (use the `…With` forms), `dispatch.SinkFunc`, `owner.SessionProvider`, `pql.IsPostAddress`, `provision.Unsupported`, `provision.ErrUnsupported`, `releasekey.Verify` (use `VerifyWith`), `signing.Describe`, `storage.StoreHostLabel`, `theme.ExtractPalette` and `webfont.Has`.
+
+### Fixed
+
+- `polis validate` reports a post whose version history lost its current version.
+- A v5 home page read without JavaScript no longer shows its placeholder tokens.
+- [Webapp] A full-access token made with `"scopes": ["full"]` is listed as `["full"]`, not `[]`.
+- [Webapp] `polis serve`'s warning that a setting is in both the environment and the site's `.env` names the file, and is not given when no file was read.
+- [Webapp] Six tests that failed with `DISCOVERY_SERVICE_URL=none` exported pass either way.
+- The 0.73.1 section named a `polis theme list` command, which doesn't exist; the list that marks your own themes `own` is the site API's theme list.
+
 ## [0.73.1] - YYYY-MM-DD
 
 The root `CHANGELOG.md` gives this release in full.

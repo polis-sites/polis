@@ -17,7 +17,7 @@ import (
 // UpgradeActiveShape flips a custodied site's active_shape from the blog shape
 // (v3) or the stream (v4) to `pub.polis.shapes.v5`, the default. Both older
 // shapes are no longer supported, and still render exactly as before for a
-// site that keeps them (Vincent, 2026-11-22: "if someone has v3 or v4 the
+// site that keeps them (vdibart, 2026-11-22: "if someone has v3 or v4 the
 // instance should continue to work and render the same way they do now").
 // ⛔ Medic runs it, on polis.pub and other custodied deployments, never Tailor:
 // a self-hosted site is never moved, only told how to move.
