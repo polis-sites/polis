@@ -1106,6 +1106,7 @@ body answers `400 invalid_request` with the message `EOF`.
 | 422 | `recipient_cannot_receive` | A message send: the recipient's site can't take messages; the message says why |
 | 429 | `rate_limited` | A limit was reached; wait for `Retry-After` |
 | 500 | `internal_error` | Unexpected server error |
+| 500 | `version_history_failed` | A post or comment write: it is saved and signed, but its version history could not record this version; republishing it records its text as a new version |
 | 502 | `recipient_unreachable` | A message send: the recipient's site couldn't be reached |
 | 503 | `not_configured` / `unavailable` | Site not configured (e.g., no signing keys), or a dependency is down |
 

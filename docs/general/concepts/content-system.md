@@ -4,8 +4,6 @@
 
 > **This is the deep reference.** For the narrative introductions to each concept, start with:
 > [bundles.md](bundles.md) → [content-types.md](content-types.md) → [shapes.md](shapes.md) → [themes.md](themes.md), and place them in the larger picture via [architecture.md](architecture.md). This file documents the full schemas, validation rules, filesystem layout, and event catalog that the narrative docs reference.
->
-> **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. The [DS API reference](../../ds/developer/api-reference.md) is the public contract for its behaviour.
 
 The polis content system organizes all site data around **bundles** -- namespaced packages that declare content types, events, storage layout, and handler dispatch. The initial bundle `pub.polis.core` declares nine content types: post, comment, follow, dm, tag, attestation, actor, license, and theme. (A further data shape, `pub.polis.feed`, is a *derived* local cache — not a declared bundle type; see the note in the Content Types section.) Third-party bundles extend the system with custom types without modifying the core protocol.
 
@@ -1052,7 +1050,7 @@ Client                    Stream (GET /v1/stream)      Local Disk
 
 ### Operator Blocks Apply to Every Event
 
-There is no protected "core" set. Every event — side-effect or client-published, `pub.polis.*` or third-party — is checked against the DS operator's Layer 3 policies before it is recorded (`isBlocked` in `discovery-service/core/stream.ts`, called from both `emitEvent` and `publishToStream`). A matching `deny` drops a side-effect event and refuses a client-published one; if the check itself fails, the event is blocked (fail closed). See [`policy-grammar.md`](../reference/policy-grammar.md) for Layer 3.
+There is no protected "core" set. Every event — side-effect or client-published, `pub.polis.*` or third-party — is checked against the DS operator's Layer 3 policies before it is recorded (`isBlocked` in [`discovery-service/core/stream.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/stream.ts), called from both `emitEvent` and `publishToStream`). A matching `deny` drops a side-effect event and refuses a client-published one; if the check itself fails, the event is blocked (fail closed). See [`policy-grammar.md`](../reference/policy-grammar.md) for Layer 3.
 
 ### Client-Publishable Events
 
@@ -1082,7 +1080,7 @@ The following constraints are enforced by the DS when accepting events:
 2. The Ed25519 signature must be valid over the canonical payload.
 3. `pub.polis.*` event types cannot be published by clients (except the five above).
 4. The actor and type must not be denied by operator policy.
-5. Rate limit: a number of events per hour per actor (`domainRateLimits.streamPublish`; the default is in the [DS API reference](../../ds/developer/api-reference.md#per-domain-limits)).
+5. Rate limit: a number of events per hour per actor (`domainRateLimits.streamPublish`; the default is in the [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits)).
 6. Payload must be a JSON object of at most 8KB serialized by default (`sizeLimits.streamPayloadMaxBytes`).
 7. Events are immutable once inserted -- operators cannot modify content after insertion.
 

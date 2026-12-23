@@ -4,7 +4,7 @@
 
 *For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Developers](../../README.md#building-on-polis) — *About* [Identity](../../general/README.md#identity) — *Kind* [Spec](../../README.md#kinds-of-page) — *Component* [Hosted service](../../ops/README.md) — *Code* [`cli-go/pkg/actor`](../../../cli-go/pkg/actor) — *See also* [concept](../../general/concepts/actors.md) · [recipe](../recipes/07-check-an-actor.md)
 
-> **Scope note.** The discovery service and polis.pub's hosted service are not in the public repository, so the files this page names under `discovery-service/` and `webapp/internal/hosted/` cannot be opened here. This spec is the public statement of what they implement.
+> **Scope note.** polis.pub's hosted service is not in the public repository, so the files this page names under `webapp/internal/hosted/` cannot be opened here. This spec is the public statement of what they implement.
 
 **Lives in:** `content/pub.polis.core/actor/registry.json` · **Discovered by:** `.well-known/polis` → `actor_registry` · **Content type:** `pub.polis.actor`
 
@@ -408,7 +408,7 @@ An implementation handles custody correctly when it can:
 | Discovery pointers | `cli-go/pkg/site/wellknown.go` |
 | Custody predicates, their writer rules, `withdrawn_by` | `cli-go/pkg/attestation/attestation.go` |
 | The tenant's check (§12.5) | `cli-go/pkg/actor/custody.go` (`polis actor verify --custody <domain>`) |
-| Recording `signed_by` / `principal` / `authority` | `discovery-service/core/stream.ts` (`eventProvenance`) |
+| Recording `signed_by` / `principal` / `authority` | [`discovery-service/core/stream.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/stream.ts) (`eventProvenance`) |
 | Issuing the operator's declarations on a hosted deployment | `webapp/internal/hosted/custody.go` |
 
 ## 12 Custody of a tenant's key — the tenant half

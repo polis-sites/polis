@@ -130,3 +130,53 @@ func TestVersionHistoryEndToEndWithNoDiffOrPatch(t *testing.T) {
 		t.Errorf("polis republish did not say its version history failed; stderr:\n%s", r.stderr)
 	}
 }
+
+// ⛔ A COMMENT REPUBLISH WHOSE VERSION HISTORY CANNOT BE WRITTEN EXITS
+// NON-ZERO, SAYING SO, and the comment is saved and signed all the same. It
+// used to discard the history's error and exit 0.
+func TestCommentRepublishReportsAVersionHistoryItCouldNotWrite(t *testing.T) {
+	if testing.Short() {
+		t.Skip("builds and runs the binary")
+	}
+	bin := filepath.Join(buildPolis(t), "polis")
+	home, dir := t.TempDir(), t.TempDir()
+	env := []string{"HOME=" + home, "PATH=", "POLIS_BASE_URL=https://alice.example", "DISCOVERY_SERVICE_URL=none"}
+	if r := runPolisIn(t, bin, dir, env, "init"); r.code != 0 {
+		t.Fatalf("polis init: exit %d\n%s\n%s", r.code, r.stdout, r.stderr)
+	}
+
+	rel := "content/pub.polis.core/comment/20260301/a-reply.md"
+	full := filepath.Join(dir, rel)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	original := "---\ntitle: Re: hello\ntype: comment\npublished: 2026-03-01T00:00:00Z\nauthor: alice.example\n" +
+		"generator: polis-cli-go/dev\nin-reply-to:\n  url: https://bob.example/posts/20260301/hello.md\n" +
+		"  root-post: https://bob.example/posts/20260301/hello.md\ncurrent-version: sha256:deadbeef\n" +
+		"version-history:\n  - sha256:deadbeef (2026-03-01T00:00:00Z)\nsignature: fake\n---\n\nOriginal reply.\n"
+	if err := os.WriteFile(full, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The history's directory cannot be made: a file stands where it goes.
+	if err := os.WriteFile(filepath.Join(filepath.Dir(full), ".versions"), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	r := runPolisIn(t, bin, dir, env, "republish", rel)
+	if r.code == 0 {
+		t.Errorf("polis republish of a comment whose version history could not be written exited 0\n%s\n%s", r.stdout, r.stderr)
+	}
+	if !strings.Contains(r.stderr, "version history could not record this version") || !strings.Contains(r.stderr, rel) {
+		t.Errorf("polis republish did not say the comment's version history failed; stderr:\n%s", r.stderr)
+	}
+	if strings.Contains(r.stderr, "Failed to republish") {
+		t.Errorf("polis republish called a saved, signed comment a failure; stderr:\n%s", r.stderr)
+	}
+	data, err := os.ReadFile(full) //nolint:gosec // G304: the test's own site
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := currentVersionLine.FindStringSubmatch(string(data)); m == nil || m[1] == "sha256:deadbeef" {
+		t.Errorf("the comment was not saved at a new version:\n%s", data)
+	}
+}

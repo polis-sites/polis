@@ -28,11 +28,41 @@ function stubPage(extra) {
     }, extra || {});
 }
 
+// A page the reply box is really drawn on: enough of an element to draw into,
+// type in and press, with sessionStorage and localStorage that keep.
+function drawnPage(href, stores) {
+    const el = (tag) => ({
+        tag, children: [], listeners: {}, attrs: {}, className: '', textContent: '', value: '', style: {}, dataset: {}, scrolled: 0,
+        setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k] || null; },
+        appendChild(c) { this.children.push(c); return c; }, insertBefore(c) { this.children.push(c); return c; },
+        addEventListener(e, f) { this.listeners[e] = f; }, querySelector: () => el('a'), focus: noop,
+        scrollIntoView() { this.scrolled++; }, attachShadow() { return (this.shadow = el('shadow')); },
+        find(t) { for (const c of this.children) { const r = c.tag === t || c.className.split(' ').includes(t) ? c : c.find(t); if (r) return r; } return null; },
+    });
+    const store = (o) => ({ getItem: (k) => (k in o ? o[k] : null), setItem: (k, v) => { o[k] = String(v); }, removeItem: (k) => { delete o[k]; } });
+    const url = new URL(href);
+    stubPage({ createElement: el, dispatchEvent: noop });
+    window.location = { href, hash: url.hash, pathname: url.pathname, search: url.search };
+    globalThis.localStorage = store(stores.local);
+    globalThis.sessionStorage = store(stores.session);
+    globalThis.history = { replaceState: (a, b, to) => { stores.address = to; } };
+    globalThis.CustomEvent = class {};
+    evalWidget();
+    const place = el('div');
+    place.attrs = { 'data-author': config.author, 'data-post-url': config.postUrl };
+    window.PolisWidget.mount(place);
+    return { box: place.shadow.find('reply'), ta: place.shadow.find('textarea'), go: place.shadow.find('go'), msg: place.shadow.find('msg') };
+}
+
+function evalWidget() {
+    (0, eval)(fs.readFileSync(path.join(hosted, 'widget/core.js'), 'utf8') + '\n' +
+        fs.readFileSync(path.join(hosted, 'widget/widget.js'), 'utf8'));
+}
+
 function loadWidget() {
     stubPage();
     // What polis.pub serves: the headless core, then the drawing.
-    (0, eval)(fs.readFileSync(path.join(hosted, 'widget/core.js'), 'utf8') + '\n' +
-        fs.readFileSync(path.join(hosted, 'widget/widget.js'), 'utf8'));
+    evalWidget();
     return window.PolisWidget;
 }
 
@@ -166,4 +196,64 @@ test('on a v5 page, only the site\'s own author gets pn-owner, so the page shows
     assert.ok(!visitor.bodyClasses.has('pn-owner'), '⛔ a visitor is never marked');
     const stranger = runNavV5(null);
     assert.ok(!stranger.bodyClasses.has('pn-owner'), '⛔ a stranger is never marked');
+});
+
+// The server's half is TestEveryReturnTheWidgetBuildsConnects, over the same list.
+test('the widget builds the return addresses the reader\'s site accepts, and takes the token back out', () => {
+    const { returns } = JSON.parse(fs.readFileSync(path.join(hosted, 'testdata/widget_connect_returns.json'), 'utf8'));
+    for (const c of returns) {
+        const w = loadWidget();
+        window.location.href = c.page;
+        const href = c.from === 'reply'
+            ? w.v5ReplyModel({ state: 'known', instanceUrl: 'https://maren.polis.pub' }, config).href
+            : window.PolisSocialCore.connectURL('https://maren.polis.pub', window.location.href, 'bob.polis.pub');
+        assert.equal(new URL(href).searchParams.get('return'), c.return, c.page);
+        const back = new URL(c.back);
+        let left = null;
+        Object.assign(window.location, { hash: back.hash, pathname: back.pathname, search: back.search });
+        globalThis.history = { replaceState: (a, b, to) => { left = to; } };
+        assert.equal(window.PolisSocialCore.checkForTokenInFragment(), 'TOKEN', c.back);
+        assert.equal(back.origin + left, c.return);
+    }
+});
+
+test('a reply in progress is kept until it is published', async () => {
+    const page = 'https://vdibart.com/posts/a';
+    const stores = { session: {}, local: { polis_widget: JSON.stringify({ instance_url: 'https://maren.polis.pub' }) } };
+    let p = drawnPage(page, stores);
+    p.ta.value = 'Well said.';
+    p.ta.listeners.input();
+    for (let i = 0; i < 2; i++) assert.equal(drawnPage(page, stores).ta.value, 'Well said.', 'reload ' + (i + 1));
+    // To the reader's site, and back connected.
+    p = drawnPage(page, stores);
+    p.go.listeners.click();
+    assert.ok(window.location.href.startsWith('https://maren.polis.pub/api/widget/connect?'), window.location.href);
+    p = drawnPage(page + '#comments&polis_widget_token=tok', stores);
+    assert.equal(p.ta.value, 'Well said.');
+    assert.match(p.msg.textContent, /not published yet/);
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(p.box.scrolled, 1);
+    // A failure keeps it; publishing lets it go.
+    globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => ({ error: { message: 'down' } }) });
+    p.go.listeners.click();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(drawnPage(page, stores).ta.value, 'Well said.');
+    p = drawnPage(page, stores);
+    globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({}) });
+    p.go.listeners.click();
+    await new Promise((r) => setTimeout(r, 5));
+    assert.equal(drawnPage(page, stores).ta.value, '');
+});
+
+test('the v5 drawing has no fixed colour, and the SDK\'s docs list every token it reads', () => {
+    const src = fs.readFileSync(path.join(hosted, 'widget/widget.js'), 'utf8');
+    const css = src.slice(src.indexOf('function renderV5Styles()'), src.indexOf('// Exposed for the v5 shape'));
+    // A fixed fallback beside a token the page did set is how light text met a light box.
+    assert.deepEqual(css.match(/#[0-9a-f]{3,8}\b|rgba?\(/gi), null);
+    const docs = path.join(__dirname, '../../../sdk/packages/sdk/AGENTS.md');
+    if (!fs.existsSync(docs)) return;
+    const listed = fs.readFileSync(docs, 'utf8');
+    // --ink is read only on polis's own pages (.own); --motion is the shape's.
+    const read = [...new Set(css.match(/--[a-z0-9-]+/g))].filter((t) => t !== '--ink' && t !== '--motion');
+    for (const t of read) assert.ok(listed.includes('`' + t + '`'), t + ' is not in the SDK\'s AGENTS.md');
 });

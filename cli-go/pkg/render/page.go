@@ -221,7 +221,7 @@ var BlessedCacheFiller func(site storage.Site, commentURL string) bool
 // Tour: https://github.com/polis-sites/polis/blob/main/docs/handbook/foreign-site-widget.md
 // Map:  https://github.com/polis-sites/polis/blob/main/AGENTS.md
 // ───────────────────────────────────────────────────────────────────────
-const WidgetVersion = "1.8.1"
+const WidgetVersion = "1.8.2"
 
 // WidgetIntegrity is the Subresource Integrity hash (sha384, base64) of the
 // file polis.pub serves at /widget-<WidgetVersion>.js. A v5 page carries it on
@@ -230,7 +230,7 @@ const WidgetVersion = "1.8.1"
 // site's readers anything else. ⛔ It moves with WidgetVersion and only with
 // it; the hosted package's tests fail when it does not match the widget it
 // embeds.
-const WidgetIntegrity = "sha384-R8YaLelVI3Tl+kGkmXRQyHtQB3Xv0p4fFarG6r2aqIWxuDp0FXncpDITLZsy1VBx"
+const WidgetIntegrity = "sha384-QI+H0w7xHmDDIG4Gih5yypPHqBlY7AULjcnTYeCcZWloFTSoUYsTDL7QAjSw0aoR"
 
 // WidgetScriptTag is the widget's tag, as a v5 page carries it.
 func WidgetScriptTag() string {

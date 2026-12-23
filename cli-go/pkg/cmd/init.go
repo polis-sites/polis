@@ -5,6 +5,8 @@ package cmd
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"strings"
 
@@ -193,6 +195,37 @@ func handleInit(args []string) {
 			step++
 		}
 		fmt.Printf("  %d. Create your first post: polis post my-post.md\n", step)
+		if port, local := localAddress(baseURL); local {
+			// ⭐ A site at localhost is reachable from this computer only (get started,
+			// "On this computer only"): registering it would point a discovery service
+			// at an address nobody else can open, so the hint is serve, then how to
+			// publish later.
+			serve := "polis serve"
+			if port != "" {
+				serve += " --port " + port
+			}
+			fmt.Printf("  %d. See it here: %s, then open %s/ (only this computer can reach it)\n", step+1, serve, strings.TrimRight(baseURL, "/"))
+			fmt.Printf("  %d. To publish it later: choose its address, set POLIS_BASE_URL to it in .env and run polis render,\n", step+2)
+			fmt.Println("     then put it on a host, as in get started (GitHub Pages or Vercel)")
+			return
+		}
 		fmt.Printf("  %d. Deploy your site, %s, then run: polis register\n", step+1, deployNote)
 	}
+}
+
+// localAddress reports whether a site address is on this computer only
+// (localhost, a .localhost name, or a loopback IP), and its port if it names one.
+func localAddress(baseURL string) (port string, local bool) {
+	u, err := url.Parse(baseURL)
+	if err != nil || u.Host == "" {
+		return "", false
+	}
+	host := strings.ToLower(u.Hostname())
+	if host == "localhost" || strings.HasSuffix(host, ".localhost") {
+		return u.Port(), true
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsLoopback() {
+		return u.Port(), true
+	}
+	return "", false
 }

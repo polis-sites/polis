@@ -74,7 +74,7 @@ curl http://localhost:8765/v1/openapi.json
 | Build a website that shows a polis site your own way | the [JavaScript SDK](../../sdk/packages/sdk/README.md), and its [Next.js package](../../sdk/packages/next/README.md) |
 | Look up an operation: its paths, tokens and scopes, errors, limits | [developer/reference.md](developer/reference.md) |
 | Connect an AI agent | [developer/mcp.md](developer/mcp.md) |
-| Ask a query over HTTP | [PQL](../general/reference/pql.md) for the language; [the PQL JSON API](../ds/developer/pql-json-api.md) for the addresses |
+| Ask a query over HTTP | [PQL](../general/reference/pql.md) for the language; [the PQL JSON API](https://github.com/polis-sites/discovery-service/blob/main/docs/pql-json-api.md) for the addresses |
 | Check a site from anywhere, as JSON | [developer/validate.md](developer/validate.md) |
 | Know what is outside `/v1`, and why | [developer/site-api.md](developer/site-api.md) |
 
@@ -97,4 +97,4 @@ message delivered by another site), and the embeddable widget (polis.pub's own s
 ## See Also
 
 - [docs/general/concepts/content-system.md](../general/concepts/content-system.md) — Content types, bundles, and events
-- [docs/ds/developer/api-reference.md](../ds/developer/api-reference.md) — Discovery service API (separate from the site's API)
+- [discovery-service/docs/api-reference.md](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) — Discovery service API (separate from the site's API)

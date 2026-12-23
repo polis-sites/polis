@@ -8,7 +8,7 @@ import (
 )
 
 // absentClosedSource reports that rel is not in this tree because this is the
-// PUBLIC repository, where closed source (the hosted service, the DS) and
+// PUBLIC repository, where closed source (the hosted service) and
 // plans/ are simply absent. A census entry naming such a file says nothing
 // there about whether it is stale; in the private tree a missing file is a
 // stale entry as usual.

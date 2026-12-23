@@ -65,7 +65,6 @@ site's look is set through the contract ([themes](../../general/concepts/themes.
 (`#397f84` by default) and its strokes `--site-line`. Anything coloured on the site derives from
 `--site` (`color-mix(in srgb, var(--site) N%, transparent)`) or from the theme's second accent,
 `--accent-2` (counts, focus rings, commenters' links), so a theme change carries through.
-polis gold never appears on a public page.
 
 ### Type
 
@@ -183,8 +182,11 @@ A link a writer marks `class="action"` (the one content class; v5 spec 6.4) is d
 only** as a pill: 9px 18px padding, the UI font at 600 and 15px, no underline, corners of 20px scaled by
 `corner-radius`, a 3px ring in its own fill at 28% on hover. Its fill is `--action` and its text
 `--action-ink` (by default the filled button's colours, `--site-text` under `--ink`). ⛔ **Never draw
-another class, and never a colour of a writer's:** `style` never reaches a body, and any class but
-`action` is drawn as nothing. The owner app draws the same pill in its own teal.
+another class, and never a colour of a writer's:** `style` never reaches a body, and no rule styles a
+writer's class but `action`. ⚠️ The renderer keeps every class a writer writes (`cli-go/pkg/render/markdown.go`,
+the sanitiser's class allowance), so a selector in `v5.css` that is not scoped to its own element also
+matches inside a body: `class="sr-only"` hides a writer's text, and `class="empty"` restyles it. Scope a new
+selector, and don't add another unscoped one. The owner app draws the same pill in its own teal.
 
 ### Comments, set apart
 
@@ -308,9 +310,6 @@ does.
 At 560px and below:
 
 - The menu drops its labels to icons; the page footer drops its links.
-- A first row keeps the mark, the handle and the time on one line; the verb wraps after them.
-- A conversation's time · handle becomes its own first row beside the mark, and the latest message
-  moves below it, 15px under the mark.
 - Nothing scrolls sideways.
 
 ---

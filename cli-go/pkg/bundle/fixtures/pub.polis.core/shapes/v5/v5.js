@@ -581,7 +581,8 @@
     // a link to #comments lands with them open.
     item.querySelector('.thread')?.setAttribute('data-filled', '');
     markTalk(item);
-    if (location.hash === '#comments') { item.classList.add('talk'); markTalk(item); item.querySelector('.thread')?.scrollIntoView({ block: 'start' }); return; }
+    // (Back from the widget's connect, a token follows it: #comments&polis_widget_token=…)
+    if (/^#comments(&|$)/.test(location.hash)) { item.classList.add('talk'); markTalk(item); item.querySelector('.thread')?.scrollIntoView({ block: 'start' }); return; }
     const above = item.previousElementSibling && item.previousElementSibling.matches('article.item[data-neighbour]');
     const nav = (performance.getEntriesByType && performance.getEntriesByType('navigation')[0]) || null;
     const fresh = !nav || nav.type === 'navigate';

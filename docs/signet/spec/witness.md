@@ -6,8 +6,6 @@
 
 **Lives in:** discovery-service responses · `.well-known/polis` → `witnesses` (content) · `public_key_history[].witnesses` (rotations)
 
-> **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. This spec states the bytes they pin, and the Go verifier (`cli-go/pkg/discovery/witness.go`) is public.
-
 ---
 
 ## 1 What a witness is
@@ -477,7 +475,7 @@ together:
 - **the format allows more than one discovery service** — the set is a list, so in principle the
   gradient is not one party's to control. ⚠️ In practice it is today: one DS exists
   (`ds.polis.pub`), and a site registers with exactly one. Several are an aspiration with no
-  design yet; that needs people wanting it, and the DS's source being open.
+  design yet; that needs people wanting it, now that the DS's source is open.
 
 ### ⚠️ Custody: a witness does not protect you from the operator that issued it
 

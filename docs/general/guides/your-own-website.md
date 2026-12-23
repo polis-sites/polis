@@ -92,6 +92,8 @@ async function cachedFetch(url, init) {
 const polis = createPolis({ site: SITE, display: DISPLAY, fetch: cachedFetch });
 const seen = new Set();   // delivery is at least once: skip an event already handled
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+// A post's markdown often starts with its own "# Title" line; the page draws the title, so drop that line.
+const body = (post) => post.markdown.replace(/^\s*# (.*)\n+/, (line, t) => (t.trim() === post.title.trim() ? '' : line));
 
 function page(title, head, body) {
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title>
@@ -104,7 +106,7 @@ async function postPage(r) {
 <script src="${WIDGET_ORIGIN}/widget-${WIDGET_VERSION}.js" integrity="${WIDGET_INTEGRITY}" crossorigin="anonymous" async></script>`;
   return page(post.title,
     `<link rel="canonical" href="${r.canonical}">` + (post.license ? `<link rel="license" href="${post.license.terms}">` : ''),
-    `<h1>${esc(post.title)}</h1>${marked.parse(post.markdown)}
+    `<h1>${esc(post.title)}</h1>${marked.parse(body(post))}
 <p><small>${esc(polis.licenseNotice(post))} · <a href="${post.source}">signed source</a></small></p>${comments}`);
 }
 
@@ -162,6 +164,12 @@ licence notice) and the rest of the SDK, for building something other than a lis
 [AGENTS.md](../../../sdk/packages/sdk/AGENTS.md). `marked` is only an example renderer; the SDK gives you the post's
 markdown and leaves the rendering to you. If posts may contain HTML, sanitize it as AGENTS.md says.
 
+**What localhost can't do.** The posts, the confirmation file and the webhook all work on `localhost`; to try the
+webhook there, sign a test delivery yourself with the SDK's `signWebhook` ([step 4](#4-add-the-webhook-and-its-secret)).
+Authorising the website (step 3) and the website checks of `polis validate` (step 5) need it at a public `https` domain
+of its own: polis.pub has to fetch its confirmation file, and `polis projection check localhost:3000` is refused because a
+website is a domain, with no port or path.
+
 **Comments** are written by readers on their own polis sites and point at the post's signed source, which is why the
 widget is given `post.source` and not your page's address. The widget also lets a reader follow you. You bless comments
 on polis.pub, as before. To draw comments yourself instead, see *The social layer* in AGENTS.md.
@@ -217,6 +225,17 @@ def verify(raw_body: bytes, header: str, secret: str, tolerance: int = 300) -> b
 ```
 
 The secret is used whole, `whsec_` and all.
+
+**Testing your handler.** `signWebhook(secret, rawBody)` makes the `Polis-Signature` header a real delivery carries, so you
+can post a test event to your own route, on localhost too:
+
+```js
+import { signWebhook } from '@polis-pub/sdk';
+const body = JSON.stringify({ id: 'test-1', event: 'ping' });
+await fetch('http://localhost:3000/polis-webhook', {
+  method: 'POST', body, headers: { 'polis-signature': await signWebhook(process.env.POLIS_WEBHOOK_SECRET, body) },
+});
+```
 
 **A website built ahead of time** (a static site) can point the webhook at its host's build hook instead, so each post
 starts a rebuild. A build hook can't check the signature, so anyone who learns its address can start a rebuild.

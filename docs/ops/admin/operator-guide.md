@@ -34,7 +34,7 @@ and the triage — never the verdict.
 
 **See also:** [the actors](../../general/concepts/actors.md) (the eight actors, in detail) ·
 [`hosted-service.md`](hosted-service.md) (the hosted service's architecture) ·
-[`../../ds/admin/configuration.md`](../../ds/admin/configuration.md) (what a discovery-service operator can tune).
+[`../../ds/admin/configuration.md`](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md) (what a discovery-service operator can tune).
 The hosted service's settings, alerts and runbooks are not documented publicly: its source is not in the
 public repository.
 
@@ -75,6 +75,9 @@ only; the one private key it reads is **its own**, to sign its published finding
 service's default-grant pass signs each tenant's Rosie grant with that tenant's key
 (`rosie_grants.go`), and Rosie signs the decisions she makes under it. Both are covered in
 [Rosie](#rosie--polis_rosie) below, because Rosie is the tenant's agent, not yours.
+
+From the tenant's side, with what the software signs when they act, the whole list is in [who holds your
+key](../../general/security/who-holds-your-key.md#what-the-software-signs-as-you); the rows match.
 
 **1–5 are projections of things the tenant already authored and signed.** Re-creating a DS
 registration re-asserts a fact the tenant already stated; nothing new is claimed. **#5 is the one
@@ -485,4 +488,4 @@ deciding anything.**
 ⚠️ **The last row is the one most likely to be misread.** A DS block is an **indexing** decision, and
 if you also run the hosting, it is not the same action as suspending the account. **Decide which one
 you mean.** The discovery service's side is its operator policy model — see
-[Admin API](../../ds/admin/configuration.md#admin-api).
+[Admin API](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md#admin-api).

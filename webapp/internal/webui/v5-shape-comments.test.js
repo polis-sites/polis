@@ -74,3 +74,17 @@ test('the thread shows only when its comments are open, or on an open card witho
     assert.match(css, /body:not\(\.js\) \.item\.open \.thread, \.item\.talk \.thread \{ display: block;/);
     assert.doesNotMatch(css, /mask-image\s*:/, 'the fade is a veil, never a mask');
 });
+
+test('a link to the comments lands with them open, back from the widget\'s connect too', () => {
+    const land = grab(/function markTalk\(card\)[\s\S]*?\n {2}}\n/, 'markTalk') +
+        grab(/function landOnItem\(\)[\s\S]*?\n {2}}\n/, 'landOnItem') + '; landOnItem();';
+    const at = (hash) => {
+        const c = card(true);
+        c.classList.add = (x) => c.classList.toggle(x, true);
+        new Function('col', 'location', 'performance', 'matchMedia', land)({ querySelector: () => c }, { hash }, {}, () => ({ matches: true }));
+        return c.classList.has('talk');
+    };
+    assert.ok(at('#comments'));
+    assert.ok(at('#comments&polis_widget_token=tok'), 'the reply being written would be out of sight');
+    assert.ok(!at('') && !at('#comments-policy'));
+});

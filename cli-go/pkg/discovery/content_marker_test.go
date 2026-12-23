@@ -25,11 +25,6 @@ type contentMarkerFixture struct {
 func TestContentRequestCanonicalBytesMatchTheSharedFixture(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "general", "reference", "contract", "content-marker-signature.json"))
 	if err != nil {
-		// The public repository: the discovery service is closed source and
-		// absent there, as is plans/. Anywhere else a missing fixture fails.
-		if _, perr := os.Stat(filepath.Join("..", "..", "..", "plans")); os.IsNotExist(perr) && os.IsNotExist(err) {
-			t.Skip("the discovery service's shared fixture is closed source and not in this tree")
-		}
 		t.Fatal(err)
 	}
 	var f contentMarkerFixture

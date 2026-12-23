@@ -16,7 +16,7 @@ held, at `/.well-known/polis` ([key history](../../signet/spec/key-history.md)).
 check its signature against that key with no server of ours involved (`polis validate <url>`,
 [signing base](../../signet/spec/signing-base.md)). The public pages are static, so any static host can serve
 them. A **discovery service** is an index that sites register with, so they find each other's comments and
-follows. One exists, `ds.polis.pub`, and its source is not public ([details](without-a-discovery-service.md)).
+follows. One exists, `ds.polis.pub`; its source is public, and not yet packaged for others to run ([details](without-a-discovery-service.md)).
 polis.pub is a free host for polis sites. It holds each hosted site's key ([custody](../security/who-holds-your-key.md)).
 
 ## Where polis is worse, whatever you compare it with
@@ -30,7 +30,7 @@ polis.pub is a free host for polis sites. It holds each hosted site's key ([cust
   rotation ([key history](../../signet/spec/key-history.md)).
 - **Everything published is public.** There are no friends-only posts. Direct messages are encrypted, with
   limits stated in [DM encryption](../security/dm-encryption.md).
-- **One discovery service, closed source.** A comment reaches its post's author only through it today, and
+- **One discovery service.** Its source is public, but nobody else runs one yet. A comment reaches its post's author only through it today, and
   so do comments, follows and blessings in the following feed. Posts from the sites you follow, and your
   own comments on your own site, need none
   ([what needs one](without-a-discovery-service.md#needs-one-for-now-until-comments-can-travel-without-one)).

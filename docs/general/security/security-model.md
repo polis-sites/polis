@@ -2,8 +2,6 @@
 
 *For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [spec](../../signet/spec/signing-base.md) · [spec](../../signet/spec/key-history.md) · [recipe](../../signet/recipes/05-verify-a-site.md)
 
-> **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. The [DS API reference](../../ds/developer/api-reference.md) is the public contract for its behaviour.
-
 polis takes a fundamentally different approach to security than traditional social platforms. Rather than relying on a central authority to authenticate users and protect content, polis uses cryptographic signatures to bind content to a site and to prove it has not been altered. Every post, comment, and interaction is signed with the site's Ed25519 private key, and anyone can verify it by checking the signature against the public key the site publishes.
 
 **A valid signature proves that the site's key signed. It cannot show who was holding the key.** The protocol does not specify who holds a site's private key, and nothing in a signature records it. Where the author is the key's only holder, a signature is the author's. Where anyone else also holds the key — a hosting service, a shared machine, a team, a backup, a thief — that party's signatures are valid and indistinguishable from the author's own. See [Key Custody](#key-custody) and [What a Signature Does Not Tell You](#what-a-signature-does-not-tell-you).
@@ -342,7 +340,7 @@ so that cannot happen:
 | What tells the formats apart | Where |
 |---|---|
 | **The family, from the first byte.** A markdown signing base begins `---` and always ends with a newline; canonical JSON begins `{` and has no trailing newline; the two line-oriented messages begin with their own label (`pub.polis.public_key_messages`, `pub.polis.dm.protection_status`) | every format |
-| **The member sequence, inside the JSON family.** Each format serialises a fixed list of members in a fixed order, and no two lists agree: those that begin with `type` differ at the second member (`terms` for the licence, `issuer` for an attestation, `url` for the older form of a content registration, `source_url` for a relationship, `payload` for a stream event); those that begin with `version` differ at the second (`following` for the follow list, `comments` for the blessing list) and the DS registration's `version` is a number where theirs is a string; those that begin with `action` carry a different `action` value (`content-register`, `query`, `key-rotation`, `site-branched`, `deliver`, `register`, `unregister`); the actor registry and an actor's countersignature differ at the third member (`actors`, `domain`). A content registration's rows share one member list and differ by their `type` value, which is signed | the JSON family ([signing base](../../signet/spec/signing-base.md), [DS API](../../ds/developer/api-reference.md)) |
+| **The member sequence, inside the JSON family.** Each format serialises a fixed list of members in a fixed order, and no two lists agree: those that begin with `type` differ at the second member (`terms` for the licence, `issuer` for an attestation, `url` for the older form of a content registration, `source_url` for a relationship, `payload` for a stream event); those that begin with `version` differ at the second (`following` for the follow list, `comments` for the blessing list) and the DS registration's `version` is a number where theirs is a string; those that begin with `action` carry a different `action` value (`content-register`, `query`, `key-rotation`, `site-branched`, `deliver`, `register`, `unregister`); the actor registry and an actor's countersignature differ at the third member (`actors`, `domain`). A content registration's rows share one member list and differ by their `type` value, which is signed | the JSON family ([signing base](../../signet/spec/signing-base.md), [DS API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md)) |
 | **Values cannot forge structure.** Every value is a JSON string or number, escaped by the serialiser, so no value can supply the `"`, `,` or `:` that another format's member list would need | the JSON family |
 | **Type is inside the signature.** A post and a comment are both markdown, but `type:` is in the signed frontmatter, so a post's signature verifies as a comment only if its signed bytes already said it was one | markdown |
 
@@ -494,7 +492,7 @@ The reference implementation is `cli-go/pkg/policy`.
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | An attacker who controls the *served* `.well-known/polis` — full domain takeover, but also a rogue CDN edge, a static-host operator with filesystem write (GitHub Pages, Netlify, S3), or a domain reclaimed after expiry — replaces the published `public_key` with their own |
-| **Mitigation** | The `public_key` is the root of trust, so substitution does not retroactively forge history: previously signed content fails verification against the new key. For DS-registered sites the DS keeps a versioned key history and only accepts a rotation carrying a valid transition signature from the *old* key (`discovery-service/core/handlers/keys.ts`), so an attacker lacking the old private key cannot make the DS adopt their key. JUDGE alerts on unexpected key changes for hosted tenants (Section 8.10). |
+| **Mitigation** | The `public_key` is the root of trust, so substitution does not retroactively forge history: previously signed content fails verification against the new key. For DS-registered sites the DS keeps a versioned key history and only accepts a rotation carrying a valid transition signature from the *old* key ([`discovery-service/core/handlers/keys.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/handlers/keys.ts)), so an attacker lacking the old private key cannot make the DS adopt their key. JUDGE alerts on unexpected key changes for hosted tenants (Section 8.10). |
 | **Residual risk** | A client verifying content fetched directly from the origin trusts the freshly-fetched key — there is no general client-side TOFU pinning yet. Self-signing the identity file would *not* close this gap: the embedded proof would verify against the same (substituted) key the file declares. The mitigation direction is key pinning / trust-on-first-use, not file self-signing. |
 
 ### 7.4 Discovery Service Compromise
@@ -566,7 +564,7 @@ while the same key is still published for that domain.
 |--------|--------|
 | **Attack** | Attacker creates many sites that all follow a target to inflate follower counts |
 | **Mitigation** | Follower counts are informational only; no algorithmic amplification |
-| **Residual risk** | Follower list metadata is public. The DS rate-limits follow announcements per domain (its stream-publish limit, [DS API reference](../../ds/developer/api-reference.md#per-domain-limits)), so volume-based inflation is bounded |
+| **Residual risk** | Follower list metadata is public. The DS rate-limits follow announcements per domain (its stream-publish limit, [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits)), so volume-based inflation is bounded |
 
 ### 7.9 Content Hash Collision
 
@@ -891,8 +889,8 @@ Rate limiting is enforced at every network boundary, returning `429` with a `Ret
 
 | Boundary | Scope | Limits |
 |----------|-------|-----------------------|
-| **DS — per IP** | All query + write endpoints, and a pre-auth budget in front of every write | per endpoint, in the [DS API reference](../../ds/developer/api-reference.md#ip-based-limits) |
-| **DS — per domain** | Authenticated writes, plus a quota on new content records | per endpoint, in the [DS API reference](../../ds/developer/api-reference.md#per-domain-limits), with the [quota](../../ds/developer/api-reference.md#per-domain-quotas) |
+| **DS — per IP** | All query + write endpoints, and a pre-auth budget in front of every write | per endpoint, in the [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#ip-based-limits) |
+| **DS — per domain** | Authenticated writes, plus a quota on new content records | per endpoint, in the [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits), with the [quota](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-quotas) |
 | **Webapp — per IP** | Public content + structured-query endpoints (`/pql/`, `/v1/query`, the stream shape's two routes) | 1000/hr, one count for all of them |
 | **Webapp — per IP** | The capability descriptor (`/api/capabilities`) | 3000/hr per site |
 | **Webapp — per IP** | Getting signed in: sign-in, recovery and enrolment, each counted apart | 10/min, and 200/min for each across all addresses |
@@ -1054,7 +1052,9 @@ other `.xml` a reader could fetch is reported. As with the others, nothing is mo
   by Google Safe Browsing, which would warn every visitor of every tenant. The mitigations are that
   a scan reports sites that look like commercial spam to `polis.pub`'s operator every sweep, and that the
   operator can unlist a site (it leaves the directory and its pages carry `noindex`). A new site is listed from
-  the start and nothing is unlisted automatically, so a bad site is promoted until the operator acts.
+  the start and nothing is unlisted automatically, so a bad site is promoted until the operator acts. Every link
+  a tenant's posts and comments make off `polis.pub` is drawn with `rel="nofollow ugc"` (on v5 pages; the
+  signed files are unchanged), so a site made only to place links gains no search credit from them.
 
 **The alternative considered.** User sites could live on a separate registrable domain, submitted to the
 Public Suffix List, with accounts staying on `polis.pub`, so that a browser isolates every site from every

@@ -82,11 +82,25 @@ func TestExplainerSpecExcerptsMatchTheirSpecs(t *testing.T) {
 		},
 		{
 			chapter: "seven — discovery service",
-			spec:    "docs/ds/developer/api-reference.md",
+			spec:    "discovery-service/docs/api-reference.md",
 			tokens:  []string{`ds_signature`, `ds_key_id`, `signature_verified`},
 		},
 	} {
-		data, err := os.ReadFile(filepath.Join(repoRoot, filepath.FromSlash(tc.spec)))
+		file := filepath.Join(repoRoot, filepath.FromSlash(tc.spec))
+		// The discovery service is its own repository: POLIS_DS_REPO, else a checkout
+		// beside this one. Without one, only that chapter goes unchecked.
+		if rel, ok := strings.CutPrefix(tc.spec, "discovery-service/"); ok {
+			ds := os.Getenv("POLIS_DS_REPO")
+			if ds == "" {
+				ds = filepath.Join(repoRoot, "..", "polis-ds")
+			}
+			if _, err := os.Stat(ds); err != nil {
+				t.Logf("chapter %s: not checked, no checkout of the discovery service at %s", tc.chapter, ds)
+				continue
+			}
+			file = filepath.Join(ds, filepath.FromSlash(rel))
+		}
+		data, err := os.ReadFile(file)
 		if err != nil {
 			t.Errorf("chapter %s cites %s, which could not be read: %v", tc.chapter, tc.spec, err)
 			continue

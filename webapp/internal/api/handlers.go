@@ -14,6 +14,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/dm"
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
+	"github.com/polis-sites/polis/cli-go/pkg/publish"
 )
 
 // writeActionTimeout caps every mutating v1 API dispatch so a stuck
@@ -286,6 +287,14 @@ func (h *handlers) handleDispatchError(w http.ResponseWriter, r *http.Request, e
 			code = "recipient_unreachable"
 		}
 		publicMessage = recipient.Error()
+	case errors.Is(err, publish.ErrVersionHistory):
+		// The write happened: the post or comment is saved and signed, and
+		// only its version history failed. Said as that, never as a failure
+		// of the write, and before the text matching below, which would read
+		// the history's own error as something else.
+		status = http.StatusInternalServerError
+		code = "version_history_failed"
+		publicMessage = "Saved and signed, but its version history could not record this version. Republishing it records its text as a new version."
 	case errors.Is(err, ops.ErrNotFound):
 		// Checked before the message matching below, which would read a name
 		// containing "invalid" as an invalid request.

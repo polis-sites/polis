@@ -365,6 +365,8 @@ func (r *PageRenderer) v5CommentCard(c v5Comment, open bool) (string, string, st
 	vars["reply_url"] = replyPage
 	vars["reply_title"] = html.EscapeString(title)
 	vars["reply_site"] = html.EscapeString(domain)
+	vars["reply_rel"] = v5OwnLinkRel(replyURL)
+	vars["reply_site_rel"] = v5OwnLinkRel("https://" + domain + "/")
 	if replyURL != "" {
 		vars["reply_class"] = " u-in-reply-to"
 	}
@@ -385,7 +387,7 @@ func (r *PageRenderer) v5CommentCard(c v5Comment, open bool) (string, string, st
 		if domain != "" {
 			where = html.EscapeString(domain) + "’s post"
 		}
-		vars["shown"] = fmt.Sprintf(`<span class="shown">shown on <a href="%s" rel="noopener">%s</a></span>`, replyPage, where)
+		vars["shown"] = fmt.Sprintf(`<span class="shown">shown on <a href="%s" rel="%s">%s</a></span>`, replyPage, v5OwnLinkRel(html.UnescapeString(replyPage)), where)
 	}
 	card, err := r.renderV5("comment", vars)
 	if err != nil || !open {
@@ -1294,9 +1296,64 @@ func v5CommentAuthor(domain string, own bool) string {
 // sanitizer gives every link rel="nofollow", which is right for words the
 // site does not vouch for and wrong for the owner's, who chose each link. A
 // post's body is the owner's, and so are the owner's own comments; anyone
-// else's words keep theirs (v5UGCLinks).
+// else's words keep theirs (v5UGCLinks). On a deployment that sets UGCOutside,
+// the owner's links that leave its domain are user content too.
 func v5OwnLinks(bodyHTML string) string {
-	return strings.ReplaceAll(bodyHTML, ` rel="nofollow"`, "")
+	if UGCOutside == "" {
+		return strings.ReplaceAll(bodyHTML, ` rel="nofollow"`, "")
+	}
+	return v5AnchorOpen.ReplaceAllStringFunc(bodyHTML, func(tag string) string {
+		if !strings.Contains(tag, ` rel="nofollow"`) {
+			return tag
+		}
+		m := v5AnchorHref.FindStringSubmatch(tag)
+		if m != nil && v5LeavesUGCOutside(html.UnescapeString(m[1])) {
+			return strings.Replace(tag, ` rel="nofollow"`, ` rel="nofollow ugc"`, 1)
+		}
+		return strings.Replace(tag, ` rel="nofollow"`, "", 1)
+	})
+}
+
+// UGCOutside, when a host sets it, is the domain a custodied deployment hosts
+// its sites under ("polis.pub"): there every site's words are user content the
+// operator does not vouch for, so each link in a site's own posts and comments
+// that leaves that domain carries rel="nofollow ugc", and a link to one of its
+// sites (the domain or a subdomain) does not. polis.pub's binaries set it at
+// boot (polis-hosted, medic). Unset (the CLI, a self-hosted server), a site's
+// own links pass credit as written. ⛔ Rendering only: the signed markdown is
+// never touched. ⛔ v5 only; the v3 and v4 shapes render exactly as before.
+var UGCOutside string
+
+var (
+	v5AnchorOpen = regexp.MustCompile(`<a\b[^>]*>`)
+	v5AnchorHref = regexp.MustCompile(`\shref="([^"]*)"`)
+)
+
+// v5LeavesUGCOutside reports whether an absolute http(s) link goes to a host
+// outside UGCOutside. A relative link, an in-page one, or another scheme
+// (mailto:) is not a link out.
+func v5LeavesUGCOutside(href string) bool {
+	if UGCOutside == "" {
+		return false
+	}
+	u, err := url.Parse(strings.TrimSpace(href))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return false
+	}
+	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	base := strings.ToLower(UGCOutside)
+	return host != base && !strings.HasSuffix(host, "."+base)
+}
+
+// v5OwnLinkRel is the rel of a link the renderer draws for the owner's own
+// words (what a comment replied to, an image drawn as a link): the owner's
+// choice, so it passes credit, unless the deployment marks links out as user
+// content (UGCOutside) and this one leaves it.
+func v5OwnLinkRel(href string) string {
+	if v5LeavesUGCOutside(href) {
+		return "noopener nofollow ugc"
+	}
+	return "noopener"
 }
 
 var (
@@ -1346,7 +1403,11 @@ func v5ImagesAsLinks(content string, own bool) string {
 		if inLink > 0 || src == "" {
 			return `<span class="img-link">` + label + `</span>`
 		}
-		return `<a class="img-link" href="` + src + `" rel="` + v5LinkRel(own) + `" target="_blank">` + label + `</a>`
+		rel := v5LinkRel(own)
+		if own {
+			rel = v5OwnLinkRel(html.UnescapeString(src))
+		}
+		return `<a class="img-link" href="` + src + `" rel="` + rel + `" target="_blank">` + label + `</a>`
 	})
 }
 

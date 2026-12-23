@@ -343,7 +343,7 @@ A published chain proves it is **internally consistent**. It does not prove it i
 
 All three are answered by a **witness**: a third party that is append-only and stamped its own record
 of each rotation. For polis that is the discovery service, and it exposes what it saw at
-[`GET /v1/sites/keys/history`](../../ds/developer/api-reference.md) — public, unauthenticated, and
+[`GET /v1/sites/keys/history`](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) — public, unauthenticated, and
 **read-only**.
 
 > ⛔ **The DS is a WITNESS, not a GATE, and the wording is not pedantic.**

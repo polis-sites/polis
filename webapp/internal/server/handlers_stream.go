@@ -21,7 +21,7 @@
 // Trail across files (DS-to-stream, aggregation):
 //   webapp surface — this file (populateCrossTenantCommentCounts)
 //   DS endpoint    — the discovery service's POST /v1/content/comments/counts
-//                    (its source is not published; docs/ds/developer/api-reference.md)
+//                    (https://github.com/polis-sites/discovery-service)
 //
 // Companion to the continuous sync path:
 //   producer       — webapp/internal/server/sync.go: runUnifiedSync()

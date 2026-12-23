@@ -249,6 +249,30 @@ func TestParseURL(t *testing.T) {
 	}
 }
 
+// ComposeRun names a site's own host as its scope even where the grammar takes
+// no such scope (localhost), and is Compose everywhere else.
+func TestComposeRunNamesTheSitesOwnHost(t *testing.T) {
+	f := &Filter{Qualifier: "all", Type: "posts", Relation: "from", Scope: "@localhost", Modifier: "by-date"}
+	if _, err := Compose(f); err == nil {
+		t.Fatal("Compose accepted @localhost; the grammar takes no single-label scope, so this test no longer covers the case")
+	}
+	if got, want := ComposeRun(f, "@localhost"), "all posts from localhost by date"; got != want {
+		t.Errorf("ComposeRun = %q, want %q", got, want)
+	}
+	// Only the site's own scope is written as given: another unparseable scope is still refused.
+	if got := ComposeRun(f, "@example.com"); got != "" {
+		t.Errorf("ComposeRun with another default scope = %q, want \"\"", got)
+	}
+	dotted := &Filter{Qualifier: "all", Type: "posts", Relation: "from", Scope: "@alice.polis.pub", Modifier: "by-date"}
+	want, _ := Compose(dotted)
+	if got := ComposeRun(dotted, "@alice.polis.pub"); got != want || got != "all posts from alice.polis.pub by date" {
+		t.Errorf("ComposeRun = %q, want Compose's %q", got, want)
+	}
+	if got := ComposeRun(nil, "@localhost"); got != "" {
+		t.Errorf("ComposeRun(nil) = %q, want \"\"", got)
+	}
+}
+
 func TestComposeURLTenantOmission(t *testing.T) {
 	// from + default tenant scope -> clause omitted
 	f := &Filter{Qualifier: "all", Type: "posts", Relation: "from", Scope: "@alice.polis.pub", Modifier: "by-date"}

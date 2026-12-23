@@ -51,9 +51,10 @@ This security policy applies to the polis project, meaning the code in this repo
 It also applies to two services operated alongside the project:
 - **polis.pub**, the hosted service. ⚠️ **polis.pub is not the polis project or this repository.** It is a service that runs
   polis for people who do not want to host it themselves, and the code that operates it is not in this repository.
-- **The discovery service** that polis.pub operates. Its source is not in this repository either.
+- **The discovery service** that polis.pub operates. Its source is in its own repository, [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service),
+  which has its own way to report a vulnerability; a report sent here reaches the same people.
 
-For these two services you cannot point at code, so describe the behaviour you observed: the request, the response, and
+For the hosted service you cannot point at code, so describe the behaviour you observed: the request, the response, and
 why it is a vulnerability.
 
 **Vulnerabilities in dependencies.** polis checks its dependencies for known vulnerabilities before every release and

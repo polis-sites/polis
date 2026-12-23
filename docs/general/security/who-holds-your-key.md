@@ -40,12 +40,25 @@ making a new deployment, which shows in the platform's history. The details are 
 with your site, and its software signs with it. That is what hosting a polis site is, and it has a name:
 **custody**.
 
-**What the software signs with your key.** polis.pub's privacy policy (`polis.pub/legal/privacy`, *Your
-signing key*) lists it: what you publish, comment on and follow, when you do it; your site's first
-registration with the discovery service; background repairs with nobody watching, which re-register your
-site and content when the discovery service's copy has gone missing and re-send follow announcements
-that did not arrive; and setting up the separate key your direct messages use. In each of these the
-software **signs as you**: the result is byte-identical to a signature you made yourself.
+### What the software signs as you
+
+This is the whole list, on polis.pub today. In each case the software **signs as you**: the result is byte-identical to a
+signature you made yourself, except for Rosie's, which carry her mark.
+
+| When | What it signs with your key | Which software |
+|---|---|---|
+| when you act | what you publish, comment on and follow, including a comment you write while signing up and comments held until you verify your email | the hosted service, at your request |
+| when you sign up | your site's first registration with the discovery service | the hosted service |
+| with nobody watching | your site, posts, comments and tags registered again with the discovery service when its copy has gone missing | Chaplain |
+| with nobody watching | a follow announcement sent again when it didn't arrive | Chaplain |
+| with nobody watching | the separate key your direct messages use, set up when your site has none | Medic (and Tailor, when an operator runs it) |
+| with nobody watching | the default grant that turns Rosie on, marked `basis: hosting-terms` | the hosted service |
+| under that grant | Rosie's decisions on comments to your posts, each marked as hers | Rosie |
+
+polis.pub's privacy policy (`polis.pub/legal/privacy`, *Your signing key*) lists the first five in its own words. The
+operator's manual lists the rows with nobody watching from the operator's side ([the places software signs as a
+tenant](../../ops/admin/operator-guide.md#the-seven-places-software-signs-as-a-tenant-with-nobody-watching)), and
+[the actors](../concepts/actors.md) says what each one does.
 
 **Rosie is different, and you can switch her off.** Rosie is a user agent: software that blesses or
 denies comments on your posts under your own rules, public and private. She signs with your key too, but only

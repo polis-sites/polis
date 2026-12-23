@@ -17,7 +17,7 @@ import (
 // route on (TestTrailMarkersLeadOnlyIntoThePublicTree is the first half). Some
 // docs explain a mechanism by naming the file that implements it, and some of
 // those files are closed source: they never ship (the release's private
-// mapping, its `closed` entries: the discovery service, polis.pub's hosted service, the
+// mapping, its `closed` entries: polis.pub's hosted service, the
 // operator actors). A reader who follows such a path finds nothing, and without
 // a word saying why, the route reads as broken.
 //

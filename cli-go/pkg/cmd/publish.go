@@ -300,6 +300,9 @@ func handleRepublishComment(dir, rawPath string, remaining []string) {
 	// The discovery service is the one root.go's Execute() set on the package.
 	result, err := comment.RepublishComment(storage.At(dir), contentPath, markdown, privKey, &comment.DiscoveryConfig{
 		DiscoveryURL: comment.DiscoveryURL, BaseURL: comment.BaseURL, Announcer: ops.Announcing(cliAnnouncer(), nil, "", nil)})
+	if errors.Is(err, publish.ErrVersionHistory) {
+		exitError("%v", err) // the comment is saved and signed; only its history failed
+	}
 	if err != nil {
 		exitError("Failed to republish comment: %v", err)
 	}

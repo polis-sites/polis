@@ -19,15 +19,18 @@ address, ready to deploy there. The new site's key is made here; the exported
 key signs the handover to it, under the origin's domain, so everything the site
 signed before still verifies at the new address.
 
-It also makes your recovery key: the key you sign in with the first time, and
-whenever you lose access. Its private half is written OUTSIDE the new site
-(default ~/.polis/recovery/<new host>) and never deployed; its public half goes
-with the site, for the deploy to set on the instance. Sign a challenge with
-'polis recover sign --domain <new host>'.
+It also makes your recovery key, which a remote instance needs: the key you
+sign in there with the first time, and whenever you lose access. Its private
+half is written OUTSIDE the new site (default ~/.polis/recovery/<new host>) and
+never deployed; its public half goes with the site, for the deploy to set on the
+instance. Sign a challenge with 'polis recover sign --domain <new host>'. On a
+static host it isn't used: keep it or delete it.
 
 Nothing is sent anywhere: no discovery service is told, and the origin site is
-not changed. Deploying the result is the next step: 'polis branch deploy'
-(see polis branch deploy --help).
+not changed. The next step is one of two: put the folder on a static host
+(any web server that serves files), leaving .polis/ and .env out, as the guide
+to moving a hosted site says; or deploy it as a remote instance of your
+own (experimental) with 'polis branch deploy' (see polis branch deploy --help).
 
 The output is a directory named after the new host, or --out <dir> (which
 must be empty), or a zip archive with --archive <file>.
@@ -121,7 +124,12 @@ func handleBranch(args []string) {
 		})
 		return
 	}
+	printBranchResult(res)
+}
 
+// printBranchResult is branch's human output: what was made, the recovery key,
+// and the next steps (a static host, or a remote instance).
+func printBranchResult(res *branch.Result) {
 	fmt.Println("[✓] Branch made")
 	fmt.Printf("  From: %s\n", res.FromDomain)
 	fmt.Printf("  To:   %s\n", res.BaseURL)
@@ -160,13 +168,19 @@ func handleBranch(args []string) {
 	}
 	fmt.Println()
 	fmt.Printf("[i] Your recovery key is at %s\n", res.RecoveryKeyPath)
-	fmt.Println("    It is how you sign in to the new site the first time, and whenever you lose access: keep it, and keep it")
-	fmt.Println("    off the server. Its public half travels with the site, for the deploy to set as POLIS_RECOVERY_KEY.")
+	fmt.Println("    You need it only on a remote instance (the second next step below): it is how you sign in there the first")
+	fmt.Println("    time, and whenever you lose access, so keep it off the server. Its public half travels with the site, for")
+	fmt.Println("    the deploy to set as POLIS_RECOVERY_KEY. On a static host, keep it or delete it.")
 	fmt.Println("[!] Your export still holds the retired private key. Delete it once the branch is deployed.")
 	fmt.Println("[i] Nothing was announced to a discovery service, and the origin site is unchanged.")
 	if !res.IsArchive {
 		fmt.Printf("[i] Try it locally: polis serve --data-dir %s\n", res.Output)
 	}
+	fmt.Println()
+	fmt.Println("Next, one of:")
+	fmt.Println("  - A static host (any web server that serves files): upload the site from inside its folder, leaving")
+	fmt.Println("    .polis/ and .env out, as in the guide to moving a hosted site (step 5).")
+	fmt.Println("  - A remote instance of your own (experimental): polis branch deploy (see polis branch deploy --help).")
 }
 
 func printBranchResign(file string, out signing.ResignOutcome) {

@@ -12,7 +12,7 @@ This document explains how Discovery Service (DS) registration works in polis, w
 
 Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your request reaches the DS like any HTTP client's, and Fly.io and Cloudflare, which carry it, see your IP address. The DS itself writes no client address down: what it keeps, table by table and log by log, is in [What the discovery service knows about you](../../ds/what-it-knows.md). The promise is about **what the DS tells other people**, not about what its server can see.
 
-The discovery service's source is not published, so running your own is not yet an option (see [Self-Hosting a Discovery Service](#self-hosting-a-discovery-service) below).
+The discovery service's source is public ([polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)), so you can check what it does. It is not packaged for others to run yet (see [Self-Hosting a Discovery Service](#self-hosting-a-discovery-service) below).
 
 ## Reads vs Writes
 
@@ -47,17 +47,18 @@ In short: **you can read the network and publish your own site without registeri
 
 1. You run `polis unregister`, or the owner asks the site's API (`POST /v1/site/unregister`). A site hosted on
    polis.pub cannot unregister.
-2. The DS removes your site's registration record, and with it the key history it holds for your domain.
+2. The DS removes your site's registration record, with the email it holds. Your site leaves the directory, and the
+   DS refuses anything more sent in its name.
 3. The local marker file is deleted.
 4. Nothing more you write is sent to the DS. You can go on publishing on your own site.
 
-⚠️ **Today, unregistering a site that has published content fails.** The DS cannot remove the key history while records of your content still refer to it, so it refuses the request with a server error. Nothing is removed, the CLI or web app reports the failure, and your site stays registered. A site that never published anything unregisters as described above.
+⚠️ **Unregistering does not remove what the DS already holds about your content.** Its records of your posts and comments, of your relationships (follows, blessings), and the stream events your site produced are **not deleted** — they persist, as copies of your content persist in other sites' caches. The public keys your site has used stay too, because anyone checking those posts needs the key that signed them. To take a post or comment out of the DS's answers, run `polis unpublish` on it first.
 
-⚠️ **Unregistering does not remove what the DS already holds about your content.** Its records of your posts and comments, of your relationships (follows, blessings), and the stream events your site produced are **not deleted** — they persist, as copies of your content persist in other sites' caches.
+You can come back with `polis register`, under the same key or a new one.
 
 ## Rate Limits for Public Reads
 
-The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`), a keyless `/health` and its readiness probe (`/ready`). These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](../../ds/developer/api-reference.md#ip-based-limits).
+The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`), a keyless `/health` and its readiness probe (`/ready`). These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#ip-based-limits).
 
 These limits are per IP address, counted in fixed one-hour windows. If you exceed them, the DS returns HTTP 429 with a `Retry-After` header giving the seconds until the window resets.
 
@@ -121,7 +122,7 @@ your own instance, under `/_/v5/fonts/`, on every instance, polis.pub included: 
 
 ## Self-Hosting a Discovery Service
 
-The discovery service is closed source for now, so running your own is not documented. A polis site works without registering, as described in [Reads vs Writes](#reads-vs-writes).
+The discovery service's code is public, in [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service), and is not packaged for others to run yet: no guide for running your own is supported. A polis site works without registering, as described in [Reads vs Writes](#reads-vs-writes).
 
 ## Technical Summary
 
@@ -131,6 +132,6 @@ The discovery service is closed source for now, so running your own is not docum
 | Reads are always allowed | Feed sync, content queries, relationship queries work without registration |
 | Writes are split | The site's own signed files are always written; the DS is told only when registered |
 | Local marker, no network check | `.polis/ds/{domain}/registration.json` checked by filesystem stat |
-| Unregister removes the registration | DS deletes the registration record and its key history; content, relationship and stream records remain |
+| Unregister removes the registration | DS deletes the registration record; content, relationship and stream records remain, with the public keys they are checked against |
 | Rate-limited public reads | IP-based limits on the DS's read endpoints (not its own description, operator policies, keyless `/health` or `/ready`) |
 | Pages ask no third party for fonts; for anything else, on request | fonts served from the site's own `/fonts/`; `widget off`, `following-latest off` |

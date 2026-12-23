@@ -103,9 +103,12 @@ It checks signatures on what it is given, and **it decides nothing for you**: it
 blesses a comment. That is your own software's, under your rules (Rosie, if you switch her on).
 
 It is optional. `DISCOVERY_SERVICE_URL=none` switches it off, and each command does its local work and says what it
-skipped ([without a discovery service](without-a-discovery-service.md)). The default is `ds.polis.pub`, which
-polis.pub runs. Its source is not public; its API is, so anyone can write another
-([DS API reference](../../ds/developer/api-reference.md)). None other exists yet.
+skipped ([without a discovery service](without-a-discovery-service.md)). A site that registered can leave: its
+registration goes, and the records of what it published stay, with the public keys they are checked against
+([registration and privacy](../security/registration-and-privacy.md#what-happens-when-you-unregister)). The default is `ds.polis.pub`, which
+polis.pub runs. Its source is public ([polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)),
+though not packaged for others to run yet, and its API is documented, so anyone can write another
+([DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md)). None other exists yet.
 
 **A comment, end to end.** Alice writes a comment on Bob's post. Her site signs it, publishes it on her own site, and
 announces it to the DS, which records a blessing request. Bob's site reads the request from the stream. If his rules
@@ -138,7 +141,7 @@ rules wherever your site's server runs.
 | The server and owner app | `webapp/` (`polis-server`, `polis-full`) | `/v1`, MCP, `/pql/`, the owner app, and serving a site |
 | The bash CLI | `cli-bash/` | a maintained subset of the Go CLI ([parity](../../cli/implementation-parity.md)) |
 | The JS SDK | `sdk/` | `@polis-pub/sdk` and `@polis-pub/next` |
-| The discovery service | not in this repository | [its API](../../ds/developer/api-reference.md) |
+| The discovery service | [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service) | what `ds.polis.pub` runs; [its API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) |
 
 The webapp imports the CLI's packages and never the reverse. The bundle format lets a site declare content types,
 shapes and themes; today polis loads only its own bundle, `pub.polis.core` ([bundles](bundles.md)).

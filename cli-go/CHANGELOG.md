@@ -5,6 +5,24 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.76.0] - 2026-12-22
+
+The root `CHANGELOG.md` gives this release in full.
+
+### Changed
+
+- `polis init` for a site at `localhost` says how to see the site on your computer and how to publish it later, instead of telling you to deploy it and run `polis register`.
+- `polis branch` names both next steps, a static host or a remote instance of your own (experimental), and says the recovery key is needed only for the second.
+- [Webapp] On polis.pub, links that leave polis.pub are marked `rel="nofollow ugc"` in every site's own posts and comments. The CLI and a self-hosted server draw links as before.
+
+### Fixed
+
+- Republishing a comment returns an error when its version history can't record the new version, naming the comment and its version. The comment is still saved and signed. It reported success before. On the site's API, a post or comment write answers `version_history_failed` in this case instead of a bare `internal_error`.
+- `polis validate` names a comment as a comment when its version history lacks the current version.
+- `polis unregister` works for a site that has published content. The change is in the discovery service, so it works from any version.
+- [Webapp] Replying from someone else's site works for a reader who hasn't connected to it yet. A connect that is refused says so, a reply being written stays in the box until it is published, and the box is readable on a website that sets only some of its colours. (Widget 1.8.2.)
+- [Webapp] A query answered by a site at `localhost` names the sentence it ran; its `query` was empty.
+
 ## [0.75.0] - 2026-12-22
 
 The root `CHANGELOG.md` gives this release in full.

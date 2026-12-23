@@ -69,7 +69,7 @@ its design stops.
 | [The site's API](api/README.md) | **start here**: your first read, token and write, in five commands |
 | [API reference](api/developer/reference.md) · [What is outside `/v1`](api/developer/site-api.md) | every operation, its tokens and scopes, errors and limits |
 | [MCP and agent access](api/developer/mcp.md) | the tools an AI agent gets, generated from the same API |
-| [PQL](general/reference/pql.md) · [Discovery service API](ds/developer/api-reference.md) · [PQL over HTTP](ds/developer/pql-json-api.md) | querying a site and the network |
+| [PQL](general/reference/pql.md) · [Discovery service API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) · [PQL over HTTP](https://github.com/polis-sites/discovery-service/blob/main/docs/pql-json-api.md) | querying a site and the network |
 | [JSON mode](cli/user/json-mode.md) | scripting the CLI |
 
 **A second implementation**
@@ -97,15 +97,17 @@ polis.pub is run.*
 | [Key history](signet/spec/key-history.md) · [Custody](signet/spec/custody.md) · [Delegation](signet/spec/delegation.md) · [Witnesses](signet/spec/witness.md) · [did:web](signet/spec/did-web.md) | each states what it does **not** claim |
 | [Who holds your key](general/security/who-holds-your-key.md) · [Policy and licence](general/concepts/policy-and-licence.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [What the discovery service knows about you](ds/what-it-knows.md) | custody, rules against terms, confidentiality, and what the discovery service learns, table by table |
 | [How polis.pub is run](ops/README.md) · [The operator's manual](ops/admin/operator-guide.md) · [The actors](general/concepts/actors.md) · [The hosted service](ops/admin/hosted-service.md) | what an operator takes on by holding other people's keys, and the background jobs, by design |
-| [Discovery service deployment](ds/admin/deployment.md) · [configuration](ds/admin/configuration.md) · [What Judge could not verify](signet/guides/network-health.md) | what a discovery service operator can tune and check; a hosted fleet's health read from outside |
+| [Discovery service deployment](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/deployment.md) · [configuration](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md) · [What Judge could not verify](signet/guides/network-health.md) | what a discovery service operator can tune and check; a hosted fleet's health read from outside |
 | [Check it yourself](signet/recipes/05-verify-a-site.md) · [Verify a follow file by hand](signet/recipes/14-verify-signed-edges.md) | a site you do not own, trusting nothing |
 | [Report a vulnerability](general/security/SECURITY.md) | |
 
 ## Running polis
 
 How polis.pub is run is under [Reviewing](#reviewing-the-security-and-identity-design). The source of the hosted service
-and of the discovery service is not public, so operational procedure is not documented here; to run your own site, see
-[Hosting your own site](#hosting-your-own-site).
+is not public, so nobody else can run polis.pub's service yet: [the operator's
+manual](ops/admin/operator-guide.md) is published so you can see what a host of other people's sites takes on, not as a
+procedure to follow, and it says which files it names can't be opened here. To run your own site, see [Hosting your
+own site](#hosting-your-own-site).
 
 ## Contributing to polis
 

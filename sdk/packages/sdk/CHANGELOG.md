@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3]
+
+- The widget it loads is 1.8.2. It is readable on any page: a colour your website doesn't set is made from your page's
+  own text colour, not a fixed light one that light text disappeared into. A reply being written stays in the box
+  through connecting, a reload or going back, until it is published.
+- AGENTS.md lists every style token the widget reads.
+- `social.connectURL` drops a fragment from the return address (all but `#comments`), which the reader's site refuses.
+
 ## [0.3.2]
 
 - The default `resolveLink` sends only a post's links to the site's other posts to your website. It sent every

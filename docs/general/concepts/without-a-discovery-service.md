@@ -18,17 +18,17 @@ Everything polis does falls into one of three groups:
 ## The facts first
 
 - **One discovery service exists: `ds.polis.pub`.** No second implementation is known.
-- **Its source is not public.** Its HTTP API is: [the DS API reference](../../ds/developer/api-reference.md)
-  documents every endpoint, and anyone may implement it. Running your own DS today means writing
-  one against that reference, including its signature checks and its event stream. There is no
-  published code to start from and no conformance suite to test against.
+- **Its source is public, and not packaged for others to run yet.** [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)
+  is the code `ds.polis.pub` runs, published so anyone can see what it does. Its HTTP API is documented in
+  [the DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md), and anyone may implement it. There is no supported way
+  to run your own yet, and no conformance suite to test a second one against.
 - **A site uses exactly one DS.** It is named by one setting, `DISCOVERY_SERVICE_URL`
   (`cli-go/pkg/cmd/root.go`); when that is unset, it is `https://ds.polis.pub`. A site cannot
   register with two at once, so if a second DS existed, sites on different ones would not see each
   other's comments or follows.
 - **Several discovery services are an aspiration, not a design.** Nothing is designed for a site
   using more than one, or for sites on different ones to see each other. Two things come first:
-  people wanting it, and the DS's source being open. Neither is true today.
+  people wanting it, and the DS's source being open. The source is open now; the first is not true yet.
 
 ## Works with no discovery service
 
@@ -50,7 +50,7 @@ Everything polis does falls into one of three groups:
 
 | What | Why it needs one today | Could it easily work without one? |
 |---|---|---|
-| **A comment reaching the post's author** | The commenter's site signs the comment, saves it in its own files, and registers it with the DS (`cli-go/pkg/comment/beseech.go`). The DS records a blessing request and may wake the author's site so it looks sooner ([wake callbacks](../../ds/developer/api-reference.md#wake-callbacks-outbound)). The author's site learns of the comment only by asking the DS. There is no route from the commenter's site to the author's. A site with no DS, or not registered with one, saves the comment locally and sends it nowhere. So a site rendered with none carries no polis.pub widget on its pages (no Follow or reply box for readers), unless its owner runs `polis site set widget on`. | No. A direct path, from the commenter's site to the author's, is open and not designed. |
+| **A comment reaching the post's author** | The commenter's site signs the comment, saves it in its own files, and registers it with the DS (`cli-go/pkg/comment/beseech.go`). The DS records a blessing request and may wake the author's site so it looks sooner ([wake callbacks](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#wake-callbacks-outbound)). The author's site learns of the comment only by asking the DS. There is no route from the commenter's site to the author's. A site with no DS, or not registered with one, saves the comment locally and sends it nowhere. So a site rendered with none carries no polis.pub widget on its pages (no Follow or reply box for readers), unless its owner runs `polis site set widget on`. | No. A direct path, from the commenter's site to the author's, is open and not designed. |
 | **The blessing queue** | The comments waiting for your blessing are a DS query (`cli-go/pkg/blessing/requests.go`). Blessing or denying one goes through the DS too: with no DS, `polis blessing requests`, `grant` and `deny` refuse (`cli-go/pkg/cmd/blessing.go`), and so does the API's bless operation. | No: it waits on the comment path above. |
 | **Comment counts and latest comments** on posts | DS queries. Only the DS knows every comment on a post; see [what a count means](#what-a-comment-count-means), below. | No, for the full count. |
 | **Activity and notifications** (a new follower, a comment waiting, `polis notifications`) | The DS's event stream. A site you follow learns that you follow it this way too. | No: like comments, each needs a way for one site to tell another. |

@@ -664,7 +664,7 @@ func checkContentTree(r *Report, id, siteDir, dir string, pubKey []byte, chain *
 		if res.Hash == HashMismatch {
 			findings = append(findings, fmt.Sprintf("%s: body does not match its current-version hash", rel))
 		}
-		if f := historyFinding(treeStore, rel); f != "" {
+		if f := historyFinding(treeStore, rel, noun); f != "" {
 			findings = append(findings, f)
 		}
 	}
@@ -686,7 +686,7 @@ func checkContentTree(r *Report, id, siteDir, dir string, pubKey []byte, chain *
 // version has no entry is a failure: that version was never recorded and can
 // never be extracted, and the publish that lost it may have said nothing (on
 // Windows, before history stopped running `diff`, every edit did).
-func historyFinding(st storage.Store, key string) string {
+func historyFinding(st storage.Store, key, noun string) string {
 	data, err := st.Get(context.Background(), version.VersionsKey(key, ".versions"))
 	if err != nil {
 		return "" // no history; an unreadable one is not this check's question
@@ -696,7 +696,7 @@ func historyFinding(st storage.Store, key string) string {
 		return fmt.Sprintf("%s: its version history does not parse — %v", key, err)
 	}
 	if missing := h.MissingCurrent(); missing != "" {
-		return fmt.Sprintf("%s: its version history names %s as the current version but holds no entry for it, so that version cannot be extracted (republishing the post records its text as a new version)", key, missing)
+		return fmt.Sprintf("%s: its version history names %s as the current version but holds no entry for it, so that version cannot be extracted (republishing the %s records its text as a new version)", key, missing, noun)
 	}
 	return ""
 }

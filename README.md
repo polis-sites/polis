@@ -206,7 +206,7 @@ The bash CLI (`cli-bash/polis`) is the original implementation (~10,000 lines of
 └──────────────────────────────────────────────┘
 ```
 
-The discovery service's source is not in this repository. Its public contract is the [DS API reference](docs/ds/developer/api-reference.md). polis.pub's discovery service accepts up to 2,000 new content records per domain in any rolling 30 days; updates to records it already holds do not count.
+The discovery service's source is in its own repository, [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service). Its public contract is the [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md). polis.pub's discovery service accepts up to 2,000 new content records per domain in any rolling 30 days; updates to records it already holds do not count.
 
 ---
 
@@ -254,8 +254,9 @@ We welcome contributions! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
 `Signed-off-by` line (`git commit -s`), certifying the Developer Certificate of Origin.
 
 **What polis.pub runs.** polis.pub runs the code in this repository and also hosting code that is not
-published: the multi-tenant hosted service, its background actors, and the discovery service. Outside
-contributions are accepted only for the published parts, which are the files in this repository.
+published: the multi-tenant hosted service and its background actors. The discovery service's code is published in
+[its own repository](https://github.com/polis-sites/discovery-service), which doesn't take contributions yet. Outside
+contributions are accepted only for the files in this repository.
 
 ## Support
 

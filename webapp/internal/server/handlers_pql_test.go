@@ -34,6 +34,31 @@ func pqlRequest(t *testing.T, s *Server, pathTail, accept string) (int, map[stri
 	return w.Code, resp
 }
 
+// A site at localhost names the sentence it ran, as a hosted site does:
+// "localhost" is no domain the grammar takes as a scope, and the answer used to
+// say "query":"" beside a filled-in "parsed".
+func TestStreamPQL_JSONEnvelope_LocalhostNamesTheSentence(t *testing.T) {
+	s := newConfiguredServer(t)
+	s.BaseURL = "http://localhost:8765"
+	code, body := pqlRequest(t, s, "all+posts+by+date", "application/json")
+	if code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %v", code, body)
+	}
+	if body["query"] != "all posts from localhost by date" {
+		t.Errorf("query = %q, want %q", body["query"], "all posts from localhost by date")
+	}
+	if body["url"] != "/pql/all+posts+by+date" {
+		t.Errorf("url = %v, want /pql/all+posts+by+date", body["url"])
+	}
+	if body["tenant"] != "localhost" {
+		t.Errorf("tenant = %v, want localhost", body["tenant"])
+	}
+	parsed, _ := body["parsed"].(map[string]interface{})
+	if parsed["scope"] != "@localhost" {
+		t.Errorf("parsed.scope = %v, want @localhost", parsed["scope"])
+	}
+}
+
 func TestStreamPQL_MethodNotAllowed(t *testing.T) {
 	s := newConfiguredServer(t)
 	req := httptest.NewRequest(http.MethodPost, "/pql/all+posts+by+date", nil)

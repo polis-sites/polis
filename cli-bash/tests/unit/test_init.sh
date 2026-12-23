@@ -302,7 +302,32 @@ test_init_private_modes_under_open_umask() {
 }
 
 # Run tests
+# Test: init on a localhost address doesn't send the site to register (nothing
+# outside this computer can reach it), and says how to publish it later
+test_init_localhost_hint() {
+    setup_test_env "init_localhost_hint"
+    trap teardown_test_env EXIT
+
+    local out
+    out=$(POLIS_BASE_URL="http://localhost:8765" "$POLIS_BIN" init 2>&1)
+    assert_exit_code 0 "$?" || return 1
+    if echo "$out" | grep -q "polis register"; then
+        echo "  init on localhost suggests polis register:" >&2
+        echo "$out" >&2
+        return 1
+    fi
+    echo "$out" | grep -q "only this computer can reach it" || { echo "  no 'only this computer' line:" >&2; echo "$out" >&2; return 1; }
+    echo "$out" | grep -q "To publish it later" || { echo "  no 'To publish it later' line" >&2; return 1; }
+
+    # A public address still gets the register hint
+    teardown_test_env
+    setup_test_env "init_public_hint"
+    out=$(POLIS_BASE_URL="https://alice.example.com" "$POLIS_BIN" init 2>&1)
+    echo "$out" | grep -q "register with: polis register" || { echo "  a public site lost its register hint:" >&2; echo "$out" >&2; return 1; }
+}
+
 run_test "Init Private Modes Under An Open Umask" test_init_private_modes_under_open_umask
+run_test "Init On Localhost Does Not Suggest Register" test_init_localhost_hint
 run_test "Init Keeps The Key Out Of An Existing Repository" test_init_existing_gitignore
 run_test "Write Active Theme Accepts Both Forms" test_write_active_theme_accepts_both_forms
 run_test "Random Theme Never Reserved" test_random_theme_never_reserved

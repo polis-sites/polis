@@ -29,8 +29,8 @@ check that enforces it are under [Sign your work](#sign-your-work-the-dco).
 
 The [tests workflow](https://github.com/polis-sites/polis/actions/workflows/tests.yml) runs on every push and pull
 request here: the Go CLI's and the server's tests (on Linux and macOS) and the bash CLI's (on Linux). It runs what
-this repository holds; the hosted service and the discovery service are not published, and their tests run in the
-private repository before each release.
+this repository holds; the hosted service is not published, and its tests run in the private repository before each
+release. The discovery service runs its own tests in its own repository.
 
 ### The version stamp
 
@@ -65,7 +65,7 @@ polis has five main components:
 | `webapp/` | Go | Active | The server: the owner app (at `/_/`) and the site's API (`/v1`). polis.pub's hosted service is built on it, but the hosted service's own code is not in the public repository |
 | `cli-bash/` | Bash | A maintained subset of the Go CLI | The original CLI. It gets correctness and security fixes, and may not receive every other update; its version number tracks the Go CLI's, not its capability |
 | `sdk/` | JavaScript | Active | The npm packages `@polis-pub/sdk` (read and write a site over `/v1`) and `@polis-pub/next` (Next.js) |
-| Discovery Service | TypeScript | Active (closed for now) | Hono server for discovery coordination. Source not yet in the public repo. The [DS API reference](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md) is the stable public contract. |
+| Discovery Service | TypeScript | Active, in its own repository | [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service): the Hono server at `ds.polis.pub`. The [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) is the stable public contract. |
 
 **Key dependency rule:** The Go CLI (`cli-go/pkg/`) owns all core packages. The webapp imports from the CLI, never the reverse.
 
@@ -253,9 +253,9 @@ Each package has its own README and CHANGELOG; `@polis-pub/sdk` also has an AGEN
 
 ## Discovery Service
 
-The DS source is not part of the public repo at this time, so contributions to the DS itself are not yet accepted via pull request. Issues, API-contract feedback, and proposed event-stream additions are welcome — open an issue.
+The DS has its own repository, [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service). It does not take pull requests yet. Issues, API-contract feedback and proposed event-stream additions are welcome there.
 
-See the [DS API reference](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/api-reference.md) and [stream architecture doc](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/stream-architecture.md) for the stable public contract.
+See the [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) and [stream architecture doc](https://github.com/polis-sites/polis/blob/main/docs/ds/developer/stream-architecture.md) for the stable public contract.
 
 ## Licensing
 
@@ -320,8 +320,8 @@ A check on every pull request fails when a commit has no sign-off from its autho
 ## What polis.pub runs
 
 polis.pub runs the code in this repository and also hosting code that is not published: the multi-tenant
-hosted service (accounts, sign-up, sign-in mail), its background actors, and the discovery service at
-ds.polis.pub. Outside contributions are merged only into the published parts, which are the files in this
+hosted service (accounts, sign-up, sign-in mail) and its background actors. It also runs the discovery service at
+ds.polis.pub, whose code is in [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service). Outside contributions are merged only into the published parts, which are the files in this
 repository.
 
 ## Pull Request Process

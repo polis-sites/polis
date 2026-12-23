@@ -425,6 +425,55 @@ Original body.`
 	}
 }
 
+// ⛔ A comment update whose version history cannot record the new version
+// answers with an error envelope saying so (version_history_failed, a fixed
+// message with no path in it), and the signed comment is still saved: the
+// history failure comes after the write, never in its place.
+func TestHandleCommentUpdateReportsAVersionHistoryItCouldNotWrite(t *testing.T) {
+	mux, siteDir, apiKey := testSetup(t)
+
+	rel := "content/pub.polis.core/comment/20260301/test-comment.md"
+	full := filepath.Join(siteDir, rel)
+	if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	original := "---\ntitle: Re: hello\ntype: comment\npublished: 2026-03-01T00:00:00Z\nauthor: test.example.com\n" +
+		"generator: polis-cli-go/dev\nin-reply-to:\n  url: https://alice.polis.pub/posts/20260301/hello.md\n" +
+		"  root-post: https://alice.polis.pub/posts/20260301/hello.md\ncurrent-version: sha256:deadbeef\n" +
+		"version-history:\n  - sha256:deadbeef (2026-03-01T00:00:00Z)\nsignature: fake\n---\n\nOriginal body."
+	if err := os.WriteFile(full, []byte(original), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// The history's directory cannot be made: a file stands where it goes.
+	if err := os.WriteFile(filepath.Join(filepath.Dir(full), ".versions"), []byte("not a directory"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	body := jsonBody(t, map[string]any{"path": rel, "markdown": "Edited via the v1 API."})
+	req := httptest.NewRequest(http.MethodPost, "/v1/content/pub.polis.comment/actions/update", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+apiKey)
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+
+	if w.Code < 400 {
+		t.Fatalf("a comment update whose history failed answered %d, want an error: %s", w.Code, w.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(w.Body).Decode(&resp); err != nil {
+		t.Fatal(err)
+	}
+	inner, _ := resp["error"].(map[string]any)
+	msg, _ := inner["message"].(string)
+	if w.Code != http.StatusInternalServerError || resp["status"] != "error" || inner["code"] != "version_history_failed" || !strings.Contains(msg, "version history could not record this version") {
+		t.Errorf("want an error envelope naming the comment and its history; got %v", resp)
+	}
+	data, _ := os.ReadFile(full) //nolint:gosec // G304: the test's own site
+	if !strings.Contains(string(data), "Edited via the v1 API.") {
+		t.Error("the signed comment was not saved")
+	}
+}
+
 // Without a Bearer token the comment update route must be rejected (401), not
 // reach the engine.
 func TestHandleCommentUpdateRequiresAuth(t *testing.T) {

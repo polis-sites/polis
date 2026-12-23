@@ -4,8 +4,6 @@
 
 Authoritative specification for polis policy rules (v2, current).
 
-> **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. For Layer 3, this page is the public statement of what they implement.
-
 This document exists so that the layered model and verb-by-layer matrix do
 not have to be re-derived from code. If something in the implementation
 disagrees with this document, the implementation is the source of truth for
@@ -93,12 +91,12 @@ administrative firewall vocabulary.
 
 | Content type | Valid verbs | What each means | Evaluator |
 |---|---|---|---|
-| `pub.polis.post` | `allow`, `deny` | Admit post announcement to stream | `isBlocked` in `discovery-service/core/stream.ts` |
+| `pub.polis.post` | `allow`, `deny` | Admit post announcement to stream | `isBlocked` in [`discovery-service/core/stream.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/stream.ts) |
 | `pub.polis.comment` | `allow`, `deny` | Admit comment announcement to stream | same |
 | `pub.polis.follow` | `allow`, `deny` | Admit follow announcement to stream | same |
 | `pub.polis.site` | `allow`, `deny` | Admit site-registration announcement to stream | same |
 | any other `pub.polis.*` type (tag, attestation, actor, …) | `allow`, `deny` | Admit that announcement to stream | same |
-| `pub.polis.listing` | `allow`, `deny` | ⭐ **Not ingestion: promotion.** Whether the DS puts a site forward in its directory and its all-of-polis reads. ⛔ **Unmatched = unlisted** | `listingFilterFromPolicies` in `discovery-service/core/listing.ts` |
+| `pub.polis.listing` | `allow`, `deny` | ⭐ **Not ingestion: promotion.** Whether the DS puts a site forward in its directory and its all-of-polis reads. ⛔ **Unmatched = unlisted** | `listingFilterFromPolicies` in [`discovery-service/core/listing.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/listing.ts) |
 | `pub.polis.comment` | `bless`, `review` | ⚠️ **Parsed and stored, never applied** — see *Why bless/review appear here* | no evaluator |
 
 **Listing (`pub.polis.listing`).** A DS keeps every registered site, its
@@ -133,7 +131,7 @@ itself, and fall back to its own seeded blessing rows when that fetch failed.
 **It no longer decides a blessing for anyone:** registering a comment records a
 pending request and wakes the post author, whose own site applies these verbs
 (Layer 1). The seeded `bless` rows still ship — in the DS's default operator
-rules (`DS_DEFAULT_OPERATOR_RULES` in `discovery-service/core/policy.ts`, the
+rules (`DS_DEFAULT_OPERATOR_RULES` in [`discovery-service/core/policy.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/policy.ts), the
 one declaration, from which the `ds_operator_policies` seed and the in-memory
 fallback for an empty table are both made) — and the operator parser still
 accepts `bless`/`review`, but
@@ -418,7 +416,7 @@ Seeded on fresh DS install:
 'allow pub.polis.listing from all'
 ```
 
-Source: the seed `INSERT INTO ds_operator_policies` in `discovery-service/schema/postgres.sql`, applied only when the table is empty.
+Source: the seed `INSERT INTO ds_operator_policies` in [`discovery-service/schema/postgres.sql`](https://github.com/polis-sites/discovery-service/blob/main/schema/postgres.sql), applied only when the table is empty.
 
 ## FAQ
 
@@ -465,6 +463,6 @@ several type+verb combinations that looked valid but had no evaluator.
 - `docs/cli/user/policies.md` — user-facing policy reference
 - `docs/general/security/security-model.md` — overall security model
 - `cli-go/pkg/policy/` — Go parser + evaluator
-- The discovery service's TypeScript parser and evaluator (its source is not public)
+- [`discovery-service/core/policy.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/policy.ts) — the discovery service's TypeScript parser and evaluator
 - [`docs/signet/spec/license.md`](../../signet/spec/license.md) — the **outbound** licence
   (`pub.polis.license`). Not policy; see the callout in the TL;DR.

@@ -24,8 +24,7 @@
 //	spec      — docs/general/reference/pql.md
 //	vocab     — docs/general/reference/pql-vocabulary.json (canonical) + pql-golden.jsonl
 //	Go parser — this file
-//	TS parser — the discovery service's (its source is not published; its
-//	            /pql/ is docs/ds/developer/pql-json-api.md)
+//	TS parser — https://github.com/polis-sites/discovery-service/blob/main/core/pql.ts
 //
 // =============================================================================
 //
@@ -322,6 +321,32 @@ func matchSequence(tokens []string, start int, seq []string) bool {
 // Compose is the inverse of Parse: a Filter -> PQL sentence (space-separated).
 // Returns an error for an invalid Filter.
 func Compose(f *Filter) (string, error) {
+	return compose(f, "")
+}
+
+// ComposeRun is the sentence a site ran, for its answer's "query": Compose,
+// except that the site's own scope (defaultScope, "@" + its host) is named as
+// the host even when the host is not a domain the grammar accepts as a scope.
+// ⚠️ A site at localhost (or any single-label host) is the case: "localhost" has
+// no dot, so Compose refuses "@localhost", and the answer said "query":"" while
+// its "parsed" was filled in. The sentence then names what ran ("all posts from
+// localhost by date") but would not parse back; the answer's "url" is the form to
+// follow. Any other invalid Filter still returns "".
+func ComposeRun(f *Filter, defaultScope string) string {
+	host := ""
+	if f != nil && defaultScope != "" && f.Scope == defaultScope && strings.HasPrefix(defaultScope, "@") {
+		host = strings.TrimPrefix(defaultScope, "@")
+	}
+	sentence, err := compose(f, host)
+	if err != nil {
+		return ""
+	}
+	return sentence
+}
+
+// compose is Compose; siteHost, when set, is the host the Filter's scope names
+// ("@" + siteHost), which is then written as given rather than checked.
+func compose(f *Filter, siteHost string) (string, error) {
 	if f == nil {
 		return "", fmt.Errorf("pql: nil filter")
 	}
@@ -347,6 +372,9 @@ func Compose(f *Filter) (string, error) {
 	}
 
 	scopeTokens, err := scopeToTokens(f.Scope)
+	if err != nil && siteHost != "" && f.Scope == "@"+siteHost && !strings.ContainsAny(siteHost, " \t\n/") {
+		scopeTokens, err = []string{siteHost}, nil
+	}
 	if err != nil {
 		return "", err
 	}

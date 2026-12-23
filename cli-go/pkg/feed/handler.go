@@ -10,7 +10,7 @@
 //
 // Trail across files (DS-to-stream, continuous sync):
 //   producer       — webapp/internal/server/sync.go: runUnifiedSync()
-//   DS endpoint    — the discovery service's GET /v1/stream (its source is not published; docs/ds/developer/api-reference.md)
+//   DS endpoint    — the discovery service's GET /v1/stream (https://github.com/polis-sites/discovery-service)
 //   transformer    — this file (FeedHandler.Process)
 //   cursor + cache — cli-go/pkg/stream/store.go (Store)
 //

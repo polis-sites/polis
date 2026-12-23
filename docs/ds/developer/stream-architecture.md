@@ -50,7 +50,7 @@ Seven principles governed every decision in this system.
 There are no server-side follower tables, friend graphs, or activity feeds. An event is
 `id`, `type`, `created_at`, `actor`, `signature` and `payload`, plus three provenance facts
 recorded when it was accepted (`signed_by`, `principal`, `authority` — see the
-[API reference](api-reference.md)).
+[API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md)).
 Everything else—follower counts, activity timelines, notification badges—is computed
 client-side from the raw event sequence. (The service's one follow read,
 `GET /v1/relationships/followed`, is computed from the same events at query time; it keeps no
@@ -220,7 +220,7 @@ JSON.stringify({ type: eventType, payload: payloadObject })
 
 For side-effect events, the signature is the one on the request that caused it (e.g. a
 blessing grant's). An event caused by a registration is served without one: the
-[API reference](api-reference.md) lists them under `GET /v1/stream`.
+[API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) lists them under `GET /v1/stream`.
 
 ### Third-Party Event Types
 
@@ -368,8 +368,8 @@ data outside the unified sync boundary (posts from unfollowed domains).
 
 Today a site uses exactly one discovery service (`DISCOVERY_SERVICE_URL`), but the
 layout leaves room for more than one, should a site ever connect to several. That is an
-aspiration with no design yet: it needs people wanting it, and the discovery service's
-source being open. Each
+aspiration with no design yet: it needs people wanting it, now that the discovery service's
+source is open. Each
 service has its own event sequence with its own cursor space. Namespacing by domain
 prevents cursor collisions. No hashing—the domain name is the directory name, readable
 and debuggable.
@@ -418,7 +418,7 @@ without requiring centralized approval.
 | 1. Registration gate | Actor must be registered with discovery service | `POST /v1/stream` and the Service mutation handlers |
 | 2. Signature verification | Ed25519 signature over canonical payload | `POST /v1/stream` |
 | 3. Namespace restriction | `pub.polis.*` types restricted to server-side emission, except follow and actor-registry events | `POST /v1/stream` validation |
-| 4. Rate limiting | events per hour per actor ([stream publish](api-reference.md#per-domain-limits)) | `POST /v1/stream` |
+| 4. Rate limiting | events per hour per actor ([stream publish](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits)) | `POST /v1/stream` |
 | 5. Payload constraints | JSON object, < 8KB serialized | `POST /v1/stream` validation |
 | 6. Operator controls | Allow/deny policy rules, event purging | Admin handlers; every emission |
 | 7. Community reporting | (Deferred—designed but not yet implemented) | — |
@@ -432,7 +432,7 @@ Operators have three control surfaces:
   order, first match wins (e.g. `deny all from all at spam.example.com`). A denied event is
   not recorded, whether it came from a Service mutation or `POST /v1/stream`. Blocking a
   domain is a convenience that writes exactly that rule. See the
-  [configuration guide](../admin/configuration.md#admin-api).
+  [configuration guide](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md#admin-api).
 - **Purge events** — hard-delete events by actor, type, or time range
 - **Public policy statements** — the rules are published at `/policies/rules.jsonl`
   (e.g. `allow pub.polis.comment from all`), so clients and other services can see the
@@ -482,7 +482,8 @@ the operator, no protocol changes.
 
 ⚠️ **This one is an aspiration, not a design.** One discovery service runs today,
 `ds.polis.pub`, and a site uses exactly one. Nothing is designed for several. Two things come
-first: people wanting it, and the discovery service's source being open.
+first: people wanting it, and the discovery service's source being open. The source is open now;
+the first is not true yet.
 
 Community A runs a permissive discovery service: any registered site can publish any
 event type. Community B runs a strict service: its policy allows approved event types and
@@ -508,7 +509,7 @@ access.
 | Document | Relationship |
 |----------|-------------|
 | [Vision](../../general/vision.md) | The philosophical foundation—why content ownership isn't enough, why social needs to work differently |
-| [DS API Reference](api-reference.md) | The formal API contract for both the Service and Stream—endpoint definitions, request/response schemas, error codes |
+| [DS API Reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) | The formal API contract for both the Service and Stream—endpoint definitions, request/response schemas, error codes |
 | [Security Model](../../general/security/security-model.md) | The cryptographic foundations—Ed25519 key management, signature verification, trust model |
 
 ---

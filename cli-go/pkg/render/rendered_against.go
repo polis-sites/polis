@@ -30,7 +30,8 @@ type renderedAgainst struct {
 // installed in its bundle (each file the reference payload ships for them,
 // read from the site), the shared theme files, the shape and widget
 // versions the pages name, and the version of the fonts a site serves
-// (pkg/webfont), which every v5 page names.
+// (pkg/webfont), which every v5 page names, and the deployment's UGCOutside
+// when it sets one.
 //
 // ⛔ NOT a shape version. Deploys have changed v5.css, v5.js and person.html
 // without moving V5ShapeVersion, so a version alone said "nothing changed"
@@ -47,6 +48,12 @@ func PayloadDigest(site storage.Site) string {
 	h := sha256.New()
 	fmt.Fprintf(h, "shape\x00%s\x00theme\x00%s\x00widget\x00%s\x00v4\x00%s\x00v5\x00%s\x00fonts\x00%s\x00",
 		shape, themeName, WidgetVersion, bundle.StreamShapeVersion, bundle.V5ShapeVersion, webfont.Version)
+	// A deployment that marks its sites' links out as user content (UGCOutside)
+	// draws different pages, so setting or changing it re-renders them. Unset,
+	// the digest is what it was before the setting existed.
+	if UGCOutside != "" {
+		fmt.Fprintf(h, "ugc-outside\x00%s\x00", UGCOutside)
+	}
 
 	const core = "pub.polis.core"
 	dirs := []string{"themes/_shared"}

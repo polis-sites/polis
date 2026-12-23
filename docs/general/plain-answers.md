@@ -95,6 +95,13 @@ the directory lists every site, so some of what it shows is commercial or empty.
 a site when someone reports it, and a person makes every decision. As of launch, no site has been
 removed.
 
+On polis.pub, every link in a site's posts and comments that leaves polis.pub is marked
+`rel="nofollow ugc"`, so it passes no search credit to wherever it points. That's the usual rule
+for user-generated content, and it applies to every site alike: it takes away the reason to sign up
+just to place links, without polis.pub judging any one site. A link to another polis.pub site is
+left as written, and so is every link on a site you run yourself. It changes how pages are drawn,
+never what you signed.
+
 To report a polis.pub site, write to [abuse@polis.pub](mailto:abuse@polis.pub) with its address.
 
 **A site you run yourself, polis.pub cannot take down.** It does not host it. ds.polis.pub can
@@ -124,8 +131,8 @@ download their site and key at any time, and host it themselves. And:
 - **Your address would change.** A polis.pub site's identity is `<name>.polis.pub`. Your
   posts and their signatures survive a move, but other sites know you by the old address.
 - **Conversation would need another discovery service.** A comment reaches its post's author
-  only through one for now (see the next answer). The discovery service's API is documented, but
-  its source is not public, and no second one runs. That is the biggest gap between polis's
+  only through one for now (see the next answer). The discovery service's source and API are
+  public, but it is not packaged for others to run yet, and no second one runs. That is the biggest gap between polis's
   design and polis today. See the [roadmap](roadmap.md).
 
 Deeper: [what works without a discovery service](concepts/without-a-discovery-service.md) ·
@@ -153,7 +160,7 @@ of three groups:
 
 There is one discovery service, `ds.polis.pub`, and a site uses exactly one. Several are an
 aspiration with no design yet. Two things come first: people wanting it, and the discovery
-service's source being open. Neither is true today.
+service's source being open. The source is open now; the first is not true yet.
 
 Deeper: [what works without a discovery service](concepts/without-a-discovery-service.md) ·
 [roadmap](roadmap.md).

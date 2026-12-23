@@ -147,7 +147,7 @@ func (s *Server) handleStreamPQL(w http.ResponseWriter, r *http.Request) {
 	}
 	inner := page
 
-	sentence, _ := pql.Compose(filter)
+	sentence := pql.ComposeRun(filter, defaultScope)
 	envelope := map[string]interface{}{
 		"version": "pql.v1",
 		"query":   sentence,

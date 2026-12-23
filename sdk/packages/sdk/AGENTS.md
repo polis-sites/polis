@@ -49,7 +49,7 @@ await polis.getFollowing();      // whom the site follows
 await polis.getLatest();         // the latest from all of polis
 polis.licenseNotice(post);       // the terms line a page showing the post must carry
 polis.renderType(type, fn); polis.render(post);   // your renderer for a content type
-polis.projectionFile();          // the file your website serves to confirm it displays the site
+polis.projectionFile();          // the file your website serves to confirm it displays the site (this site)
 await polis.route('/writing/my-post'); // a catch-all route's answer: the post, a 308, or null (see below)
 ```
 
@@ -87,9 +87,8 @@ to match them. Sanitize as polis does: never let `style` from a post through.
 Three levels, pick one:
 
 1. **Drop-in**: render `<div data-polis-widget="reply" data-author="<site domain>" data-post-url="<post url>">`
-   and load polis's widget (`@polis-pub/next`'s `<PolisComments>` does both). Style it with CSS custom
-   properties (`--text`, `--site-text`, `--site-mid`, `--surface`, `--font-ui`, `--font-content`) and
-   `::part()` (`reply`, `go`, `fol`, `field`, …).
+   and load polis's widget (`@polis-pub/next`'s `<PolisComments>` does both). Style it with the CSS custom
+   properties below and `::part()` (`reply`, `go`, `fol`, `field`, …).
 2. **Drop-in plus events**: the same, and listen for the `polis:*` events.
 3. **Headless**: `import { social } from '@polis-pub/sdk'` (browser only): `social.detectState(author)`,
    `social.connectURL(readerSite, location.href, author)`, `social.publishComment(...)`,
@@ -99,12 +98,30 @@ Three levels, pick one:
 A reader comments **as their own polis site**: they connect once per website, their site asks them, and the
 token it gives is good only on your website's origin.
 
+The widget's style tokens. Set them on the widget's element; one you leave out is made from your page's own text
+colour, so the box is readable on a dark page or a light one either way.
+
+| Token | What it colours |
+|---|---|
+| `--text` | what the reader types, and the text colour everything else falls back to |
+| `--text-soft` | a sentence polis says in the box |
+| `--text-muted` | labels, notes, placeholders, the quiet links |
+| `--chip` | the reply box's background: set it with `--text`, so the two contrast |
+| `--surface` | a one-line field's background, inside the box |
+| `--site-text` | the buttons' words |
+| `--site-mid` | the buttons' border |
+| `--site-soft`, `--site-line`, `--site` | Follow's background, its border once following, and that border on hover |
+| `--accent-2` | the focus outline |
+| `--font-ui`, `--font-content`, `--font-mono` | the buttons and notes, the reply itself, the labels |
+
 ## Webhooks: rebuild when the owner publishes
 
 The owner (or their agent) subscribes your route to `all posts from me` on their site
 (`POST /v1/site/webhooks`, or "notify my website when I post" to their agent). Each delivery is a signed
 POST: verify it with `verifyWebhook(rawBody, req.headers.get('polis-signature'), secret)` before anything
-else, answer 200 quickly, then do the work. It carries no content: call `getPost` for that.
+else, answer 200 quickly, then do the work. It carries no content: call `getPost` for that. To test your route,
+`signWebhook(secret, rawBody)` makes the header a real delivery carries: POST `{"id":"test-1","event":"ping"}`
+with `Polis-Signature` set to it.
 
 With Next.js, keep Cache Components off (no `cacheComponents` in `next.config`; new apps have it on): see
 `@polis-pub/next`'s README for why.
@@ -115,8 +132,12 @@ neither: a new deployment renders every page from the current code.
 
 ## Being the authorised display
 
-Serve `projectionFile({ posts: '/polis/post' })` at `/.well-known/polis-projection`, and put
-`<link {...relMe(site)} />` in your pages' head: the site's own pages link your website with `rel="me"`, and
+Serve `polis.projectionFile()` at `/.well-known/polis-projection`: it names the site `createPolis` was given
+(`polis.projectionFile({ posts: '/polis/post' })` adds a landing route, as `@polis-pub/next`'s README does). The top-level
+`projectionFile(...sites)` is for a website that displays several sites, and names only the sites you pass it: called
+with options alone it names none, and polis.pub refuses the website. Put the `rel="me"` link to the site in your
+pages' head: `<link {...relMe(site)} />` in JSX, or `<link rel="me" href="https://you.polis.pub">` written by hand
+in HTML (the same link): the site's own pages link your website with `rel="me"`, and
 this is the link back, so the two are shown to be one person's both ways. (While the site authorises your website,
 its `did.json` names it in `alsoKnownAs`.) While the owner's site is
 projected to your website, polis.pub serves none of the site's post pages: a request for one answers **one

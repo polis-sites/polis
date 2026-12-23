@@ -3,8 +3,6 @@
 *For* [Developers](../../README.md#building-on-polis) — *About* [Content](../README.md#content) — *Kind* [Spec](../../README.md#kinds-of-page) — *Code* [`cli-go/pkg/pql`](../../../cli-go/pkg/pql) — *See also* [concept](../concepts/shapes.md) · [reference](../../ds/developer/pql-json-api.md)
 
 > See also: [shapes](../concepts/shapes.md) (the public pages whose views are PQL sentences) and [policy-grammar.md](policy-grammar.md) (the sibling grammar PQL is intentionally aligned with).
->
-> **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. The [PQL JSON API](../../ds/developer/pql-json-api.md) is the public contract for its `/pql/`, and the shared [`pql-golden.jsonl`](pql-golden.jsonl) holds its parser to the same grammar as the Go one.
 
 PQL is the sentence grammar behind every list view in polis: each view
 in the owner app's gather and write is a PQL sentence run on `/v1/query`,
@@ -342,7 +340,7 @@ address stay as they were, the site's identity. The instance keeps these in a ca
 so reading them fetches nothing. On the tenant webapp `items` are rendered content
 items; on the DS `items` are raw stream events (and there is no
 `tenant` field). Full developer reference:
-[`../ds/developer/pql-json-api.md`](../../ds/developer/pql-json-api.md).
+[`../ds/developer/pql-json-api.md`](https://github.com/polis-sites/discovery-service/blob/main/docs/pql-json-api.md).
 
 ## Reserved tokens
 
@@ -390,7 +388,7 @@ new vocabulary term: add a row to the parser's lookup tables.
 (qualifiers, types, relations, scope atoms, modifiers, handle pattern)
 are mirrored in [`pql-vocabulary.json`](pql-vocabulary.json), which every
 parser embeds/loads — the Go parser (`cli-go/pkg/pql`) and the DS
-TypeScript parser (`discovery-service/core/pql.ts`). Both assert against the shared
+TypeScript parser ([`discovery-service/core/pql.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/pql.ts)). Both assert against the shared
 golden corpus [`pql-golden.jsonl`](pql-golden.jsonl) so the grammar can
 never drift between languages. When you add a vocabulary term, edit the
 JSON + add a golden line; the parsers pick it up and the cross-language
@@ -414,13 +412,13 @@ Parser implementations (all assert against the shared
 [`pql-golden.jsonl`](pql-golden.jsonl) + [`pql-vocabulary.json`](pql-vocabulary.json)):
 
 - **Go** — `cli-go/pkg/pql/` (a site's `/pql/` and `/v1/query`; `TestGoldenCorpus`, `TestVocabularyMatchesCanonical`)
-- **TS** — `discovery-service/core/pql.ts` (DS `/pql/` endpoint; `core/pql.test.ts`)
+- **TS** — [`discovery-service/core/pql.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/pql.ts) (DS `/pql/` endpoint; `core/pql.test.ts`)
 
 The server parses every sentence; no page carries a parser of its own.
 
 Endpoints: tenant `GET /pql/<sentence>`
 (`webapp/internal/server/handlers_pql.go`); discovery service
-`GET /pql/:sentence` (`discovery-service/server/src/index.ts` →
+`GET /pql/:sentence` ([`discovery-service/server/src/index.ts`](https://github.com/polis-sites/discovery-service/blob/main/server/src/index.ts) →
 `pqlToStreamQueryFilters` in `core/handlers/stream.ts`).
 
 This doc is the one place the grammar is written in prose. It was

@@ -196,14 +196,25 @@ signature: %s
 	// Update the version history side-car. Lazy-init a base from the prior content
 	// for comments published before side-cars existed, so the blessed/prior version
 	// remains reconstructable.
+	// ⛔ A failure is reported once the rest of the republish is done
+	// (publish.ErrVersionHistory), never only warned about: a blessing pins the
+	// hash of the version that was blessed, and a version the history does not
+	// hold can never be extracted.
+	var historyErr error
 	versionsKey := verhist.VersionsKey(commentPath, ".versions")
 	if _, statErr := site.Store().Stat(context.Background(), versionsKey); errors.Is(statErr, fs.ErrNotExist) && oldHash != "" {
-		if err := verhist.InitializeHistory(site, versionsKey, commentPath, oldBody, oldHash, published); err != nil {
-			_ = err // non-fatal
-		}
+		historyErr = verhist.InitializeHistory(site, versionsKey, commentPath, oldBody, oldHash, published)
 	}
-	if err := verhist.AppendHistory(site, versionsKey, commentPath, oldHash, newHash, updateTimestamp, oldBody, newBody); err != nil {
-		_ = err // non-fatal; version history is best-effort
+	if err := verhist.AppendHistory(site, versionsKey, commentPath, oldHash, newHash, updateTimestamp, oldBody, newBody); err != nil && historyErr == nil {
+		historyErr = err
+	}
+	// done is every return from here on: the comment is written and signed,
+	// so a history failure comes back with the result, never in its place.
+	done := func(r *RepublishResult) (*RepublishResult, error) {
+		if historyErr != nil {
+			return r, fmt.Errorf("the comment %s is saved and signed as %s, but %w: %v", commentPath, r.Version, publish.ErrVersionHistory, historyErr)
+		}
+		return r, nil
 	}
 
 	// Keep the private pending/denied copy in sync so a later MoveComment doesn't
@@ -231,11 +242,11 @@ signature: %s
 	result.Discovery = announce.Skipped
 	dsURL, base := resolveDiscovery(cfg)
 	if dsURL == "" || base == "" {
-		return result, nil // DS not configured — local-only republish
+		return done(result) // DS not configured — local-only republish
 	}
 	if !discovery.IsRegisteredLocally(site, dsURL) {
 		result.Deferred = true
-		return result, nil
+		return done(result)
 	}
 
 	meta := &CommentMeta{
@@ -263,7 +274,7 @@ signature: %s
 		result.RegisterError = err.Error()
 	}
 	if pending || err != nil {
-		return result, nil // non-fatal, mirroring RepublishPost
+		return done(result) // non-fatal, mirroring RepublishPost
 	}
 
 	// A still-pending comment that the DS now grants transitions to blessed (the
@@ -275,7 +286,7 @@ signature: %s
 		}
 	}
 
-	return result, nil
+	return done(result)
 }
 
 // IsEditedSinceBlessing reports whether a blessed comment's live version has

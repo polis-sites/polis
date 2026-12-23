@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.76.0] - 2026-12-22
+
+**The discovery service's source is public**, at [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service), so anyone can read what it does with what your site sends it. A site that has published content can now leave the service. Replying from someone else's site works for a reader who hasn't connected to it yet, and republishing a comment no longer hides a failure to record its version.
+
+### Added
+
+- **[All] The discovery service's source is public.** [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service) is the code `ds.polis.pub` runs, unedited, under the AGPL-3.0. It is published so you can see what the service does with your data. It is not packaged for others to run yet, and it doesn't take pull requests yet; issues are welcome. `https://ds.polis.pub/health` says which version it runs, with a hash of each source folder, which you can [compare with the published source](docs/ds/what-it-knows.md#checking-what-runs); that page also says what this can't prove. Its API reference, PQL over HTTP, configuration and deployment pages moved there; the old addresses point to them.
+- **[Docs] What polis.pub signs as you.** [Who holds your key](docs/general/security/who-holds-your-key.md#what-the-software-signs-as-you) lists every case in which the hosted software signs with a site's key, and which software does it.
+- **[Docs] Moving to your own domain.** [The guide to moving off polis.pub](docs/general/guides/move-off-polis-pub.md) says how to put the site at your own domain on GitHub Pages and on Vercel.
+- **[Docs] Testing a webhook.** [The guide to showing your posts on your own website](docs/general/guides/your-own-website.md) shows how to send your handler a signed test delivery with the SDK's `signWebhook`, and says which steps can't be done on `localhost`. Its example no longer draws a post's title twice.
+
+### Changed
+
+- **[Webapp] On polis.pub, links that leave polis.pub are marked `rel="nofollow ugc"`** in every site's own posts and comments, so they pass no search credit. Links between polis.pub sites are left as written, and so is every link on a site you run yourself. Only how pages are drawn changes, never what you signed.
+- **[CLI] `polis init` for a site at `localhost` says what to do next there**, in the Go and bash CLIs: how to see the site on your computer and how to publish it later. It used to tell you to deploy it and run `polis register`, though nobody else can reach that address.
+- **[CLI] `polis branch` names both next steps**, a static host or a remote instance of your own (experimental), and says the recovery key is needed only for the second.
+- **[Docs] [What the discovery service knows about you](docs/ds/what-it-knows.md)** was checked line by line against the service's code, corrected, and now links each claim to the file that makes it true.
+
+### Fixed
+
+- **[All] A site that has published content can unregister.** The discovery service refused with an error, and the site stayed registered. `polis unregister` now removes the registration. The records of what you published stay, with the public keys they are checked against; to take a post or comment out of the service's answers, run `polis unpublish` on it. This is a change in the service, so it works from any version. See [registration and privacy](docs/general/security/registration-and-privacy.md#what-happens-when-you-unregister).
+- **[Webapp] Replying from someone else's site works for a reader who hasn't connected to it yet.** The reply box asked the reader's own site to come back to an address it refused, so the reader landed in their own app and the reply was never sent. A connect that is refused now says so. A reply being written stays in the box until it is published, and the box is readable on a website that sets only some of its colours. (Widget 1.8.2.)
+- **[CLI] Republishing a comment says so when its version history can't record the new version.** It reported success, and the version a post's author had blessed could become impossible to recover. The comment is still saved and signed, and the command exits with an error naming the comment and its version. On the site's API, a post or comment write answers `version_history_failed` in this case instead of a bare `internal_error`.
+- **[CLI] `polis validate` names a comment as a comment** when its version history lacks the current version. It told you to republish "the post".
+- **[All] The discovery service lists a post under its site's domain** when the site signed it with an email address as the author.
+- **[Webapp] A query answered by a site at `localhost` names the sentence it ran.** Its `query` was empty.
+- **[Docs] The v5 style guide** no longer states rules the stylesheet doesn't have, and warns which class names in a post pick up the page's own styles.
+
 ## [0.75.0] - 2026-12-22
 
 A release about **a signature that can be seen being used again.** What polis signs when it registers a post, comment, tag, attestation or site with the discovery service now includes the time it was signed, so a copy of an earlier registration can no longer undo what its author did later; the discovery service refuses such a copy and no longer publishes those signatures. **If you run your own site, upgrade.** `polis validate` of a whole site over the network checks its newest 300 items by default and never reports a refusal as a finding. In write, the comments waiting for your blessing show up again, and the bash CLI's blessing commands work again.

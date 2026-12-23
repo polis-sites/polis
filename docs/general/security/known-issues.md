@@ -152,8 +152,6 @@ The precise version is in the [security model](security-model.md#what-a-signatur
   signature rather than one over the event. A compromised service could invent an event (a follow, a post
   announcement). The `require_author_signatures` setting has no effect yet. [Security model, *Discovery Service
   Trust*](security-model.md#discovery-service-trust).
-- **A site that has published content can't unregister.** The discovery service refuses, and the site stays
-  registered. [Registration and privacy](registration-and-privacy.md#what-happens-when-you-unregister).
 
 ---
 

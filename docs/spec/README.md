@@ -29,7 +29,7 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 - **Reading a site:** [`.well-known/polis`](well-known-polis.md), [`index.jsonl`](index-jsonl.md),
   [frontmatter](frontmatter.md), [object identity](object-identity.md).
 - **Taking part in the network** (registering, commenting, being blessed): the
-  [discovery service requests](../ds/developer/api-reference.md) (not yet a specification, below), then
+  [discovery service requests](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) (not yet a specification, below), then
   [witnesses](../signet/spec/witness.md) and the [policy grammar](../general/reference/policy-grammar.md).
 
 ## The documents
@@ -63,7 +63,7 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 | Document | What it specifies | Status | Stability |
 |---|---|---|---|
 | [Direct-message format](../../cli-go/pkg/dm/FORMAT.md) · [delivery protocol](../../cli-go/pkg/dm/PROTOCOL.md) | the bytes of an encrypted message, the messages key, and delivery between sites | normative | the messages-key signature **frozen**; the rest may change before 1.0 |
-| [Discovery service requests](../ds/developer/api-reference.md) · [with an agent's marker](../signet/spec/delegation.md) | the signed payloads for registering a site, registering content, deciding a blessing and telling the service about a key rotation, and the signed headers of a private read. ⚠️ Not yet a specification of its own: these pages describe the service, and there are no test vectors for these requests | informative | may change before 1.0 |
+| [Discovery service requests](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) · [with an agent's marker](../signet/spec/delegation.md) | the signed payloads for registering a site, registering content, deciding a blessing and telling the service about a key rotation, and the signed headers of a private read. ⚠️ Not yet a specification of its own: these pages describe the service, and there are no test vectors for these requests | informative | may change before 1.0 |
 | [Policy grammar](../general/reference/policy-grammar.md) | inbound policy rules and their layers | normative | may change before 1.0 |
 | [Site API](../api/developer/site-api.md) | `/v1`, as each site describes it at `/v1/openapi.json` | the served description is normative | versioned, and may change before 1.0 |
 
@@ -90,7 +90,7 @@ implementation is the only statement of them.
 - **Requests to a discovery service.** Registering a site, registering content (which is also a comment's blessing
   request), deciding a blessing, unpublishing, telling the service about a key rotation or a branch, sending a stream
   event, and the signed headers of a private read. The payloads are shown in the
-  [discovery service's API reference](../ds/developer/api-reference.md), and four of them, with their golden bytes, in
+  [discovery service's API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md), and four of them, with their golden bytes, in
   [delegation §5.3](../signet/spec/delegation.md). ⚠️ They are written with different escaping from signed files:
   [delegation §5](../signet/spec/delegation.md) says how. There are no test vectors for them.
 - **The tag file's rules.** [The signing base](../signet/spec/signing-base.md) gives its signed fields; its path, the

@@ -28,7 +28,7 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.75.0"
+VERSION="0.76.0"
 WELL_KNOWN_DIR=".well-known"
 # The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
 # and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.
@@ -669,8 +669,28 @@ EOF
     fi
 
     if [ "$JSON_MODE" != true ]; then
-        info "When your site is deployed, register with: polis register"
+        if is_local_address "$POLIS_BASE_URL"; then
+            # A site at localhost is reachable from this computer only, so there is
+            # nothing to register yet (the Go CLI's init says the same).
+            info "This site is at $POLIS_BASE_URL: only this computer can reach it."
+            info "To publish it later: choose its address, set POLIS_BASE_URL to it in .env and run polis render,"
+            info "then put it on a host, as in get started (GitHub Pages or Vercel)"
+        else
+            info "When your site is deployed, register with: polis register"
+        fi
     fi
+}
+
+# Whether a site address is on this computer only: localhost, a .localhost name,
+# or a loopback IP (127.x.x.x, [::1]).
+is_local_address() {
+    local host
+    host=$(extract_domain_from_url "$1" | tr '[:upper:]' '[:lower:]')
+    case "$host" in
+        \[::1\]|\[::1\]:*) return 0 ;;
+    esac
+    host="${host%%:*}"
+    [[ "$host" == "localhost" || "$host" == *.localhost || "$host" =~ ^127\.[0-9]+\.[0-9]+\.[0-9]+$ ]]
 }
 
 # Check if file has frontmatter
@@ -9765,7 +9785,7 @@ main() {
             echo "Commands related to site administration:"
             echo "  polis register [--allow-display-website]"
             echo "                                  List your site in the public directory (makes content discoverable)"
-            echo "  polis unregister [--force]      Unregister site (hard delete, requires confirmation)"
+            echo "  polis unregister [--force]      Unregister site (requires confirmation)"
             echo "  polis render [--force]          Render markdown posts and comments to HTML"
             echo ""
             echo "Commands related to cloning remote polis sites:"

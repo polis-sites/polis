@@ -74,7 +74,7 @@ func checkMounts(b *Bundle) error {
 // any change to what a v5 render writes that existing sites must get: it is in
 // the payload digest (render.PayloadDigest), so moving it is what makes Medic
 // re-render every hosted site on its next sweep.
-const V5ShapeVersion = "0.3.31"
+const V5ShapeVersion = "0.3.32"
 
 // Bundle represents a bundle.json declaration.
 type Bundle struct {

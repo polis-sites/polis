@@ -19,32 +19,9 @@ Sites can operate without a DS: they publish, follow, verify and read the sites 
 
 ## Architecture
 
-The codebase — not in the public repository — follows a hexagonal (ports and adapters) pattern:
-
-```
-discovery-service/
-  core/               # Pure business logic (no platform deps)
-    types.ts          # Shared type definitions
-    storage.ts        # StorageAdapter interface (the "port")
-    validation.ts     # Input validation, signature verification
-    config.ts         # Tuning parameters: types, defaults, validation
-    policy.ts         # Operator policy parsing and evaluation
-    pql.ts            # PQL sentence parser (the DS side of `/pql/<sentence>`)
-    stream.ts         # Event emission, operator policy gate
-    witness.ts        # Witness countersignatures
-    wake.ts           # Wake callbacks to affected domains
-    handlers/         # Request handlers (pure functions)
-
-  server/             # Adapter: Hono/Deno server for Fly.io (active)
-    src/index.ts            # Routes and wiring
-    src/env-config.ts       # The only reader of DS_* environment variables
-    src/postgres-storage.ts # StorageAdapter impl using postgres.js
-    src/middleware/         # CORS, security headers, logging, operator auth
-
-  schema/postgres.sql # Schema, applied idempotently on every boot
-```
-
-The StorageAdapter interface is the boundary between business logic and persistence. Core handlers are testable without any database or HTTP framework.
+The code is in its own repository, [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service), published so anyone can see
+what the service does with their data. Its [architecture page](https://github.com/polis-sites/discovery-service/blob/main/docs/ARCHITECTURE.md)
+says how a request is handled and where each part lives.
 
 ### Data Model
 
@@ -65,9 +42,10 @@ A view, `ds_sites_with_activity`, backs `GET /v1/sites/list`.
 
 ## Quick Start
 
-The Discovery Service source is not in the public repository, so there is no quick start for running your own DS today. Sites use the
-one running DS, `ds.polis.pub`, through its [REST API](developer/api-reference.md). What a deployment consists of,
-and how to verify one, is in [admin/deployment.md](admin/deployment.md). Anyone may implement the API; no second implementation exists yet. What works with no DS at all is in
+Sites use the one running DS, `ds.polis.pub`, through its [REST API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md). Its code is
+published to be read, and is **not packaged for others to run yet**: [Deployment](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/deployment.md) says what a
+deployment consists of, and how to start one on your own machine to look at. Anyone may implement the API; no second
+implementation exists yet. What works with no DS at all is in
 [What works without a discovery service](../general/concepts/without-a-discovery-service.md).
 
 ## Documentation
@@ -75,10 +53,10 @@ and how to verify one, is in [admin/deployment.md](admin/deployment.md). Anyone 
 | Document | Audience | Description |
 |----------|----------|-------------|
 | [what-it-knows.md](what-it-knows.md) | Everyone | What the DS keeps, how long, who can read it, and how to check what runs |
-| [admin/deployment.md](admin/deployment.md) | Operators | Overview: what a deployment consists of, and how to verify one |
-| [admin/configuration.md](admin/configuration.md) | Operators | Overview: the admin API's operator-policy model, and what an operator can tune |
-| [developer/api-reference.md](developer/api-reference.md) | Developers | Complete REST API reference (30+ endpoints) |
-| [developer/pql-json-api.md](developer/pql-json-api.md) | Developers | `GET /pql/<sentence>` — the PQL query endpoint as JSON |
+| [Deployment](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/deployment.md) | Operators | What a deployment consists of, and how to verify one |
+| [Configuration](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md) | Operators | The admin API's operator-policy model, and every setting |
+| [API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) | Developers | Complete REST API reference (30+ endpoints) |
+| [PQL over JSON](https://github.com/polis-sites/discovery-service/blob/main/docs/pql-json-api.md) | Developers | `GET /pql/<sentence>` — the PQL query endpoint as JSON |
 | [developer/stream-architecture.md](developer/stream-architecture.md) | Developers | Event stream design, projections, security layers |
 | [developer/unpublish-lifecycle.md](developer/unpublish-lifecycle.md) | Developers | What unpublishing does to content and blessings |
 

@@ -692,13 +692,9 @@ and also reconciles your follows to the discovery service.
 
 ### `polis unregister [--force]`
 
-Unregister your site from the discovery service. The service removes your site's registration record, and
-with it the key history it holds for your domain. ⚠️ **Records of your content, your relationships and your
-stream events are not deleted** by unregistering.
-
-⚠️ **Today this fails for a site that has published content:** the service cannot remove the key history while
-content records refer to it, and returns a server error. Nothing is removed and the site stays registered (the
-local marker is kept, because the CLI removes it only after the service confirms).
+Unregister your site from the discovery service. The service removes your site's registration record.
+⚠️ **Records of your content, your relationships and your stream events are not deleted** by unregistering, nor are
+the public keys that content is checked against.
 
 ```bash
 # Interactive confirmation required
@@ -722,9 +718,9 @@ Are you sure you want to unregister example.com? (type 'yes' to confirm)
 ```
 
 **Effects of unregistering:**
-- Your site's registration record (and the key history the service holds for it) is deleted — ⚠️ currently only for a site that has published no content
+- Your site's registration record is deleted
 - Write operations (publish, comment, bless, follow announcements) are blocked until you register again
-- The service's records of your content, relationships and stream events remain
+- The service's records of your content, relationships, stream events and public keys remain
 - You can rejoin anytime with `polis register`
 
 **JSON mode:** cannot ask, so it **requires `--force`**. Without it the command refuses, exits non-zero and

@@ -7,8 +7,6 @@ live-grant resolution are in `cli-go/pkg/attestation/grant.go`; Rosie is `cli-go
 `cli-go/pkg/connection/`; the marker is carried by `cli-go/pkg/discovery/client.go` and
 `cli-go/pkg/metadata/blessed.go`, and into posts and comments by `cli-go/pkg/publish` and `cli-go/pkg/comment`.
 
-> **Scope note.** The discovery service is not in the public repository, so the files this page names under `discovery-service/` cannot be opened here. This spec is the public statement of what they implement.
-
 > ⭐ **A user agent is software that works for a user. It acts under the user's own record of what it is
 > to her, and marks every act — inside the signature — with its name and that record's URL.**
 

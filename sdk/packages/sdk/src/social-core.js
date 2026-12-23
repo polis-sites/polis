@@ -274,7 +274,12 @@
   // their own site asks them, then returns here with a token bound to this
   // page's origin. The author is named so a display website (a site's own
   // domain) can be checked against the author's authorisation.
+  //
+  // ⚠️ The reader's site refuses a return with any fragment but #comments (it
+  // hands the token back in the fragment), so any other is dropped here.
   function connectURL(instanceUrl, returnUrl, author) {
+    var at = String(returnUrl).split('#');
+    returnUrl = at[0] + (at[1] === 'comments' ? '#comments' : '');
     return instanceUrl + '/api/widget/connect?return=' + encodeURIComponent(returnUrl) +
       (author ? '&author=' + encodeURIComponent(author) : '');
   }

@@ -72,8 +72,28 @@ It also makes a recovery key, outside the folder (in `~/.polis/recovery/`). You 
 
 **5. Put it on your host**, from inside the folder, leaving `.polis/` and `.env` out
 ([what to upload](self-hosting.md#what-to-upload-and-what-never-to)). The folder's `.gitignore` already keeps them out
-of git. On GitHub Pages, keep the empty `.nojekyll` the folder already has: it keeps `.well-known/` in. The first deploy
-to GitHub Pages or Vercel: [get started](get-started.md#3--on-github-pages).
+of git. On GitHub Pages, keep the empty `.nojekyll` the folder already has: it keeps `.well-known/` in.
+
+**At your own domain.** The site must be served at exactly the address you gave `--to`, at its root: if that was
+`https://your.domain`, then `your.domain`, not `www.your.domain`. From inside the folder:
+
+```bash
+git init -b main && git add . && git commit -m "Moved from polis.pub"
+git ls-files | grep -E '^\.polis/|^\.env'      # must print nothing: .polis/ holds your new private key
+```
+
+then push it to a new GitHub repository of any name.
+
+- **GitHub Pages.** In the repository's *Settings › Pages*, publish from the `main` branch, and enter `your.domain`
+  under *Custom domain* (GitHub commits a `CNAME` file for it, so `git pull` before your next push). At your domain's
+  DNS provider, point the name at GitHub: for a subdomain such as `blog.your.domain`, a `CNAME` record to
+  `YOUR-NAME.github.io`; for the domain itself, `A` records to `185.199.108.153`, `185.199.109.153`, `185.199.110.153`
+  and `185.199.111.153`. When the certificate is ready, tick *Enforce HTTPS*.
+- **Vercel.** Import the repository as in [get started, Vercel](get-started.md#4--on-vercel-as-a-static-site) (preset
+  **Other**, no build command, the root as output). In the project's *Settings › Domains*, add `your.domain`, and set the
+  DNS record Vercel shows for it at your domain's DNS provider.
+
+DNS can take a while to reach everyone; step 6 passes once `https://your.domain/.well-known/polis` answers 200.
 
 **6. Check it from outside:**
 
