@@ -55,7 +55,7 @@ signature you made yourself, except for Rosie's, which carry her mark.
 | with nobody watching | the default grant that turns Rosie on, marked `basis: hosting-terms` | the hosted service |
 | under that grant | Rosie's decisions on comments to your posts, each marked as hers | Rosie |
 
-polis.pub's privacy policy (`polis.pub/legal/privacy`, *Your signing key*) lists the first five in its own words. The
+polis.pub's privacy policy (`polis.pub/legal/privacy`, *Your signing key*) lists every row in its own words. The
 operator's manual lists the rows with nobody watching from the operator's side ([the places software signs as a
 tenant](../../ops/admin/operator-guide.md#the-seven-places-software-signs-as-a-tenant-with-nobody-watching)), and
 [the actors](../concepts/actors.md) says what each one does.

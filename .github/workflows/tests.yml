@@ -5,6 +5,11 @@
 # (polis-server, polis-full, Tailor) and the bash CLI. The hosted service, its
 # background actors and the discovery service are not in this tree, so their
 # tests are not run here; they run before each release in the private repo.
+#
+# Everything here runs on Linux. The Go tests also run on macOS, in macos.yml,
+# on each release tag, weekly and on demand: GitHub's macOS runners are often
+# all busy, and a job that never got one would mark this run, and the badge
+# that follows it, as failing when no test did.
 name: tests
 
 on:
@@ -16,12 +21,8 @@ permissions:
 
 jobs:
   go:
-    name: Go (${{ matrix.os }})
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    name: Go
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0

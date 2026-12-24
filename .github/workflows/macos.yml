@@ -1,0 +1,43 @@
+# Runs the Go tests on macOS: on each release tag, every Monday, and on demand.
+#
+# tests.yml runs everything on Linux on every push. This runs separately because
+# GitHub's macOS runners are often all busy: a job that waits too long is
+# cancelled without running a test, and in tests.yml that would mark the run
+# failing. Here a cancelled run says only that no Mac was free; run it again
+# from the Actions tab (Run workflow).
+name: macos
+
+on:
+  push:
+    tags: ['v*']
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go (macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: webapp/go.mod
+          cache-dependency-path: |
+            cli-go/go.sum
+            webapp/go.sum
+      - name: cli-go vet
+        working-directory: cli-go
+        run: go vet ./...
+      - name: cli-go test
+        working-directory: cli-go
+        run: go test -count=1 ./...
+      - name: webapp vet
+        working-directory: webapp
+        run: go vet ./...
+      - name: webapp test
+        working-directory: webapp
+        run: go test -count=1 ./...

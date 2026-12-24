@@ -40,7 +40,7 @@ We mean to build these.
 | Gap | Our approach | What you can do today |
 |---|---|---|
 | **No group publishing or group messages.** A site has one key and one author; messages are one to one. | The design is not settled. | Several people can share one site, but they then share its key and their posts can't be told apart. |
-| **No self-serve account deletion on polis.pub.** | Delete your account from the owner app. | Email privacy@polis.pub to delete your account; download your site from Settings first if you want to keep it ([what deleting cannot remove](security/who-holds-your-key.md#deleting-your-polispub-account)). |
+| **No self-serve account deletion on polis.pub.** | Delete your account from the owner app. | Email privacy@polis.pub to delete your account; download your site first (*enhance* › *Your data* › *Take it with you* › *Download*) if you want to keep it ([what deleting cannot remove](security/who-holds-your-key.md#deleting-your-polispub-account)). |
 | **@ mentions.** A post can't name another site so that its author hears of it. | The design is not settled: a mention could be a tag that names a site, or a mention term in a site's own vocabulary. | Link to the site in your post. |
 | **The server on your laptop doesn't yet do everything polis.pub's does.** The owner app is the same, but its API answers only on your machine, and nothing runs while it is stopped: no background actors on a schedule, and nothing signed without you there. | Everything polis.pub does that doesn't need a machine that is always on. | Run a remote instance of your own, which is reachable and runs its actors on a schedule, or use polis.pub. |
 

@@ -28,7 +28,7 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.77.0"
+VERSION="0.78.0"
 WELL_KNOWN_DIR=".well-known"
 # The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
 # and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.

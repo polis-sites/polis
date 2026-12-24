@@ -5,6 +5,14 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.78.0] - 2026-12-24
+
+No changes to the Go CLI, the server or Tailor apart from the version.
+
+### Changed
+
+- **The public tests run on Linux on every push, and on macOS in a workflow of their own.** The Go tests run on macOS on each release tag, every Monday, and on demand (`.github/workflows/macos.yml`), so a macOS runner that never became free no longer marks the tests badge as failing.
+
 ## [0.77.0] - 2026-12-24
 
 ### Added

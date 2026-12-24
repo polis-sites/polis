@@ -46,7 +46,8 @@ In short: **you can read the network and publish your own site without registeri
 ## What Happens When You Unregister
 
 1. You run `polis unregister`, or the owner asks the site's API (`POST /v1/site/unregister`). A site hosted on
-   polis.pub cannot unregister.
+   polis.pub cannot unregister; its account is deleted instead (see
+   [When a polis.pub account is deleted](#when-a-polispub-account-is-deleted)).
 2. The DS removes your site's registration record, with the email it holds. Your site leaves the directory, and the
    DS refuses anything more sent in its name.
 3. The local marker file is deleted.
@@ -56,11 +57,30 @@ In short: **you can read the network and publish your own site without registeri
 
 You can come back with `polis register`, under the same key or a new one.
 
+## When a polis.pub account is deleted
+
+polis.pub runs the DS too, so deleting a polis.pub account (write to
+[privacy@polis.pub](mailto:privacy@polis.pub) from the address on the account) also deletes what that site did in
+the DS: **delete what the account did; keep what others did.**
+
+- **Deleted:** the site's registration, its posts and comments (the DS's index of its comments on other people's
+  posts included), its follows and the other stream events it produced, its blessing decisions, and its key history.
+  Once the key history is gone, copies of its signed posts that survive elsewhere can no longer be checked through
+  the DS.
+- **Kept:** what other sites did that involves it: their comments on its posts, and their follows of it. A copy
+  another site holds, such as a comment it blessed, belongs to that site.
+- **The handle stays reserved** on polis.pub.
+
+Table by table: [what the discovery service knows, when a polis.pub account is
+deleted](../../ds/what-it-knows.md#when-a-polispub-account-is-deleted). What else deleting the account removes, and
+what it cannot reach: polis.pub's [privacy policy](https://polis.pub/legal/privacy#deletion).
+
 ## Rate Limits for Public Reads
 
 The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`), a keyless `/health` and its readiness probe (`/ready`). These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#ip-based-limits).
 
-These limits are per IP address, counted in fixed one-hour windows. If you exceed them, the DS returns HTTP 429 with a `Retry-After` header giving the seconds until the window resets.
+These limits are per IP address, counted in fixed one-hour windows. The DS keeps each counter under a hash of the
+address with a secret that changes daily, never the address itself, and deletes it within about two hours. If you exceed them, the DS returns HTTP 429 with a `Retry-After` header giving the seconds until the window resets.
 
 For normal usage (a single site pulling its feed every few minutes), these limits are well above what you'll need.
 
@@ -133,5 +153,6 @@ The discovery service's code is public, in [polis-sites/discovery-service](https
 | Writes are split | The site's own signed files are always written; the DS is told only when registered |
 | Local marker, no network check | `.polis/ds/{domain}/registration.json` checked by filesystem stat |
 | Unregister removes the registration | DS deletes the registration record; content, relationship and stream records remain, with the public keys they are checked against |
+| Deleting a polis.pub account removes what the site did | registration, content, follows and other events, blessing decisions and key history deleted; others' comments on its posts and follows of it kept |
 | Rate-limited public reads | IP-based limits on the DS's read endpoints (not its own description, operator policies, keyless `/health` or `/ready`) |
 | Pages ask no third party for fonts; for anything else, on request | fonts served from the site's own `/fonts/`; `widget off`, `following-latest off` |

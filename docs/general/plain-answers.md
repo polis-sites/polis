@@ -84,16 +84,27 @@ operator writes rules that decide which announcements it takes in, and which sit
 forward in its directory and network-wide views. A discovery service never acts for a site: it
 does not apply your rules for you, and it cannot bless a comment.
 
-**polis.pub decides what it hosts.** It runs today's only discovery service, `ds.polis.pub`, and it
-hosts sites at `<name>.polis.pub`. Its terms (*Acceptable use*) say not to use it for spam,
-illegal content, impersonation, or interfering with the service or other people's sites, and
-(*Account termination*) that it may remove an account that does, whose owner can still download
-their site.
+**polis.pub decides what it promotes, and what it hosts.** It runs today's only discovery
+service, `ds.polis.pub`, and it hosts sites at `<name>.polis.pub`. It has two separate actions:
+
+- **Muted.** The site stays up at its own address, and polis.pub stops promoting it: it is left
+  out of the site directory and the network-wide views, and search engines are asked not to index
+  it. This is polis.pub's choice about its own pages, not a verdict on the site.
+- **Suspended.** The site is removed from polis.pub's hosting. This is only for illegal content
+  or active harm: offering to sell controlled drugs, phishing, malware, child sexual abuse material.
+  The owner gets 7 days' notice by email and a download of their site, without the offending
+  posts. Removing the offending content within those 7 days calls the suspension off. Phishing,
+  malware and child sexual abuse material are removed at once, with no notice period. Child
+  sexual abuse material is reported as US law requires, and a site suspended for it gets no
+  download at all.
 
 A new site is up at its own address, and listed, from the moment it is made. Nothing is filtered:
 the directory lists every site, so some of what it shows is commercial or empty. polis.pub acts on
-a site when someone reports it, and a person makes every decision. As of launch, no site has been
-removed.
+a site when someone reports it, or when it clearly breaks the terms, and a person makes every
+decision. As of launch, no site has been muted or suspended.
+
+polis.pub does not yet publish a list of the sites it has muted or suspended. It will publish one
+before it makes its first such decision, so every decision can be checked from outside.
 
 On polis.pub, every link in a site's posts and comments that leaves polis.pub is marked
 `rel="nofollow ugc"`, so it passes no search credit to wherever it points. That's the usual rule
@@ -102,13 +113,15 @@ just to place links, without polis.pub judging any one site. A link to another p
 left as written, and so is every link on a site you run yourself. It changes how pages are drawn,
 never what you signed.
 
-To report a polis.pub site, write to [abuse@polis.pub](mailto:abuse@polis.pub) with its address.
+To report a polis.pub site, write to [abuse@polis.pub](mailto:abuse@polis.pub). To contest a
+decision about your own site, write to [appeals@polis.pub](mailto:appeals@polis.pub). A person
+reads every appeal and answers within 14 days.
 
 **A site you run yourself, polis.pub cannot take down.** It does not host it. ds.polis.pub can
 still stop indexing it or promoting it, and your site keeps working: publishing, following,
 verifying and your own pages need no discovery service at all.
 
-Deeper: polis.pub's [terms](https://polis.pub/legal/terms) (*Acceptable use*, *Account termination*) ·
+Deeper: polis.pub's [terms](https://polis.pub/legal/terms#moderation) (*Moderation and suspension*) ·
 [policy grammar](reference/policy-grammar.md) (the rules an author or an operator writes) ·
 [in defence of "bless"](reference/in-defense-of-bless.md) ·
 [what works without a discovery service](concepts/without-a-discovery-service.md).
@@ -122,8 +135,8 @@ polis.pub is free. There are no ads, and no paid tiers are planned.
 
 polis is a one-person project. The repository history is public; judge the bus factor from it.
 
-If polis.pub stops, its terms promise no notice period, so don't wait for one: every owner can
-download their site and key at any time, and host it themselves. And:
+If polis.pub stops, its terms promise 90 days' notice, and every owner can download their site
+and key in that time to host it themselves. And:
 
 - **A site is plain files.** Its posts are signed markdown, and its pages are HTML. Any static
   host can serve them, and the polis CLI (open source, AGPL-3.0) can keep publishing.
@@ -192,7 +205,7 @@ terms say: treat anything public as possibly permanent.
 **To delete your polis.pub account**, write to [privacy@polis.pub](mailto:privacy@polis.pub)
 from the address on your account. There is no button for it. Download your site first if you want
 to keep anything. What deleting removes, and what it cannot reach, is in polis.pub's
-[privacy policy](https://polis.pub/legal/privacy).
+[privacy policy](https://polis.pub/legal/privacy#deletion).
 
 Deeper: [security model, version history](security/security-model.md#what-is-never-served) ·
 [deleting your polis.pub account](security/who-holds-your-key.md#deleting-your-polispub-account) ·

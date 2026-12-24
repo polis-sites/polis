@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.78.0] - 2026-12-24
+
+No program changes in this release: `polis`, `polis-server`, `polis-full` and `tailor` are as in 0.77.0 apart from their version.
+
+### Changed
+
+- **[All] The public tests run on Linux on every push, and on macOS in a workflow of their own.** The Go tests run on macOS on each release tag, every Monday, and on demand (`.github/workflows/macos.yml`). GitHub's macOS runners are often all busy, and a job that never got one was cancelled and marked the whole run, and the tests badge, as failing when no test had. A cancelled macOS run now says only that no Mac was free.
+
+### Docs
+
+- **[Docs]** The README is reorganised: making a site comes first, connecting an agent is up front (polis.pub's sign-in window, or a token for a site you run yourself), a new section, *How the parts fit*, draws the parts in one diagram, and a badge links the macOS test runs.
+- **[Docs]** *Plain answers* says how polis.pub moderates: a site can be muted (left up, and no longer promoted) or suspended (removed from its hosting, only for illegal content or active harm, with 7 days' notice and a download of the site without the offending posts; phishing, malware and child sexual abuse material are removed at once, and a site suspended for the last gets no download). It says how to appeal (appeals@polis.pub, answered within 14 days), that polis.pub will publish a list of its decisions before it makes the first, and that its terms now promise 90 days' notice if it stops.
+- **[Docs]** *Registration and privacy* says what deleting a polis.pub account removes from the discovery service (what the site did, its key history included) and what it keeps (what other sites did that involves it), and that the discovery service keeps its rate-limit counters under a hash of the address with a secret that changes daily, deleting each within about two hours.
+- **[Docs]** *Who holds your key* says polis.pub's privacy policy now lists every place software signs for you, and the roadmap gives the owner app's path to the site download (*enhance* › *Your data* › *Take it with you* › *Download*).
+
 ## [0.77.0] - 2026-12-24
 
 ### Added
