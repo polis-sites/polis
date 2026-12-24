@@ -74,6 +74,8 @@ func handleFollow(args []string) {
 	noteNotTold("The follow is saved on your site", result.Discovery,
 		!stillOwed(dir, discoveryURL, announce.Follow, discovery.ExtractDomainFromURL(authorURL)))
 
+	renderFollowingPage(dir)
+
 	if jsonOutput {
 		outputJSON(map[string]interface{}{
 			"status":  "success",

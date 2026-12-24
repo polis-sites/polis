@@ -31,7 +31,8 @@ There are two ways to act on the site. Check for both at the start:
   the server's instructions begin "These tools act on one polis site").
 - **CLI**: `polis version` runs, and the current directory (or `--data-dir`) is a polis site (it has
   `.well-known/polis`). The CLI acts on that local site; set `POLIS_BASE_URL` and `DISCOVERY_SERVICE_URL`
-  as the site needs. Always pass `--json`: every answer is one envelope, `{status: "success", command, data}` or
+  as the site needs (`DISCOVERY_SERVICE_URL=none` runs without one: blessing requests then answer `not_ready`).
+  Always pass `--json`: every answer is one envelope, `{status: "success", command, data}` or
   `{status: "error", command, error: {code, message}}`. Branch on `status` and `error.code`
   (`invalid_request`, `not_found`, `not_ready`, `refused`, `failed`); tell the owner `error.message`.
 
@@ -55,9 +56,10 @@ So **before every CLI write, tell the owner**, in a line, before running it:
   MCP settings (for Claude Code: `claude mcp add --transport http polis <that address>`), sign in, tick what
   the agent may do, press Connect.
 - *MCP on a laptop or own server*: **enhance › Agents › Make a token**, ticking only what the agent needs;
-  then `POLIS_TOKEN=<token> polis mcp --site <site address>` as a local MCP server.
-- *CLI*: install `polis` from the polis-sites/polis releases, then `polis init` in an empty directory (or work in the
-  site's existing source directory).
+  then add `polis mcp` as a local MCP server (for Claude Code: `claude mcp add polis -e POLIS_TOKEN=<token> --
+  polis mcp --site <site address>`). The owner runs that themselves: a token is never pasted into the conversation.
+- *CLI*: install `polis` as the [command reference](../../docs/cli/user/command-reference.md) says, then
+  `polis init` in an empty directory (or work in the site's existing source directory).
 
 ## 2. What the skill never does on its own
 
@@ -103,15 +105,16 @@ Tool names are what the server offers; it offers only what this connection's gra
 | Job | MCP | CLI |
 |---|---|---|
 | **Publish** a post (titles guide, which also covers its address, and a button: `class="action"` on a link, never `style`) | `post_create`; edit with `post_update`. An address the owner chose goes in `page_path` (e.g. `/writing/my-post`; on an update, `""` returns it to the default) | `polis --json post <file>` (any path; `--filename`, `--license`, `--path /writing/my-post`); an update: `polis --json republish <file>` (`--path <new address>`, or `--path default`) |
-| **Reply** to a post (replies guide) | find it with `query_pql`, send with `comment_create` | `polis --json preview <url>` to read it; `polis --json comment draft <url>` gives a draft id (`data.id`); write the reply below the frontmatter of `.polis/bundles/pub.polis.core/comments/drafts/<id>.md`; `polis --json comment sign <id>` signs, publishes and sends it to the post's author. If it exits non-zero with `data.sent: false`, the reply is signed and kept in pending: tell the owner why (`data.send_error`, or `data.status: "deferred"` for a site not registered with the discovery service) and retry with `polis --json comment send <id>` |
-| **Review blessings** (blessing-review guide) | `query_pql` "all comments from all polis to bless", then `comment_bless` / `comment_deny` | `polis --json blessing requests` (each request's `comment_version`, `author`, `in_reply_to`, `comment_url`); `polis --json preview <comment_url>`; `polis --json blessing grant <comment_version>` or `deny` |
+| **Reply** to a post (replies guide) | find it with `query_pql`, send with `comment_create`; edit the owner's own with `comment_update` | `polis --json preview <url>` to read it; `polis --json comment draft <url>` gives a draft id (`data.id`); write the reply below the frontmatter of `.polis/bundles/pub.polis.core/comments/drafts/<id>.md`; `polis --json comment sign <id>` signs, publishes and sends it to the post's author. If it exits non-zero with `data.sent: false`, the reply is signed and kept in pending: tell the owner why (`data.send_error`, or `data.status: "deferred"` for a site not registered with the discovery service) and retry with `polis --json comment send <id>` |
+| **Review blessings** (blessing-review guide) | `query_pql` "all comments from all polis to bless", then `comment_bless` / `comment_deny`; `comment_unbless` takes one back | `polis --json blessing requests` (each request's `comment_version`, `author`, `in_reply_to`, `comment_url`); `polis --json preview <comment_url>`; `polis --json blessing grant <comment_version>` or `deny` |
 | **What's new** in the network (untrusted guide) | `query_pql` "all posts from my network", "all comments from my network" | `polis --json discover` (`--author <url>` for one); a site's public index is `<site>/content/pub.polis.core/index.jsonl` |
 | The owner's **own** posts and comments | `post_list`, `query_pql` "all comments from me" | `polis --json index`; `polis --json comment list [drafts\|pending\|blessed\|denied]` |
-| **Status** | `site_status`, `site_validate` | `polis --json about`, `polis --json validate`, `polis --json notifications` |
+| **Status** | `site_status`, `site_validate` | `polis --json about`, `polis --json validate`, `polis --json notifications` (its `pending_blessings` are the owner's own comments waiting on other authors, not requests to review) |
 | **Follow** / unfollow | `follow_create` / `follow_delete` with `{"url"}` (needs the connection's `follow` scope; following is public, and it also blesses that author's waiting comments where the owner's rules say so: say both); `follow_list` to check first | `polis --json follow <url>`; `polis --json unfollow <url>` |
 | **Tags** | `tag_list`; applying a tag has no tool (tagging stays with the owner): say so, then the CLI | `polis --json tag list\|show <name>\|apply <name> <uri>\|remove <name> <uri>\|delete <name>` (confirm a delete) |
-| **Restyle** (style guide) | `theme_tokens`, then `site_set_tokens` (the old values first, to put back); an action button's colours are the tokens `action` and `action-ink` | none: say so |
-| **Name, bio, avatar** | `site_set_name`, `site_set_about`, `site_set_avatar` | `polis site set author-name <name>`, `polis site set avatar …` |
+| **Restyle** (style guide) | switch theme: `theme_list`, then `site_set_theme`. Adjust one: `theme_tokens`, then `site_set_tokens` (note the old values first, to put back; `site_reset_tokens` drops every change); an action button's colours are the tokens `action` and `action-ink` | switch theme: `polis --json site set theme <name>` (it renders the site; a wrong name lists the ones there are). Adjusting tokens: none, say so |
+| **Name, bio, avatar** | `site_set_name`, `site_set_about`, `site_set_avatar` | `polis --json site set author-name <name>`, `polis --json site set avatar …`; the bio has no command |
+| **Language, fonts, widget** | no tool: say so, then the CLI | `polis --json site set language <tag>` (then `polis --json render`), `site set fonts site\|system`, `site set widget on\|off`, `site set following-latest on\|off`, `site set hosting auto\|static\|server` (where the pages are published) |
 
 Every write above shows the owner what will go out and waits for their go-ahead first. On the CLI, the
 unmarked notice comes with it.

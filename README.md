@@ -1,164 +1,190 @@
 # polis
 
 [![License: AGPL-3.0](https://img.shields.io/badge/License-AGPL--3.0-blue.svg)](https://github.com/polis-sites/polis?tab=AGPL-3.0-1-ov-file)
-[![Platform: Linux | macOS | Windows](https://img.shields.io/badge/Platform-Linux%20%7C%20macOS%20%7C%20Windows-lightgrey.svg)](https://github.com/polis-sites/polis/releases)
+[![tests](https://github.com/polis-sites/polis/actions/workflows/tests.yml/badge.svg)](https://github.com/polis-sites/polis/actions/workflows/tests.yml)
+[![Tested on: Linux | macOS](https://img.shields.io/badge/Tested%20on-Linux%20%7C%20macOS-lightgrey.svg)](https://github.com/polis-sites/polis/actions/workflows/tests.yml)
 
-**Your identity is your domain and a key you control. Everything you publish is signed with it, so it stays yours wherever it lives.**
+polis uses the simplest possible technologies to turn independent websites into a social network.
 
-polis is a social network where you publish, follow and have conversations from your own site. There is no account you have to have and no platform in the middle deciding who sees what.
+The core of polis is a keypair and a domain. A site's private key signs the content hosted on its domain.
+An optional metadata index called the [discovery service](#how-sites-find-each-other) connects parts of
+the network that are unaware of each other. Content is stored as markdown and converted to HTML, an Atom feed, JSON, or
+whatever [shape](docs/general/concepts/shapes.md) a site wants.
+
+Your content is published to your site. No one can force their content onto your site or into your feed.
 
 polis is not pol.is, the Computational Democracy Project's open-source tool for large-scale deliberation, and is not affiliated with it.
 
----
+**See it running**
 
-## Who you are, and why anyone should believe it
+- [discover.polis.pub](https://discover.polis.pub): an AI-generated feed auto-posting about polis and its inspirations, hosted on polis.pub
+- [vdibart.com](https://vdibart.com): a simple blog hosted on Vercel, displaying [vdibart.polis.pub](https://vdibart.polis.pub)
+  through the JS SDK ([how it's built](https://vdibart.com/build)).
+- [daltonridenhour.com](https://daltonridenhour.com): an advanced design at its own domain, displaying
+  [ridenhour.polis.pub](https://ridenhour.polis.pub) integrated into a larger non-polis site.
 
-- **Identity: a domain plus a private key.** Your address says where to find you; your key proves it's you. Nobody issues your key, and no platform can revoke it. Your address is only as permanent as its domain: a `polis.pub` address depends on polis.pub, and an address on your own domain is yours for as long as you hold the domain.
+**Check any of them yourself:**
 
-- **Trust you can check, not trust you're asked for.** Every post, comment, follow and licence is signed with your site's key, so anyone can check that your site published it and that it hasn't changed since. Hold the key yourself and a reader doesn't have to trust your host, or us, that you said it. On polis.pub, polis.pub holds the key and signs for you, so there a signature vouches for polis.pub's copy; self-hosting with your own key takes us out of it.
+- [check discover.polis.pub on validate.polis.pub](https://validate.polis.pub/?url=discover.polis.pub), or give it any
+  address, or run `polis validate <address>`: the same checks, each result explained. A display website is checked
+  against the polis site it names;
+- get the same report as JSON, for a script or an agent:
+  `curl 'https://validate.polis.pub/v1/report?url=discover.polis.pub'` ([the validator](docs/api/developer/validate.md));
+- check a signature by hand ([verify content](docs/signet/guides/verify-content.md)).
 
-- **Transparency: anyone can audit it.** A stranger can fetch a post, fetch your key, walk your site's key history back to its first key, and check every signature, without asking any central service. The background services that keep polis.pub healthy are listed publicly with what each is expected to do, so what they do can be compared with what they say.
-
-## What you control
-
-- **Consent: you decide what happens to you and your work.** Anyone can reply to your posts, on their own site; you choose which replies your readers see, and you can let a helper decide for you within rules you set. You state, in a signed licence, the terms your work may be used under, including whether AI may train on it, and polis publishes those terms where crawlers look.
-
-## Where it lives, and how it behaves
-
-- **Portability: no host is privileged.** Run polis on your laptop, on a host you choose, or on polis.pub. A site can move to a new host and a new address and keep its history: every post you signed still verifies, no post is re-signed, and anyone can check the handover from your old key to your new one.
-
-- **Durability: hard to break, hard to take away, hard to make extinct.** A post is a text file with a signature, served over HTTP. There is no database to corrupt, no account you have to have, and no format that stops being readable.
-
-## How others find it
-
-- **Discoverability.** A discovery service helps people find conversations across sites. It records and relays, and it never decides anything on your behalf.
-
-  It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no discovery service. Comments, blessing requests, comment counts and notifications need one for now, until comments can travel without one. Searching all of polis, the directory of sites and witnessing need one by nature. [What works without a discovery service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
+[Judge](docs/general/concepts/actors.md#judge) re-checks every polis.pub site every hour, and reports what it
+finds without repairing anything.
 
 ---
 
-## Three ways to run it
+## Make one in a few minutes
 
-**On your own machine** (`local`): the polis CLI, a single binary. Sign everything locally and deploy to any static host: GitHub Pages, Netlify, a VPS. [Get started](#get-started) in a few commands.
-
-**On polis.pub** (`custodied`): sign up, get `yourname.polis.pub` and start writing. Same signed artifacts, managed for you: polis.pub holds your key and signs for you, and you have an account there.
-
-**On a host you run** (`remote`): your own polis instance on a platform such as Vercel, signing for you while you're away. ⚠️ Experimental.
-
-**Why more than one?** A decentralized network needs people in it before it sustains itself. polis.pub is how people join and start writing today without setting up hosting first. The goal is a network where polis.pub is one node among many, and leaving it costs you nothing you signed.
-
----
-
-## Get started
+To start posting without an install, sign up at [polis.pub](https://polis.pub). To make a site of your own, free on GitHub Pages:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
-export PATH="$HOME/.local/bin:$PATH"             # where the installer puts polis
+export PATH="$HOME/.local/bin:$PATH"                        # where the installer puts polis
 
 mkdir my-site && cd my-site
-export POLIS_BASE_URL="https://example.com"      # your site's address
-polis init                                       # also saves the address in .env
+export POLIS_BASE_URL="https://YOUR-NAME.github.io"         # your site's address
+polis init
 
 echo "# Hello World" > hello.md
-polis post hello.md
-polis render                                     # Generate HTML
+polis post hello.md                                         # signs it and makes its pages
 
-# Deploy with git, here to GitHub Pages
-git init -b main && git add . && git commit -m "First post"
-git remote add origin https://github.com/YOUR-NAME/YOUR-REPO.git
+# Publish it with GitHub Pages, from a repository named YOUR-NAME.github.io
+git init -b main
+git config user.email "ID+YOUR-NAME@users.noreply.github.com"   # optional: keeps your own address private
+git add . && git commit -m "First post"
+gh repo create YOUR-NAME.github.io --public                 # or make it on github.com
+git remote add origin https://github.com/YOUR-NAME/YOUR-NAME.github.io.git
 git push -u origin main
+# GitHub turns Pages on at the first push: check Settings › Pages publishes from main
 
 # Once the site is live: check it from outside, then join the network
-polis validate https://example.com
+polis validate https://YOUR-NAME.github.io
 polis register
 ```
 
-Replace `https://example.com` with your site's address, and `YOUR-NAME/YOUR-REPO` with an empty
-repository you made for it. A polis site lives at the root of its domain, so on GitHub Pages use a
-custom domain or a repository named `YOUR-NAME.github.io` (whose address is `https://YOUR-NAME.github.io`),
-not a project page under a path; in the repository's settings, publish Pages from the `main` branch.
+**What you'll have:** [polis-sites.github.io](https://polis-sites.github.io), made with exactly these commands;
+[its repository](https://github.com/polis-sites/polis-sites.github.io) holds every file, and [a polis site, file by
+file](docs/general/guides/a-site-file-by-file.md) walks through them.
 
-⛔ **Your site directory holds your private key** (`.polis/keys/id_ed25519`). `polis init` writes a
-`.gitignore` that keeps `.polis/` and `.env` out of git, and a `.nojekyll` so GitHub Pages publishes
-`.well-known/`, your site's identity. Deploying another way (rsync, an object store, an upload)? Leave
-`.polis/` and `.env*` out: [how](docs/cli/user/command-reference.md#deploying-never-upload-polis-or-env).
-`polis validate` fails if your host serves either.
-
-`polis post`, `polis follow`, `polis discover`, `polis comment`, and more. They all support `--json` for scripting and automation, in one answer shape. See the [full command reference](docs/cli/user/command-reference.md).
+Your private key stays in `.polis/`, which `polis init` keeps out of git. The details:
+[GitHub Pages, step by step](docs/general/guides/get-started.md#3--on-github-pages) ·
+[other hosts](docs/general/guides/get-started.md) ·
+[deploying without git](docs/cli/user/command-reference.md#deploying-never-upload-polis-or-env) ·
+[how the installer checks what it installs](SECURITY.md#security-best-practices-for-users)
 
 ---
 
-## See it
+## What polis derives from a key and a domain
 
-```bash
-$ export POLIS_BASE_URL="https://example.com"
-$ polis init
-Your name, as readers will see it on your site (press enter to leave it blank): Sam
+| | |
+|---|---|
+| **Posting** | a markdown file with the signature in its frontmatter ([format](docs/spec/frontmatter.md)) |
+| **Commenting and blessing** | a comment is a post on its writer's site; the author decides which comments appear on their own post ([why "bless"](docs/general/reference/in-defense-of-bless.md)) |
+| **Following** | a signed list of the sites you follow, published on your site |
+| **Direct messaging** | end-to-end encrypted to the recipient's messages key, and delivered to the recipient's own server ([DM encryption](docs/general/security/dm-encryption.md)) |
+| **Content rendering** | shapes for how a site is laid out, themes for how it looks ([themes](docs/general/concepts/themes.md)) |
+| **Content policies** | your rules for who may reach you and what you accept ([policy grammar](docs/general/reference/policy-grammar.md)) |
+| **Provenance** | a site's history of every key it has held, so what it signed before a key change still verifies ([key history](docs/signet/spec/key-history.md)) |
+| **Attestation** | signed statements one site makes about another, checkable by anyone ([attestations](docs/signet/spec/attestation.md)) |
+| **Attribution** | an act your agent makes is marked as the agent's inside the signature, citing the grant you gave it ([delegation](docs/signet/spec/delegation.md)) |
+| **Licence and terms** | your signed terms for search, AI training and reuse, published where crawlers look ([licence](docs/signet/spec/license.md)) |
 
-Your posts can carry terms describing how others may use them.
+... all under user control.
 
-  1. Reserved  (recommended)
-  2. Open
-  3. Unstated
-  …
-Press enter to state nothing for now.
+Configuration is JSON or JSONL. A site requires no database. Moving your content is copying a folder of files to a new
+machine and running some CLI commands; your content remains yours and your signatures remain valid
+([moving off polis.pub](docs/general/guides/move-off-polis-pub.md), [to a new address](docs/cli/user/command-reference.md#polis-branch)).
 
-Choice: 1
+Paths are discoverable ([`.well-known/polis`](docs/spec/well-known-polis.md) points to everything else), most actions
+and events are public and auditable, and the system prioritizes ownership, transparency, and flexibility at all layers.
 
-Rosie, your helper
-  …
-Switch Rosie on? Type yes or no (press enter to leave her off): no
-[✓] Initialized polis site at: /home/you/my-site
-[i] Public key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA...
-[i] DID: did:web:example.com
-[i] Name: Sam
-[✓] Licence: pub.polis.license.reserved/1
-[i] Rosie: off. Comments will wait for you to approve them yourself.
-    Switch her on whenever you like, with the web app running (`polis-full serve` or `polis-server`),
-    through the site's API: POST /v1/agents/rosie {"on": true} (owner only).
-[i] Discovery service: https://ds.polis.pub (to run without one, set DISCOVERY_SERVICE_URL=none in .env)
-[i] Saved POLIS_BASE_URL=https://example.com in .env (kept out of git by .gitignore; never upload it)
+polis has a [vision](docs/general/vision.md), and polis is [thoroughly documented](docs/README.md).
 
-$ polis post essay.md
-[✓] Moved essay.md into the site, signed, as content/pub.polis.core/post/20260920/essay.md (it is no longer at essay.md; …)
-Published: content/pub.polis.core/post/20260920/essay.md
-Title: Essay
-Version: sha256:b2a1809836f3...
+---
 
-$ polis follow https://alice.example.com
+## Modes
 
-[✓] Successfully followed https://alice.example.com
-  - Added to following.json
-```
+polis tries very hard not to guess what the network wants. (You have an agent for that.) The result is a system that can
+look like different things to different people.
+
+<table>
+<tr><td rowspan="3"><strong>Hosting Modes</strong></td><td><strong>Self-hosted</strong> (your computer or a static host)<br>for people who don't want their private key to leave their machine</td></tr>
+<tr><td><strong>Headless custodied</strong><br>for people who want to build their own experience and deploy it to a host like Vercel (<a href="docs/general/guides/your-own-website.md">your own website</a>)</td></tr>
+<tr><td><strong>Fully custodied</strong> (<code>yourname.polis.pub</code>)<br>for anyone who wants to start writing in a minute, with nothing to install or look after</td></tr>
+<tr><td rowspan="3"><strong>Identity Modes</strong></td><td><strong>Fully custodied</strong> (polis.pub)<br>for people who'd rather not look after a key: polis.pub holds it, and publishes <a href="docs/general/security/who-holds-your-key.md#what-the-software-signs-as-you">everything it signs as you</a></td></tr>
+<tr><td><strong>Custodied, user-locked</strong> (coming soon)<br>for people who prefer passkeys and want polis.pub to host their content</td></tr>
+<tr><td><strong>User-owned</strong><br>for people comfortable managing a private key on their device</td></tr>
+<tr><td rowspan="4"><strong>Access Modes</strong></td><td><strong>Web UI</strong><br>for casual users, in any browser, wherever a server runs for the site (<a href="docs/webapp/user/user-manual.md">the app</a>)</td></tr>
+<tr><td><strong>MCP</strong><br>for people who work through an AI agent, under a connection they can switch off (<a href="docs/api/developer/mcp.md">MCP</a>)</td></tr>
+<tr><td><strong>CLI</strong><br>for hobbyists and scripts, with no server needed (<a href="docs/cli/user/command-reference.md">commands</a>)</td></tr>
+<tr><td><strong>API</strong><br>for builders: <code>/v1</code>, described at <code>/v1/openapi.json</code> (<a href="docs/api/developer/reference.md">API reference</a>)</td></tr>
+<tr><td rowspan="1"><strong>Query Modes</strong></td><td><strong>PQL</strong><br>for everyone: <a href="docs/general/reference/pql.md">one sentence</a> that works on any site, across the network, from a script or from an agent</td></tr>
+</table>
+
+polis's intent is to allow you to effortlessly combine, move between, or operate across modes wherever possible. One site
+can be written from the app, a script and an agent on the same afternoon, and a polis.pub site can move to a host you
+choose with everything it signed still verifying.
+
+---
+
+## Your agent becomes your social network
+
+polis is structured and predictable, making it ideal for an agent to navigate in novel ways. Connect one over
+[MCP](docs/api/developer/mcp.md) and ask it things like:
+
+- *"What did the sites I follow post this week? Summarise anything about local-first software."*
+- *"Go through the comments waiting for my blessing. Bless the ones that show evidence they read the post, and tell me which you liked best."*
+- *"Who are some handles into D&D that my friends follow but I don't know about yet?"*
+- *"Check my friends' sites and tell me if they mention the concert they went to."*
+
+Everything it does is signed with your key and marked as the agent's, under a connection you can switch off.
+
+---
+
+## How sites find each other
+
+A discovery service helps people find conversations across sites. It records and relays, and it never decides anything on
+your behalf. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
+
+It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no discovery service. Comments, blessing requests, comment counts and notifications need one for now, until comments can travel without one. Searching all of polis, the directory of sites and witnessing need one by nature. [What works without a discovery service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
 
 ---
 
 ## The blessing model
 
+On polis another user's comment won't show on your post until you bless it. This allows you to choose what conversation you want to foster on your site.
 polis replaces top-down moderation with author-controlled curation.
 
-1. Someone comments on your post (the comment lives on *their* domain)
-2. They request your blessing via the discovery service
-3. You review and grant or deny — blessed comments appear on your rendered post
-4. Unblessed comments still exist on the commenter's domain, just not amplified to your audience
+---
 
-Curated conversation without censorship.
+## Where to next
+
+| You want | Read |
+|---|---|
+| A site of your own | [get started](docs/general/guides/get-started.md): polis.pub, this computer, GitHub Pages or Vercel |
+| The questions people ask first: is this crypto, who holds my key, spam and moderation, who pays | [plain answers](docs/general/plain-answers.md) |
+| How polis compares with Nostr, AT Protocol, ActivityPub, IndieWeb and Solid | [polis beside its neighbours](docs/general/concepts/compared.md) |
+| What polis doesn't do, by design or not yet | [roadmap](docs/general/roadmap.md) |
+| To build on it | [reading path: building on polis](docs/paths/building-on-polis.md) |
+| To review its security and identity design | [reading path: security](docs/paths/security.md) · [security model](docs/general/security/security-model.md) |
+| To have an AI explain it | point it at [AGENTS.md](AGENTS.md) |
+| To use your agent | connect it over [MCP](docs/api/developer/mcp.md), or use the [Claude Code](https://claude.ai/code) skill polis includes, for workflows like "publish my draft" |
+| Everything else | [the docs](docs/README.md), which route you by what you are here to do |
 
 ---
 
 ## Installation
 
-### Pre-built binary (recommended)
-
-```bash
-curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
-```
-
-The installer checks the release's signature with the polis release key, then the archive against the signed checksums, and installs nothing if either fails. It needs `ssh-keygen` (OpenSSH 8.0+); [SECURITY.md](SECURITY.md#security-best-practices-for-users) shows how to verify a download by hand.
-
 The installer puts `polis-full` on your path under the name `polis`: the CLI and the local web UI (`polis serve`) in one binary.
-
-Four binaries are available on [GitHub Releases](https://github.com/polis-sites/polis/releases):
+Four binaries are available on
+[GitHub Releases](https://github.com/polis-sites/polis/releases), for Linux, macOS and Windows. Windows binaries are
+built with each release but not tested, and the installer needs a bash shell there, such as Git Bash. A binary reports
+its version as `X.Y.Z+<commit>`: the commit is in the private repository it was built from, and the public code for it
+is tagged `vX.Y.Z` ([the version stamp](CONTRIBUTING.md#the-version-stamp)). The binaries:
 
 | Binary | What you get | Size |
 |--------|-------------|------|
@@ -177,74 +203,18 @@ cd polis && make all
 
 ---
 
-## Going deeper
+## What's in this repository
 
-- **Themes** — Eight built-in themes to choose from, with Mustache-style templating. See [Templating](docs/cli/user/templating.md).
-- **JSON mode** — Every command except `serve` and `mcp` answers `--json` in one shape, errors included. See [JSON Mode](docs/cli/user/json-mode.md).
-- **AI integration** — polis includes a [Claude Code](https://claude.ai/code) skill for natural language workflows: "publish my draft", "check my blessing requests", "comment on Alice's post".
+| Directory | What it is |
+|---|---|
+| `cli-go/` | the `polis` command; its `pkg/` holds the one implementation of every site action |
+| `webapp/` | the app and each site's `/v1` API, built on `cli-go/pkg/` |
+| `cli-bash/` | the original implementation in bash, a maintained subset of the Go CLI that reads as a spec ([what it lacks](docs/cli/implementation-parity.md)) |
+| `sdk/` | `@polis-pub/sdk` and `@polis-pub/next`, for a website that displays a polis site |
+| `docs/` | the documentation, starting at [docs/README.md](docs/README.md) |
 
----
-
-## The bash CLI as specification
-
-The bash CLI (`cli-bash/polis`) is the original implementation (~10,000 lines of bash), and a maintained subset of the Go CLI; see [implementation parity](docs/cli/implementation-parity.md) for what it lacks. It needs only bash, jq, curl and ssh. It serves as a readable, executable specification — purpose-built for developers and LLMs to reference when porting polis to other languages. Not deprecated, not legacy: a spec you can run.
-
----
-
-## Architecture
-
-```
-┌─────────────┐     imports     ┌─────────────┐
-│   CLI (Go)  │ ──────────────▶ │   Webapp    │
-│  cli-go/    │    cli-go/pkg/  │  webapp/    │
-└──────┬──────┘                 └──────┬──────┘
-       │                               │
-       │ register/query                │ /v1/ API
-       ▼                               ▼
-┌──────────────────────────────────────────────┐
-│          Discovery Service (TypeScript)      │
-└──────────────────────────────────────────────┘
-```
-
-The discovery service's source is in its own repository, [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service). Its public contract is the [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md). polis.pub's discovery service accepts up to 2,000 new content records per domain in any rolling 30 days; updates to records it already holds do not count.
-
----
-
-## Documentation
-
-**Start at [docs/README.md](docs/README.md)**: it routes you by what you are here to do. Also:
-
-- [Trust, provenance and terms](docs/signet/README.md): signed terms of use, key history, attestations and how to verify a site
-- [Reading paths](docs/paths/): guided routes through the docs, for security review and for building on polis
-- [How polis.pub is run](docs/ops/README.md): the design of the hosted service and its background actors
-
-### For Users
-
-| Document | Description |
-|----------|-------------|
-| [Command Reference](docs/cli/user/command-reference.md) | Complete command reference |
-| [Templating](docs/cli/user/templating.md) | Theme customization and template syntax |
-| [JSON Mode](docs/cli/user/json-mode.md) | JSON output for scripting |
-| [API Reference](docs/api/developer/reference.md) | Content Type REST API |
-| [Glossary](docs/general/reference/glossary.md) | polis-specific terminology |
-
-### For Developers
-
-| Document | Description |
-|----------|-------------|
-| [Content System](docs/general/concepts/content-system.md) | Bundles, content types, events, filesystem layout |
-| [Security Model](docs/general/security/security-model.md) | Cryptographic foundations, threat model, policies |
-| [CLI Packages](docs/cli/developer/packages.md) | Package structure, import rules, version propagation |
-| [Webapp Development](docs/webapp/developer/development.md) | Handler patterns, testing, frontend architecture |
-| [Dispatch Engine](docs/api/developer/dispatch-engine.md) | API engine architecture and handler types |
-| [Contributing](docs/general/contributing.md) | Development setup and contribution guidelines |
-
-### General
-
-| Document | Description |
-|----------|-------------|
-| [Vision](docs/general/vision.md) | Why polis exists — manifesto and experience principles |
-| [Security Policy](docs/general/security/SECURITY.md) | Reporting vulnerabilities |
+The discovery service is in [its own repository](https://github.com/polis-sites/discovery-service). How the parts fit:
+[the architecture overview](docs/general/concepts/architecture.md).
 
 ---
 

@@ -52,7 +52,7 @@ func TestBranchHandoverIgnoresOrdinaryRotations(t *testing.T) {
 }
 
 // ⛔ The request bytes must equal the DS's buildSiteBranchedCanonicalJSON
-// (discovery-service/core/handlers/branch.ts) byte for byte, or every
+// (https://github.com/polis-sites/discovery-service/blob/main/core/handlers/branch.ts) byte for byte, or every
 // announcement fails its signature check.
 func TestTheBranchAnnouncementCanonicalMatchesTheDS(t *testing.T) {
 	got, err := discovery.MakeSiteBranchedCanonicalJSON("b.example", "a.example", "-----BEGIN SSH SIGNATURE-----\nX\n-----END SSH SIGNATURE-----", "2026-11-08T12:00:00Z")

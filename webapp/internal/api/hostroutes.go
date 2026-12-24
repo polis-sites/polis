@@ -42,7 +42,7 @@ func (h *handlers) mountHostRoutes(mux *http.ServeMux, site storage.Site) {
 				if hr.Op.SignInOnly && !h.ownerSession(r) {
 					h.logSecurity("pub.polis.security.auth_failed", map[string]interface{}{
 						"path": r.URL.Path, "method": r.Method, "reason": "sign_in_only",
-						"request_id": w.Header().Get("X-Request-Id"),
+						"request_id": w.Header().Get("X-Request-Id"), "ip": h.callerAddr(r),
 					})
 					writeError(w, http.StatusForbidden, "sign_in_only", "Only the site's owner, signed in, can do this. No token can, not even the owner's own full-access one.")
 					return

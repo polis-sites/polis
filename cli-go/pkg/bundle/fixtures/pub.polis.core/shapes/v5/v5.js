@@ -261,7 +261,10 @@
   // ---------- Which view this is ----------
   // A sentence names its section: the menu item it lights, and the toolbar.
   // The address is the sentence; the JSON's answer says how it parsed.
-  const asked = location.pathname.startsWith('/pql/');
+  // A site drawn for plain files (render/v5_files.go) has no server to ask: its views are pages with every
+  // card in them, so nothing here asks its own /pql/, even on the 404 page a file host answers one with.
+  const files = document.body.dataset.host === 'files';
+  const asked = !files && location.pathname.startsWith('/pql/');
   let view = { sec: 'posts', v: 'posts', path: '/pql/all+posts+by+date' };
   function viewOf(parsed) {
     const path = location.pathname;
@@ -302,9 +305,12 @@
   const streamable = () => view.sec === 'posts' || view.sec === 'comments';
   const down = { cursor: '', done: false, busy: false, tries: 0, first: true };
   const up = { cursor: '', done: true, busy: false, tries: 0, first: true, started: false };
+  if (files) down.done = true;
   const cards = () => [...col.querySelectorAll(':scope > article.item[data-path]:not(.still)')];
 
+  // ⛔ The one door to the site's own /pql/, and shut on plain files: whatever calls it, no request leaves.
   async function ask(path, params) {
+    if (files) throw new Error('plain files');
     const u = new URL(path, location.origin);
     Object.entries(params).forEach(([k, v]) => v && u.searchParams.set(k, v));
     const res = await fetch(u, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
@@ -387,7 +393,7 @@
   }
 
   function ensureMore() {
-    if (more && more.isConnected) return;
+    if (files || (more && more.isConnected)) return;
     more = document.createElement('div');
     more.className = 'more';
     col.appendChild(more);
@@ -906,7 +912,7 @@
 
   // ---------- Start ----------
   fitMenu();
-  const startQuery = new URLSearchParams(location.search).get('search') || '';
+  const startQuery = (!files && new URLSearchParams(location.search).get('search')) || '';
   if (startQuery) {
     query = startQuery.trim();
     const f = document.querySelector('.find[data-find="' + view.sec + '"]');
@@ -928,6 +934,13 @@
       col.classList.remove('waiting');
       col.replaceChildren(say('This view could not be loaded. Every post and comment is also on its own page.'));
     });
+  } else if (files && !single) {
+    // The home page, comments or following, complete as rendered. Following is drawn again from the page's own
+    // list, so its rows gain each site's latest post, as on a server.
+    view = { sec: document.body.dataset.sec, v: document.body.dataset.sec, path: '' };
+    light(view.sec);
+    const list = view.sec === 'following' && document.getElementById('v5-sites');
+    if (list) drawFollowing(JSON.parse(list.textContent));
   } else if (!single) {
     // The home page: the top of the posts stream, drawn by the server; more below as the reader goes.
     light(view.sec);
@@ -938,7 +951,7 @@
     light(view.sec);   // the same toolbar as the home page: landing here is scrolling the stream to this item
     const item = col.querySelector('article.item[data-focus]');
     // Above loads only when the server drew something above the item (not the newest).
-    up.done = !(item.previousElementSibling && item.previousElementSibling.matches('article.item[data-neighbour]'));
+    up.done = files || !(item.previousElementSibling && item.previousElementSibling.matches('article.item[data-neighbour]'));
     landOnItem();
     ensureMore();
     fillIfShort();

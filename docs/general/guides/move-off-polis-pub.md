@@ -62,7 +62,7 @@ if the check fails. It ends with lines like these:
 [i] Re-signed following.json under the new key
 [i] Re-signed blessed.json under the new key
 [i] Removed public_key_messages: the DM keyring stays with the origin, so set up DMs again at the new site
-[i] polis validate on the new site: 19 passed, 0 failed, 0 warning, 7 not applicable
+[i] polis validate on the new site: 19 passed, 0 failed, 0 warning, 9 not applicable
 ```
 
 It also makes a recovery key, outside the folder (in `~/.polis/recovery/`). You need it only for a

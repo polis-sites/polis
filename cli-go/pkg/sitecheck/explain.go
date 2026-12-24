@@ -44,6 +44,7 @@ func doc(label, path string) Link { return Link{Label: label, URL: DocsBase + pa
 var (
 	docSigning     = doc("What a signature covers", "signet/spec/signing-base.md")
 	docKeyHistory  = doc("Key history", "signet/spec/key-history.md")
+	docStaticHost  = doc("A site, file by file", "general/guides/a-site-file-by-file.md")
 	docDID         = doc("did:web", "signet/spec/did-web.md")
 	docWitness     = doc("Witnesses", "signet/spec/witness.md")
 	docLicense     = doc("Terms of use", "signet/spec/license.md")
@@ -90,6 +91,14 @@ var Explanations = map[string]Explanation{
 		What:  "That the site's newest posts are served on the website at their addresses (a path its author chose, or /posts/<date>/<slug>.html), following redirects only while they stay on the website.",
 		Why:   "polis.pub sends a reader of a displayed site's post to that address on the website; a website that does not serve it there leaves the reader at a missing page.",
 		Learn: []Link{docAttestation}},
+	"bundle.hosting": {Title: "Drawn for its host",
+		What:  "Whether the site's pages were drawn for the kind of host they are on: a polis server, which answers queries, or plain files, which cannot.",
+		Why:   "polis cannot know where a site will be published, so it guesses unless the owner says. A wrong guess leaves menu links that lead nowhere, or a menu with less on it than it could have.",
+		Learn: []Link{docStaticHost}},
+	"bundle.capabilities": {Title: "What the site says it can do",
+		What:  "Whether the site's capability descriptor, at /api/capabilities, agrees with what the site does when asked a query.",
+		Why:   "Other software can read the descriptor before deciding how to talk to the site. On a plain-file site it is what polis assumed when it drew the pages.",
+		Learn: []Link{docStaticHost}},
 	"identity.well_known": {Title: "Identity document",
 		What:  "That the site serves /.well-known/polis, that it parses, and that it publishes a public key.",
 		Why:   "This is where anyone finds the key to check the site's signatures. Without it nothing on the site can be verified.",

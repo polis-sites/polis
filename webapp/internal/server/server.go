@@ -228,6 +228,10 @@ type Server struct {
 
 	// devServer is set by Run from `--dev`, and nowhere else. See owner.Instance.Dev.
 	devServer bool
+
+	// modeBorrowed: Mode is a remote one only because --dev asked for its
+	// rules on a person's own computer (servesPublic).
+	modeBorrowed bool
 	// siteConfigLoaded says Initialize found a valid site and read its
 	// configuration. EnsureSite reads it again when it was not.
 	siteConfigLoaded bool
@@ -617,6 +621,7 @@ func (s *Server) startOnFirstRequest(ctx context.Context) error {
 		return fmt.Errorf("identity key: %w", err)
 	}
 	s.EnsureSite(ctx)
+	s.drawForThisServer(ctx) // before the first deploy, which carries the pages
 	s.EnsureAPIPointer()
 	s.deployIfNeverDeployed(ctx)
 	// ⭐ The session key into memory now, so the sign-in that may have woken
@@ -1444,6 +1449,8 @@ func (s *Server) newPageRenderer() (*render.PageRenderer, error) {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 		DiscoveryOff:      s.discoveryOff,
+		Served:            s.servesPublic(),
+		Operator:          s.hasOperator(),
 	})
 }
 
@@ -1481,6 +1488,8 @@ func (s *Server) RenderSite() error {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 		DiscoveryOff:      s.discoveryOff,
+		Served:            s.servesPublic(),
+		Operator:          s.hasOperator(),
 	})
 	if err != nil {
 		s.LogError("Failed to create renderer: %v", err)
@@ -1700,6 +1709,36 @@ func (s *Server) renderIfNoFrontPage(ctx context.Context) {
 		return
 	}
 	log.Printf("[i] rendered this instance's site, which had no front page")
+}
+
+// servesPublic: people other than the owner reach this instance, so it is what
+// answers the site's queries. ⛔ Not under --dev, which borrows a remote mode's
+// rules on a person's own computer and publishes nothing.
+func (s *Server) servesPublic() bool {
+	return !s.modeBorrowed && capability.For(s.effectiveMode()).HasPublicApi
+}
+
+// hasOperator: somebody other than the owner runs this instance.
+func (s *Server) hasOperator() bool { return capability.For(s.effectiveMode()).HasOperator }
+
+// drawForThisServer draws a self-hosted site again when its pages were drawn
+// for plain files (render/v5_files.go) and this server publishes them: a site
+// `polis branch` wrote, or one its owner rendered from a command line that did
+// not know a server publishes it.
+//
+// ⛔ An owner who chose plain files keeps them, and an operator's sites are
+// drawn by the operator. It records nothing: a server's knowledge is not the
+// owner's choice, and would follow the folder to a host where it is wrong.
+func (s *Server) drawForThisServer(ctx context.Context) {
+	if !s.servesPublic() || s.hasOperator() ||
+		bundle.HostingChoice(s.Site()) == bundle.HostingStatic || !render.SiteDrawnForFiles(s.Site()) {
+		return
+	}
+	if err := s.RenderSite(); err != nil {
+		log.Printf("[warning] this site's pages were drawn for a plain file host and drawing them for this server failed; it will be tried on the next start: %v", err)
+		return
+	}
+	log.Printf("[i] drew this site's pages for a polis server: they had been drawn for a plain file host")
 }
 
 // effectiveMode is Mode with empty read as local, the documented default.

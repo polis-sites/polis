@@ -58,6 +58,9 @@ type BundleRegistry struct {
 	Fonts           string `json:"fonts,omitempty"`
 	Widget          string `json:"widget,omitempty"`
 	FollowingLatest string `json:"following_latest,omitempty"`
+	// Hosting is the owner's word on where the pages are published, "static"
+	// or "server" (hosting.go). Absent: polis guesses.
+	Hosting string `json:"hosting,omitempty"`
 	// Extra: members this build does not model, kept on save (extra.go).
 	Extra map[string]json.RawMessage `json:"-"`
 }

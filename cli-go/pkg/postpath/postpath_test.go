@@ -32,7 +32,7 @@ func TestNormalizeRefuses(t *testing.T) {
 		"writing/x", "//evil.example/x", "/", "/../x", "/a/../b", "/a/./b", "/a//b",
 		"/Writing/x", "/a b", "/a?b", "/a#b", "/a%2fb", `/a\b`,
 		"/posts/x", "/comments/x", "/content/x", "/_/x", "/pql/x", "/about", "/.well-known/x", "/.hidden",
-		"/v1/x", "/mcp", "/sitemap.xml", "/base.css/x", "/styles.css/x", "/20261129/x", "/notes",
+		"/v1/x", "/mcp", "/sitemap.xml", "/base.css/x", "/following/x", "/styles.css/x", "/20261129/x", "/notes",
 		"/x.md", "/x.html", "/x.json", "/x.js", "/x.svg", "/notes/x.js", "/notes/x.svg", "/notes/x.xml",
 		"/" + string(make([]byte, 0)) + "-x",
 	} {

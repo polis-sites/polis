@@ -24,6 +24,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/agent"
 	"github.com/polis-sites/polis/cli-go/pkg/attestation"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/following"
 	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 	"github.com/polis-sites/polis/cli-go/pkg/publish"
@@ -632,4 +633,24 @@ func failures(r *sitecheck.Report) string {
 		}
 	}
 	return strings.Join(out, "\n")
+}
+
+// What the owner said about the origin's host says nothing about the branch's:
+// the branch goes back to a guess, and the export keeps its choice.
+func TestABranchDoesNotCarryTheOriginsHostingChoice(t *testing.T) {
+	noNetwork(t)
+	origin, _ := buildOrigin(t)
+	if err := bundle.SetThirdParty(storage.At(origin), "hosting", bundle.HostingServer); err != nil {
+		t.Fatal(err)
+	}
+	out := branchOut(t)
+	if _, err := Run(Options{Source: origin, To: targetURL, Out: out}); err != nil {
+		t.Fatal(err)
+	}
+	if got := bundle.HostingChoice(storage.At(out)); got != bundle.HostingAuto {
+		t.Errorf("the branch's hosting is %q, want a guess", got)
+	}
+	if got := bundle.HostingChoice(storage.At(origin)); got != bundle.HostingServer {
+		t.Errorf("branching changed the origin's hosting to %q", got)
+	}
 }

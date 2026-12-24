@@ -74,7 +74,7 @@ func checkMounts(b *Bundle) error {
 // any change to what a v5 render writes that existing sites must get: it is in
 // the payload digest (render.PayloadDigest), so moving it is what makes Medic
 // re-render every hosted site on its next sweep.
-const V5ShapeVersion = "0.3.32"
+const V5ShapeVersion = "0.3.33"
 
 // Bundle represents a bundle.json declaration.
 type Bundle struct {
@@ -825,7 +825,7 @@ func DefaultCoreBundle() *Bundle {
 				//
 				// `pub.polis.attestation.withdrawn` is produced by the DS when
 				// a registered record carries attestation.PredicateWithdrawal
-				// (discovery-service/core/handlers/content.ts). Withdrawal is a
+				// (https://github.com/polis-sites/discovery-service/blob/main/core/handlers/content.ts). Withdrawal is a
 				// signed record ADDED, never a file deleted — a 404 must never
 				// read as a retraction. ⚠️ Unlike this pair, the license and
 				// theme events below are declared and never emitted.

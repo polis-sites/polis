@@ -102,7 +102,13 @@ widget sits on can be anywhere. Its writes run the same code the API's do.
 
 ### The capability descriptor and operator calls
 
-**Why outside:** `GET /api/capabilities` is read before a caller knows what the site's API offers. `/v1/wake`
+**Why outside:** `GET /api/capabilities` is read before a caller knows what the site's API offers. `answersPql` says
+whether the site answers a query at `/pql/<sentence>`; every running site does. ⚠️ **Read what it says, not whether it
+is there:** a site published as plain files has one too, a file `polis render` wrote, with every capability `false` and
+an `assumed` member (`{"host": "plain-files", "basis": "guess"|"choice"}`) saying polis took it to be plain files. It
+is served as the host serves any file, so expect no particular `Content-Type`. A site with no descriptor is unknown.
+
+`/v1/wake`
 (the discovery service asking a site to sync) and a message delivered by another site (`dm.deliver`, a signed
 request) are site-to-site calls, not the owner's.
 

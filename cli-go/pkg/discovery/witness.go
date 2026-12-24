@@ -35,7 +35,7 @@ import (
 // beside the thing witnessed: a rotation's witness inside the key-history entry
 // it witnesses, a content witness in the site's published witness file.
 //
-// ⚠️ THE SIGNED FIELDS ARE A WIRE CONTRACT with discovery-service/core/witness.ts.
+// ⚠️ THE SIGNED FIELDS ARE A WIRE CONTRACT with https://github.com/polis-sites/discovery-service/blob/main/core/witness.ts.
 // witnessFields must list exactly what the DS signs for each action, and both
 // sides pin the same golden bytes in docs/general/reference/contract/
 // witness-canonical.json.

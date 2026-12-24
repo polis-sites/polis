@@ -10,6 +10,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
@@ -33,20 +35,24 @@ func recordBaseURLInEnv(base string) bool {
 	return err == nil
 }
 
-// initDiscoveryLine is the one line init prints about what the site contacts:
-// which discovery service it will use, what registering sends it and what that
-// gives, polis.pub's widget, and how to turn each off. It asks nothing; the
-// setting is DISCOVERY_SERVICE_URL, in the environment or the site's .env.
+// initDiscoveryLine is what init prints about what the site contacts: which
+// discovery service it will use, that publishing sends it nothing until polis
+// register (publish's registrable), what it sends from then on and what that
+// gives, polis.pub's widget, and how to turn each off. Wrapped, so a terminal
+// doesn't break it mid-word. It asks nothing; the setting is DISCOVERY_SERVICE_URL, in the environment or the site's .env.
 // dsURL is the resolved URL ("" when the discovery service is switched off,
 // and then the pages carry no widget either: render.PageConfig.DiscoveryOff).
 func initDiscoveryLine(dsURL string) string {
 	if dsURL == "" {
 		return "[i] Discovery service: none (" + discovery.EnvVar + "=" + discovery.NoneValue +
-			"), so your pages load no polis.pub widget either; to use one, set " + discovery.EnvVar + " to its URL in .env"
+			"),\n" +
+			"    so your pages load no polis.pub widget either; to use one, set " + discovery.EnvVar + " to its URL in .env"
 	}
-	return "[i] Discovery service: " + dsURL + ". Publishing sends it your site's address, public key and a notice of each post," +
-		" so comments reach you, you get notifications, and the directory lists you; your pages load polis.pub's widget for Follow and reply." +
-		" Turn both off with " + discovery.EnvVar + "=" + discovery.NoneValue + " in .env, or just the widget with: polis site set widget off"
+	return "[i] Discovery service: " + dsURL + ". Publishing sends it nothing until you run polis register;\n" +
+		"    from then on it sends your site's address, public key and a notice of each post, so comments reach you,\n" +
+		"    you get notifications, and the directory lists you. Your pages load polis.pub's widget for Follow and\n" +
+		"    reply either way. Turn both off with " + discovery.EnvVar + "=" + discovery.NoneValue + " in .env, or just the widget with:\n" +
+		"    polis site set widget off"
 }
 
 // discoveryServiceForJSON is the discovery service init's JSON answer names:
@@ -143,6 +149,7 @@ func handleInit(args []string) {
 				},
 				"did":               result.DID,
 				"discovery_service": discoveryServiceForJSON(),
+				"hosting":           hostingForJSON(bundle.ResolveHosting(getSite(), capability.ServedHere(os.Getenv), capability.OperatorBuild())),
 			},
 		})
 	} else {
@@ -187,6 +194,8 @@ func handleInit(args []string) {
 		if wroteEnv {
 			fmt.Printf("[i] Saved POLIS_BASE_URL=%s in .env (%s)\n", baseURL, envNote)
 		}
+
+		noteHosting(bundle.ResolveHosting(getSite(), capability.ServedHere(os.Getenv), capability.OperatorBuild()))
 
 		fmt.Println("\nNext steps:")
 		step := 1

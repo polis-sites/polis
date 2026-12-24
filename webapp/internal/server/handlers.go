@@ -987,6 +987,8 @@ func (s *Server) handleRenderPage(w http.ResponseWriter, r *http.Request) {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 		DiscoveryOff:      s.discoveryOff,
+		Served:            s.servesPublic(),
+		Operator:          s.hasOperator(),
 	})
 	if err != nil {
 		s.LogError("Render page: failed to create renderer: %v", err)
@@ -1073,6 +1075,8 @@ func (s *Server) Follow(r *http.Request, url string) (interface{}, int, error) {
 		return nil, followErrorStatus(err), followFailure("follow", discovery.ExtractDomainFromURL(url), err)
 	}
 
+	s.renderFollowingPage()
+
 	// Backfill historical posts from the new author, then sync feed
 	// for any recent events across all followed authors.
 	targetDomain := discovery.ExtractDomainFromURL(strings.ToLower(url))
@@ -1083,6 +1087,18 @@ func (s *Server) Follow(r *http.Request, url string) (interface{}, int, error) {
 		s.syncFeed()
 	}()
 	return result, http.StatusOK, nil
+}
+
+// renderFollowingPage renders a site drawn for plain files after its follow
+// list changed: there the following page is a file. On a server it is an answer,
+// so nothing is rendered.
+func (s *Server) renderFollowingPage() {
+	if !render.SiteDrawnForFiles(s.Site()) {
+		return
+	}
+	if err := s.RenderSite(); err != nil {
+		s.LogError("render after a follow failed: %v", err)
+	}
 }
 
 // followSite is this site as ops.Follow and ops.Unfollow need it.
@@ -1109,6 +1125,7 @@ func (s *Server) Unfollow(r *http.Request, url string) (interface{}, int, error)
 		s.LogError("unfollow failed: %v", err)
 		return nil, followErrorStatus(err), followFailure("unfollow", discovery.ExtractDomainFromURL(url), err)
 	}
+	s.renderFollowingPage()
 	return result, http.StatusOK, nil
 }
 

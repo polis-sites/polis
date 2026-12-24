@@ -153,6 +153,12 @@ func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 		}
 		stats.PostsRendered++
 	}
+	files := r.Hosting().Static
+	if !files {
+		// Every time, not only when index.html says it was drawn for files: a
+		// missing index.html once left the rest behind.
+		r.removeV5Files()
+	}
 	for i, c := range comments {
 		card, title, _, head, err := r.v5CommentCard(c, true)
 		if err != nil {
@@ -176,6 +182,11 @@ func (r *PageRenderer) renderV5All(force bool) (*RenderStats, error) {
 		return nil, err
 	}
 	stats.IndexGenerated = true
+	if files {
+		if err := r.writeV5Files(commentFolded, counts); err != nil {
+			return nil, err
+		}
+	}
 
 	mods := map[string]time.Time{}
 	overrides := map[string]bool{}
@@ -518,6 +529,13 @@ func (r *PageRenderer) writeV5Page(page, section string, single bool, cards, tit
 		"site_h1":       "",
 		"lang":          html.EscapeString(r.getSiteLanguage()),
 	}
+	files := r.Hosting().Static
+	if files {
+		vars["body_attrs"] = bundle.FilesAttr
+	}
+	if page == v5CommentsPage || page == v5FollowingPage {
+		vars["site_h1"] = `<h1 class="sr-only">` + html.EscapeString(title) + "</h1>\n"
+	}
 	if page == "index.html" {
 		// The home page's one h1 is the site's name (4.2, SEO rule 2): its cards
 		// are all folded, each with a lower heading.
@@ -527,17 +545,24 @@ func (r *PageRenderer) writeV5Page(page, section string, single bool, cards, tit
 	if section == "about" {
 		tools = r.v5AboutNote()
 	}
-	if len(counts) > 0 {
+	switch {
+	case files && section == "following":
+		tools = v5FilesNote(section, len(r.v5Followed()))
+	case files && section == "comments" && len(counts) > 0:
+		tools = v5FilesNote(section, counts[0].comments)
+	case files && len(counts) > 0:
+		tools = v5FilesNote(section, counts[0].posts)
+	case len(counts) > 0:
 		tools = v5Toolbars(counts[0])
 	}
-	vars["menu"] = v5Menu(section, r.getAuthorDomain(), tools)
+	vars["menu"] = v5Menu(section, r.getAuthorDomain(), tools, files)
 	if single {
 		vars["body_class"] = " single"
 	}
 	// A projected site's post pages live on its display website: the page's
 	// script then fills cards from the query, never from a post page.
 	if r.postPagesElsewhere() {
-		vars["body_attrs"] = ` data-posts-elsewhere="1"`
+		vars["body_attrs"] += ` data-posts-elsewhere="1"`
 	}
 	if !r.v5ThirdParty().FollowingLatest {
 		vars["body_attrs"] += ` data-following-latest="off"`
@@ -547,6 +572,9 @@ func (r *PageRenderer) writeV5Page(page, section string, single bool, cards, tit
 		return fmt.Errorf("render %s: %w", page, err)
 	}
 	out = StripHTMLComments(out)
+	if files {
+		out = r.withoutDeadTermsLink(out)
+	}
 	if err := r.config.Site.Store().Put(context.Background(), page, []byte(out), storage.Rebuildable()); err != nil {
 		return fmt.Errorf("write %s: %w", page, err)
 	}
@@ -566,8 +594,10 @@ func (r *PageRenderer) renderV5(name string, vars map[string]string) (string, er
 
 // v5Menu draws the site's menu: the current section inside the box, at its
 // right, and the others trailing it (spec 1.3, 3.8). Each is a link, so the
-// menu works without script.
-func v5Menu(current, domain, tools string) string {
+// menu works without script. files: the site is drawn for plain files, so
+// comments and following are pages, not questions, and there is no owner's
+// app to go home to.
+func v5Menu(current, domain, tools string, files bool) string {
 	link := func(key, label, icon string, on bool) string {
 		href := "/"
 		switch key {
@@ -577,6 +607,9 @@ func v5Menu(current, domain, tools string) string {
 			href = "/about"
 		case "following":
 			href = v5FollowingPath(domain)
+		}
+		if files && (key == "comments" || key == "following") {
+			href = "/" + key
 		}
 		class := "way"
 		current := ""
@@ -604,6 +637,10 @@ func v5Menu(current, domain, tools string) string {
 	// by the stylesheet unless the page's body carries pn-owner, which the
 	// visitor nav sets only for the site's own author. The page stays the
 	// same for everyone and names no reader.
+	if files {
+		b.WriteString(`</div>`)
+		return b.String()
+	}
 	b.WriteString(`<a class="way own-only" href="/_/" data-way="home" title="home" aria-label="home"><svg viewBox="0 0 24 24" aria-hidden="true">` + v5HomeIcon + `</svg><span class="lbl">home</span></a>`)
 	b.WriteString(`</div>`)
 	return b.String()
@@ -759,6 +796,10 @@ func v5Address(page string) string {
 		return ""
 	case "about.html":
 		return "about"
+	case v5CommentsPage:
+		return "comments"
+	case v5FollowingPage:
+		return "following"
 	}
 	// A post at its author's path is addressed exactly as they wrote it,
 	// without the file's .html (the server answers it from the .html file).
@@ -1171,16 +1212,25 @@ func v5PlainParagraphs(markdown string) []string {
 // writeV5Index writes the home page: the top of the posts stream (4.2), the
 // newest post and up to six older, folded. Never the whole archive: the rest
 // load as the reader scrolls, and every page links on to its neighbours.
-// folded need only hold the cards it shows.
+// folded need only hold the cards it shows. ⚠️ On a site drawn for plain files
+// nothing can load the rest, so the page carries every post.
 func (r *PageRenderer) writeV5Index(posts []v5Post, folded []string, counts v5Counts) error {
+	files := r.Hosting().Static
 	var cards strings.Builder
 	for i := range posts {
-		if i <= v5NeighbourBudget {
+		if files || i <= v5NeighbourBudget {
 			cards.WriteString(folded[i])
 		}
 	}
 	if len(posts) == 0 {
 		cards.WriteString(`<p class="empty">Nothing here yet.</p>`)
+	}
+	indexHead, err := r.v5SiteHead("")
+	if err != nil {
+		return err
+	}
+	if files {
+		return r.writeV5Page("index.html", "posts", false, cards.String(), "", indexHead, "", counts)
 	}
 	// index.html is also every other view's page (/pql/<sentence> serves it),
 	// so it carries every section's toolbar and the following card's templates.
@@ -1189,10 +1239,6 @@ func (r *PageRenderer) writeV5Index(posts []v5Post, folded []string, counts v5Co
 		return err
 	}
 	// The server puts its no-script note for a view's page where this mark is.
-	indexHead, err := r.v5SiteHead("")
-	if err != nil {
-		return err
-	}
 	return r.writeV5Page("index.html", "posts", false, v5ViewNeedsScriptMark+cards.String(), "", indexHead, templates, counts)
 }
 
@@ -1225,6 +1271,14 @@ func (r *PageRenderer) writeV5Sitemap(posts []v5Post, comments []v5Comment, modO
 		about = modOf(posts[0].source)
 	}
 	add("about.html", about)
+	if r.Hosting().Static {
+		if len(comments) > 0 {
+			add(v5CommentsPage, modOf(comments[0].source))
+		}
+		if len(r.v5Followed()) > 0 {
+			add(v5FollowingPage, modOf(following.DefaultKey))
+		}
+	}
 	body, err := sitemap.Build(entries)
 	if err != nil {
 		return fmt.Errorf("build sitemap: %w", err)

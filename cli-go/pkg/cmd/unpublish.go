@@ -15,6 +15,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/announce"
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
 	"github.com/polis-sites/polis/cli-go/pkg/publish"
@@ -373,6 +374,8 @@ func unpublishStreamCascade(dir, postPath string) error {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 		DiscoveryOff:      dsOff(),
+		Served:            capability.ServedHere(os.Getenv),
+		Operator:          capability.OperatorBuild(),
 	})
 	if err != nil {
 		return fmt.Errorf("create renderer: %w", err)

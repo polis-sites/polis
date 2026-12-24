@@ -20,11 +20,12 @@ import (
 // third party would — which is the test the whole capability model exists to
 // pass.
 //
-// ⭐⭐ AND IT DISSOLVES A FOURTH CONTEXT NOBODY HAD NAMED: a SERVED EXPORT,
-// where someone unzips a site and serves the files. It has no API and no mode.
-// With a fetch, the descriptor's PRESENCE is the API-available signal — a
-// served export simply gets no response. ⛔ It is not a flag, and no flag
-// should be added for it.
+// ⚠️ ITS PRESENCE SAYS NOTHING: READ WHAT IT SAYS. A site published as plain
+// files has no server and no mode, and a render writes it a descriptor too
+// (capability.ForFiles): every capability false, `assumed` saying polis took it
+// to be plain files. ⭐ A running instance never serves that file: this handler
+// is registered ahead of the static files, so it answers from its own mode
+// even when one is on disk (TestARunningServerNeverServesADescriptorFile).
 //
 // ⚠️ IT IS DELIBERATELY PUBLIC. A capability set says what an instance can do,
 // never who is using it or what is on it, and a third party must be able to

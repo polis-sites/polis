@@ -88,6 +88,9 @@ var ThirdPartySettings = []struct {
 	{"fonts", []string{FontsSite, FontsSystem}},
 	{"widget", []string{"on", "off"}},
 	{"following-latest", []string{"on", "off"}},
+	// Not about a third party, but chosen, stored and rendered the same way:
+	// where the pages are published (hosting.go).
+	{"hosting", []string{HostingAuto, HostingStatic, HostingServer}},
 }
 
 // SetThirdParty records one choice. A default value is stored as absent, so a
@@ -127,6 +130,8 @@ func SetThirdParty(site storage.Site, name, value string) error {
 		reg.Widget = stored
 	case "following-latest":
 		reg.FollowingLatest = stored
+	case "hosting":
+		reg.Hosting = stored
 	}
 	return SaveRegistry(site, reg)
 }

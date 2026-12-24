@@ -38,6 +38,8 @@
 package capability
 
 import (
+	"encoding/json"
+
 	"github.com/polis-sites/polis/cli-go/pkg/mode"
 )
 
@@ -89,7 +91,29 @@ type Set struct {
 	// reconcile-on-presence queue, whether the console shows work waiting for
 	// the owner, and whether the publish interlock can ever fire.
 	InstanceCanSignUnattended bool `json:"instanceCanSignUnattended"`
+
+	// AnswersPql reports whether the site answers a PQL sentence at
+	// /pql/<sentence>. ⭐ Every running instance does, a laptop's included
+	// (whose hasPublicApi is false), so it is its own fact. Only a site
+	// published as plain files does not (ForFiles).
+	AnswersPql bool `json:"answersPql"`
+
+	// Assumed is set only where polis cannot know what it is describing: a
+	// site drawn for a file host (ForFiles). A running instance has none.
+	Assumed *Assumed `json:"assumed,omitempty"`
 }
+
+// Assumed is what polis took to be true of where a site is published.
+type Assumed struct {
+	Host  string `json:"host"`  // AssumedFiles
+	Basis string `json:"basis"` // BasisGuess or BasisChoice
+}
+
+const (
+	AssumedFiles = "plain-files"
+	BasisGuess   = "guess"  // polis guessed; nobody said
+	BasisChoice  = "choice" // the owner said so
+)
 
 // For derives the capability set for a mode.
 //
@@ -103,23 +127,52 @@ type Set struct {
 //	canRunHooks                   yes       no             no             no
 //	actorsRunOnSchedule           no        yes            yes            yes
 //	instanceCanSignUnattended     no        no             yes            yes
+//	answersPql                    yes       yes            yes            yes
 func For(m mode.Mode) Set {
 	s := Set{V: Version}
 	switch m {
 	case mode.Local:
 		s.CanRunHooks = true
+		s.AnswersPql = true
 	case mode.RemoteClientSigned:
+		s.AnswersPql = true
 		s.HasPublicApi = true
 		s.ActorsRunOnSchedule = true
 	case mode.RemoteServerSigned:
+		s.AnswersPql = true
 		s.HasPublicApi = true
 		s.ActorsRunOnSchedule = true
 		s.InstanceCanSignUnattended = true
 	case mode.Custodied:
+		s.AnswersPql = true
 		s.HasPublicApi = true
 		s.HasOperator = true
 		s.ActorsRunOnSchedule = true
 		s.InstanceCanSignUnattended = true
 	}
 	return s
+}
+
+// ForFiles is the descriptor of a site published as plain files. Nothing runs
+// there, so every capability is false, and it says it is an assumption: render
+// writes it into the site, for a reader to compare with what the host does
+// (`polis validate <url>` does).
+//
+// ⛔ A CROSS-CHECK, NEVER A CONTROL. The source is bundle.ResolveHosting, which
+// also drew the pages; no polis code decides anything by reading this back.
+//
+// ⚠️ It is not For(mode.Local). The computer that rendered the site is local;
+// the site it published is not running anywhere, so it has no mode.
+func ForFiles(chosen bool) Set {
+	basis := BasisGuess
+	if chosen {
+		basis = BasisChoice
+	}
+	return Set{V: Version, Assumed: &Assumed{Host: AssumedFiles, Basis: basis}}
+}
+
+// IsForFiles reports whether data is a descriptor ForFiles wrote.
+func IsForFiles(data []byte) bool {
+	var s Set
+	return json.Unmarshal(data, &s) == nil && s.V == Version && s.Assumed != nil && s.Assumed.Host == AssumedFiles
 }

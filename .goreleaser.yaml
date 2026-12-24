@@ -189,8 +189,9 @@ release:
   draft: true
   prerelease: auto
   mode: replace
-  header: |
-    ## Polis {{ .Tag }}
+  # The release notes come first (goreleaser puts them between a header and a footer), then this.
+  footer: |
+    ---
 
     ### Four Distribution Targets
 
@@ -210,5 +211,5 @@ release:
 
     **Manual download:** Choose your platform and binary type below.
 
-changelog:
-  disable: true  # We manage CHANGELOG.md manually
+# ⛔ No `changelog: disable: true` here: goreleaser then ignores --release-notes too, and the release page goes out
+# without its notes. CHANGELOG.md is written by hand; a release given --release-notes generates none.

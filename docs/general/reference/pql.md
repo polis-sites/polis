@@ -43,6 +43,19 @@ syntax.
 The URL is isomorphic to the displayed sentence — spaces in the UI
 become `+` in the URL, nothing else.
 
+## Try it
+
+Each of these is a live sentence; open it in a browser, or `curl` it.
+
+| Sentence | Asked of | What you get |
+|---|---|---|
+| [`all posts by date`](https://discover.polis.pub/pql/all+posts+by+date) | one site, discover.polis.pub | its posts, as a page (or JSON with `Accept: application/json`) |
+| [`all posts by date`](https://ds.polis.pub/pql/all+posts+by+date) | the discovery service | the same sentence across every registered site, as JSON |
+| [`all posts from vdibart.polis.pub by date`](https://ds.polis.pub/pql/all+posts+from+vdibart.polis.pub+by+date) | the discovery service | one site's posts, asked of the network |
+| [`all profiles by date`](https://ds.polis.pub/pql/all+profiles+by+date) | the discovery service | every registered site |
+
+The same sentence works on any site, across the network, and from an agent (the `query_pql` tool).
+
 ## Grammar
 
 ```

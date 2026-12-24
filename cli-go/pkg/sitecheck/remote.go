@@ -652,6 +652,7 @@ func (rr *Remote) RunSite(baseURL string) *Report {
 	}
 	rr.checkRemoteRecords(r, base, wk.License, pubKey, chain)
 	rr.checkRemotePrivateFiles(r, base)
+	rr.checkRemoteHosting(r, base)
 
 	return r
 }

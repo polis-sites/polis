@@ -21,6 +21,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/dm"
 	"github.com/polis-sites/polis/cli-go/pkg/index"
 	"github.com/polis-sites/polis/cli-go/pkg/policy"
@@ -721,6 +722,7 @@ func checkRenderSite(ctx *runContext) CheckResult {
 		PostsMountDir:     postsMountDir,
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
+		Served:            capability.ServedHere(os.Getenv),
 	})
 	if err != nil {
 		return skip(name, fmt.Sprintf("Cannot create renderer: %v — install a theme and run 'polis render'", err), reason)

@@ -71,7 +71,7 @@ var reserved = map[string]bool{
 // reservedSince are first segments reserved after posts could already have been
 // published under them: no writer may choose one now, and a post that is there
 // is still a post, read and edited where it is.
-var reservedSince = map[string]bool{"base.css": true}
+var reservedSince = map[string]bool{"base.css": true, "following": true}
 
 // ErrInvalid is a path no writer may take.
 var ErrInvalid = errors.New("not a usable post path")

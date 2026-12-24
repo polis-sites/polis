@@ -269,6 +269,14 @@ type PageConfig struct {
 	// (bundle.ThirdParty.WidgetOn): a comment or follow made through it could
 	// never reach the owner.
 	DiscoveryOff bool
+
+	// Served is this program's guess at where the pages will be published: a
+	// polis server other people can reach (true), or plain files (false). The
+	// owner's own choice overrides it (bundle.ResolveHosting).
+	Served bool
+	// Operator is a service that serves the site itself (polis.pub): it knows,
+	// so neither the guess nor a choice in the site's files applies.
+	Operator bool
 }
 
 // PageRenderer renders polis pages using templates.
@@ -281,6 +289,7 @@ type PageRenderer struct {
 	replyCache replyContextCache  // lazily loaded cache for reply context
 	v5theme    *theme.V5Theme     // the active theme's v5 definition (v5 shape only; nil: the polis default)
 	reads      *renderReads       // set for the length of one whole-site render (render_reads.go)
+	hosting    *bundle.Hosting    // where the site is drawn for (read once, v5_files.go)
 	thirdParty *bundle.ThirdParty // the site's choices about third parties (v5 only; read once, v5_thirdparty.go)
 }
 

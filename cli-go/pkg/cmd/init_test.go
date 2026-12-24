@@ -174,11 +174,19 @@ func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
 		buf.ReadFrom(r)
 		return buf.String()
 	}
+	// The message is one [i] line and its indented continuation lines, joined
+	// with spaces, so each element of got is the whole message.
 	lines := func(out string) []string {
 		var got []string
+		in := false
 		for _, l := range strings.Split(out, "\n") {
-			if strings.Contains(l, "Discovery service") {
-				got = append(got, l)
+			switch {
+			case strings.Contains(l, "Discovery service"):
+				got, in = append(got, l), true
+			case in && strings.HasPrefix(l, "    "):
+				got[len(got)-1] += " " + strings.TrimSpace(l)
+			default:
+				in = false
 			}
 		}
 		return got
@@ -188,8 +196,9 @@ func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
 	if len(got) != 1 || !strings.Contains(got[0], DefaultDiscoveryServiceURL) || !strings.Contains(got[0], "DISCOVERY_SERVICE_URL=none") {
 		t.Errorf("default DS: want one line naming %s and DISCOVERY_SERVICE_URL=none, got %q", DefaultDiscoveryServiceURL, got)
 	}
-	// What registering sends and gives, the widget, and how to turn it off.
-	for _, want := range []string{"address", "public key", "each post", "comments reach you", "directory", "polis.pub's widget", "polis site set widget off"} {
+	// That publishing sends nothing before polis register, what it sends and gives
+	// after, the widget, and how to turn it off.
+	for _, want := range []string{"address", "public key", "each post", "comments reach you", "directory", "polis.pub's widget", "polis site set widget off", "nothing until you run polis register"} {
 		if len(got) == 1 && !strings.Contains(got[0], want) {
 			t.Errorf("default DS: the line does not say %q: %q", want, got[0])
 		}

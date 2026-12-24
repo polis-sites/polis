@@ -544,6 +544,9 @@ Commands related to local configuration:
   polis site set following-latest <on|off>
                                   Let the following page ask each followed
                                   site for its latest post (default on)
+  polis site set hosting <auto|static|server>
+                                  Where the pages are published: a plain file
+                                  host, or a polis server (default: a guess)
   polis site rewrite-unsigned <path>
                                   Rewrite a signed file a newer polis wrote,
                                   dropping what this version cannot read and

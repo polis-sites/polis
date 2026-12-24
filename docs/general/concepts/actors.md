@@ -520,10 +520,12 @@ anyone.*
 repaired**: moving the file does not un-expose the key.
 
 **Quarantine:**
-- Moves suspicious files (executables, symlinks, oversized, suspicious extensions) to a quarantine
+- Moves suspicious files (symlinks, suspicious extensions, unexpected ownership) to a quarantine
   directory outside the site, with a manifest recording what was moved and why. It moves one entry
   below the tenant root and ⛔ **refuses a path that names the root itself**; a move that does not
   happen is reported as failed, never as done
+- ⛔ **Never moves a file for its size**: a file over 10 MB is reported and left in place, because a site's own
+  index and pages grow. A hosted site whose home page is missing is redrawn in the same sweep
 - ⛔ **Never moves a script on the "script polis did not ship" finding alone**: it reports it. polis's own shape
   controllers (`/v5.js`, `/stream.js`) are kept byte-identical to the installed bundle's copy in the same sweep as the
   bundle refresh: restored when missing on a site whose shape uses one, refreshed when a deploy changed it. A file at

@@ -12,6 +12,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/actor"
 	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/following"
 	"github.com/polis-sites/polis/cli-go/pkg/license"
@@ -29,7 +30,7 @@ import (
 // surgery on .well-known/polis. These go through the one lossless writer.
 func handleSite(args []string) {
 	if len(args) == 0 {
-		exitErrorCode(codeInvalidRequest, "Usage: polis site set author-name <name> | polis site set language <tag> | polis site set avatar [flags] | polis site set theme <name> | polis site set fonts|widget|following-latest <value> | polis site rewrite-unsigned <path>")
+		exitErrorCode(codeInvalidRequest, "Usage: polis site set author-name <name> | polis site set language <tag> | polis site set avatar [flags] | polis site set theme <name> | polis site set fonts|widget|following-latest|hosting <value> | polis site rewrite-unsigned <path>")
 	}
 	switch args[0] {
 	case "set":
@@ -43,7 +44,7 @@ func handleSite(args []string) {
 
 func handleSiteSet(args []string) {
 	if len(args) == 0 {
-		exitErrorCode(codeInvalidRequest, "Usage: polis site set author-name <name> | polis site set language <tag> | polis site set avatar [flags] | polis site set theme <name> | polis site set fonts|widget|following-latest <value>")
+		exitErrorCode(codeInvalidRequest, "Usage: polis site set author-name <name> | polis site set language <tag> | polis site set avatar [flags] | polis site set theme <name> | polis site set fonts|widget|following-latest|hosting <value>")
 	}
 	dir := getDataDir()
 	if !isPolisSite(dir) {
@@ -155,12 +156,12 @@ func handleSiteSet(args []string) {
 		value := plainArgs("site set theme", args[1:], exactly(1), "<name>")[0]
 		handleSiteSetTheme(dir, value)
 
-	case "fonts", "widget", "following-latest":
+	case "fonts", "widget", "following-latest", "hosting":
 		value := plainArgs("site set "+args[0], args[1:], exactly(1), "<"+strings.Join(thirdPartyValues(args[0]), "|")+">")[0]
 		handleSiteSetThirdParty(dir, args[0], value)
 
 	default:
-		exitErrorCode(codeInvalidRequest, "Unknown site setting: %s (expected author-name, language, avatar, theme, fonts, widget or following-latest)", args[0])
+		exitErrorCode(codeInvalidRequest, "Unknown site setting: %s (expected author-name, language, avatar, theme, fonts, widget, following-latest or hosting)", args[0])
 	}
 }
 
@@ -176,7 +177,8 @@ func thirdPartyValues(name string) []string {
 // handleSiteSetThirdParty is `polis site set fonts|widget|following-latest
 // <value>`: what the site's public pages ask of anyone else (polis.pub's
 // widget, the sites it follows), and whether they draw in web fonts at all
-// (always the site's own copy) or the reader's own. It records the choice in the
+// (always the site's own copy) or the reader's own. Also `hosting
+// auto|static|server`: where the pages are published. It records the choice in the
 // registry and renders the site with it.
 func handleSiteSetThirdParty(dir, name, value string) {
 	site := storage.At(dir)
@@ -217,6 +219,40 @@ func handleSiteSetThirdParty(dir, name, value string) {
 	if rendered {
 		fmt.Println("[✓] site rendered with it")
 	}
+	if name == "hosting" {
+		noteHosting(bundle.ResolveHosting(site, capability.ServedHere(os.Getenv), capability.OperatorBuild()))
+	}
+}
+
+// noteHosting says where polis drew the site for, when it guessed, and the
+// command that corrects it. A choice the owner made is not repeated to them,
+// and an operator's build does not guess.
+func noteHosting(h bundle.Hosting) {
+	if h.Chosen || capability.OperatorBuild() {
+		return
+	}
+	if h.Static {
+		fmt.Println("[i] Pages are drawn for a plain file host (GitHub Pages and the like), which is a guess: you haven't said where the site is published.")
+		fmt.Println("    If a polis server serves it: polis site set hosting server. If the guess is right: polis site set hosting static.")
+		return
+	}
+	fmt.Println("[i] Pages are drawn for a polis server, because POLIS_MODE says this machine is one.")
+	fmt.Println("    If they go to a plain file host instead: polis site set hosting static")
+}
+
+// hostingForJSON is the same fact for --json.
+func hostingForJSON(h bundle.Hosting) map[string]interface{} {
+	drawn, basis := "server", "guess"
+	if h.Static {
+		drawn = "static"
+	}
+	if h.Chosen {
+		basis = "choice"
+	}
+	if capability.OperatorBuild() {
+		basis = "operator"
+	}
+	return map[string]interface{}{"drawn_for": drawn, "basis": basis}
 }
 
 // handleSiteSetTheme is `polis site set theme <name>`: the action layer's

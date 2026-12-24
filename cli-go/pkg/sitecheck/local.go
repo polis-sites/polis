@@ -137,6 +137,8 @@ func checkIdentityLocal(r *Report, siteDir string, wk *site.WellKnown, wkErr err
 	pubPath := filepath.Join(keysDir, "id_ed25519.pub")
 
 	r.na("identity.private_files_served", FamilyIdentity, onlyAServerCanAnswer)
+	r.na("bundle.hosting", FamilyBundle, onlyWhenPublished)
+	r.na("bundle.capabilities", FamilyBundle, onlyWhenPublished)
 
 	if !hasPrivate {
 		r.na("identity.key_files", FamilyIdentity, noPrivateState)

@@ -81,3 +81,41 @@ func TestARenderWithNoDiscoveryServiceLeavesTheWidgetOut(t *testing.T) {
 		t.Error("the owner set the widget on explicitly, and the page has none")
 	}
 }
+
+// On a site drawn for plain files the following page is a file, so the command
+// line renders it after a follow; on one drawn for a server nothing is rendered.
+func TestAFollowReachesTheFollowingPageOfASiteDrawnForFiles(t *testing.T) {
+	dir := t.TempDir()
+	s := storage.At(dir)
+	if _, err := site.Init(s, site.InitOptions{BaseURL: "https://alice.example", SiteTitle: "alice"}); err != nil {
+		t.Fatal(err)
+	}
+	prevDataDir, prevJSON := dataDir, jsonOutput
+	t.Cleanup(func() { dataDir, jsonOutput = prevDataDir, prevJSON })
+	dataDir, jsonOutput = dir, false
+	t.Setenv("POLIS_BASE_URL", "https://alice.example")
+	t.Setenv("POLIS_MODE", "")
+
+	follow := func(domain string) {
+		t.Helper()
+		if err := s.Store().Put(t.Context(), "content/pub.polis.core/follow/following.json",
+			[]byte(`{"version":"test","following":[{"url":"https://`+domain+`","added_at":"2026-03-01T00:00:00Z"}]}`)); err != nil {
+			t.Fatal(err)
+		}
+		renderFollowingPage(dir)
+	}
+	handleSite([]string{"set", "hosting", "auto"})
+	follow("bob.example")
+	page, err := s.Store().Get(t.Context(), "following/index.html")
+	if err != nil || !strings.Contains(string(page), "bob.example") {
+		t.Fatalf("the following page does not show the follow (%v)", err)
+	}
+
+	// A server's own command line knows from POLIS_MODE.
+	t.Setenv("POLIS_MODE", "remote-server-signed")
+	handleSite([]string{"set", "hosting", "auto"})
+	follow("carol.example")
+	if ok, _ := s.Store().Exists(t.Context(), "following/index.html"); ok {
+		t.Error("a site drawn for a server has a following page on disk")
+	}
+}

@@ -174,6 +174,7 @@ Captured from `POLIS_BASE_URL=https://alice.example polis --json init` (lists ab
   "data": {
     "did": "did:web:alice.example",
     "discovery_service": "https://ds.polis.pub",
+    "hosting": {"drawn_for": "static", "basis": "guess"},
     "directories_created": [".well-known", ".polis", ".polis/keys", "content/pub.polis.core/post", "content/pub.polis.core/comment", "…"],
     "files_created": [
       ".well-known/did.json",
@@ -727,10 +728,13 @@ a different number from `content_index.rebuilt.comment`.
   "comments_rendered": 0,
   "comments_skipped": 0,
   "index_generated": true,
-  "withheld": []
+  "withheld": [],
+  "hosting": {"drawn_for": "static", "basis": "guess"}
 }
 ```
 
+- `hosting` — where the pages were drawn for, `static` (a plain file host) or `server`, and whether that was a
+  `guess` or the owner's `choice` (`polis site set hosting`). v5 sites only.
 - `withheld` — what the stylesheet left out and why, one line each: a site's own values (`site/v5.json`) or a theme
   that fail the token contract, with each failing pair and its ratio. Empty when nothing was; the same lines go to
   stderr without `--json`.
@@ -1141,7 +1145,7 @@ captured from a real run against a clone (`polis --json validate ./alice`), abri
       "examined": 8
     }
   ],
-  "totals": { "passed": 10, "failed": 0, "warning": 0, "not_applicable": 7 }
+  "totals": { "passed": 10, "failed": 0, "warning": 0, "not_applicable": 9 }
 }
 ```
 
@@ -2073,9 +2077,9 @@ It never asks for a missing setting under `--json`; it fails and names it.
 
 `rendered` is whether the site was rendered with it. When it is `false`, run `polis render`.
 
-### `polis site set fonts | widget | following-latest <value>`
+### `polis site set fonts | widget | following-latest | hosting <value>`
 
-The three answer alike, each with its own `command`:
+The four answer alike, each with its own `command`:
 
 ```json
 {

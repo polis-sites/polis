@@ -59,12 +59,15 @@ func (s *Server) handleMCP(w http.ResponseWriter, r *http.Request) {
 		s.mcpFailures().allow(client)
 		s.LogEvent("pub.polis.security.auth_failed", map[string]interface{}{
 			"path": r.URL.Path, "method": r.Method, "reason": "mcp_key",
-			"request_id": w.Header().Get("X-Request-Id"),
+			"request_id": w.Header().Get("X-Request-Id"), "ip": client,
 		})
 		w.Header().Set("WWW-Authenticate", `Bearer realm="polis"`)
 		writeJSONError(w, http.StatusUnauthorized, "a valid API key is required (Authorization: Bearer <key>)")
 		return
 	}
+	// The tools' /v1 calls are made in-process, so they carry the caller's
+	// address for the log.
+	r = r.WithContext(api.WithCallerAddr(r.Context(), client))
 	srv, err := s.newMCPServer(r.Context(), key, token)
 	if err != nil {
 		s.LogError("mcp: %v", err)

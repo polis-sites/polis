@@ -39,7 +39,8 @@ func incrementalSite(t *testing.T, n int) (string, *PageRenderer) {
 func newIncrementalRenderer(t *testing.T, dir string) *PageRenderer {
 	t.Helper()
 	r, err := NewPageRenderer(PageConfig{
-		Site: storage.At(dir), BaseURL: "https://example.com",
+		Served: true,
+		Site:   storage.At(dir), BaseURL: "https://example.com",
 		PostsSourceDir: "content/pub.polis.core/post", PostsMountDir: "posts",
 		CommentsSourceDir: "content/pub.polis.core/comment", CommentsMountDir: "comments", Offline: true,
 	})

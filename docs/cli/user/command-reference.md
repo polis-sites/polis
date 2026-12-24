@@ -2047,7 +2047,7 @@ it; after the Bash CLI's `unpublish`, use the Go CLI's `polis unpublish --url <u
 
 > **Go CLI only.**
 
-Edit your site's identity document, switch its theme, choose what its pages ask of third parties, and recover a signed file a newer polis wrote.
+Edit your site's identity document, switch its theme, choose what its pages ask of third parties, say where it is published, and recover a signed file a newer polis wrote.
 
 ```bash
 polis site set author-name "Alice Example"
@@ -2058,6 +2058,7 @@ polis site set theme vice
 polis site set fonts system
 polis site set widget off
 polis site set following-latest off
+polis site set hosting static
 polis site rewrite-unsigned content/pub.polis.core/follow/following.json
 ```
 
@@ -2088,6 +2089,16 @@ polis site rewrite-unsigned content/pub.polis.core/follow/following.json
   any other origin. What each sends, and to whom: [What your pages ask of others](../../general/security/registration-and-privacy.md#what-your-pages-ask-of-others).
   With `--json` the envelope's `data` is `{"setting": …, "value": …, "rendered": true|false}`. ⚠️ Only the v5
   shape reads them; the unsupported blog (v3) and stream (v4) shapes render as before.
+- `site set hosting <auto|static|server>` says where the pages are published, and renders the site for it: `static`,
+  a plain file host such as GitHub Pages; `server`, a polis server; `auto`, the default, lets polis guess. On `auto`
+  the command line draws for plain files, unless `POLIS_MODE` (in the environment or the site's `.env`) names a mode
+  other people can reach; a server draws the site it serves for itself. `init` and `render` say when they are guessing.
+  Drawn for plain files, comments and following are pages at `/comments` and `/following`, the front page has every
+  post, there is no search, `404.html` answers a missing address (one you wrote is kept), and `api/capabilities`
+  records what polis assumed. Following or unfollowing a site then renders the site again. The choice is stored as
+  `hosting` in `.polis/bundles/registry.json`, and `polis branch` clears it, because the new address may be on
+  another kind of host. It has no effect on polis.pub, which knows. The two ways compared:
+  [drawn for plain files, or for a server](../../general/guides/a-site-file-by-file.md#drawn-for-plain-files-or-for-a-server).
 - `site rewrite-unsigned <path>` is the escape hatch for a signed file carrying a field this version of polis
   does not recognise. Every command that would rewrite such a file refuses rather than drop the field and re-sign.
   This one rewrites it, drops what it cannot read, and leaves the file **unsigned** — it never signs. See
@@ -2631,14 +2642,14 @@ cp completions/polis.bash ~/.local/share/bash-completion/completions/polis
 
 ### Zsh
 
-Add the completions directory to your fpath in `~/.zshrc`:
+Source it in `~/.zshrc`, after `compinit`:
 
 ```zsh
-fpath=(/path/to/polis/completions $fpath)
 autoload -Uz compinit && compinit
+source /path/to/polis/completions/polis.zsh
 ```
 
-Or copy to your zsh completions directory:
+Or copy it to a zsh completions directory. The name `_polis` matters: zsh loads a completion by its file name.
 
 ```bash
 mkdir -p ~/.zsh/completions
@@ -2654,8 +2665,9 @@ autoload -Uz compinit && compinit
 
 ### What's Completed
 
-- Every top-level command, and the subcommands of those that have them
-- Per-command flags, and the global `--json` flag
+- Every top-level command, the subcommands of those that have them, and the settings of `polis site set`
+- Per-command flags, the global `--json` and `--data-dir`, and the values of a flag that takes one of a few words
+- File names, where a command takes a file
 
 The scripts offer the **Go CLI's** commands and flags, and none it refuses. A flag only the bash CLI has (`post --title`,
 `init --posts-dir` and friends, `discover --since`, `notifications list --type`) is not offered; type it in full.

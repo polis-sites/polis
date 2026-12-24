@@ -5,226 +5,136 @@
 # Or copy to ~/.local/share/bash-completion/completions/polis for auto-loading
 
 _polis_completion() {
-    local cur prev
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local prev="${COMP_WORDS[COMP_CWORD-1]}"
     COMPREPLY=()
-    cur="${COMP_WORDS[COMP_CWORD]}"
-    prev="${COMP_WORDS[COMP_CWORD-1]}"
 
-    # All top-level commands
     local commands="about actor attest blessing branch clone comment did discover dm extract follow
-        index init license mcp notifications post preview
+        help index init license mcp notifications post preview
         projection rebuild recover register render republish rotate-key serve site tag unfollow
         unpublish unregister validate version"
 
-    # Subcommands for specific commands
-    local blessing_subcommands="beseech deny grant requests sync"
-    local dm_subcommands="list read send retry key accept-key config decrypt publish-key"
-    local attest_subcommands="issue list show verify withdraw register"
-    local projection_subcommands="check add list remove"
-    local actor_subcommands="register withdraw list verify announce declare-operator"
-    local branch_subcommands="deploy announce"
-    local site_subcommands="set rewrite-unsigned"
-    local notifications_subcommands="list clear"
-    local tag_subcommands="list show apply remove delete"
-
-    # Options for specific commands
-    local notifications_list_opts="--all -a --json"
-    local follow_opts="--json"
-    local unfollow_opts="--json"
-    local render_opts="--force --json"
-    local rebuild_opts="--posts --comments --tags --attestations --all --json"
-    local init_opts="--site-title --author --email --theme --license --json"
-    local unregister_opts="--force --json"
-    local clone_opts="--full --diff --json"
-    local discover_opts="--author --json"
-    local rotate_key_opts="--json"
-    local attest_issue_opts="--predicate --subject --subject-type --subject-version --payload --asserted --json"
-    local branch_opts="--to --out --archive --from-domain --without-private --recovery-key --custody"
-    local site_avatar_opts="--bg --fg --border --border-w --pattern --pattern-color --clear"
-    local post_opts="--filename --license --path --json"
-    local republish_opts="--path --json"
-    local comment_opts="--json"
-    local serve_opts="--data-dir -d"
-    local validate_opts="--json --all"
-
-    # Global options
-    local global_opts="--json --help"
-
-    # Determine actual command position (skip --json if it's first)
-    local cmd_pos=1
-    local actual_cmd=""
-    if [[ "${COMP_WORDS[1]}" == "--json" ]]; then
-        cmd_pos=2
+    # The command comes after any global options (--json, --data-dir <path>).
+    local pos=1
+    while [[ $pos -lt $COMP_CWORD ]]; do
+        case "${COMP_WORDS[pos]}" in
+            --json) pos=$((pos + 1)) ;;
+            --data-dir) pos=$((pos + 2)) ;;
+            *) break ;;
+        esac
+    done
+    if [[ $pos -gt $COMP_CWORD ]]; then
+        return # the value of --data-dir: a directory, from "-o default"
     fi
-    if [[ $COMP_CWORD -ge $cmd_pos ]]; then
-        actual_cmd="${COMP_WORDS[$cmd_pos]}"
+    if [[ $pos -eq $COMP_CWORD ]]; then
+        COMPREPLY=($(compgen -W "$commands --json --data-dir --help" -- "$cur"))
+        return
     fi
 
-    # Calculate effective position relative to command
-    local effective_pos=$((COMP_CWORD - cmd_pos))
+    local cmd="${COMP_WORDS[pos]}"
+    local arg=$((COMP_CWORD - pos)) # 1 is the word after the command
+    local sub=""
+    [[ $arg -ge 2 ]] && sub="${COMP_WORDS[pos + 1]}"
 
-    case $COMP_CWORD in
-        1)
-            # First argument: complete commands or global options
-            COMPREPLY=($(compgen -W "$commands $global_opts" -- "$cur"))
-            ;;
-        *)
-            # Handle --json as first argument
-            if [[ "${COMP_WORDS[1]}" == "--json" && $COMP_CWORD -eq 2 ]]; then
-                COMPREPLY=($(compgen -W "$commands" -- "$cur"))
-                return
-            fi
-
-            # Handle command-specific completions
-            case $actual_cmd in
-                blessing)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "$blessing_subcommands --json" -- "$cur"))
-                    fi
-                    ;;
-                dm)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "$dm_subcommands --json" -- "$cur"))
-                    fi
-                    ;;
-                tag)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "$tag_subcommands --json" -- "$cur"))
-                    fi
-                    ;;
-                notifications)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "$notifications_subcommands --json" -- "$cur"))
-                    elif [[ $effective_pos -ge 2 ]]; then
-                        local subcmd="${COMP_WORDS[$((cmd_pos + 1))]}"
-                        case $subcmd in
-                            list)
-                                [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$notifications_list_opts" -- "$cur"))
-                                ;;
-                        esac
-                    fi
-                    ;;
-                follow|unfollow)
-                    # Only complete flags if typing a flag, otherwise allow default (URL input)
-                    if [[ "$cur" == -* ]]; then
-                        [[ "$actual_cmd" == "follow" ]] && COMPREPLY=($(compgen -W "$follow_opts" -- "$cur"))
-                        [[ "$actual_cmd" == "unfollow" ]] && COMPREPLY=($(compgen -W "$unfollow_opts" -- "$cur"))
-                    fi
-                    ;;
-                render)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$render_opts" -- "$cur"))
-                    ;;
-                rebuild)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$rebuild_opts" -- "$cur"))
-                    ;;
-                init)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$init_opts" -- "$cur"))
-                    ;;
-                unregister)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$unregister_opts" -- "$cur"))
-                    ;;
-                clone)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$clone_opts" -- "$cur"))
-                    ;;
-                discover)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$discover_opts" -- "$cur"))
-                    ;;
-                rotate-key)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$rotate_key_opts" -- "$cur"))
-                    ;;
-                post|republish)
-                    # Complete flags if typing flag, otherwise fall back to file completion
-                    if [[ "$cur" == -* ]]; then
-                        [[ "$actual_cmd" == "post" ]] && COMPREPLY=($(compgen -W "$post_opts" -- "$cur"))
-                        [[ "$actual_cmd" == "republish" ]] && COMPREPLY=($(compgen -W "$republish_opts" -- "$cur"))
-                    fi
-                    # Empty COMPREPLY + "-o default" = file completion
-                    ;;
-                comment)
-                    # Complete flags if typing flag, otherwise fall back to file completion
-                    if [[ "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "$comment_opts" -- "$cur"))
-                    fi
-                    ;;
-                extract)
-                    # First arg is file, second is hash - only complete flags
-                    if [[ "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "--json" -- "$cur"))
-                    fi
-                    ;;
-                preview)
-                    # These take URLs, not files - only complete flags
-                    if [[ "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "--json" -- "$cur"))
-                    fi
-                    ;;
-                mcp)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "--site --help" -- "$cur"))
-                    ;;
-                attest)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "$attest_subcommands --json" -- "$cur"))
-                    elif [[ "${COMP_WORDS[$((cmd_pos + 1))]}" == "issue" && "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "$attest_issue_opts" -- "$cur"))
-                    fi
-                    ;;
-                actor)
-                    [[ $effective_pos -eq 1 ]] && COMPREPLY=($(compgen -W "$actor_subcommands --json" -- "$cur"))
-                    ;;
-                projection)
-                    [[ $effective_pos -eq 1 ]] && COMPREPLY=($(compgen -W "$projection_subcommands --json" -- "$cur"))
-                    ;;
-                branch)
-                    if [[ $effective_pos -eq 1 && "$cur" != -* ]]; then
-                        COMPREPLY=($(compgen -W "$branch_subcommands" -- "$cur"))
-                    elif [[ "$cur" == -* ]]; then
-                        case "${COMP_WORDS[$((cmd_pos + 1))]}" in
-                            deploy) COMPREPLY=($(compgen -W "--config --help" -- "$cur")) ;;
-                            announce) COMPREPLY=($(compgen -W "--help" -- "$cur")) ;;
-                            *) COMPREPLY=($(compgen -W "$branch_opts --help" -- "$cur")) ;;
-                        esac
-                    fi
-                    ;;
-                recover)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "sign" -- "$cur"))
-                    elif [[ "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "--domain --challenge --key" -- "$cur"))
-                    fi
-                    ;;
-                site)
-                    if [[ $effective_pos -eq 1 ]]; then
-                        COMPREPLY=($(compgen -W "$site_subcommands" -- "$cur"))
-                    elif [[ $effective_pos -eq 2 && "${COMP_WORDS[$((cmd_pos + 1))]}" == "set" ]]; then
-                        COMPREPLY=($(compgen -W "author-name avatar" -- "$cur"))
-                    elif [[ "${COMP_WORDS[$((cmd_pos + 2))]}" == "avatar" && "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "$site_avatar_opts" -- "$cur"))
-                    fi
-                    ;;
-                license)
-                    [[ $effective_pos -eq 1 ]] && COMPREPLY=($(compgen -W "reserved open --json" -- "$cur"))
-                    ;;
-                did)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "--host --write --json" -- "$cur"))
-                    ;;
-                serve)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$serve_opts" -- "$cur"))
-                    ;;
-                validate)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "$validate_opts" -- "$cur"))
-                    ;;
-                unpublish)
-                    # Complete flags if typing flag, otherwise fall back to file completion
-                    if [[ "$cur" == -* ]]; then
-                        COMPREPLY=($(compgen -W "--json --yes -y" -- "$cur"))
-                    fi
-                    ;;
-                about|version|index|register)
-                    [[ "$cur" == -* ]] && COMPREPLY=($(compgen -W "--json" -- "$cur"))
-                    ;;
-            esac
-            ;;
+    # The value of a flag that takes one of a few words.
+    local values=""
+    case "$cmd $prev" in
+        "init --license"|"post --license") values="reserved open none" ;;
+        "branch --custody") values="server" ;;
+        "attest --subject-type") values="identity uri" ;;
+        "actor --authority") values="operator user" ;;
+        "site --pattern") values="none rings cross grid dots stripes diamond halves" ;;
+        "unpublish --type") values="pub.polis.post pub.polis.comment" ;;
     esac
+    if [[ -n "$values" ]]; then
+        COMPREPLY=($(compgen -W "$values" -- "$cur"))
+        return
+    fi
+
+    # Subcommands and other fixed words, by command and position.
+    local words=""
+    if [[ $arg -eq 1 ]]; then
+        case $cmd in
+            actor) words="register withdraw list verify announce declare-operator" ;;
+            attest) words="issue list show verify withdraw register" ;;
+            blessing) words="beseech deny grant requests sync" ;;
+            branch) words="deploy announce" ;;
+            comment) words="draft sign send list sync" ;;
+            dm) words="list read send retry key accept-key config decrypt publish-key" ;;
+            help) words="$commands" ;;
+            license) words="reserved open none" ;;
+            notifications) words="list clear" ;;
+            projection) words="check add list remove" ;;
+            recover) words="sign" ;;
+            site) words="set rewrite-unsigned" ;;
+            tag) words="list show apply remove delete" ;;
+        esac
+    elif [[ $arg -eq 2 ]]; then
+        case "$cmd $sub" in
+            "comment list") words="drafts pending blessed denied all" ;;
+            "site set") words="author-name language avatar theme fonts widget following-latest hosting" ;;
+        esac
+    elif [[ $arg -eq 3 && "$cmd $sub" == "site set" ]]; then
+        case "${COMP_WORDS[pos + 2]}" in
+            fonts) words="site system" ;;
+            widget|following-latest) words="on off" ;;
+            hosting) words="auto static server" ;;
+        esac
+    fi
+
+    # Flags. Offered once a "-" is typed, or where no fixed word fits; an empty
+    # answer falls back to file completion ("-o default").
+    if [[ "$cur" == -* ]]; then
+        local opts=""
+        case $cmd in
+            actor)
+                case $sub in
+                    register) opts="--authority --expects --countersign-with --no-attest --no-announce" ;;
+                    withdraw) opts="--no-attest --no-announce" ;;
+                    verify) opts="--tenants-dir --operator --custody --ds" ;;
+                esac
+                ;;
+            attest)
+                [[ "$sub" == "issue" ]] && opts="--predicate --subject --subject-type --subject-version --payload --asserted"
+                ;;
+            branch)
+                case $sub in
+                    deploy) opts="--config --platform --token-file --team --region --project --build --wait" ;;
+                    announce) ;;
+                    *) opts="--to --out --archive --from-domain --without-private --recovery-key --custody" ;;
+                esac
+                ;;
+            clone) opts="--full --diff" ;;
+            did) opts="--write --host" ;;
+            discover) opts="--author" ;;
+            dm)
+                case $sub in
+                    decrypt) opts="--phrase --conversation" ;;
+                    publish-key) opts="--create" ;;
+                esac
+                ;;
+            init) opts="--site-title --author --email --theme --license" ;;
+            mcp) opts="--site" ;;
+            notifications) [[ "$sub" == "list" ]] && opts="--all -a" ;;
+            post) opts="--filename --license --path" ;;
+            rebuild) opts="--posts --comments --tags --attestations --all" ;;
+            recover) [[ "$sub" == "sign" ]] && opts="--domain --challenge --key" ;;
+            register) opts="--allow-display-website" ;;
+            render) opts="--force" ;;
+            republish) opts="--path" ;;
+            serve) opts="--data-dir -d --port -p --dev --mirror --owner --reader --editor" ;;
+            site)
+                [[ "$sub" == "set" && "${COMP_WORDS[pos + 2]}" == "avatar" ]] &&
+                    opts="--bg --fg --border --border-w --pattern --pattern-color --clear"
+                ;;
+            unpublish) opts="--yes -y --url --type" ;;
+            unregister) opts="--force -f" ;;
+            validate) opts="--all" ;;
+        esac
+        words="$opts --json --help"
+    fi
+
+    [[ -n "$words" ]] && COMPREPLY=($(compgen -W "$words" -- "$cur"))
 }
 
 # -o default: fall back to default completion (files) when COMPREPLY is empty

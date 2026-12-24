@@ -71,9 +71,10 @@ part of every page, so set it and run `polis render` before you upload.
 
 ## 3 · On GitHub Pages
 
-Your site at `https://YOUR-NAME.github.io`, served free by GitHub. Replace `YOUR-NAME` with your GitHub user name. A
-live example, made exactly this way: [vdibart.github.io](https://vdibart.github.io), and
-[its repository](https://github.com/vdibart/vdibart.github.io). [A polis site, file by file](a-site-file-by-file.md) tours
+Your site at `https://YOUR-NAME.github.io`, served free by GitHub. Replace `YOUR-NAME` with your GitHub user name, or
+with an organization's name for a site of the organization's. A live example, made exactly this way:
+[polis-sites.github.io](https://polis-sites.github.io), and
+[its repository](https://github.com/polis-sites/polis-sites.github.io). [A polis site, file by file](a-site-file-by-file.md) tours
 every file in it, and says what a site hosted this way can't do.
 
 ⚠️ A polis site must be at the root of its address: `YOUR-NAME.github.io`, or a custom domain. A project page under a path
@@ -90,19 +91,24 @@ echo "# Hello World" > hello.md
 polis post hello.md      # signs it, moves it into the site and makes its pages
 ```
 
-**Put it on GitHub:**
+**Put it on GitHub.** A commit carries the email address git is set to, and pushing it to a public repository publishes
+it; the optional line keeps yours private with your GitHub noreply address (under *Settings › Emails* on github.com).
 
 ```bash
-git init -b main && git add . && git commit -m "First post"
+git init -b main
+git config user.email "ID+YOUR-NAME@users.noreply.github.com"   # optional: your noreply address
+git add . && git commit -m "First post"
 git ls-files | grep -E '^\.polis/|^\.env'       # must print nothing: .polis/ holds your private key
-gh repo create YOUR-NAME.github.io --public     # or make an empty repository of that name on github.com
+gh repo create YOUR-NAME.github.io --public     # an organization's: gh repo create YOUR-NAME/YOUR-NAME.github.io --public
 git remote add origin https://github.com/YOUR-NAME/YOUR-NAME.github.io.git
 git push -u origin main
 ```
 
 `polis init` wrote a `.gitignore` that keeps `.polis/` and `.env` out, and a `.nojekyll` without which GitHub Pages leaves
-out `.well-known/`, where your site's identity is. In the repository's *Settings › Pages*, publish from the `main`
-branch; then wait a minute or two.
+out `.well-known/`, where your site's identity is. polis drew the pages for a plain file host, which GitHub Pages is
+([why it matters](a-site-file-by-file.md#drawn-for-plain-files-or-for-a-server)). GitHub turns Pages on for a repository of
+this name at the first push: check that its *Settings › Pages* publishes from the `main` branch, then wait a minute or
+two.
 
 **Check it:**
 

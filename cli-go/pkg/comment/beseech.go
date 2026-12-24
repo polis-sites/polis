@@ -67,7 +67,7 @@ type BeseechResult struct {
 // Re-registering an already-known (type, url) pair makes the DS emit
 // pub.polis.comment.republished and preserve any existing granted/denied blessing
 // relationship — see handleCommentBlessing in
-// discovery-service/core/handlers/content.ts. The comment URL is derived from
+// https://github.com/polis-sites/discovery-service/blob/main/core/handlers/content.ts. The comment URL is derived from
 // baseURL + the comment's published date + ID, so callers MUST keep the published
 // timestamp stable across republishes to keep the URL — and thus the DS update
 // detection — stable.

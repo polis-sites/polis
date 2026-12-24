@@ -13,6 +13,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/announce"
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/comment"
 	"github.com/polis-sites/polis/cli-go/pkg/license"
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
@@ -418,6 +419,26 @@ func renderV5AfterChange(dir, contentPath string) {
 	}
 }
 
+// renderFollowingPage renders a site drawn for plain files after its follow
+// list changed: there the following page is a file. On a server it is an answer,
+// so nothing is rendered.
+func renderFollowingPage(dir string) {
+	site := storage.At(dir)
+	if shape, err := bundle.GetActiveShapeName(site); err != nil || shape != "v5" {
+		return
+	}
+	renderer, err := newCascadeRenderer(dir)
+	if err == nil {
+		if !renderer.Hosting().Static {
+			return
+		}
+		_, err = renderer.RenderAll(false)
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "[!] the following page was not rendered (%v); run 'polis render'\n", err)
+	}
+}
+
 // newCascadeRenderer is the renderer a publish uses: the site's base URL and
 // the core bundle's folders for posts and comments.
 func newCascadeRenderer(dir string) (*render.PageRenderer, error) {
@@ -440,5 +461,7 @@ func newCascadeRenderer(dir string) (*render.PageRenderer, error) {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 		DiscoveryOff:      dsOff(),
+		Served:            capability.ServedHere(os.Getenv),
+		Operator:          capability.OperatorBuild(),
 	})
 }

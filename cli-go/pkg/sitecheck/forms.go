@@ -53,6 +53,9 @@ var formParity = map[string]formReach{
 	"bundle.json":     {local: true, remote: true},
 	"bundle.registry": {local: true, why: "the bundle registry is private state, never served over HTTP"},
 
+	"bundle.hosting":      {remote: true, why: onlyWhenPublished},
+	"bundle.capabilities": {remote: true, why: onlyWhenPublished},
+
 	"agents.acts": {local: true, why: "an agent's writes are checked against the site's act log, which is private and never served"},
 
 	// Both forms check every indexed entry; only a directory can also see a

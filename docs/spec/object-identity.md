@@ -113,8 +113,8 @@ A valid chosen path meets all of these:
 - its first segment is not one of the site's own addresses: `_`, `about`, `actors`, `api`, `assets`, `attestations`,
   `comments`, `content`, `drafts`, `f`, `favicon.ico`, `favicon.svg`, `feed.xml`, `follow`, `gather`, `index`,
   `index.html`, `license`, `mcp`, `oauth`, `polis`, `posts`, `pql`, `robots.txt`, `rsl.xml`, `site`, `sitemap.xml`,
-  `snippets`, `stream.js`, `styles.css`, `tags`, `v1`, `v5.js`, `widget.js`. A writer MUST also refuse `base.css`; a
-  reader accepts it, because posts may already be there.
+  `snippets`, `stream.js`, `styles.css`, `tags`, `v1`, `v5.js`, `widget.js`. A writer MUST also refuse `base.css` and
+  `following`; a reader accepts them, because posts may already be there.
 
 ⚠️ **Why it matters on a static host.** A static render produces `/posts/<date>/<slug>.html` and the source `.md`, and
 never `/posts/<date>/<slug>.md`. An older comment whose `in-reply-to.url` is `/posts/…md` names a URL that 404s there.

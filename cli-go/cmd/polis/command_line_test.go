@@ -98,6 +98,7 @@ var commandLines = map[string]commandLine{
 	"site set avatar":           {},
 	"site set following-latest": {args: []string{"off"}},
 	"site set fonts":            {args: []string{"system"}},
+	"site set hosting":          {args: []string{"static"}},
 	"site set language":         {args: []string{"fr"}},
 	"site set theme":            {args: []string{"pub.polis.themes.vice"}},
 	"site set widget":           {args: []string{"off"}},

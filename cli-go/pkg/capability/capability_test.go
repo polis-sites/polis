@@ -38,6 +38,7 @@ func TestTheTableIsRD6s(t *testing.T) {
 	for _, m := range mode.All() {
 		expected := want[m]
 		expected.V = Version
+		expected.AnswersPql = true // every running instance answers PQL
 		if got := For(m); !reflect.DeepEqual(got, expected) {
 			t.Errorf("For(%s):\n  got  %+v\n  want %+v", m, got, expected)
 		}

@@ -81,3 +81,27 @@ func ModEnvQuoted(v string) string { return ModeEnv + "=" + v }
 // publish a capability set the deployment does not match — claiming no
 // operator while running one, which every consumer would then believe.
 func ForHosted() mode.Mode { return mode.Custodied }
+
+// operatorBuild: this binary was built for an operator's own machine.
+var operatorBuild bool
+
+// SetOperatorBuild records that this command line was built to run on an
+// operator's own machine, beside the service that serves every site there. main
+// sets it from a build flag (cli-go/cmd/polis).
+//
+// ⛔ A BUILD FACT, NOT A VARIABLE IN THE ENVIRONMENT. The same binary is run
+// there by cron, over ssh and by hand, each with a different environment. When
+// it could not tell, it drew an operator's site for a plain file host.
+func SetOperatorBuild() { operatorBuild = true }
+
+// OperatorBuild reports whether SetOperatorBuild was called: the sites this
+// command line draws are served by the operator, so nothing is guessed.
+func OperatorBuild() bool { return operatorBuild }
+
+// ServedHere is the command line's guess at whether the site it renders is
+// published by a polis server on this machine: it is when POLIS_MODE names a
+// mode other people can reach, as a server's own .env does.
+func ServedHere(getenv func(string) string) bool {
+	m, _, _ := ResolveSelfHosted(getenv)
+	return For(m).HasPublicApi
+}

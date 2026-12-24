@@ -80,6 +80,7 @@ func renderV5SiteWith(t *testing.T, dir, themeName string, extra func(dir string
 		return nil
 	})
 	cfg := PageConfig{
+		Served:            true,
 		Site:              storage.At(dir),
 		BaseURL:           "https://example.com",
 		PostsSourceDir:    "content/pub.polis.core/post",
@@ -289,7 +290,7 @@ func TestV5PagesLeaveNoVariableUnfilled(t *testing.T) {
 	if err := os.Remove(filepath.Join(dir, "site", "snippets", "about.md")); err != nil {
 		t.Fatal(err)
 	}
-	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), BaseURL: "https://example.com", Offline: true})
+	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), Served: true, BaseURL: "https://example.com", Offline: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +322,7 @@ func TestV5PagesCarryWhatCrawlersRead(t *testing.T) {
 	if err := os.WriteFile(src, []byte(md), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), BaseURL: "https://example.com",
+	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), Served: true, BaseURL: "https://example.com",
 		PostsSourceDir: "content/pub.polis.core/post", PostsMountDir: "posts",
 		CommentsSourceDir: "content/pub.polis.core/comment", CommentsMountDir: "comments", Offline: true})
 	if err != nil {
@@ -390,7 +391,7 @@ func TestV5ItemPagesAreStreams(t *testing.T) {
 	for _, d := range []string{"20260301", "20260302", "20260303", "20260304", "20260305", "20260306", "20260307"} {
 		writeStreamPost(t, dir, d, "p"+d, "Post "+d, long+"END-OF-"+d)
 	}
-	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), BaseURL: "https://example.com",
+	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), Served: true, BaseURL: "https://example.com",
 		PostsSourceDir: "content/pub.polis.core/post", PostsMountDir: "posts",
 		CommentsSourceDir: "content/pub.polis.core/comment", CommentsMountDir: "comments", Offline: true})
 	if err != nil {
@@ -464,7 +465,7 @@ func TestV5MarkIsTheOwnersAvatar(t *testing.T) {
 	if err := os.WriteFile(wkPath, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), BaseURL: "https://example.com",
+	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), Served: true, BaseURL: "https://example.com",
 		PostsSourceDir: "content/pub.polis.core/post", PostsMountDir: "posts",
 		CommentsSourceDir: "content/pub.polis.core/comment", CommentsMountDir: "comments", Offline: true})
 	if err != nil {
@@ -565,7 +566,7 @@ func TestV5AboutNamesItsKeyAndHowToCheckIt(t *testing.T) {
 	if err := os.WriteFile(wkPath, b, 0o644); err != nil {
 		t.Fatal(err)
 	}
-	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), BaseURL: "https://example.com",
+	r, err := NewPageRenderer(PageConfig{Site: storage.At(dir), Served: true, BaseURL: "https://example.com",
 		PostsSourceDir: "content/pub.polis.core/post", PostsMountDir: "posts",
 		CommentsSourceDir: "content/pub.polis.core/comment", CommentsMountDir: "comments", Offline: true})
 	if err != nil {

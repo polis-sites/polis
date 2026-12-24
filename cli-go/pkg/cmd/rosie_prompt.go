@@ -48,7 +48,7 @@ func PromptForRosie(in io.Reader, out io.Writer) bool {
 func switchRosieOnAtInit(dir, base, privateKeyPath string) {
 	if strings.TrimSpace(base) == "" {
 		fmt.Println("[i] Rosie: not switched on — she needs your site's address.")
-		fmt.Println("    Set POLIS_BASE_URL, then, with the web app running (`polis-full serve` or `polis-server`),")
+		fmt.Println("    Set POLIS_BASE_URL, then, with the web app running (`polis serve`),")
 		fmt.Println("    switch her on with the site's API: " + rosieSwitch(true))
 		return
 	}
@@ -75,7 +75,7 @@ func switchRosieOnAtInit(dir, base, privateKeyPath string) {
 	logCLIAction("pub.polis.agent.grant_issued", map[string]interface{}{
 		"agent": agent.Rosie, "basis": w.Basis, "behaviours": w.Behaviours, "grant_url": w.URL, "trigger": "init",
 	})
-	fmt.Println("[✓] Rosie: on. She works while the web app runs (`polis-full serve` or `polis-server`).")
+	fmt.Println("[✓] Rosie: on. She works while the web app runs (`polis serve`).")
 	fmt.Println("    Switch her off at any time with the site's API: " + rosieSwitch(false))
 }
 
@@ -83,7 +83,7 @@ func switchRosieOnAtInit(dir, base, privateKeyPath string) {
 // declining a choice and never being told there was one.
 func describeRosieDeclined() {
 	fmt.Println("[i] Rosie: off. Comments will wait for you to approve them yourself.")
-	fmt.Println("    Switch her on whenever you like, with the web app running (`polis-full serve` or `polis-server`),")
+	fmt.Println("    Switch her on whenever you like, with the web app running (`polis serve`),")
 	fmt.Println("    through the site's API: " + rosieSwitch(true))
 }
 

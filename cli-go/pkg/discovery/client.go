@@ -775,7 +775,7 @@ type CommentCountsResponse struct {
 	Counts map[string]int `json:"counts"`
 }
 
-// normalizeURLForDS mirrors discovery-service/core/validation.ts normalizeUrl:
+// normalizeURLForDS mirrors https://github.com/polis-sites/discovery-service/blob/main/core/validation.ts normalizeUrl:
 // replaces backslashes with forward slashes (Windows path leak guard) and
 // converts .html extensions to .md (DS stores comment in_reply_to URLs in
 // canonical .md form at register time). Sending .html URLs without this

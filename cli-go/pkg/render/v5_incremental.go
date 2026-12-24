@@ -21,7 +21,8 @@ package render
 // counts on a page the change did not rewrite stay as they were (vdibart,
 // 2026-11-22). The controller replaces them from /pql/ as the page loads.
 //
-// ⛔ A change the record cannot bound renders the whole site: no record, a
+// ⛔ A change the record cannot bound renders the whole site: a site drawn for
+// plain files (v5_files.go), no record, a
 // record made under another site key (the shape, the widget, the theme, the
 // site's name, address, mark or terms), or a page it would keep that is not
 // on disk.
@@ -123,7 +124,7 @@ func (r *PageRenderer) v5SiteKey() string {
 		r.getSiteTitle(), r.getAuthorDomain(), r.getAuthorName(),
 		r.v5FontsTags(), r.v5WidgetTag(), fmt.Sprint(r.v5ThirdParty().FollowingLatest),
 		r.v5Mark(), license.ContentUsage(terms), strings.Join(r.v5DisplayOrigins(), " "),
-		PayloadDigest(r.config.Site),
+		PayloadDigest(r.config.Site), fmt.Sprint(r.Hosting().Static),
 	}, "\x00")))
 	return hex.EncodeToString(h[:])
 }
@@ -203,7 +204,7 @@ func (r *PageRenderer) RenderV5Change(postSource string) (*RenderStats, bool, er
 	postSource = strings.TrimPrefix(postSource, "/")
 	m := r.loadV5Manifest()
 	r.v5theme, _, _ = theme.LoadV5SiteTheme(r.config.Site, r.themeName)
-	if m == nil || m.SiteKey != r.v5SiteKey() {
+	if m == nil || m.SiteKey != r.v5SiteKey() || r.Hosting().Static {
 		stats, err := r.renderV5All(true)
 		return stats, false, err
 	}

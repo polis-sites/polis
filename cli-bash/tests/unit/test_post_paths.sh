@@ -26,7 +26,7 @@ test_post_at_a_path() {
 
     # Taken, invalid, a site address, a date lookalike, a single part.
     create_sample_post "c.md" "Another"
-    for bad in /writing/boogie-woogier /posts/x /base.css/x /20261129/x /notes /writing/x.js; do
+    for bad in /writing/boogie-woogier /posts/x /base.css/x /following/x /20261129/x /notes /writing/x.js; do
         local out
         out=$("$POLIS_BIN" --json post c.md --path "$bad" 2>&1)
         if echo "$out" | jq -e '.status == "success"' > /dev/null 2>&1; then

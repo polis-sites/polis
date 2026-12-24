@@ -124,7 +124,7 @@ Two things outside your site are on by default, and `polis init` names both:
 
 | What | Default | What it sends or loads | How to turn it off |
 |---|---|---|---|
-| **The discovery service** | `https://ds.polis.pub` | Publishing sends it your site's address, its public key and a notice of each post, so comments reach you, you get notifications, and the directory can list you | `DISCOVERY_SERVICE_URL=none` in your site's `.env` (or `DISCOVERY_SERVICE_URL` set to another service's URL) |
+| **The discovery service** | `https://ds.polis.pub` | Nothing until you run `polis register`; from then on, publishing sends it your site's address, its public key and a notice of each post, so comments reach you, you get notifications, and the directory can list you | `DISCOVERY_SERVICE_URL=none` in your site's `.env` (or `DISCOVERY_SERVICE_URL` set to another service's URL) |
 | **polis.pub's widget** | on | Your pages load polis.pub's script for Follow and reply, pinned by an integrity hash | `polis site set widget off` |
 
 With the discovery service off, your pages carry no widget either, because a comment or follow made through it could
@@ -149,6 +149,8 @@ A static host (GitHub Pages, Vercel serving files, a web server of your own) ser
 |---|---|---|
 | Readers read your posts, pages, feed and terms | ✅ | |
 | Anyone checks your signatures | ✅ | |
+| Readers see your comments and who you follow | ✅ as pages | as queries they can edit |
+| Readers search your site | | ✅ |
 | Others follow you; you follow them | ✅ | |
 | Comments on your posts reach you | ✅ once you `polis register`; you bless them on your computer, then upload | |
 | The app in a browser | on your own computer (`polis serve`) | to use it from anywhere |
@@ -156,6 +158,15 @@ A static host (GitHub Pages, Vercel serving files, a web server of your own) ser
 | Rosie deciding comments while your computer is off | | ✅ |
 | Your site changing by itself (upkeep, a new post's pages) | | ✅ nothing changes until you upload |
 | Agents connected over MCP from anywhere | | ✅ |
+
+polis draws the pages for one or the other, and guesses which unless you say:
+`polis site set hosting static` or `polis site set hosting server`
+([how it guesses](a-site-file-by-file.md#drawn-for-plain-files-or-for-a-server)). ⚠️ If you run the command line on the
+same machine as your own polis server, set `hosting server`, or set `POLIS_MODE` in the site's `.env` as the server has
+it: otherwise the command line draws the pages for plain files, and the server draws them again when it next starts.
+
+GitHub Pages and Vercel answer a missing address with the site's `404.html` by themselves. Your own web server may need
+to be told to (nginx: `error_page 404 /404.html;`, Apache: `ErrorDocument 404 /404.html`).
 
 polis.pub is a running server, and so is a [remote instance](get-started.md#5--a-remote-instance-of-your-own-experimental)
 of your own (experimental). A tour of a real static site, and its limits checked one by one:

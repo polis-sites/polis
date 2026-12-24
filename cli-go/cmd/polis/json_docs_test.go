@@ -60,7 +60,7 @@ var comparedElsewhere = map[string]string{
 
 // describedElsewhere is a command described in another command's section.
 func describedElsewhere(name string) bool {
-	for _, p := range []string{"tag ", "comment ", "notifications ", "site set widget", "site set following-latest"} {
+	for _, p := range []string{"tag ", "comment ", "notifications ", "site set widget", "site set following-latest", "site set hosting"} {
 		if strings.HasPrefix(name, p) {
 			return true
 		}
@@ -764,10 +764,11 @@ func TestJSONModeExamplesAreWhatTheCLIPrints(t *testing.T) {
 	example("`polis site set language <tag>`", 0, w.ok(alice, "site", "set", "language", "pt-BR"))
 	example("`polis site set avatar`", 0, w.ok(alice, "site", "set", "avatar", "--bg", "#8766aa", "--fg", "#ffffff", "--pattern", "rings"))
 	example("`polis site set theme <name>`", 0, w.ok(alice, "site", "set", "theme", "vice"))
-	const thirdParty = "`polis site set fonts | widget | following-latest <value>`"
+	const thirdParty = "`polis site set fonts | widget | following-latest | hosting <value>`"
 	example(thirdParty, 0, w.ok(alice, "site", "set", "fonts", "system"))
 	fields(thirdParty, w.ok(alice, "site", "set", "widget", "off"))
 	fields(thirdParty, w.ok(alice, "site", "set", "following-latest", "off"))
+	fields(thirdParty, w.ok(alice, "site", "set", "hosting", "static"))
 	const following = "content/pub.polis.core/follow/following.json"
 	raw, err := os.ReadFile(filepath.Join(w.dir(alice), following))
 	if err != nil {

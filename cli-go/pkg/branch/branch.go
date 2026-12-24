@@ -341,6 +341,14 @@ func Run(opts Options) (*Result, error) {
 	}
 
 	// ---- regenerate the derived output ----
+	// ⭐ Where the ORIGIN is published says nothing about where the branch will
+	// be. With no choice it is drawn for plain files, and an instance that
+	// serves it draws it again for itself (webapp, drawForThisServer).
+	if bundle.HostingChoice(s) != bundle.HostingAuto {
+		if err := bundle.SetThirdParty(s, "hosting", bundle.HostingAuto); err != nil {
+			return nil, fmt.Errorf("clear the origin's hosting choice: %w", err)
+		}
+	}
 	stats, err := renderSite(s, out, baseURL, opts.CLIThemesDir)
 	if err != nil {
 		return nil, err

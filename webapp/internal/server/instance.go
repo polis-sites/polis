@@ -127,6 +127,7 @@ func newInstance(o instanceOptions) (*Server, error) {
 	s.devServer = o.DevMode && instanceMode == mode.Local && !o.Network
 	if instanceMode == mode.Local && o.DevMode {
 		instanceMode = mode.RemoteClientSigned
+		s.modeBorrowed = true
 	}
 	s.Mode = instanceMode
 	// Kay is off unless switched on, and kayOn also requires a remote mode.
@@ -160,6 +161,7 @@ func newInstance(o instanceOptions) (*Server, error) {
 		}
 		// ⭐ And the site around that key, the first time. Not fatal.
 		s.EnsureSite(context.Background())
+		s.drawForThisServer(context.Background())
 		// ⭐ And the api pointer, where switched on (EnsureAPIPointer).
 		s.EnsureAPIPointer()
 		// ⭐ And a store never deployed from (a seeded one) is deployed.

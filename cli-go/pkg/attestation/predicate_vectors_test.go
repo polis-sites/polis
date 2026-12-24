@@ -12,7 +12,7 @@ import (
 
 // TestPredicateAndPinFormatsMatchTheSharedVectors holds predicateRe and
 // versionPinRe to the vector file the DS's validateRegister is tested against
-// (discovery-service/core/attestation_vectors_test.ts). The two regexes are
+// (https://github.com/polis-sites/discovery-service/blob/main/core/attestation_vectors_test.ts). The two regexes are
 // byte-identical today with nothing else holding them together: a record the
 // writer accepts and the DS refuses is issued and never indexed. A format
 // change edits the vector file first, and both tests follow.

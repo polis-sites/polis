@@ -56,6 +56,10 @@ func CleanV3LegacyArchives(site storage.Site) []string {
 		if present, _ := site.Store().Exists(ctx, rel); !present {
 			continue
 		}
+		// ⛔ A v5 site drawn for plain files has a comments/index.html of its own.
+		if page, err := site.Store().Get(ctx, rel); err != nil || bundle.DrawnForFiles(page) {
+			continue
+		}
 		if err := site.Store().Delete(ctx, rel); err == nil {
 			removed = append(removed, rel)
 		}

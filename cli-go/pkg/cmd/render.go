@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/capability"
 	"github.com/polis-sites/polis/cli-go/pkg/render"
 	"github.com/polis-sites/polis/cli-go/pkg/sitecheck"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
@@ -119,6 +120,8 @@ func handleRender(args []string) {
 		CommentsSourceDir: commentsSource,
 		CommentsMountDir:  commentsMountDir,
 		DiscoveryOff:      dsOff(),
+		Served:            capability.ServedHere(os.Getenv),
+		Operator:          capability.OperatorBuild(),
 	})
 	if err != nil {
 		exitError("Failed to create renderer: %v", err)
@@ -134,15 +137,21 @@ func handleRender(args []string) {
 	if withheld == nil {
 		withheld = []string{} // a list either way, so a script needs no null check
 	}
+	// Only a v5 site is drawn for its host.
+	shape, _ := bundle.GetActiveShapeName(getSite())
 	if jsonOutput {
-		outputSuccess(map[string]interface{}{
+		data := map[string]interface{}{
 			"posts_rendered":    stats.PostsRendered,
 			"posts_skipped":     stats.PostsSkipped,
 			"comments_rendered": stats.CommentsRendered,
 			"comments_skipped":  stats.CommentsSkipped,
 			"index_generated":   stats.IndexGenerated,
 			"withheld":          withheld,
-		})
+		}
+		if shape == "v5" {
+			data["hosting"] = hostingForJSON(renderer.Hosting())
+		}
+		outputSuccess(data)
 	} else {
 		fmt.Printf("Rendered %d posts, %d comments\n", stats.PostsRendered, stats.CommentsRendered)
 		if stats.PostsSkipped > 0 || stats.CommentsSkipped > 0 {
@@ -150,6 +159,9 @@ func handleRender(args []string) {
 		}
 		if stats.IndexGenerated {
 			fmt.Println("Generated index.html")
+		}
+		if shape == "v5" {
+			noteHosting(renderer.Hosting())
 		}
 	}
 	// ⭐ What the stylesheet left out is said where the owner looks, not only

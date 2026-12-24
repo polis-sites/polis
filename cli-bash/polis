@@ -28,7 +28,7 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.76.0"
+VERSION="0.77.0"
 WELL_KNOWN_DIR=".well-known"
 # The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
 # and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.
@@ -919,7 +919,7 @@ validate_post_path() {
     local first="${p#/}"
     first="${first%%/*}"
     case "$first" in
-        _|pql|about|posts|comments|content|api|v1|mcp|oauth|assets|site|snippets|license|polis|f|gather|index|index.html|robots.txt|sitemap.xml|rsl.xml|feed.xml|styles.css|base.css|favicon.svg|favicon.ico|v5.js|stream.js|widget.js|drafts|follow|tags|attestations|actors) return 1 ;;
+        _|pql|about|posts|comments|content|api|v1|mcp|oauth|assets|site|snippets|license|polis|f|gather|index|index.html|robots.txt|sitemap.xml|rsl.xml|feed.xml|styles.css|base.css|favicon.svg|favicon.ico|v5.js|stream.js|widget.js|drafts|follow|following|tags|attestations|actors) return 1 ;;
     esac
     [[ "$first" =~ ^[0-9]{8}$ ]] && return 1
     local last="${p##*/}" ext=""

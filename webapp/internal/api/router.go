@@ -115,6 +115,25 @@ func via(ctx context.Context) string {
 	return v
 }
 
+type callerAddrKey struct{}
+
+// WithCallerAddr records, for the log, the address of the caller a host makes
+// an in-process /v1 request for: that request has no connection of its own.
+// Only code in the process can set it. ⚠️ For the log only, never for a limit
+// or for trust.
+func WithCallerAddr(ctx context.Context, addr string) context.Context {
+	return context.WithValue(ctx, callerAddrKey{}, addr)
+}
+
+// callerAddr is the address a refusal is logged under: the caller a host
+// named (WithCallerAddr), else the one the rate limits count by.
+func (h *handlers) callerAddr(r *http.Request) string {
+	if a, _ := r.Context().Value(callerAddrKey{}).(string); a != "" {
+		return a
+	}
+	return h.clientAddr(r)
+}
+
 // TokenGrant is what a sign-in token presents.
 type TokenGrant struct {
 	// ID names the connection in logs (never the token).
@@ -419,7 +438,7 @@ func (h *handlers) requireScope(w http.ResponseWriter, r *http.Request, site sto
 	if auth == "" {
 		h.logSecurity("pub.polis.security.auth_failed", map[string]interface{}{
 			"path": r.URL.Path, "method": r.Method, "reason": "missing_header",
-			"request_id": w.Header().Get("X-Request-Id"),
+			"request_id": w.Header().Get("X-Request-Id"), "ip": h.callerAddr(r),
 		})
 		writeError(w, http.StatusUnauthorized, "unauthorized", "Authorization header required")
 		return false
@@ -427,7 +446,7 @@ func (h *handlers) requireScope(w http.ResponseWriter, r *http.Request, site sto
 	if !strings.HasPrefix(auth, "Bearer ") {
 		h.logSecurity("pub.polis.security.auth_failed", map[string]interface{}{
 			"path": r.URL.Path, "method": r.Method, "reason": "invalid_scheme",
-			"request_id": w.Header().Get("X-Request-Id"),
+			"request_id": w.Header().Get("X-Request-Id"), "ip": h.callerAddr(r),
 		})
 		writeError(w, http.StatusUnauthorized, "unauthorized", "Bearer token required")
 		return false
@@ -454,7 +473,7 @@ func (h *handlers) requireScope(w http.ResponseWriter, r *http.Request, site sto
 	if valid && !key.Allows(scope) {
 		h.logSecurity("pub.polis.security.auth_failed", map[string]interface{}{
 			"path": r.URL.Path, "method": r.Method, "reason": "insufficient_scope",
-			"key_id": key.ID, "request_id": w.Header().Get("X-Request-Id"),
+			"key_id": key.ID, "request_id": w.Header().Get("X-Request-Id"), "ip": h.callerAddr(r),
 		})
 		need := "the " + scope + " scope"
 		if scope == apidesc.ScopeFull {
@@ -468,7 +487,7 @@ func (h *handlers) requireScope(w http.ResponseWriter, r *http.Request, site sto
 	if !valid {
 		h.logSecurity("pub.polis.security.auth_failed", map[string]interface{}{
 			"path": r.URL.Path, "method": r.Method, "reason": "invalid_key",
-			"request_id": w.Header().Get("X-Request-Id"),
+			"request_id": w.Header().Get("X-Request-Id"), "ip": h.callerAddr(r),
 		})
 		writeError(w, http.StatusForbidden, "forbidden", "Invalid API key")
 		return false
@@ -519,7 +538,7 @@ func (h *handlers) checkGrant(w http.ResponseWriter, r *http.Request, site stora
 	refuse := func(status int, code, reason, msg string) bool {
 		h.logSecurity("pub.polis.security.auth_failed", map[string]interface{}{
 			"path": r.URL.Path, "method": r.Method, "reason": reason,
-			"key_id": key.ID, "request_id": w.Header().Get("X-Request-Id"),
+			"key_id": key.ID, "request_id": w.Header().Get("X-Request-Id"), "ip": h.callerAddr(r),
 		})
 		writeError(w, status, code, msg)
 		return false

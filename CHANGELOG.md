@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.77.0] - 2026-12-24
+
+### Added
+
+- **[CLI] `polis site set hosting static|server|auto`** says where a site's pages are published, and renders the site for it. The choice is stored as `hosting` in `.polis/bundles/registry.json`; `polis branch` clears it, because the new address may be on another kind of host. It has no effect on polis.pub.
+
+### Changed
+
+- **[All] A site is drawn for where it is published: plain files, or a polis server.** On a plain file host such as GitHub Pages, a v5 site's menu linked comments and following to `/pql/` addresses, which answered 404. Drawn for plain files, comments and following are pages at `/comments` and `/following`, the front page has every post, there is no search, `404.html` answers a missing address (one you wrote is kept), and the page script asks its own site nothing; following or unfollowing a site renders it again. Drawn for a server, pages are as before. With no choice made, the command line draws for plain files unless `POLIS_MODE` (in the environment or the site's `.env`) names a mode other people can reach, and a server draws the site it serves for itself, drawing again at start one that was drawn for plain files. `polis init` and `polis render` say when they are guessing (`--json`: `hosting`, with `drawn_for` and `basis`), and `polis validate <address>` warns when the pages and the host don't match. If you run the command line on the same machine as your own polis server, set `hosting server`, or set `POLIS_MODE` in the site's `.env` as the server has it.
+- **[CLI] Tailor's `render-site` step draws a site for where it is published**, with the same guess as `polis render`. A site served by your own polis server should set `polis site set hosting server` (or `POLIS_MODE` in its `.env`) before `tailor --apply`.
+- **[All] The capability descriptor says what a site answers.** Every running site's `/api/capabilities` says whether it answers a query at `/pql/<sentence>` (`answersPql`). A site drawn for plain files has a descriptor too, a file `polis render` writes, with every capability `false` and an `assumed` member (`{"host": "plain-files", "basis": "guess"|"choice"}`). A descriptor's presence no longer means the site has an API: what it says does.
+
+### Fixed
+
+- **[CLI] zsh completion offers file names, and loads when installed.** `polis post` and the other commands that take a file never completed one in zsh. One of the two documented installs did nothing, because zsh loads a completion only from a file named `_polis`; the instructions now say so, and the file can also be sourced after `compinit`.
+- **[CLI] Shell completions cover every command.** In bash and zsh they left out the subcommands of `polis comment`; the `language`, `theme`, `fonts`, `widget` and `following-latest` settings of `polis site set`; and flags of `dm`, `actor`, `register`, `unregister`, `unpublish`, `branch deploy` and `serve`. They also complete `polis help`, and a command typed after `--data-dir <path>`.
+- **[All] The Claude skill matches today's commands.** It said the CLI can't change a site's theme; `polis site set theme` does. It now also covers switching themes, editing a comment and taking a blessing back through MCP, and the language, font and widget settings. It says that `polis notifications` lists your own comments waiting on other authors, and its steps for installing polis and connecting an agent are current.
+- **[CLI] `polis init` says that publishing sends nothing before `polis register`.** It said publishing sends the discovery service the site's address, key and a notice of each post; nothing is sent until the site registers. The message is wrapped instead of one long line, and its lines about Rosie name `polis serve`, the name the installer gives the program.
+- **[Webapp] On polis.pub, Medic never moves a file for its size.** A file over 10 MB is reported and left in place: a site's index and pages only grow, and moving one took a site's home page down. A hosted site with no home page, or one drawn for plain files, is drawn again in the same sweep.
+
+### Docs
+
+- **[Docs]** The README is rewritten. The PQL reference opens with four live queries to try. The self-hosting guide says that a web server of your own may need to be told to answer a missing address with `404.html` (nginx: `error_page 404 /404.html;`, Apache: `ErrorDocument 404 /404.html`), and compares plain files with a server for comments, following and search.
+
 ## [0.76.0] - 2026-12-22
 
 **The discovery service's source is public**, at [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service), so anyone can read what it does with what your site sends it. A site that has published content can now leave the service. Replying from someone else's site works for a reader who hasn't connected to it yet, and republishing a comment no longer hides a failure to record its version.

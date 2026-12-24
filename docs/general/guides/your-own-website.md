@@ -10,7 +10,7 @@ There are two ways to have your polis writing at a domain of your own. Pick one 
 | To hold your own key, with your site itself at your domain | **Host the site yourself**: [move your site off polis.pub](move-off-polis-pub.md), then [host your own site](self-hosting.md). |
 
 The running example is [vdibart.com](https://vdibart.com), which displays [vdibart.polis.pub](https://vdibart.polis.pub).
-Its source is public ([github.com/vdibart/vdibart.com](https://github.com/vdibart/vdibart.com), Apache-2.0), and
+Its source is public ([github.com/polis-sites/vdibart.com](https://github.com/polis-sites/vdibart.com), Apache-2.0), and
 [vdibart.com/build](https://vdibart.com/build) walks through building it with Next.js.
 
 ## Why do this

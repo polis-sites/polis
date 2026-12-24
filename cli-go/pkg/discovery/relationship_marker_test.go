@@ -111,7 +111,7 @@ func TestUnmarkedRelationshipRequestCarriesNoMarkerKeys(t *testing.T) {
 // fixture the DS verifies: the Go client builds exactly the
 // fixture's canonical bytes from each request, and the fixture's signatures —
 // made by this package's signer — verify over them. The DS side is
-// discovery-service/core/handlers/relationships.test.ts.
+// https://github.com/polis-sites/discovery-service/blob/main/core/handlers/relationships.test.ts.
 func TestRelationshipSignatureMatchesTheSharedContractFixture(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join(repoRoot(t), "docs", "general", "reference", "contract", "relationship-signature.json"))
 	if err != nil {
