@@ -35,7 +35,6 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
-	"net/url"
 	"os"
 	"os/signal"
 	"path"
@@ -283,6 +282,12 @@ func Run(opts Options) (*Result, error) {
 		return nil, err
 	}
 
+	// The export may predate the marker, and on GitHub Pages a site without it
+	// loses .well-known/, its identity.
+	if err := site.EnsureNoJekyll(s); err != nil {
+		return nil, fmt.Errorf("write %s: %w", site.NoJekyllKey, err)
+	}
+
 	// ---- rotate offline, naming the ORIGIN ----
 	// Earlier handovers first: each must keep meaning the origin once the
 	// chain is read at the new address.
@@ -424,14 +429,10 @@ func targetAddress(to string) (string, string, error) {
 	if to == "" {
 		return "", "", errors.New("no target address: name the URL the branched site will be served at")
 	}
-	u, err := url.Parse(to)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
-		return "", "", fmt.Errorf("the target address %q is not an http(s) URL with a host", to)
+	base, err := polisurl.SiteRoot(to)
+	if err != nil {
+		return "", "", fmt.Errorf("target address: %w", err)
 	}
-	if strings.Trim(u.Path, "/") != "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
-		return "", "", fmt.Errorf("the target address %q must be a site root, with no path, query or credentials", to)
-	}
-	base := u.Scheme + "://" + u.Host
 	return base, polisurl.ExtractDomain(base), nil
 }
 

@@ -198,7 +198,8 @@ version. A (user, agent) pair is independent of every other pair.
 ### 4.2 Self-hosted
 
 The same code, and **no default**. An instance with no grant makes **no** auto-decisions until its owner
-switches Rosie on (`user-signed`). Interactive `polis init` asks, nothing pre-selected.
+switches Rosie on (`user-signed`). `polis init` asks nothing about her; an interactive one says she is off and how to
+switch her on.
 
 ### 4.3 The catch-up pass
 

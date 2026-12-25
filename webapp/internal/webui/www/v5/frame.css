@@ -137,8 +137,19 @@ body[data-sec="write"]:not(.focus) .box:hover, body[data-sec="write"]:not(.focus
 .way.on + .way { margin-left: 4px; }   /* just clear of the box's stroke: the next section stays with the current one (2026-11-18) */
 .ways.tight .way:not(.on) { padding: 8px 9px; }
 .ways.tight .way:not(.on) .lbl { display: none; }
+/* Inside the box the menu stands still: each section keeps its place whichever is current (fitWays). */
+.ways.inside .way.on + .way { margin-left: 0; }
+.ways.inside .way[data-way="gather"] { order: 1; }
+.ways.inside .way[data-way="write"] { order: 2; }
+.ways.inside .way[data-way="message"] { order: 3; }
+.ways.inside .way[data-way="enhance"] { order: 4; }
+.ways.inside .way[data-way="help"] { order: 5; }
 .ways.cramped .way.on { padding: 8px 9px; }
 .ways.cramped .way.on .lbl { display: none; }
+body.covered .ways { visibility: hidden; }   /* the toolbar needs the whole box (fitWays) */
+body.covered .center > .tbar, body.covered .tbar .mf { flex: 1; min-width: 0; }
+body.covered .tbar[data-for] .find { flex: 1; width: auto; min-width: 0; }
+body.covered .tbar .mf button { white-space: nowrap; }
 body.squeezed .kinds { display: none; }   /* last step, a phone: the filters go, leaving the toolbar's leading button */
 body.focus .way:not(.on) { opacity: .4; }
 body.focus .way:not(.on):hover { opacity: 1; }
@@ -481,7 +492,9 @@ body.focus .esc-hint { opacity: .5; transition-delay: .3s; }
 .esc-hint kbd { background: var(--surface); padding: 2px 6px; border-radius: 3px; font: 10px var(--font-ui); color: var(--text-soft); }
 
 @media (max-width: 560px) {
-  .way .lbl { display: none; }
+  .way:not(.on) .lbl { display: none; }
+  .ways.inside .way, .ways.inside .way:not(.on), .ways.cramped .way.on { padding: 8px 6px; }   /* room for the current section's label */
+  .tbar[data-for="write"] .plus { margin-right: 0; }
   .ifoot .url { margin-left: 0; }
   .foot a { display: none; }
 }
@@ -611,6 +624,7 @@ body.focus .sbtn .x { display: block; }
 .smenu button svg { flex: none; }
 .smenu button.on { color: var(--teal-soft); }
 .smenu button.on::after { content: '✓'; margin-left: auto; font-size: 12px; }
+body.squeezed:not(.covered) .smenu { left: auto; right: -4px; }   /* the button is at the box's right end then: open leftward, on the page */
 body.focus .smenu { display: none; }
 /* All polis has no new: new is about the owner's network. */
 body[data-sec="gather"][data-scope="polis"] .kinds .ksep, body[data-sec="gather"][data-scope="polis"] .kinds .newk { display: none; }

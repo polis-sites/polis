@@ -84,13 +84,11 @@ They do not share a **feature set**.
 | `unfollow` denial | denies **every** comment from the author that `blessed.json` lists, consulting no policy. Accepted, for the same reason | ✅ denies only what the site's policies no longer bless once the author is unfollowed, through `following.UnfollowWithDenial`, the web app's own path; a site whose rules still accept the author's comments (a `review … from all` rule, say) denies none |
 | `publish`, `republish`, `tag`, `follow`, `unfollow` | each writes on its own | ✅ `publish`, `republish` and `tag` run the same operation the site's API serves, in process, with no server: the same signed files and the same render (incremental on the stream shape, the whole site on v5, none on the blog shape), so a `tag` change now re-renders the site's tag pages. `follow` and `unfollow` run the same function the API's follow does. ⭐ Neither CLI runs a post-publish hook |
 
-### `init` — the Rosie question
+### Rosie
 
-Interactive Go `polis init` asks whether to switch Rosie on (nothing pre-selected) and, on `yes`, writes a
-`pub.polis.attestation.grant` on the new site. **bash `init` does not ask**, and writes no grant.
-⭐ **Not a gap worth closing:** Rosie runs only inside the web app's server sync, which bash has no
-counterpart to, so a grant written by bash would switch on a helper that never runs. A bash user who later
-runs the web app switches her on with `agent.set_rosie` (`POST /v1/agents/rosie`, owner only); the owner app's
+Neither CLI switches Rosie on. Interactive Go `polis init` says she is off and how to switch her on; bash
+`init` says nothing about her. Rosie runs only inside the web app's server sync, so a grant written by either
+CLI would switch on a helper that may never run. Someone who runs the web app switches her on with `agent.set_rosie` (`POST /v1/agents/rosie`, owner only); the owner app's
 **enhance › Agents** shows whether she is on. Bash has no `attest` command and never rewrites
 attestation records, so it cannot drop a grant's `withdrawn_by` pointer. ⚠️ **Bash never writes the
 marker either**: bash blessing writes append with `jq`, which keeps unknown entry keys, but bash clears the

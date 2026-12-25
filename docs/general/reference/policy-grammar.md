@@ -85,9 +85,20 @@ added via the same Medic-upgrade mechanism used for v1 → v2.
 
 ### Layer 3 — DS operator ingestion
 
-Runs on the DS. Decides whether an announcement received from a tenant is
-admitted into the DS's event stream for indexing and fanout. This is
-administrative firewall vocabulary.
+Runs on the DS. Decides whether a write received from a site is admitted:
+its registrations, its content, its blessing decisions and its stream
+announcements. This is administrative firewall vocabulary.
+
+**What a `deny` covers.** Every write that adds something and matches, by its
+domain or its type, is refused with `403` and the rule, before the site's key is
+fetched: registering a site or content, deciding a blessing, rotating a key,
+announcing a branch, publishing an event. So `deny all from all at <domain>`,
+the operator's *block*, stops everything that domain sends, except leaving: it
+can still unregister its site and unregister or unpublish its content (the
+removal's own stream event is not recorded). What it wrote earlier stays until
+the operator deletes it. A rule naming a type stops that type's writes: a site
+registration, key rotation or branch is `pub.polis.site`, and a blessing
+decision `pub.polis.comment.blessing`.
 
 | Content type | Valid verbs | What each means | Evaluator |
 |---|---|---|---|
@@ -116,7 +127,7 @@ named by `allow pub.polis.listing from all at <domain>` rows, and the DS does
 not put the catch-all back. Do not add a catch-all
 `deny pub.polis.listing from all`: unlisted is already what no match means. Broader rules count too: `deny all from all at <domain>`
 unlists that domain if it comes first, and a catch-all `allow all from all`
-would list every site. The seeded `allow pub.polis.site from all` does not
+would list every site. `at *.<domain>` unlists every name under the domain that no earlier rule allows. The seeded `allow pub.polis.site from all` does not
 cover this type (it is outside that prefix). Only `from all` (with or without
 `at <domain>`) can match; `on <target>` never does.
 
@@ -167,7 +178,16 @@ ingestion is untouched and live.
 - `<specific-domain>` — exact actor domain (via the `at` clause)
 
 **Optional clauses:**
-- `at <domain>` — restrict match to this specific actor domain
+- `at <domain>` — restrict match to this specific actor domain, exactly:
+  `at spam.example.com` says nothing of `a.spam.example.com`
+- `at *.<domain>` — ⭐ **only in a DS operator's `deny` rules**: that domain
+  **and every name under it** (`at *.spam.example.com` covers
+  `spam.example.com` and `a.b.spam.example.com`, not `notspam.example.com`). ⚠️
+  Unlike a wildcard certificate, it includes the domain itself. An operator's
+  `allow` written so does not parse, and in a tenant's file it stays a
+  name no actor has, so it never matches. ⛔ The admin API refuses one that would
+  cover the DS's own address, and so the sites hosted beside it: `ds.polis.pub`
+  refuses `*.polis.pub` and `*.pub`
 - `on <target>` — restrict match to this specific target path (e.g. a post)
 
 ## Verb validity matrix
@@ -219,7 +239,7 @@ The order is set through the admin API (`/v1/admin/policies`):
   `allow pub.polis.listing from all`) wins over it, and the newest decision
   about a site comes before older ones about the same site.
   `POST /v1/admin/block/domain` always places its `deny all from all at
-  <domain>` first.
+  <domain>` (or `at *.<domain>`, with `"subdomains": true`) first.
 - **Explicitly**, on `POST` and `PATCH /v1/admin/policies[/:id]`:
   `"position": "first"` or `"last"`, or `"before": <id>` (just ahead of that
   row). A `PATCH` with only a placement moves the row and changes nothing else.

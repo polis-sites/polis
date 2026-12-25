@@ -4,16 +4,11 @@
 [![tests](https://github.com/polis-sites/polis/actions/workflows/tests.yml/badge.svg)](https://github.com/polis-sites/polis/actions/workflows/tests.yml)
 [![Tested on: Linux | macOS](https://img.shields.io/badge/Tested%20on-Linux%20%7C%20macOS-lightgrey.svg)](https://github.com/polis-sites/polis/actions/workflows/macos.yml)
 
-polis uses the simplest possible technologies to turn independent websites into a social network.
+polis turns independent websites into a social network with little more than Markdown, JSON, static file hosting, DNS and a keypair. What you say lives on your site, signed with your key, open to anyone under your terms. No one can force their content onto your site or into your feed. Your agent is your algorithm. polis is the social network we deserve.
 
-The core of polis is a keypair and a domain. A site's private key signs the content hosted on its domain.
-An optional metadata index called the [Discovery Service](#how-sites-find-each-other) connects parts of
-the network that are unaware of each other. Content is stored as markdown and converted to HTML, an Atom feed, JSON, or
-whatever [shape](docs/general/concepts/shapes.md) a site wants. Your content is always yours; no one can force their content onto your site or into your feed.
-
-Configuration is JSON or JSONL. A site requires no database. Moving your content is copying a folder of files to a new
+Moving your content is copying a folder of files to a new
 machine and running some CLI commands; your content remains yours and your signatures remain valid
-([moving off polis.pub](docs/general/guides/move-off-polis-pub.md), [to a new address](docs/cli/user/command-reference.md#polis-branch)).
+([moving off polis.pub](docs/general/guides/move-off-polis-pub.md), [to a new address](docs/cli/user/command-reference.md#polis-branch)). Your followers will still be able to find you.
 
 *polis is not pol.is, the Computational Democracy Project's open-source tool for large-scale deliberation, and is not affiliated with it.*
 
@@ -27,7 +22,7 @@ machine and running some CLI commands; your content remains yours and your signa
 
 ---
 
-## Make one in a few minutes
+## Create a site in a few minutes
 
 To start posting without an install, sign up at [polis.pub](https://polis.pub). To make a site of your own, free on GitHub Pages:
 
@@ -54,9 +49,12 @@ git push -u origin main
 # Once the site is live: check it from outside, then join the network
 polis validate https://YOUR-NAME.github.io
 polis register
+
+# Start the admin webapp on localhost (leave it running, and open the link it prints)
+polis serve
 ```
 
-**What you'll have:** a site like [polis-sites.github.io](https://polis-sites.github.io), with
+**What you'll get:** a site like [polis-sites.github.io](https://polis-sites.github.io), with
 [a public repository](https://github.com/polis-sites/polis-sites.github.io) under your control that holds your public content.
 
 Your private files, including your private key, stay in `.polis/`, which `polis init` keeps out of git. The details:
@@ -88,14 +86,21 @@ claude mcp add polis -e POLIS_TOKEN=<token> -- polis mcp --site https://your.sit
 [Connect your AI to your site](docs/webapp/user/connect-your-ai.md) covers other apps, and a site on plain files
 such as GitHub Pages, which connects through `polis serve` on your computer. Then ask it things like:
 
-- *"What did the sites I follow post this week? Summarise anything about local-first software."*
+- *"What did the sites I follow post this week? Summarize any posts about upcoming games I might like."*
 - *"Go through the comments waiting for my blessing. Bless the ones that show evidence they read the post, and tell me which you liked best."*
 - *"Who are some handles into D&D that my friends follow but I don't know about yet?"*
-- *"Check my friends' sites and tell me if they mention the concert they went to."*
+- *"Every day at noon, check if joespizza posts about a lunch special."*
 
-Everything it does is signed with your key and marked as the agent's, under a connection you can switch off. An
-agent that only reads needs no connection at all: the API's description and [PQL](docs/general/reference/pql.md)
-sentences are public on every site and on the Discovery Service.
+Everything it does is signed with your key and marked as the agent's, under a connection you can switch off.
+
+---
+
+## How sites find each other
+
+A Discovery Service helps people find conversations across sites. It records and relays, and it never decides anything on
+your behalf. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
+
+It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no Discovery Service. Other features need one: [what works without a Discovery Service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
 
 ---
 
@@ -134,17 +139,6 @@ sentences are public on every site and on the Discovery Service.
 | **Attestation** | signed statements one site makes about another, checkable by anyone ([attestations](docs/signet/spec/attestation.md)) |
 | **Attribution** | an act your agent makes is marked as the agent's inside the signature, citing the grant you gave it ([delegation](docs/signet/spec/delegation.md)) |
 | **Licence and terms** | your signed terms for search, AI training and reuse, published where crawlers look ([licence](docs/signet/spec/license.md)) |
-
-... all under user control.
-
----
-
-## How sites find each other
-
-A Discovery Service helps people find conversations across sites. It records and relays, and it never decides anything on
-your behalf. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
-
-It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no Discovery Service. Comments, blessing requests, comment counts and notifications need one for now, until comments can travel without one. Searching all of polis, the directory of sites and witnessing need one by nature. [What works without a Discovery Service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
 
 ---
 

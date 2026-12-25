@@ -101,9 +101,11 @@ func newInstance(o instanceOptions) (*Server, error) {
 	// capabilities and a lie about the fifth.
 	//
 	// ⭐ So --dev now says WHICH MODE to be, and the real derivation does the
-	// rest. What the developer wanted — a reachable instance, so the messaging
-	// UI is live — is exactly remote-client-signed: a public API, no operator,
-	// and the browser signs.
+	// rest. What the developer wanted — a reachable instance, whose API takes
+	// delivery of messages — is exactly remote-client-signed: a public API, no
+	// operator, and the browser signs. The key is still on this disk, so the
+	// owner's app can send, under a reachable instance's rule: only to a
+	// public address.
 	//
 	// ⚠️ IT ALSO MEANS canRunHooks GOES FALSE IN DEV, which is honest for a
 	// reachable instance and currently consumes nothing: no surface branches

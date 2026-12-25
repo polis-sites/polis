@@ -207,17 +207,15 @@ states no name, and `polis site set author-name "Your Name"` adds one later. A n
 Nothing is pre-selected: pressing enter states no terms and prints how to state some later. A
 non-interactive run with no `--license` states nothing. See [`polis license`](#polis-license).
 
-**Rosie (Go CLI, interactive only):**
-In an interactive terminal, `polis init` describes Rosie — the helper who approves or turns away comments
-using your own rules — and asks whether to switch her on. **Nothing is pre-selected**: only `yes` (or `y`)
-switches her on; pressing enter leaves her off. Switched on, `init` writes your own record of her
-(`basis: user-signed`) on your site, which needs `POLIS_BASE_URL` set; without it, `init` says to switch her
-on later through the site's API. Rosie works only while the web app runs (`polis serve`); a site you only manage
-from the command line has no Rosie. A non-interactive or `--json` run asks nothing and states nothing, so
-`--json` output is unchanged. There is no command to switch her afterwards: the web app's **enhance › Agents**
+**Your site's address:** if `POLIS_BASE_URL` is set, it must be the root of a domain (`https://example.com`), with no
+path, query or credentials. `polis init` refuses anything else before it writes a file: a polis site lives at the root
+of its domain, so for a folder on your website, use a subdomain. Both CLIs refuse it; a site that already exists is not affected.
+
+**Rosie (Go CLI, interactive only):** the helper who approves or turns away comments using your own rules starts
+off. `polis init` asks nothing about her and says how to switch her on. She works only while the web app runs
+(`polis serve`): a site you only manage from the command line has no Rosie. The web app's **enhance › Agents**
 shows whether she is on, and the owner switches her with the API's `agent.set_rosie` (`POST /v1/agents/rosie`,
-owner only), which is what `init` names when it says how to switch her later.
-The bash CLI does not ask ([parity](../implementation-parity.md)).
+owner only).
 
 **Default Avatar:**
 A default avatar is automatically generated during init with a random background color and white foreground. The avatar displays as a circle with the first letter of your handle. Change it with [`polis site set avatar`](#polis-site), or in the web app under *enhance* › *You* › *Avatar*.
@@ -2149,7 +2147,9 @@ polis serve --help                     # show all options
 **Messages on localhost.** The web app's *message* section works as it does on any site. A message is sealed in your
 browser and delivered straight to the recipient's site, so it is delivered only if that site can be reached from here, and
 a reply reaches you only at an address the sender's site can reach: a site on `localhost` can send but won't hear back.
-Under `--dev` its API takes delivery instead (`dm/actions/deliver`), and leaves sending out of its description.
+Under `--dev` its API takes delivery (`dm/actions/deliver`) and leaves sending out of its description, as a reachable
+site whose owner signs elsewhere does. You can still send from the *message* section, but only to a site at a public
+address: another site on this computer is refused. To send between two local sites, run the sender without `--dev`.
 
 See the [Webapp User Manual](../../webapp/user/user-manual.md) for full usage. Webapp-only and bundled-binary build instructions are in [docs/cli/README.md](../README.md).
 

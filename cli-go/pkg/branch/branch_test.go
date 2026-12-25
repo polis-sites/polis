@@ -654,3 +654,20 @@ func TestABranchDoesNotCarryTheOriginsHostingChoice(t *testing.T) {
 		t.Errorf("branching changed the origin's hosting to %q", got)
 	}
 }
+
+// An export made before init wrote .nojekyll gets one: on GitHub Pages a site
+// without it loses .well-known/, its identity.
+func TestBranchWritesNoJekyll(t *testing.T) {
+	noNetwork(t) // and a home folder of its own, for the recovery key
+	origin, _ := buildOrigin(t)
+	if err := os.Remove(filepath.Join(origin, site.NoJekyllKey)); err != nil {
+		t.Fatal(err)
+	}
+	out := branchOut(t)
+	if _, err := Run(Options{Source: origin, To: targetURL, Out: out}); err != nil {
+		t.Fatal(err)
+	}
+	if data := readFile(t, filepath.Join(out, site.NoJekyllKey)); len(data) != 0 {
+		t.Errorf(".nojekyll = %q, want empty", data)
+	}
+}

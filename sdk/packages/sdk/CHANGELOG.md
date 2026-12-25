@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.4]
+
+- The widget it loads is 1.8.3: a reader whose stored site is wrong can name another one from the reply box, and what
+  they wrote stays in it.
+
 ## [0.3.3]
 
 - The widget it loads is 1.8.2. It is readable on any page: a colour your website doesn't set is made from your page's

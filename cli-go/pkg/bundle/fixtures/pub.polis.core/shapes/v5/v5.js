@@ -25,7 +25,8 @@
       - Opening a card in place (spec 1.5): a click on a folded card fetches
         that item's own page and puts its open card where the folded one was,
         so an opened card is exactly the item's canonical HTML (spec 1.8). A
-        click on an open card's first row or its words folds it back.
+        click anywhere above an opened card's rule folds it back, and one
+        anywhere below a post's rule opens and closes its comments.
       - Links inside a card (its title, its date, a link in its words) still
         go where they point.
       - Drawing a view other than the posts. As v4 serves its views,
@@ -129,10 +130,11 @@
     was.querySelector('.thread')?.removeAttribute('data-filled');
     was.querySelector('.ifoot .n')?.removeAttribute('aria-expanded');
     opened.dataset.folded = was.outerHTML;
+    const before = shownHeight(card);
     if (thread) { opened.querySelector('.thread')?.replaceWith(thread); opened.classList.add('talk'); }
     else opened.querySelector('.thread')?.setAttribute('data-filled', '');
     card.replaceWith(opened);
-    showLess(opened);
+    if (showsMore(opened, before)) showLess(opened);
     markTalk(opened);
     focusable(opened.parentNode);
     // Its place to reply is the widget's (polis.pub's), mounted now it is in the page.
@@ -158,8 +160,15 @@
     if (top < 80) window.scrollBy({ top: top - 82, behavior: 'smooth' });
   }
 
+  // A body that showed in full while folded has nothing to fold back to: "show
+  // less" belongs only on a card that opening made taller. An image counts as
+  // more, since it may not have its height yet.
+  const shownHeight = (card) => { const ex = card.querySelector('.ex'); return ex ? ex.getBoundingClientRect().height : 0; };
+  const showsMore = (card, before) => !!card.querySelector('.ex img') || shownHeight(card) > before + 4;
+
   // showLess puts "show less" above the rule of a card the reader opened (the
-  // owner app's cards): a quiet line at the right that folds it again.
+  // owner app's cards): a line as wide as the card's words, its label at the
+  // right, that folds it again wherever it is clicked.
   function showLess(card) {
     if (!card.dataset.folded || card.querySelector(':scope > .fold')) return;
     const b = document.createElement('button');
@@ -812,6 +821,7 @@
     b.classList.toggle('on', on);
     b.setAttribute('aria-expanded', on ? 'true' : 'false');
     b.setAttribute('aria-label', on ? 'close search' : b.dataset.label);
+    fitMenu();
     const input = f.querySelector('input');
     if (on) input.focus(); else if (input.value) { input.value = ''; search(''); }
   }));
@@ -866,7 +876,7 @@
     const box = menu.querySelector('.box'), trail = menu.querySelector('.trail');
     if (!box || !trail) return;
     if (trail.parentNode !== menu) menu.appendChild(trail);   // back outside the box
-    menu.classList.remove('tight', 'inside', 'cramped');
+    menu.classList.remove('tight', 'inside', 'cramped', 'covered');
     document.body.classList.remove('squeezed', 'you-low');
     const vw = document.documentElement.clientWidth;
     // What does not fit spills out of an edge of the box (the toolbar pins left, the menu right), so
@@ -878,17 +888,24 @@
       return kids.some((c) => { const r = c.getBoundingClientRect(); return r.left < b.left + 2 || r.right > b.right - 2; });
     };
     const fit = (lim) => {
-      menu.classList.remove('tight', 'inside', 'cramped');
+      menu.classList.remove('tight', 'inside', 'cramped', 'covered');
       document.body.classList.remove('squeezed');
       if (trail.parentNode !== menu) menu.appendChild(trail);
       if (trail.getBoundingClientRect().right <= lim()) return;
       menu.classList.add('tight');
       if (trail.getBoundingClientRect().right <= lim()) return;
+      // From here every section is in the box, at its left, in the menu's own order (the stylesheet's .inside):
+      // choosing one moves none of them.
       menu.classList.add('inside');
       box.appendChild(trail);
       if (!overflows()) return;
       menu.classList.add('cramped');
-      if (overflows()) document.body.classList.add('squeezed');
+      if (!overflows()) return;
+      document.body.classList.add('squeezed');
+      menu.classList.remove('cramped');   // with the filters gone, the label may have its room again
+      if (overflows()) menu.classList.add('cramped');
+      // An open search field that still does not fit takes the whole box until it closes.
+      if (overflows() && box.querySelector('.find.on')) menu.classList.add('covered');
     };
     const corner = () => (you && you.offsetWidth ? you.getBoundingClientRect().left - 8 : vw - 16);
     fit(corner);
@@ -1006,13 +1023,30 @@
     if (card.classList.contains('open')) foldCard(card); else openCard(card).then((o) => o && o.focus());
   });
 
+  // Where on a card a click fell: 'body' above its rule, 'foot' from the rule to
+  // the comments (or, with them closed, to the card's edge), 'thread' beyond.
+  // By height, not by element, so the card's margins belong to what is beside them.
+  function partAt(card, y) {
+    const foot = card.querySelector(':scope > .ifoot'), thread = card.querySelector(':scope > .thread');
+    if (!foot || y < foot.getBoundingClientRect().top) return 'body';
+    if (thread && card.classList.contains('talk') && y >= thread.getBoundingClientRect().top) return 'thread';
+    return 'foot';
+  }
+
   document.addEventListener('click', (e) => {
     const card = e.target.closest('article.item');
     if (!card || card.classList.contains('still') || card.classList.contains('ghost')) return;
-    if (e.target.closest('a, button, input, textarea, .thread, .ifoot') || getSelection().toString()) return;
+    if (e.target.closest('a, button, input, textarea, .thread') || getSelection().toString()) return;
+    const part = partAt(card, e.clientY);
+    if (part === 'thread') return;
+    if (part === 'foot') {
+      // Below the rule is the comments', opened and closed (copy and the terms, above, keep their own click).
+      // A comment's card has no thread, so there it does nothing.
+      if (card.querySelector(':scope > .ifoot .n')) toggleTalk(card);
+      return;
+    }
     if (card.classList.contains('open')) {
-      // The first row or the words fold an open card (not a link in them, above).
-      if (e.target.closest('.hd, .ex')) foldCard(card);
+      foldCard(card);
     } else {
       e.preventDefault();
       openCard(card);

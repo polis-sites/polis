@@ -15,6 +15,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // recordBaseURLInEnv writes POLIS_BASE_URL to the site's .env when an address
@@ -73,7 +74,13 @@ func handleInit(args []string) {
 	licenseFlag := fs.String("license", "", "Terms for your posts: reserved, open, or none (omit to be asked)")
 	parseArgs(fs, args, noArgs, "[--site-title <title>] [--author <name>] [--email <address>] [--theme <name>] [--license <reserved|open|none>]")
 
-	dir := getDataDir()
+	// The address is checked before anything is asked. Unset is allowed: the
+	// site is told its address later.
+	if baseURL != "" {
+		if err := polisurl.CheckSiteAddress(baseURL); err != nil {
+			exitErrorCode(codeInvalidRequest, "POLIS_BASE_URL: %v", err)
+		}
+	}
 
 	// Ask, unless the caller already answered or there is nobody to ask.
 	//
@@ -90,15 +97,6 @@ func handleInit(args []string) {
 	licenseChoice := *licenseFlag
 	if licenseChoice == "" && !jsonOutput && isInteractive() {
 		licenseChoice = PromptForLicense(os.Stdin, os.Stdout)
-	}
-
-	// Rosie, asked the same way — only when a person is
-	// there, nothing pre-selected, in the words the site's Rosie settings serve. A
-	// non-interactive init states nothing about her.
-	askedRosie, rosieOn := false, false
-	if !jsonOutput && isInteractive() {
-		askedRosie = true
-		rosieOn = PromptForRosie(os.Stdin, os.Stdout)
 	}
 
 	opts := site.InitOptions{
@@ -173,12 +171,11 @@ func handleInit(args []string) {
 		terms, _ := site.SiteTerms(getSite())
 		describeLicenseChoice(result.License, terms)
 
-		if askedRosie {
-			if rosieOn {
-				switchRosieOnAtInit(dir, baseURL, result.KeyPaths.Private)
-			} else {
-				describeRosieDeclined()
-			}
+		// Rosie is never asked about: she works only while a polis server runs,
+		// so for most sites made here the answer would do nothing. She is off,
+		// and a person is told how to switch her on.
+		if isInteractive() {
+			describeRosieOff()
 		}
 
 		fmt.Println(initDiscoveryLine(discoveryURL))

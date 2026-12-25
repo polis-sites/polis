@@ -88,3 +88,42 @@ test('a link to the comments lands with them open, back from the widget\'s conne
     assert.ok(at('#comments&polis_widget_token=tok'), 'the reply being written would be out of sight');
     assert.ok(!at('') && !at('#comments-policy'));
 });
+
+// A card's parts by height: its rule at 200, its comments (when open) from 240, its edge at 260.
+function partAt() { return new Function(grab(/function partAt\(card, y\)[\s\S]*?\n {2}}\n/, 'partAt') + '; return partAt;')(); }
+function laidOut(talk, hasThread = true) {
+    const at = (top) => ({ getBoundingClientRect: () => ({ top }) });
+    return {
+        classList: { contains: (c) => c === 'talk' && talk },
+        querySelector: (sel) => (sel === ':scope > .ifoot' ? at(200) : sel === ':scope > .thread' && hasThread ? at(240) : null),
+    };
+}
+
+test('above the rule is the body, below it the comments\' opener, and the open comments are neither', () => {
+    const part = partAt();
+    assert.equal(part(laidOut(false), 199), 'body');
+    assert.equal(part(laidOut(false), 200), 'foot');
+    assert.equal(part(laidOut(false), 255), 'foot', 'closed, the opener runs to the card\'s edge');
+    assert.equal(part(laidOut(true), 220), 'foot', 'the same place closes them');
+    assert.equal(part(laidOut(true), 245), 'thread', 'a click among the comments does nothing');
+    assert.equal(part({ querySelector: () => null }, 999), 'body', 'a card with no rule is all body');
+});
+
+test('"show less" is only on a card that opening made taller, or that holds an image', () => {
+    const more = new Function(grab(/const shownHeight = [^\n]*\n/, 'shownHeight') + grab(/const showsMore = [^\n]*\n/, 'showsMore') + '; return showsMore;')();
+    const c = (height, img) => ({ querySelector: (sel) => (sel === '.ex' ? { getBoundingClientRect: () => ({ height }) } : img ? {} : null) });
+    assert.equal(more(c(40), 40), false);
+    assert.equal(more(c(400), 115), true);
+    assert.equal(more(c(40, true), 40), true);
+});
+
+test('"show less" is the whole line above the rule, not only its words', () => {
+    const rule = (css.match(/\.item > \.fold \{[^}]*\}/) || [''])[0];
+    assert.match(rule, /width: 100%/);
+    assert.match(css, /\.item > \.fold \+ \.ifoot \{ margin-top: 0; \}/, 'it reaches the rule');
+});
+
+test('on a phone the public menu keeps every section in its place', () => {
+    const at = (k) => Number((css.match(new RegExp('\\.menu\\.inside \\.way\\[data-way="' + k + '"\\] \\{ order: (\\d)')) || [])[1]);
+    assert.deepEqual(['posts', 'comments', 'about', 'following', 'home'].map(at), [1, 2, 3, 4, 5]);
+});

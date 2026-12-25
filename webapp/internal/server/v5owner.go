@@ -12,6 +12,7 @@ import (
 
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/pql"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"github.com/polis-sites/polis/cli-go/pkg/webfont"
 )
@@ -38,6 +39,16 @@ const V5ShapeName = "pub.polis.shapes.v5"
 func SiteOnV5(site storage.Site) bool {
 	name, _ := bundle.GetActiveShapeName(site) // the short name: "v5"
 	return name == "v5" || name == V5ShapeName
+}
+
+// bodyClasses is what a rendered post or comment body goes through before this
+// site's app or pages are given it: on a v5 site, the rule its own pages
+// follow (render.V5BodyClasses); on a v3 or v4 site, nothing.
+func (s *Server) bodyClasses() func(string) string {
+	if SiteOnV5(s.Site()) {
+		return render.V5BodyClasses
+	}
+	return func(body string) string { return body }
 }
 
 // V5OwnerDir is where the v5 owner app's files sit in the embedded web

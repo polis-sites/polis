@@ -84,7 +84,8 @@ func init() {
 	sanitizer.AllowAttrs("type", "width", "height").OnElements("source")
 	// Data attributes for custom styling
 	sanitizer.AllowDataAttributes()
-	// Class attributes (themes depend on this)
+	// Class attributes. The v3 and v4 themes depend on these; a v5 body keeps
+	// only action (V5BodyClasses).
 	sanitizer.AllowAttrs("class").Globally()
 	// ID attributes (heading anchors, in-page links)
 	sanitizer.AllowAttrs("id").Globally()

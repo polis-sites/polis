@@ -86,6 +86,16 @@ func AppendToPublicIndex(site storage.Site, entry *IndexEntry) error {
 		entry.License = license.ParseBlock(string(data))
 	}
 
+	// ⛔ The lock covers the read as well as the write: an entry another
+	// writer adds in between would otherwise be written over.
+	return storage.WithKeyLock(site.Store(), indexKey, func() error {
+		return appendToPublicIndexLocked(site, entry)
+	})
+}
+
+// appendToPublicIndexLocked is AppendToPublicIndex's read-modify-write. The
+// caller holds the index's key lock.
+func appendToPublicIndexLocked(site storage.Site, entry *IndexEntry) error {
 	// Load existing lines to check for duplicates
 	lines, err := readIndexLines(site)
 	if err != nil {
@@ -101,7 +111,7 @@ func AppendToPublicIndex(site storage.Site, entry *IndexEntry) error {
 		replaced := *entry
 		carryUnmodelled(&replaced, l.entry)
 		lines[i] = indexLine{entry: &replaced}
-		return writeIndexLines(site, lines)
+		return writeIndexLinesLocked(site, lines)
 	}
 
 	// No duplicate - append.
@@ -125,7 +135,13 @@ func AppendToPublicIndex(site storage.Site, entry *IndexEntry) error {
 	if err != nil {
 		return fmt.Errorf("failed to marshal entry: %w", err)
 	}
-	if err := storage.AppendLine(context.Background(), site.Store(), indexKey, jsonLine); err != nil {
+	// Not storage.AppendLine: it takes the lock this function already holds.
+	ctx := context.Background()
+	data, err := site.Store().Get(ctx, indexKey)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("failed to read the index: %w", err)
+	}
+	if err := site.Store().Put(ctx, indexKey, append(append(data, jsonLine...), '\n')); err != nil {
 		return fmt.Errorf("failed to write to index: %w", err)
 	}
 	return nil
@@ -290,6 +306,12 @@ func splitLines(data []byte) [][]byte {
 
 // RemoveIndexEntry removes an entry from public.jsonl by path.
 func RemoveIndexEntry(site storage.Site, path string) error {
+	return storage.WithKeyLock(site.Store(), indexKey, func() error {
+		return removeIndexEntryLocked(site, path)
+	})
+}
+
+func removeIndexEntryLocked(site storage.Site, path string) error {
 	lines, err := readIndexLines(site)
 	if err != nil {
 		return err
@@ -304,26 +326,18 @@ func RemoveIndexEntry(site storage.Site, path string) error {
 		}
 	}
 
-	return writeIndexLines(site, kept)
+	return writeIndexLinesLocked(site, kept)
 }
 
-// writeIndexLines writes index.jsonl atomically.
+// writeIndexLinesLocked writes index.jsonl atomically. ⛔ The caller holds the
+// index's key lock, taken before it read the lines: this replaces the whole
+// file, so anything added since that read would be lost.
 //
 // ⛔ A line read from the file is written back AS ITS ORIGINAL BYTES — whether
 // or not it parsed. The struct rewrite this replaces re-marshalled every line,
 // which dropped every member this build does not model and DELETED every line
 // it could not parse, on every replace and every remove. Only a line a writer
 // built (raw == nil) is encoded.
-func writeIndexLines(site storage.Site, lines []indexLine) error {
-	// ⛔ THE SAME LOCK THE APPEND PATH TAKES. This function replaces the whole
-	// index, so without it a concurrent append is clobbered — which is the bug
-	// the append path's old comment warned about and could not prevent on its
-	// own.
-	return storage.WithKeyLock(site.Store(), indexKey, func() error {
-		return writeIndexLinesLocked(site, lines)
-	})
-}
-
 func writeIndexLinesLocked(site storage.Site, lines []indexLine) error {
 	// ⛔ ATOMIC, because this is the file every reader of the site walks and a
 	// half-written index is worse than an unchanged one. atomicfile.Write keeps

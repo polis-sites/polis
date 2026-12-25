@@ -92,7 +92,7 @@ func (r *PageRenderer) v5FeedEntry(p v5Post, display string) (atom.Entry, bool, 
 	}
 	fm := parseFrontmatter(string(src))
 	body := StripLeadingTitleHeading(stripFrontmatter(string(src)), fm["title"])
-	bodyHTML, err := MarkdownToHTML(body)
+	bodyHTML, err := v5BodyHTML(body)
 	if err != nil {
 		return atom.Entry{}, false, fmt.Errorf("render post %s: %w", p.source, err)
 	}

@@ -43,6 +43,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -263,7 +264,7 @@ func (r *PageRenderer) v5PostCard(p v5Post, open bool) (string, string, error) {
 	}
 	fm := parseFrontmatter(string(src))
 	body := StripLeadingTitleHeading(stripFrontmatter(string(src)), fm["title"])
-	bodyHTML, err := MarkdownToHTML(body)
+	bodyHTML, err := v5BodyHTML(body)
 	if err != nil {
 		return "", "", fmt.Errorf("render post %s: %w", p.source, err)
 	}
@@ -350,7 +351,7 @@ func (r *PageRenderer) v5CommentCard(c v5Comment, open bool) (string, string, st
 		return "", "", "", "", fmt.Errorf("read comment %s: %w", c.source, err)
 	}
 	fm := parseFrontmatter(string(src))
-	bodyHTML, err := MarkdownToHTML(stripFrontmatter(string(src)))
+	bodyHTML, err := v5BodyHTML(stripFrontmatter(string(src)))
 	if err != nil {
 		return "", "", "", "", fmt.Errorf("render comment %s: %w", c.source, err)
 	}
@@ -1494,37 +1495,38 @@ func (r *PageRenderer) v5RelMe() string {
 	return b.String()
 }
 
-// v5Microformat is a class a microformats2 reader acts on: a root (h-) or a
-// property (p-, u-, dt-, e-).
-var v5Microformat = regexp.MustCompile(`^(h|p|u|dt|e)-`)
-
 var v5ClassAttr = regexp.MustCompile(`\sclass="([^"]*)"`)
 
-// v5NoMicroformats takes the microformats2 classes out of a commenter's words:
-// a comment is drawn inside the owner's post, and a class written there would
-// otherwise read as part of the owner's entry (another name, another author).
-func v5NoMicroformats(content string) string {
+// V5BodyClasses is a rendered body with every class taken out but action, the
+// one a writer may use (v5 spec 6.4). A class is how a page's own styles find
+// their elements, so one written in a body would pick them up: sr-only hides
+// the words from a reader and not from a crawler. It also keeps a body's
+// microformats (p-name, h-card) from reading as part of the page's own entry.
+//
+// ⛔ Only what is drawn changes: the signed markdown keeps what was written.
+// content is the sanitiser's output, where every quote in text and in an
+// attribute's value is escaped, so the pattern matches attributes only.
+func V5BodyClasses(content string) string {
 	return v5ClassAttr.ReplaceAllStringFunc(content, func(attr string) string {
-		m := v5ClassAttr.FindStringSubmatch(attr)
-		var keep []string
-		for _, c := range strings.Fields(m[1]) {
-			if !v5Microformat.MatchString(c) {
-				keep = append(keep, c)
-			}
+		if slices.Contains(strings.Fields(v5ClassAttr.FindStringSubmatch(attr)[1]), "action") {
+			return ` class="action"`
 		}
-		if len(keep) == 0 {
-			return ""
-		}
-		return ` class="` + strings.Join(keep, " ") + `"`
+		return ""
 	})
 }
 
+// v5BodyHTML is a post's or comment's markdown as a v5 page draws it.
+func v5BodyHTML(markdown string) (string, error) {
+	content, err := MarkdownToHTML(markdown)
+	return V5BodyClasses(content), err
+}
+
 // v5CommentersWords is a blessed comment's words, as a v5 page draws them
-// inside the owner's post: no microformats of their own, images as links, and
+// inside the owner's post: no class but action, images as links, and
 // links marked as user content. own: the owner commented on their own post,
 // and their links pass credit.
 func v5CommentersWords(content string, own bool) string {
-	words := v5ImagesAsLinks(v5NoMicroformats(content), own)
+	words := v5ImagesAsLinks(V5BodyClasses(content), own)
 	if own {
 		return v5OwnLinks(words)
 	}

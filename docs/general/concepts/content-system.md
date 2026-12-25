@@ -1050,7 +1050,7 @@ Client                    Stream (GET /v1/stream)      Local Disk
 
 ### Operator Blocks Apply to Every Event
 
-There is no protected "core" set. Every event — side-effect or client-published, `pub.polis.*` or third-party — is checked against the DS operator's Layer 3 policies before it is recorded (`isBlocked` in [`discovery-service/core/stream.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/stream.ts), called from both `emitEvent` and `publishToStream`). A matching `deny` drops a side-effect event and refuses a client-published one; if the check itself fails, the event is blocked (fail closed). See [`policy-grammar.md`](../reference/policy-grammar.md) for Layer 3.
+There is no protected "core" set. Every event — side-effect or client-published, `pub.polis.*` or third-party — is checked against the DS operator's Layer 3 policies before it is recorded (`isBlocked` in [`discovery-service/core/stream.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/stream.ts), asked by every write before it is accepted, and by `emitEvent` before it records). A matching `deny` refuses the write with `403`, so neither the change nor its event happens. The three writes by which a site leaves (unregistering its site or content, unpublishing) are never refused; a blocked domain's own removal event is dropped. If the rules can't be read, the write is refused with `503`. See [`policy-grammar.md`](../reference/policy-grammar.md) for Layer 3.
 
 ### Client-Publishable Events
 

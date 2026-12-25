@@ -110,7 +110,8 @@ Identical on every page; only the section accent changes.
   left and the current section's name at the right; the other sections sit outside it.
 - **Menu items** (`.way`): Inter 500 13px, 8px 12px padding (8px 10px on the public site), radius 8, `--text-muted`; the current
   one in its section colour. Order is always **gather, write, message, enhance** (gather leads, 2026-11-17), the current one
-  moving into the box.
+  moving into the box. On a phone or a narrow window the menu stands still instead: every section inside the box, at
+  its left, in that order, only the current one labelled, with the section's controls at the right.
 - **Menu spacing**: items sit 2px apart. In the owner app the current one sits 5px in from the box's
   right edge and the next one 6px after it (the 2px gap and a 4px margin), just clear of the box's
   stroke, whether the others trail outside the box or tuck inside it. On the public site the current
@@ -182,11 +183,10 @@ A link a writer marks `class="action"` (the one content class; v5 spec 6.4) is d
 only** as a pill: 9px 18px padding, the UI font at 600 and 15px, no underline, corners of 20px scaled by
 `corner-radius`, a 3px ring in its own fill at 28% on hover. Its fill is `--action` and its text
 `--action-ink` (by default the filled button's colours, `--site-text` under `--ink`). ⛔ **Never draw
-another class, and never a colour of a writer's:** `style` never reaches a body, and no rule styles a
-writer's class but `action`. ⚠️ The renderer keeps every class a writer writes (`cli-go/pkg/render/markdown.go`,
-the sanitiser's class allowance), so a selector in `v5.css` that is not scoped to its own element also
-matches inside a body: `class="sr-only"` hides a writer's text, and `class="empty"` restyles it. Scope a new
-selector, and don't add another unscoped one. The owner app draws the same pill in its own teal.
+another class, and never a colour of a writer's:** `style` never reaches a body, and `action` is the only class
+that does. Render takes every other class out of a post's or comment's body, on the page, in the feed and in the
+owner app (`V5BodyClasses`, `cli-go/pkg/render/v5.go`), so a selector in `v5.css` never matches inside one; the
+signed markdown keeps what was written. The owner app draws the same pill in its own teal.
 
 ### Comments, set apart
 
@@ -214,7 +214,9 @@ Order, left to right:
    terms chip, then copy
 
 "show less" sits above the rule, at the right, in quiet italics, while a card is open. The thread
-opens under the footer with no second rule. The footer itself is not a click target.
+opens under the footer with no second rule. In the owner app the footer itself is not a click target;
+on the public site a click anywhere on it but copy and the terms opens and closes the comments, "show
+less" is the whole line above the rule, and it shows only when opening made the card taller.
 
 A card with nothing for its footer has no rule.
 

@@ -687,6 +687,7 @@ const threadWordsTTL = 24 * time.Hour
 // costs at most one page of fetches, and each is cached.
 func (s *Server) fillCommentWords(page []map[string]interface{}) {
 	mine := extractDomainFromURL(s.GetBaseURL())
+	clean := s.bodyClasses()
 	var wg sync.WaitGroup
 	slots := make(chan struct{}, 4)
 	for _, item := range page {
@@ -706,7 +707,7 @@ func (s *Server) fillCommentWords(page []map[string]interface{}) {
 				words, _ = render.LoadOrFetchCommentHTML(s.Site(), addr, threadWordsTTL)
 			}
 			if words != "" {
-				item["comment_body_html"] = words
+				item["comment_body_html"] = clean(words)
 			}
 		}(item, addr)
 	}

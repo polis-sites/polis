@@ -237,8 +237,10 @@ body.js[data-sec="following"] .tbar[data-for="following"], .tbar.on { display: f
 .ex::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 1.75em; pointer-events: none; background: linear-gradient(transparent, var(--card)); }
 .ex.fits::after, .item.open .ex::after { display: none; }
 .item.open .ex { max-height: none; }
-/* "show less": a quiet line above the rule, at the right, on a card the reader opened. */
-.item > .fold { display: block; margin: 10px 0 -8px auto; background: none; border: 0; padding: 0; cursor: pointer; font: italic 400 12.5px var(--font-ui); color: var(--text-muted); opacity: .8; }
+/* "show less": a quiet line above the rule, its words at the right, on a card the reader opened. The button is
+   the whole line, from the words' end to the rule, so there is no small target to hit. */
+.item > .fold { display: block; width: 100%; margin: 0; background: none; border: 0; padding: 10px 0 calc(var(--rule-gap) - 8px); cursor: pointer; font: italic 400 12.5px var(--font-ui); text-align: right; color: var(--text-muted); opacity: .8; }
+.item > .fold + .ifoot { margin-top: 0; }
 .item > .fold:hover { color: var(--site-text); opacity: 1; }
 .ex > :first-child { margin-top: 0; }
 .ex > :last-child { margin-bottom: 0; }
@@ -272,8 +274,11 @@ body.js[data-sec="following"] .tbar[data-for="following"], .tbar.on { display: f
 .ifoot .n b { font: 500 13px var(--font-mono); color: var(--accent-2-text); }   /* accent-2: counts */
 .ifoot .terms { margin-left: auto; font-size: 12px; color: var(--text-muted); text-decoration: none; padding: 2px 8px; border-radius: calc(6px * var(--corner)); background: var(--chip); }
 .ifoot .terms:hover { color: var(--site-text); }
-/* The footer itself does nothing: only its links and buttons point, and a click on it leaves the card be. */
+/* A post's footer opens and closes its comments wherever it is clicked but copy and the terms; a comment's card has
+   no thread, so its footer does nothing. */
 .item .ifoot { cursor: default; }
+body.js .item.post:not(.still) > .ifoot { cursor: pointer; }
+body.js .item.post:not(.still) > .ifoot:hover .n { color: var(--text); }
 .ifoot .copy { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; color: var(--text-muted); }
 .ifoot .terms ~ .copy { margin-left: -6px; }
 .ifoot .copy:hover { color: var(--text); }
@@ -392,7 +397,19 @@ h1.on { font-weight: 400; }   /* a comment's own page: what it answered is its h
    Follow moves to the footer's right end (you-low). */
 .menu.tight .trail .lbl { display: none; }
 .menu.tight .trail .way { padding: 8px 9px; }
-.menu.inside .box .trail { position: static; height: auto; margin-left: 2px; }
+/* Inside the box (a phone, a narrow window) the menu stands still: the sections at the left in their own order,
+   whichever is current, and the toolbar at the right. Only the current one carries its label. */
+.menu.inside .box { justify-content: flex-start; gap: 2px; }
+.menu.inside .box .trail { display: contents; }
+.menu.inside .way[data-way="posts"] { order: 1; }
+.menu.inside .way[data-way="comments"] { order: 2; }
+.menu.inside .way[data-way="about"] { order: 3; }
+.menu.inside .way[data-way="following"] { order: 4; }
+.menu.inside .way[data-way="home"] { order: 5; }
+.menu.inside .box > .tbar { order: 6; margin: 0 0 0 auto; padding: 0 4px 0 0; }
+.menu.covered .way { display: none; }   /* a phone's open search field */
+.menu.covered .box > .tbar { flex: 1; min-width: 0; padding-left: 4px; }
+.menu.covered .find.on { flex: 1; width: auto; min-width: 0; }
 .menu.cramped .box .way.on .lbl { display: none; }
 .menu.cramped .box .way.on { padding: 8px 9px; }
 body.squeezed .tbar .views, body.squeezed .tbar .note { display: none; }

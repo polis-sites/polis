@@ -245,6 +245,34 @@ test('a reply in progress is kept until it is published', async () => {
     assert.equal(drawnPage(page, stores).ta.value, '');
 });
 
+test('a reader whose stored site is wrong names another from the reply box, the words kept', () => {
+    const page = 'https://bob.polis.pub/posts/20260101/a.html';
+    for (const token of ['', 'marens-token']) {
+        const stores = { local: { polis_widget: JSON.stringify({ instance_url: 'https://maren.polis.pub', widget_token: token }) }, session: {} };
+        let p = drawnPage(page, stores);
+        const field = () => p.box.find('field');
+        assert.ok(field().className.includes('hide'), 'quiet until asked for');
+        p.ta.value = 'Well said.';
+        p.ta.listeners.input();
+        p.box.find('link').listeners.click();
+        assert.equal(field().className, 'field');
+
+        const site = field().find('input'), go = field().find('go');
+        site.value = 'not a site';
+        go.listeners.click();
+        assert.match(p.msg.textContent, /site address/);
+        assert.match(stores.local.polis_widget, /maren/, 'a typing slip changes nothing');
+
+        site.value = 'nils.polis.pub';
+        go.listeners.click();
+        assert.ok(window.location.href.startsWith('https://nils.polis.pub/api/widget/connect?'), window.location.href);
+        assert.deepEqual(JSON.parse(stores.local.polis_widget), { instance_url: 'https://nils.polis.pub', widget_token: '' });
+        p = drawnPage(page, stores);
+        assert.equal(p.ta.value, 'Well said.');
+        assert.equal(p.box.find('lbl').textContent, 'Reply as nils.polis.pub');
+    }
+});
+
 test('the v5 drawing has no fixed colour, and the SDK\'s docs list every token it reads', () => {
     const src = fs.readFileSync(path.join(hosted, 'widget/widget.js'), 'utf8');
     const css = src.slice(src.indexOf('function renderV5Styles()'), src.indexOf('// Exposed for the v5 shape'));

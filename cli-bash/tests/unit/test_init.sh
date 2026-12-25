@@ -326,8 +326,26 @@ test_init_localhost_hint() {
     echo "$out" | grep -q "register with: polis register" || { echo "  a public site lost its register hint:" >&2; echo "$out" >&2; return 1; }
 }
 
+# Test: a base address with a path is refused before anything is written
+test_init_refuses_address_with_path() {
+    setup_test_env "init_address_with_path"
+    trap teardown_test_env EXIT
+
+    local addr out
+    for addr in "https://example.com/blog" "https://example.com?x=1" "https://me:pw@example.com" "example.com"; do
+        if out=$(POLIS_BASE_URL="$addr" "$POLIS_BIN" init 2>&1); then
+            echo "  init accepted $addr" >&2
+            return 1
+        fi
+        echo "$out" | grep -q "root of a domain" || { echo "  $addr: no reason given: $out" >&2; return 1; }
+        [ ! -e .polis ] && [ ! -e .well-known ] || { echo "  $addr: files were written" >&2; return 1; }
+    done
+    POLIS_BASE_URL="https://example.com/" "$POLIS_BIN" init > /dev/null 2>&1 || { echo "  a trailing slash was refused" >&2; return 1; }
+}
+
 run_test "Init Private Modes Under An Open Umask" test_init_private_modes_under_open_umask
 run_test "Init On Localhost Does Not Suggest Register" test_init_localhost_hint
+run_test "Init Refuses An Address That Is Not A Site Root" test_init_refuses_address_with_path
 run_test "Init Keeps The Key Out Of An Existing Repository" test_init_existing_gitignore
 run_test "Write Active Theme Accepts Both Forms" test_write_active_theme_accepts_both_forms
 run_test "Random Theme Never Reserved" test_random_theme_never_reserved

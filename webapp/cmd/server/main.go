@@ -53,9 +53,11 @@ Usage:
 Options:
   -d, --data-dir <path>   Site directory to serve (default: current directory)
   -p, --port <n>          Port to bind on localhost (default: auto-pick)
-      --dev               Developer mode: enable the localhost messaging UI
-                          (compose/send). DMs are read-only on localhost by
-                          default. See docs/cli/user/command-reference.md (polis serve).
+      --dev               Developer mode: run as a site other people can reach,
+                          for testing. Its API takes delivery of messages, and
+                          messages can be sent only to sites at a public
+                          address, not to another one on this computer. You are
+                          still recognised as the owner.
       --mirror            Serve a read-only clone; default --owner
       --reader            Reader surface (default --editor for --owner)
   -h, --help              Show this help

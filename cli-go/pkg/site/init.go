@@ -338,6 +338,14 @@ func Init(site storage.Site, opts InitOptions) (*InitResult, error) {
 		}
 	}
 
+	// A new site's address is the root of a domain. Checked after the site is
+	// known to be new, so one that already exists is never refused for its own.
+	if opts.BaseURL != "" {
+		if err := polisurl.CheckSiteAddress(opts.BaseURL); err != nil {
+			return nil, err
+		}
+	}
+
 	// Create directory structure.
 	//
 	// ⛔ PERMISSION RULE, and NOT the storage interface: this loop is the
@@ -636,7 +644,7 @@ func Init(site storage.Site, opts InitOptions) (*InitResult, error) {
 		}
 		result.KeptOutOfGit = err == nil
 		result.GitignoreAdded = added
-		if err := initNoJekyll(site); err != nil {
+		if err := EnsureNoJekyll(site); err != nil {
 			fmt.Fprintf(os.Stderr, "warning: failed to create .nojekyll: %v\n", err)
 		}
 	}
@@ -816,9 +824,9 @@ func missingIgnores(gitignore string) []string {
 // post's version history (.versions/) would never be served.
 const NoJekyllKey = ".nojekyll"
 
-// initNoJekyll writes .nojekyll if the site has none. It is empty and
+// EnsureNoJekyll writes .nojekyll if the site has none. It is empty and
 // harmless on every other host.
-func initNoJekyll(site storage.Site) error {
+func EnsureNoJekyll(site storage.Site) error {
 	if absent, _ := absentKey(site, NoJekyllKey); absent {
 		return site.Store().Put(context.Background(), NoJekyllKey, []byte{})
 	}

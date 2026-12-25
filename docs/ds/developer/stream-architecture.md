@@ -426,13 +426,16 @@ without requiring centralized approval.
 
 ### Operator Controls
 
-Operators have three control surfaces:
+Operators have four control surfaces:
 
 - **Policy rules** — `allow` / `deny` rules over event type and actor domain, evaluated in
-  order, first match wins (e.g. `deny all from all at spam.example.com`). A denied event is
-  not recorded, whether it came from a Service mutation or `POST /v1/stream`. Blocking a
-  domain is a convenience that writes exactly that rule. See the
+  order, first match wins (e.g. `deny all from all at spam.example.com`). A denied write is
+  refused with `403`, and nothing is recorded: a registration, a blessing decision or a key
+  rotation as well as `POST /v1/stream`. A denied domain can still unregister and unpublish.
+  Blocking a domain is a convenience that writes exactly that rule, for one name or for a
+  domain with all its subdomains. See the
   [configuration guide](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md#admin-api).
+- **Pause writes** — refuse every public write with `503` until resumed, while reads stay up
 - **Purge events** — hard-delete events by actor, type, or time range
 - **Public policy statements** — the rules are published at `/policies/rules.jsonl`
   (e.g. `allow pub.polis.comment from all`), so clients and other services can see the

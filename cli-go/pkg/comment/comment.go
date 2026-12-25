@@ -32,11 +32,6 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
-var (
-	frontmatterStripRe = regexp.MustCompile(`(?s)^---\n.*?\n---\n*`)
-	frontmatterParseRe = regexp.MustCompile(`(?s)^---\n(.*?)\n---`)
-)
-
 // Version is set at startup by the cmd package.
 var Version = "dev"
 
@@ -998,20 +993,14 @@ func metaOf(commentID, status, fileContent string) *CommentMeta {
 func ParseFrontmatter(content string) map[string]string {
 	result := make(map[string]string)
 	content = strings.TrimSpace(content)
-	if !strings.HasPrefix(content, "---") {
-		return result
-	}
-
-	// Find frontmatter block
-	matches := frontmatterParseRe.FindStringSubmatch(content)
-	if len(matches) < 2 {
+	block, _, ok := signing.SplitFrontmatter(content)
+	if !ok {
 		return result
 	}
 
 	// Parse simple key: value pairs
-	lines := strings.Split(matches[1], "\n")
-	for _, line := range lines {
-		if strings.HasPrefix(line, "  ") || strings.HasPrefix(line, "\t") {
+	for _, line := range block {
+		if signing.IsNestedLine(line) {
 			continue // Skip nested items
 		}
 		parts := strings.SplitN(line, ":", 2)
@@ -1028,11 +1017,10 @@ func ParseFrontmatter(content string) map[string]string {
 // StripFrontmatter removes frontmatter from content.
 func StripFrontmatter(content string) string {
 	content = strings.TrimSpace(content)
-	if !strings.HasPrefix(content, "---") {
-		return content
+	if _, body, ok := signing.SplitFrontmatter(content); ok {
+		return strings.TrimSpace(body)
 	}
-
-	return strings.TrimSpace(frontmatterStripRe.ReplaceAllString(content, ""))
+	return content
 }
 
 // CanonicalizeContent normalizes content for consistent hashing.
@@ -1307,19 +1295,14 @@ func ParseNestedInReplyTo(content string) (url, rootPost string) {
 	// §4.2). A document-wide scan
 	// read a BODY line beginning `in-reply-to:` as the comment's target, so a
 	// comment about replying could name someone else's post.
-	trimmedContent := strings.TrimSpace(content)
-	if !strings.HasPrefix(trimmedContent, "---") {
-		return "", ""
-	}
-	matches := frontmatterParseRe.FindStringSubmatch(trimmedContent)
-	if len(matches) < 2 {
+	block, _, ok := signing.SplitFrontmatter(strings.TrimSpace(content))
+	if !ok {
 		return "", ""
 	}
 
-	lines := strings.Split(matches[1], "\n")
 	inReplyToSection := false
 
-	for _, line := range lines {
+	for _, line := range block {
 		trimmed := strings.TrimSpace(line)
 
 		// Check if we're entering in-reply-to section

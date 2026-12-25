@@ -4,6 +4,7 @@
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
+const fs = require('node:fs');
 const path = require('node:path');
 
 const www = path.join(__dirname, 'www/v5');
@@ -32,11 +33,17 @@ test('a view is addressed by its sentence, and an address reads back as the same
     assert.strictEqual(model.address('enhance', { group: 'you' }), '/_/enhance/you');
 });
 
-test('/_/ opens the section the owner was in last, else gather (3.9)', () => {
-    assert.strictEqual(model.lastSection({}), 'gather');
-    assert.strictEqual(model.lastSection(null), 'gather');
-    assert.strictEqual(model.lastSection({ write: '2026-11-17T10:00:00Z', message: '2026-11-17T12:00:00Z', gather: '2026-11-16T23:00:00Z' }), 'message');
-    assert.strictEqual(model.lastSection({ settings: '2026-11-18T00:00:00Z' }), 'gather', 'a name that is not a section is ignored');
+test('/_/ opens gather, whichever section the owner was in last (3.9)', () => {
+    assert.strictEqual(model.HOME, 'gather');
+    const src = fs.readFileSync(path.join(__dirname, 'www/v5/frame.js'), 'utf8');
+    assert.strictEqual((src.match(/r\.home \? HOME : r\.section/g) || []).length, 3, 'the first draw, a link and the back button all open it');
+});
+
+test('inside the box, every section keeps its place in the menu\'s own order', () => {
+    const css = fs.readFileSync(path.join(__dirname, 'www/v5/frame.css'), 'utf8');
+    const at = (k) => Number((css.match(new RegExp('\\.ways\\.inside \\.way\\[data-way="' + k + '"\\] \\{ order: (\\d)')) || [])[1]);
+    const order = model.menuOrder('');
+    assert.deepStrictEqual(order.map(at), order.map((_, i) => i + 1));
 });
 
 test('an old notification link\'s fragment goes to its v5 place', () => {

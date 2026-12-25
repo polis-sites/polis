@@ -47,7 +47,7 @@ site.
 ```bash
 mkdir my-site && cd my-site
 export POLIS_BASE_URL="http://localhost:8765"   # the address it answers at here
-polis init                                 # asks your name, your terms and Rosie on or off; it saves the address in .env
+polis init                                 # asks your name and your terms; it saves the address in .env
 polis serve --port 8765                    # leave it running; it opens your app
 ```
 
@@ -85,7 +85,7 @@ every file in it, and says what a site hosted this way can't do.
 ```bash
 mkdir ~/my-site && cd ~/my-site
 export POLIS_BASE_URL="https://YOUR-NAME.github.io"
-polis init               # asks your name, your terms and Rosie on or off; it saves the address in .env
+polis init               # asks your name and your terms; it saves the address in .env
 
 echo "# Hello World" > hello.md
 polis post hello.md      # signs it, moves it into the site and makes its pages

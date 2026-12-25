@@ -260,8 +260,16 @@ type IndexSkipReport struct {
 // FetchPublicIndexReport is FetchPublicIndex that also reports every line it
 // could not parse.
 func (c *Client) FetchPublicIndexReport(baseURL string) ([]PublicIndexEntry, *IndexSkipReport, error) {
-	baseURL = strings.TrimSuffix(baseURL, "/")
-	url := baseURL + "/content/pub.polis.core/index.jsonl"
+	return c.FetchPublicIndexReportAt(baseURL, DefaultIndexKey)
+}
+
+// DefaultIndexKey is where a site's index is when its core bundle has not moved.
+const DefaultIndexKey = "content/pub.polis.core/index.jsonl"
+
+// FetchPublicIndexReportAt is FetchPublicIndexReport for an index at a
+// site-relative key the caller resolved from the site's own bundle pointer.
+func (c *Client) FetchPublicIndexReportAt(baseURL, key string) ([]PublicIndexEntry, *IndexSkipReport, error) {
+	url := strings.TrimSuffix(baseURL, "/") + "/" + key
 
 	report := &IndexSkipReport{}
 	content, err := c.FetchContent(url)

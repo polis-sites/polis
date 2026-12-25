@@ -483,7 +483,7 @@ deciding anything.**
 | **The signup path** | who gets in. **A per-IP limiter applies** — 3 requests/hour, shared with the auth endpoints, keyed on the client IP Fly reports (or, when that is a Cloudflare edge, the visitor Cloudflare names) | conduct — it limits how fast requests arrive, not what anyone does |
 | **Handle policy** (`hosted/handle_policy.go`) | which handles may be claimed | conduct — it is a name blocklist |
 | **Reaper** | **inactivity** — day-7 reminder, day-14 reap of unverified accounts | ⛔ **not conduct, and not rate.** Do not reach for it here |
-| **DS operator policies** (`deny all from all at <domain>`) | what **your DS** will ingest and index | ⛔ **not what a site publishes.** Blocking a domain at the DS removes it from your index; the site stays up and stays readable |
+| **DS operator policies** (`deny all from all at <domain>`, or `at *.<domain>` for its subdomains too) | what **your DS** will accept: every write from that domain is refused, except unregistering and unpublishing | ⛔ **not what a site publishes.** Blocking a domain at the DS stops new writes and unlists it; what your DS already holds stays until you delete it, and the site stays up and stays readable |
 
 ⚠️ **The last row is the one most likely to be misread.** A DS block is an **indexing** decision, and
 if you also run the hosting, it is not the same action as suspending the account. **Decide which one

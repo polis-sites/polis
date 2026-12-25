@@ -16,6 +16,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/did"
+	"github.com/polis-sites/polis/cli-go/pkg/index"
 	"github.com/polis-sites/polis/cli-go/pkg/license"
 	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 	"github.com/polis-sites/polis/cli-go/pkg/policy"
@@ -218,8 +219,12 @@ func attestationVersionMatches(data []byte, version string) (bool, error) {
 // ⭐ A clean result NAMES what it examined: "I checked and it was
 // fine", never "I did not check". Entries of a type with no rule are counted
 // and named in the message, never silently skipped.
+//
+// The index and the content directories are the ones the site's bundle pointer
+// names, as Patrol and the index's writers resolve them: a core bundle that has
+// moved is followed, not reported.
 func IndexConsistency(siteDir string) CheckStatus {
-	return IndexConsistencyAt(siteDir, metadata.BundleContentDir+"/"+metadata.PublicIndexFilename)
+	return IndexConsistencyAt(siteDir, index.IndexKey(storage.At(siteDir)))
 }
 
 // IndexConsistencyAt is IndexConsistency for the index at indexKey, a
@@ -286,9 +291,14 @@ func IndexConsistencyAt(siteDir, indexKey string) CheckStatus {
 	}
 
 	// Check for phantom files (on disk but not in index), per type
+	entryDirs := index.EntryDirs(storage.At(siteDir))
 	for _, entryType := range sortedKeys(indexEntryRules) {
 		rule := indexEntryRules[entryType]
-		dir := filepath.Join(siteDir, filepath.FromSlash(rule.Dir))
+		typeDir := entryDirs[entryType]
+		if typeDir == "" {
+			typeDir = rule.Dir
+		}
+		dir := filepath.Join(siteDir, filepath.FromSlash(typeDir))
 		dirKey, dirKeyErr := storage.RelKey(siteDir, dir)
 		dirPresent := false
 		if dirKeyErr == nil {

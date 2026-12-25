@@ -28,7 +28,7 @@ set -eo pipefail
 #   4. Hardcoded defaults
 
 # Fixed constants (never configurable - required for discovery)
-VERSION="0.78.0"
+VERSION="0.79.0"
 WELL_KNOWN_DIR=".well-known"
 # The discovery service used when DISCOVERY_SERVICE_URL is unset; defined here
 # and nowhere else in this script. DISCOVERY_SERVICE_URL=none switches it off.
@@ -344,6 +344,12 @@ cmd_init() {
                 ;;
         esac
     done
+
+    # A polis site lives at the root of its domain (the Go CLI refuses the same).
+    # Checked before anything is written; unset is allowed.
+    if [ -n "$POLIS_BASE_URL" ] && ! [[ "$POLIS_BASE_URL" =~ ^https?://[^/?#@[:space:]]+/*$ ]]; then
+        json_error "init" "INVALID_INPUT" "POLIS_BASE_URL must be the root of a domain, such as https://example.com, with no path, query or credentials"
+    fi
 
     # Apply custom paths (override defaults for this init)
     local keys_dir="${custom_keys_dir:-$KEYS_DIR}"

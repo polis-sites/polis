@@ -158,7 +158,8 @@ The **unread** filter shows conversations with something new.
 
 **Set a message password** (*enhance* › *People* › **Message password**). Until you do, the server your site runs on
 could read your messages. With one, they are locked in your browser before they leave it, and only you and the person
-you write to can read them. Setting it gives you a **recovery phrase**: save it, because it's the only way back in if
+you write to can read them. It needs at least 12 characters, or at least 8 that mix
+letters with numbers, capitals or symbols. Setting it gives you a **recovery phrase**: save it, because it's the only way back in if
 you forget the password. What the lock protects, and what it doesn't: [direct-message encryption](../../general/security/dm-encryption.md).
 
 ⚠️ A site that is only files on a host (GitHub Pages, say) can't receive messages: delivery needs a running server.

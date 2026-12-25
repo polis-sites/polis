@@ -47,7 +47,18 @@
     });
   }
 
-  var model = { current: current, state: state, earlier: earlier, span: span };
+  // weakPassword says what a new messages password lacks, or '' when it will
+  // do: 12 characters, or 8 with two kinds among lower case, upper case, digits
+  // and the rest. ⛔ This is the only check there is: the site never sees the
+  // password, and it alone protects the wrapped key if that file ever leaks.
+  function weakPassword(password) {
+    var p = String(password || '');
+    var kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^a-zA-Z0-9]/].filter(function (k) { return k.test(p); }).length;
+    if (p.length >= 12 || (p.length >= 8 && kinds >= 2)) return '';
+    return 'That password is too easy to guess. Use at least 12 characters, or at least 8 that mix letters with numbers, capitals or symbols.';
+  }
+
+  var model = { current: current, state: state, earlier: earlier, span: span, weakPassword: weakPassword };
   if (typeof module !== 'undefined' && module.exports) module.exports = model;
 
   // ── The cryptography, in this tab ────────────────────────────────────
@@ -122,9 +133,17 @@
     });
   }
 
+  // refuseWeak comes first in every flow that sets a new password, before
+  // anything is derived or sent.
+  function refuseWeak(password) {
+    var lacks = weakPassword(password);
+    if (lacks) throw new Error(lacks);
+  }
+
   // setPassword puts the messages under a password the first time; answers
   // the recovery phrase, shown once.
   async function setPassword(password) {
+    refuseWeak(password);
     var built = await D().buildSetPasswordPayload(password);
     var r = await api.post('/v1/messages/password', built.payload);
     if (!r.ok) throw new Error(r.error);
@@ -136,6 +155,7 @@
   // changePassword: the current password opens the key, the new one wraps it
   // again; the phrase keeps working.
   async function changePassword(currentPassword, newPassword) {
+    refuseWeak(newPassword);
     await keyring(true);
     var ep = current(kr), dek = await dekFromPassword(ep, currentPassword);
     var r = await api.post('/v1/messages/password/change', await D().buildRewrapPasswordPayload(newPassword, dek));
@@ -147,6 +167,7 @@
   // setNewPassword, after recovering with the phrase: the key this tab now
   // holds is wrapped again under a new password.
   async function setNewPassword(newPassword) {
+    refuseWeak(newPassword);
     await keyring();
     var ep = current(kr), dek = S().dek(ep.id);
     if (!dek) throw new Error('Unlock your messages first.');
@@ -169,6 +190,7 @@
 
   // freshKey starts a fresh key (lost both): a new key, password and phrase.
   async function freshKey(password) {
+    refuseWeak(password);
     var built = await D().buildSetPasswordPayload(password);
     var r = await api.post('/v1/messages/key/new', built.payload);
     if (!r.ok) throw new Error(r.error);

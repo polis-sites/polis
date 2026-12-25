@@ -234,38 +234,43 @@ func PlanContentIndex(site storage.Site, only []string) ([]byte, *ContentIndexRe
 // split-user nginx setup. 0600 is right for `.polis/` state and wrong here —
 // do not "fix" the sibling state writers to match this.
 func RebuildContentIndex(site storage.Site, only []string) (*ContentIndexResult, error) {
-	content, result, err := PlanContentIndex(site, only)
-	if err != nil {
-		return nil, err
+	if !site.Valid() {
+		return nil, fmt.Errorf("rebuild content index: site handle is not usable")
 	}
-
 	key := newSiteDirs(site).indexKey()
 	st := site.Store()
 	ctx := context.Background()
 
-	// Nothing to change: leave the file, and its mtime, alone. This
-	// runs on every tag and attestation write, and Patrol baselines file
-	// mtimes — a rewrite of identical bytes is noise it would have to explain.
-	if !result.Changed {
-		if present, _ := st.Exists(ctx, key); present {
-			return result, nil
-		}
-	}
-
-	// ⛔⛔ IT TAKES THE INDEX'S KEY LOCK, and that is the load-bearing part.
-	// This is Medic's rebuild, running on EVERY SWEEP, and it replaces the
-	// whole file. Without the lock it lands between a publisher's append and
-	// clobbers it — silently, because the lost line is a published post no
-	// reader can discover. ⭐ atomicfile makes the write atomic; only the lock
-	// makes it safe against a concurrent writer. (The key lock and the path
-	// lock resolve to one mutex for one file, so the publishers that still
-	// lock by path are excluded too.)
+	// ⛔⛔ IT HOLDS THE INDEX'S KEY LOCK FROM ITS READ TO ITS WRITE, and that is
+	// the load-bearing part. This is Medic's rebuild, running on EVERY SWEEP,
+	// and it replaces the whole file. With the lock on the write alone, a
+	// publisher's append landing after the plan was clobbered — silently,
+	// because the lost line is a published post no reader can discover. ⭐
+	// atomicfile makes the write atomic; only the lock makes it safe against a
+	// concurrent writer. (The key lock and the path lock resolve to one mutex
+	// for one file, so the publishers that still lock by path are excluded too.)
 	//
 	// ⚠️ This was already a temp-and-rename before it took the site, so the
 	// file's mode under a strict umask is what it was.
-	if err := storage.WithKeyLock(st, key, func() error {
+	var result *ContentIndexResult
+	err := storage.WithKeyLock(st, key, func() error {
+		content, planned, err := PlanContentIndex(site, only)
+		if err != nil {
+			return err
+		}
+		result = planned
+
+		// Nothing to change: leave the file, and its mtime, alone. This
+		// runs on every tag and attestation write, and Patrol baselines file
+		// mtimes — a rewrite of identical bytes is noise it would have to explain.
+		if !planned.Changed {
+			if present, _ := st.Exists(ctx, key); present {
+				return nil
+			}
+		}
 		return atomicfile.Write(ctx, site, key, content, 0644)
-	}); err != nil {
+	})
+	if err != nil {
 		return nil, err
 	}
 	return result, nil

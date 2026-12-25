@@ -219,6 +219,18 @@ func IndexKey(site storage.Site) string {
 	return newSiteDirs(site).indexKey()
 }
 
+// EntryDirs returns, for each entry type that contributes to the index, the key
+// prefix its files live under on this site, resolved as IndexKey is: a checker
+// looking for unindexed files walks where the writers write.
+func EntryDirs(site storage.Site) map[string]string {
+	d := newSiteDirs(site)
+	dirs := map[string]string{}
+	for _, c := range Contributors() {
+		dirs[c.EntryType] = d.contentKey(c.TypeName, c.EntryType)
+	}
+	return dirs
+}
+
 func (d *siteDirs) indexKey() string {
 	return d.root + "/" + metadata.PublicIndexFilename
 }

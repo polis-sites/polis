@@ -30,8 +30,6 @@ import (
 )
 
 var (
-	frontmatterStripRe = regexp.MustCompile(`(?s)^---\n.*?\n---\n*`)
-	frontmatterParseRe = regexp.MustCompile(`(?s)^---\n(.*?)\n---`)
 	// An ATX heading of any level: one to six #s, then a space or tab.
 	atxHeadingRe = regexp.MustCompile(`^#{1,6}[ \t]`)
 	// An ATX heading's optional closing sequence: #s after a space or tab.
@@ -619,30 +617,25 @@ func StripFrontmatter(content string) string {
 		return content
 	}
 
-	// Find the closing ---
-	result := frontmatterStripRe.ReplaceAllString(content, "")
+	if _, body, ok := signing.SplitFrontmatter(content); ok {
+		content = body
+	}
 	// Canonicalize the result to ensure consistent format for diffs
-	return CanonicalizeContent(result)
+	return CanonicalizeContent(content)
 }
 
 // ParseFrontmatter extracts frontmatter fields from content.
 func ParseFrontmatter(content string) map[string]string {
 	result := make(map[string]string)
 	content = strings.TrimSpace(content)
-	if !strings.HasPrefix(content, "---") {
-		return result
-	}
-
-	// Find frontmatter block
-	matches := frontmatterParseRe.FindStringSubmatch(content)
-	if len(matches) < 2 {
+	block, _, ok := signing.SplitFrontmatter(content)
+	if !ok {
 		return result
 	}
 
 	// Parse simple key: value pairs
-	lines := strings.Split(matches[1], "\n")
-	for _, line := range lines {
-		if strings.HasPrefix(line, "  ") || strings.HasPrefix(line, "\t") {
+	for _, line := range block {
+		if signing.IsNestedLine(line) {
 			continue // Skip nested items like version-history entries
 		}
 		parts := strings.SplitN(line, ":", 2)
@@ -660,27 +653,21 @@ func ParseFrontmatter(content string) map[string]string {
 func ExtractVersionHistory(content string) []string {
 	var history []string
 	content = strings.TrimSpace(content)
-	if !strings.HasPrefix(content, "---") {
-		return history
-	}
-
-	// Find frontmatter block
-	matches := frontmatterParseRe.FindStringSubmatch(content)
-	if len(matches) < 2 {
+	block, _, ok := signing.SplitFrontmatter(content)
+	if !ok {
 		return history
 	}
 
 	// Find version-history entries
-	lines := strings.Split(matches[1], "\n")
 	inVersionHistory := false
-	for _, line := range lines {
+	for _, line := range block {
 		if strings.HasPrefix(line, "version-history:") {
 			inVersionHistory = true
 			continue
 		}
 		if inVersionHistory {
 			if strings.HasPrefix(line, "  - ") {
-				entry := strings.TrimPrefix(line, "  - ")
+				entry := strings.TrimRight(strings.TrimPrefix(line, "  - "), "\r")
 				history = append(history, entry)
 			} else if !strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "\t") && line != "" {
 				break // End of version-history

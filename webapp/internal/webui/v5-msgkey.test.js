@@ -153,6 +153,38 @@ test('the flows, with the real cryptography: set, lock, a wrong password, unlock
     S.lockAll();
 });
 
+test('a new messages password has a floor, on every path that sets one, before anything is derived or sent', { timeout: 120000 }, async () => {
+    for (const p of ['', 'a', 'short1!', 'abcdefgh', '12345678', 'abcdefghijk', 'ABCDEFGH']) assert.ok(model.weakPassword(p), p + ' is refused');
+    for (const p of ['abcdefg1', 'Abcdefgh', 'abc defg', '1234567!', 'abcdefghijkl']) assert.strictEqual(model.weakPassword(p), '', p + ' will do');
+
+    const srv = server();
+    let posts = 0;
+    Vault.init({ get: srv.get, post: (p, b) => { posts++; return srv.post(p, b); } });
+    await Vault.keyring(true);
+    const derive = C.deriveKEKPassword;
+    let derived = 0;
+    C.deriveKEKPassword = (...a) => { derived++; return derive(...a); };
+    try {
+        await Vault.setPassword('abcdefg1');
+        const paths = {
+            set: (p) => Vault.setPassword(p),
+            change: (p) => Vault.changePassword('abcdefg1', p),
+            'set after recovery': (p) => Vault.setNewPassword(p),
+            'fresh key': (p) => Vault.freshKey(p),
+        };
+        posts = derived = 0;
+        for (const [name, run] of Object.entries(paths)) {
+            await assert.rejects(run('abcdefgh'), /at least 12 characters, or at least 8/, name);
+        }
+        assert.deepStrictEqual([posts, derived], [0, 0], 'nothing was sent or derived');
+        // At the floor, each is accepted.
+        await Vault.changePassword('abcdefg1', 'abcdefg2');
+        await Vault.setNewPassword('abcdefg3');
+        await Vault.freshKey('abcdefg4');
+        assert.strictEqual(posts, 3);
+    } finally { C.deriveKEKPassword = derive; S.lockAll(); }
+});
+
 test('a sealed send names the recipient key it sealed to, for the site to check against the pinned one', async () => {
     const own = globalThis.nacl.box.keyPair(), peer = globalThis.nacl.box.keyPair();
     const kr = { current: 7, revision: 1, epochs: [{ id: 7, kind: 'password', public_key_messages: C.b64encode(own.publicKey) }] };

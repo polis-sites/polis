@@ -34,6 +34,7 @@ says how a request is handled and where each part lives.
 | `ds_events` | Event stream (ordered, typed events with cursors) |
 | `ds_events_archive` | Events moved out of `ds_events` after the retention window (90 days by default) |
 | `ds_operator_policies` | Operator policy rules (allow/deny, replaces the legacy `admin_blocked_*` tables) |
+| `ds_write_pause` | One row while the operator has writes paused, none otherwise |
 | `admin_audit_log` | Audit trail of operator admin actions |
 | `admin_ds_keys` | This service's own signing keys, current and past, for verifying old attestations |
 | `admin_rate_limits` | Rate-limit counters, per domain and per client (under a salted hash of the address, never the address), kept two hours |

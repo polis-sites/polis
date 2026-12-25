@@ -95,8 +95,9 @@ Entries arrive by several routes, and each writer knows only its own: publishing
 own comments, writing a tag or an attestation, and a rebuild from the content on disk. ⛔ **A writer that regenerates
 one type MUST NOT own the whole file**: the reference rebuild replaces only the lines of the types it rebuilt and carries
 every other line through from its original bytes. Each write replaces the file atomically, so a reader never sees half a
-file. ⚠️ Two writers working at once can still lose one's change: the reference implementation locks the write itself,
-not the read before it.
+file. A writer that reads the file, changes it and writes it back holds the file's lock from the read to the write, so two
+writers in one process never lose each other's change. ⚠️ The lock is the process's own: two separate processes writing
+one site at once can still lose a change.
 
 ## 6 What is not in it
 

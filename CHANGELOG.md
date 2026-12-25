@@ -5,6 +5,34 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.79.0] - 2026-12-25
+
+### Changed
+
+- **[Webapp] Signing in opens gather.** Your site's app (`/_/`) used to open the section you were in last.
+- **[Webapp] On a phone, the menu stands still.** On your site and in its app, the sections stay in one order at the left, whichever one is open; only the open one shows its name, and the section's controls are at the right.
+- **[CLI] On a v5 site, a post's card is easier to click.** Anywhere below the line opens and closes the comments (except copy and the terms), and anywhere above it folds an opened post, "show less" included, whose target is now the whole line. Pages pick this up on their next render.
+- **[CLI] `polis init` no longer asks about Rosie.** She works only while a polis server runs, so for most sites made on the command line the answer did nothing. She starts off, and init says how to switch her on.
+- **[All] `polis init` refuses a `POLIS_BASE_URL` that isn't the root of a domain** (one with a path, a query or credentials), in both CLIs. A post there had one address and a reply to it named another. A site that already exists is not affected.
+- **[CLI] On a v5 site, a post's or comment's body keeps no class but `action`.** Any other class a writer put there picked up the page's own styles: `sr-only` hid the words from readers. Pages pick this up on their next render; signed files don't change.
+
+### Fixed
+
+- **[Webapp] A new messages password has a minimum again:** at least 12 characters, or at least 8 that mix letters with numbers, capitals or symbols.
+- **[Webapp] The reply box can be told it has the wrong site.** A reader whose site was mistyped picks *Not you? Use another site*, and keeps what they wrote. (Widget 1.8.3, and `@polis-pub/sdk` 0.3.4, which loads it.)
+- **[CLI]** `polis branch` writes `.nojekyll`. Without it, GitHub Pages left out `.well-known/`, and with it the branched site's identity.
+- **[CLI]** A post whose title holds a Unicode line or paragraph separator can be registered with the discovery service.
+- **[CLI]** The post index keeps an entry added while the same process is replacing or removing another, or rebuilding the index.
+- **[CLI]** A line such as `----` inside a post's frontmatter no longer ends it early when the file is read, as the signature check already had it, and an indented key is not read as a field.
+- **[CLI]** `polis validate <address>` and the check for unindexed files follow a core bundle that has moved.
+- **[CLI]** `polis serve --help` says what `--dev` does today.
+- **[CLI]** "Show less" no longer appears on a post that was already showing in full.
+
+### Docs
+
+- **[Docs]** The policy grammar and the discovery service's pages say what a discovery service operator's block covers: every write from the domain is refused, except unregistering and unpublishing, and a block can cover a domain with all its subdomains (`at *.<domain>`). They also describe pausing every write while reads stay up.
+- **[Docs]** The `index.jsonl` spec says a writer holds the file's lock from its read to its write, so two writers in one process never lose each other's change; two separate processes still can.
+
 ## [0.78.0] - 2026-12-24
 
 No program changes in this release: `polis`, `polis-server`, `polis-full` and `tailor` are as in 0.77.0 apart from their version.

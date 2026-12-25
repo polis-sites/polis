@@ -48,16 +48,12 @@
     return '/_/' + section;
   }
 
-  // lastSection is where /_/ opens: the section with the latest seen time
-  // (every section records the owner leaving it), else gather (3.9).
-  function lastSection(seen) {
-    var best = '', at = '';
-    SECTIONS.forEach(function (s) {
-      var t = seen && seen[s];
-      if (t && (!at || Date.parse(t) > Date.parse(at))) { best = s; at = t; }
-    });
-    return best || 'gather';
-  }
+  // HOME is the section /_/ opens: always gather, never the one the owner was
+  // in last (vdibart, 2026-12-24; it was the last one until then).
+  var HOME = 'gather';
+
+  // PHONE is the width frame.css calls a phone.
+  var PHONE = 560;
 
   // legacyHash is where an old notification link's fragment goes (3.9's
   // legacy table): a fragment never reaches the server.
@@ -187,7 +183,7 @@
     footOperatorLinks: footOperatorLinks,
     SECTIONS: SECTIONS, GROUPS: GROUPS, DOT_SENTENCES: DOT_SENTENCES,
     encodeSentence: encodeSentence, decodeSentence: decodeSentence, route: route, address: address,
-    lastSection: lastSection, legacyHash: legacyHash, menuOrder: menuOrder, inAppLink: inAppLink, DOT_EVERY: DOT_EVERY,
+    HOME: HOME, legacyHash: legacyHash, menuOrder: menuOrder, inAppLink: inAppLink, DOT_EVERY: DOT_EVERY,
     avatarStyle: avatarStyle, initial: initial, menuClick: menuClick,
     followLink: followLink, inviteRest: inviteRest,
   };
@@ -203,7 +199,7 @@
   };
 
   var sections = {};     // name → { mount(pane, ctx), toolbar(el, ctx), leave() }
-  var state = { section: '', arrived: '', site: null, seen: {} };
+  var state = { section: '', arrived: '', site: null };
 
   function boot() {
     var api = root.PolisAPI, doc = root.document, $ = function (id) { return doc.getElementById(id); };
@@ -266,23 +262,39 @@
       fitWays(L, right);
     }
     // Fits the menu beside the toolbar: labels go first, then the lit item's, then the filters.
+    // ⭐ Once the icons are inside the box (a phone, a narrow window) the menu stands still: the
+    // sections at the box's left in their own order, whichever is current (frame.css .inside),
+    // and the toolbar at its right. A phone gives up the filters before the current one's label.
     // Runs again whenever the toolbar changes width, since its counts arrive after the first fit.
     function fitWays(L, right) {
       var on = doc.querySelector('.way.on');
       if (!on) return;
       var vw = doc.documentElement.clientWidth;
       center.style.left = (L + 14) + 'px';
+      center.style.right = 'auto';
       ways.classList.remove('tight', 'inside', 'cramped');
-      doc.body.classList.remove('squeezed');
+      doc.body.classList.remove('squeezed', 'covered');
       ways.style.left = (right - 5 - on.offsetWidth) + 'px';
       if (ways.getBoundingClientRect().right > vw - 16) ways.classList.add('tight');
       if (ways.getBoundingClientRect().right > vw - 16) {
         ways.classList.add('inside');
-        ways.style.left = (right - 5 - ways.offsetWidth) + 'px';
-        if (L + 14 + center.offsetWidth > right - 5 - ways.offsetWidth - 8) {
-          ways.classList.add('cramped');
-          ways.style.left = (right - 5 - ways.offsetWidth) + 'px';
-          if (L + 14 + center.offsetWidth > right - 5 - ways.offsetWidth - 8) doc.body.classList.add('squeezed');
+        ways.style.left = (L + 5) + 'px';
+        // The toolbar hangs from the box's right end, so it stays there as its counts arrive.
+        var gap = vw <= PHONE ? 6 : 14, clear = vw <= PHONE ? 3 : 8;
+        center.style.left = 'auto';
+        center.style.right = (vw - right + gap) + 'px';
+        var tries = vw <= PHONE ? [[0, 0], [0, 1], [1, 1]] : [[0, 0], [1, 0], [0, 1], [1, 1]];   // [label gone, filters gone]
+        var fits = false;
+        for (var i = 0; i < tries.length && !fits; i++) {
+          ways.classList.toggle('cramped', !!tries[i][0]);
+          doc.body.classList.toggle('squeezed', !!tries[i][1]);
+          fits = L + 5 + ways.offsetWidth + clear <= right - gap - center.offsetWidth;
+        }
+        // Searching, managing the network or writing, the toolbar needs the whole box: it covers the
+        // menu until it closes (its own button does that). Never for a lone button, however narrow.
+        if (!fits && center.offsetWidth > 100) {
+          doc.body.classList.add('covered');
+          center.style.left = (L + 8) + 'px';
         }
       }
     }
@@ -291,7 +303,6 @@
     function markLeft(section, keepalive) {
       if (!section || !state.arrived) return;
       api.post('/v1/seen', { section: section, up_to: state.arrived }, { keepalive: keepalive });
-      state.seen[section] = state.arrived;
     }
     root.addEventListener('pagehide', function () { markLeft(state.section, true); });
 
@@ -421,11 +432,11 @@
       e.preventDefault();
       if (root.location.pathname + root.location.hash !== to.href) root.history.pushState(null, '', to.href);
       var r = to.route;
-      go(r.home ? lastSection(state.seen) : r.section, { push: false, sentence: r.sentence, group: r.group, force: true });
+      go(r.home ? HOME : r.section, { push: false, sentence: r.sentence, group: r.group, force: true });
     });
     root.addEventListener('popstate', function () {
       var r = route(root.location.pathname);
-      go(r.home ? lastSection(state.seen) : r.section, { push: false, sentence: r.sentence, group: r.group, force: true });
+      go(r.home ? HOME : r.section, { push: false, sentence: r.sentence, group: r.group, force: true });
     });
     root.addEventListener('resize', function () { placeBox(false); });
     if (root.ResizeObserver) {
@@ -635,14 +646,7 @@
         var st = avatarStyle(site.data.avatar, function (s) { return root.btoa(s); });
         if (st) me.setAttribute('style', st);
       }
-      var r = route(root.location.pathname), sec = r.section;
-      if (r.home) {
-        var seen = await api.get('/v1/seen');
-        if (seen.ok && seen.data) state.seen = seen.data.seen || {};
-        sec = lastSection(state.seen);
-      } else {
-        api.get('/v1/seen').then(function (s) { if (s.ok && s.data) state.seen = s.data.seen || {}; });
-      }
+      var r = route(root.location.pathname), sec = r.home ? HOME : r.section;
       // ⭐ /_/ shows the section in place, with no second redirect (3.9).
       go(sec, { push: false, sentence: r.sentence, group: r.group });
       dots();

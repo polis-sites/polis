@@ -52,7 +52,7 @@ func TestOwnerAppMenuButtonsAreNamedWhenTheirLabelIsHidden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !regexp.MustCompile(`\.way \.lbl \{ display: none; \}`).Match(css) {
+	if !regexp.MustCompile(`\.way:not\(\.on\) \.lbl \{ display: none; \}`).Match(css) {
 		t.Error("the narrow-screen rule that hides labels moved: re-check the names")
 	}
 }

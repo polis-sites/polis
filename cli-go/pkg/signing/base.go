@@ -153,6 +153,29 @@ func frontmatterEnd(lines []string) int {
 	return len(lines) - 1
 }
 
+// SplitFrontmatter splits a markdown artifact into the lines inside its leading
+// frontmatter block and everything after the block's closing fence. ok is false
+// when there is no block, or when it is never closed.
+//
+// ⭐ One rule for where a block ends, shared with MarkdownSigningBase: a fence is
+// a line that is exactly `---` after trimming, so `----` and `--- x` close
+// nothing (docs/spec/frontmatter.md §1). A writer that closed the block anywhere
+// else would read a file differently from the verifier.
+func SplitFrontmatter(content string) (block []string, rest string, ok bool) {
+	lines := strings.Split(content, "\n")
+	end := frontmatterEnd(lines)
+	if end < 1 || strings.TrimSpace(lines[end]) != "---" {
+		return nil, "", false
+	}
+	return lines[1:end], strings.Join(lines[end+1:], "\n"), true
+}
+
+// IsNestedLine reports whether a frontmatter line is a child of the field above
+// it, never a field of its own: it begins with a space or a tab.
+func IsNestedLine(line string) bool {
+	return strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")
+}
+
 // hasTopLevelKey reports whether line declares one of keys at column 0.
 //
 // ⚠️ No trimming, deliberately. A leading space means the line is a CHILD of the

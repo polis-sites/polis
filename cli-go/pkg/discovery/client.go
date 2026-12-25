@@ -73,7 +73,8 @@ const maxDSResponseSize = 5 * 1024 * 1024
 
 // marshalCanonical produces JSON bytes whose output matches JavaScript's
 // JSON.stringify — specifically, WITHOUT Go's default HTML escaping of
-// <, >, & to \u003c, \u003e, \u0026. The DS side builds canonical JSON
+// <, >, & to \u003c, \u003e, \u0026, and with U+2028 and U+2029 written as
+// themselves (rawJSONText). The DS side builds canonical JSON
 // with JSON.stringify, so any payload we sign must match byte-for-byte.
 //
 // Use this for EVERY canonical JSON that's signed or verified against a
@@ -92,7 +93,41 @@ func marshalCanonical(v interface{}) ([]byte, error) {
 	if len(b) > 0 && b[len(b)-1] == '\n' {
 		b = b[:len(b)-1]
 	}
-	return b, nil
+	return rawJSONText(b), nil
+}
+
+// rawJSONText rewrites the three escapes Go's encoder writes with HTML escaping
+// off and JSON.stringify does not: \u2028 and \u2029 (the line and paragraph
+// separators, common in pasted text) and \ufffd (what Go puts in place of
+// invalid UTF-8). Each becomes the character itself. Escapes are read in pairs,
+// so a backslash the text really holds, written \\, never starts one.
+func rawJSONText(b []byte) []byte {
+	if !bytes.Contains(b, []byte(`\u`)) {
+		return b
+	}
+	out := make([]byte, 0, len(b))
+	for i := 0; i < len(b); i++ {
+		if b[i] != '\\' || i+1 == len(b) {
+			out = append(out, b[i])
+			continue
+		}
+		if i+6 <= len(b) {
+			switch string(b[i : i+6]) {
+			case `\u2028`:
+				out, i = append(out, "\u2028"...), i+5
+				continue
+			case `\u2029`:
+				out, i = append(out, "\u2029"...), i+5
+				continue
+			case `\ufffd`:
+				out, i = append(out, "\ufffd"...), i+5
+				continue
+			}
+		}
+		out = append(out, b[i], b[i+1])
+		i++
+	}
+	return out
 }
 
 // maxDSResponseRecords is the maximum number of records/events in a single DS response.

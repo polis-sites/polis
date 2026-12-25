@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 	"sort"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/remote"
 	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	"github.com/polis-sites/polis/cli-go/pkg/site"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 	"github.com/polis-sites/polis/cli-go/pkg/tag"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
@@ -636,7 +638,7 @@ func (rr *Remote) RunSite(baseURL string) *Report {
 	rr.checkRemoteKeyHistory(r, base, []byte(wkBody), wk.PublicKey)
 	reportMessagesKey(r, []byte(wkBody))
 	rr.checkRemoteBundles(r, base, wk.Bundles)
-	entries := rr.checkRemoteIndex(r, base, pubKey)
+	entries := rr.checkRemoteIndex(r, base, remoteIndexKey(wk.Bundles["pub.polis.core"].Path), pubKey)
 	rr.checkRemotePolicies(r, base)
 	chain, chainNote := remoteResolvingChain(base, []byte(wkBody), wk.PublicKey)
 	census := newWitnessCensus(rr.witnessSet(base, site.WitnessesPointerFromWellKnown([]byte(wkBody))))
@@ -1013,6 +1015,17 @@ func refusedNote(what string) string {
 // result it gives.
 const noPhantomsRemotely = "phantom detection is not possible remotely (HTTP does not list directories)"
 
+// remoteIndexKey is where a site's index is: beside the bundle.json its core
+// bundle pointer names, as the local form resolves it (index.IndexKey). No
+// pointer, or one that is not a path inside the site, means the default place.
+func remoteIndexKey(bundlePath string) string {
+	key, err := storage.CleanKey(strings.TrimPrefix(bundlePath, "/"))
+	if err != nil || path.Dir(key) == "." {
+		return remote.DefaultIndexKey
+	}
+	return path.Dir(key) + "/" + metadata.PublicIndexFilename
+}
+
 // checkRemoteIndex verifies that every indexed entry serves and matches its
 // current_version, by the same per-type rule the local form uses, and returns
 // the entries for the content pass.
@@ -1026,8 +1039,8 @@ const noPhantomsRemotely = "phantom detection is not possible remotely (HTTP doe
 // structurally impossible from outside: HTTP does not list directories. Saying
 // so is the point; a remote run that silently dropped half of this check would
 // let "index consistent" mean less than the local run's identical words.
-func (rr *Remote) checkRemoteIndex(r *Report, base string, pubKey []byte) []remote.PublicIndexEntry {
-	entries, skipped, err := rr.client.FetchPublicIndexReport(base)
+func (rr *Remote) checkRemoteIndex(r *Report, base, indexKey string, pubKey []byte) []remote.PublicIndexEntry {
+	entries, skipped, err := rr.client.FetchPublicIndexReportAt(base, indexKey)
 	if remote.IsThrottled(err) {
 		r.na("index.consistency", FamilyIndex, refusedNote("index.jsonl"))
 		return nil

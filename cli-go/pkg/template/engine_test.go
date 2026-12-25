@@ -743,7 +743,7 @@ func TestFormatHumanDateTime(t *testing.T) {
 		{"2026-04-23T16:12:00.123456789Z", "April 23, 2026 · 4:12pm"},
 		// Date-only fallback — keeps the date even when there's no time
 		// component to render, so the meta-line doesn't go blank.
-		{"2026-12-25", "December 25, 2026 · 12:00am"},
+		{"2025-12-25", "December 25, 2025 · 12:00am"},
 		// Unparseable — return as-is so callers can flag bad data without
 		// us silently fabricating a date.
 		{"not-a-date", "not-a-date"},

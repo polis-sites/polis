@@ -264,7 +264,7 @@ decrypt [options]       Decrypt and print your messages from a local/exported si
   Neither secret is ever stored or transmitted — decryption happens locally.
 ```
 
-It loads `keyring.json`, prompts for your password (or `--phrase`), reproduces the KEK, unwraps the DEK, and opens each `messages.jsonl` line — the same crypto as the browser, proving the export is self-contained. (On a running localhost site, `polis serve` is read-only for DMs unless you pass `--dev`.)
+It loads `keyring.json`, prompts for your password (or `--phrase`), reproduces the KEK, unwraps the DEK, and opens each `messages.jsonl` line — the same crypto as the browser, proving the export is self-contained. (A site run with `polis serve` opens and sends messages in its *message* section too, `--dev` or not.)
 
 ---
 

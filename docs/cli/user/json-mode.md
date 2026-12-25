@@ -15,8 +15,8 @@ polis post article.md --json   # Flag at end (also works)
 When `--json` is enabled:
 - Every answer is **one JSON document on stdout**, in one of two shapes (see *Response Shapes*), errors
   included; anything for a person goes to stderr
-- Interactive prompts are skipped: `polis init --json` asks neither the licence nor the Rosie question,
-  and states nothing about either
+- Interactive prompts are skipped: `polis init --json` asks neither your name nor your terms,
+  and states nothing you did not pass as a flag
 - Exit code is `0` on success and `1` on failure, with the per-command exceptions noted below
   (`validate`, `attest verify`, `actor verify` exit `1` on a *finding*, not only on a failure to run)
 

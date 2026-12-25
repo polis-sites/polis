@@ -1308,6 +1308,7 @@ func (s *Server) handleStreamItemsDrafts(w http.ResponseWriter, sortBy string, l
 		}
 		if content, rErr := st.Get(context.Background(), ent.Key); rErr == nil {
 			item.Title, item.Excerpt, item.BodyHTML = draftTitleAndBody(string(content))
+			item.BodyHTML = s.bodyClasses()(item.BodyHTML)
 		}
 		// Empty draft: substitute a placeholder so the renderer's title
 		// chrome stays consistent across all entries. A draft with
@@ -2351,6 +2352,7 @@ func (s *Server) buildCommentThreadEnrichments(items []feed.CachedFeedItem) map[
 	// helpers compare against markdown text so emphasis markers in the
 	// title (**bold**) and body line up correctly. Then render to HTML
 	// through the shared goldmark + UGC-sanitizer pipeline.
+	clean := s.bodyClasses()
 	for _, info := range infos {
 		entry := targetEntries[info.targetURL]
 		var postHTML string
@@ -2362,10 +2364,11 @@ func (s *Server) buildCommentThreadEnrichments(items []feed.CachedFeedItem) map[
 				postHTML = rendered
 			}
 		}
+		postHTML = clean(postHTML)
 		var commentHTML string
 		if info.commentMD != "" {
 			if rendered, err := render.MarkdownToHTML(info.commentMD); err == nil {
-				commentHTML = rendered
+				commentHTML = clean(rendered)
 			}
 		} else if info.commentExcerpt != "" {
 			// Remote comment: no local markdown body. Render the cached
@@ -2373,7 +2376,7 @@ func (s *Server) buildCommentThreadEnrichments(items []feed.CachedFeedItem) map[
 			// path, so any markdown formatting in the excerpt comes
 			// through cleanly. Falls through to plain text otherwise.
 			if rendered, err := render.MarkdownToHTML(info.commentExcerpt); err == nil {
-				commentHTML = rendered
+				commentHTML = clean(rendered)
 			}
 		}
 		// Parent-post author avatar (drives the activity-view post-region
@@ -2543,6 +2546,7 @@ func (s *Server) buildPostTitleRedundancy(items []feed.CachedFeedItem) map[strin
 // without any JS changes.
 func (s *Server) buildPostBodies(items []feed.CachedFeedItem, ownDomain string, sourcePaths map[string]string) map[string]string {
 	out := make(map[string]string)
+	clean := s.bodyClasses()
 
 	// Pass 1: own posts. Local file reads, sequential — fast enough
 	// without goroutines and avoids competing with the cross-tenant
@@ -2568,7 +2572,7 @@ func (s *Server) buildPostBodies(items []feed.CachedFeedItem, ownDomain string, 
 		if err != nil {
 			continue
 		}
-		out[it.URL] = rendered
+		out[it.URL] = clean(rendered)
 	}
 
 	// Pass 2 (cross-tenant body fetch) intentionally removed. The SPA's
@@ -3239,7 +3243,7 @@ func (s *Server) remotePostBody(postURL string) (html string, ok bool) {
 	if err != nil || strings.TrimSpace(out) == "" {
 		return "", false
 	}
-	return out, true
+	return s.bodyClasses()(out), true
 }
 
 // localFocusComment resolves the latest BLESSED comment for one of the
