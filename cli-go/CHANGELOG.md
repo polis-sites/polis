@@ -5,6 +5,12 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.80.0] - 2026-12-26
+
+### Changed
+
+- **[Webapp] The site API checks every request's fields against the operation's description before doing anything.** A field the operation doesn't take, a field of the wrong type, or a required one missing is answered `400 invalid_request`, naming the field (and for a wrong type, the type expected), and nothing is written. Before, a misspelt or mistyped optional field was ignored, so `page_pth` published a post at the default address. The same check runs for the command line's own publishing, tagging and commenting. The settings that took any extra field (avatar, design tokens and their reset, the rules, a new token, Rosie's switch) are now described as taking only their own.
+
 ## [0.79.0] - 2026-12-25
 
 ### Changed

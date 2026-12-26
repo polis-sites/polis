@@ -68,7 +68,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Input: map[string]any{"type": "object", "properties": map[string]any{
 				"which": map[string]any{"type": "string", "enum": []string{"public", "private"}, "description": "public (published at policies/rules.jsonl) or private."},
 				"rules": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "The rules, in the order they apply."},
-			}, "required": []string{"which", "rules"}},
+			}, "required": []string{"which", "rules"}, "additionalProperties": false},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true,
 			Write: true,
 		}, Serve: s.handleSetPolicy},
@@ -105,7 +105,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Input: map[string]any{"type": "object", "properties": map[string]any{
 				"name":   str("What the token is for."),
 				"scopes": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "What it may do, e.g. [\"post\", \"read\"], or [\"full\"]."},
-			}, "required": []string{"name", "scopes"}},
+			}, "required": []string{"name", "scopes"}, "additionalProperties": false},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
 			Write: true, Signs: true,
 			Conflict: "A scoped token needs a signed grant, and this site has no key or address yet to sign one.",
@@ -159,7 +159,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Type: "pub.polis.agent", Action: "set_rosie", Method: "POST", Path: agentsPath + "/rosie",
 			Summary:     "Switch Rosie on or off",
 			Description: "The owner's one switch for Rosie: switching her on issues her grant, switching her off withdraws it, signed either way. Owner only: an agent never widens its own permissions.",
-			Input:       map[string]any{"type": "object", "properties": map[string]any{"on": map[string]any{"type": "boolean", "description": "true to switch her on, false to switch her off."}}, "required": []string{"on"}},
+			Input:       map[string]any{"type": "object", "properties": map[string]any{"on": map[string]any{"type": "boolean", "description": "true to switch her on, false to switch her off."}}, "required": []string{"on"}, "additionalProperties": false},
 			Auth:        apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true,
 			Write: true, Signs: true,
 		}, Serve: forward(s.handleRosieSettings, http.MethodPost, "/api/settings/rosie")},

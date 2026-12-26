@@ -150,8 +150,10 @@ activities, made with the actor's private key
   one ActivityPub server among several.
 - **Delivery is direct.** One server posts to another's inbox, with no index in the middle. A polis comment
   reaches its post's author only through a discovery service today.
-- **Moving accounts keeps followers.** Mastodon moves your followers to a new account
-  ([moving](https://docs.joinmastodon.org/user/moving/)). polis has no equivalent today.
+- **Moving accounts moves followers.** Mastodon moves your followers to a new account
+  ([moving](https://docs.joinmastodon.org/user/moving/)). In polis your followers can find you after a move, through
+  the discovery service's record of it ([moving off polis.pub](../guides/move-off-polis-pub.md)), but their follow lists
+  change only when they follow the new address.
 
 **What polis does differently, and why.**
 - **The signature is on the content, not the request.** Mastodon's HTTP Signatures authenticate a delivery

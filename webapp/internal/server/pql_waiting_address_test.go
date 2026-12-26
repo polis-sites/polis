@@ -186,7 +186,11 @@ func TestTheOwnerDecidesACommentWhateverAddressItNamesThePostBy(t *testing.T) {
 
 	decide := func(action, comment, post string) {
 		t.Helper()
-		raw, _ := json.Marshal(map[string]string{"comment_url": comment, "in_reply_to": post, "comment_version": "sha256:c"})
+		fields := map[string]string{"comment_url": comment, "in_reply_to": post}
+		if action == "bless" {
+			fields["comment_version"] = "sha256:c" // a deny takes no version
+		}
+		raw, _ := json.Marshal(fields)
 		req := httptest.NewRequest(http.MethodPost, "/v1/content/comment/actions/"+action, strings.NewReader(string(raw)))
 		req.Header.Set("Authorization", "Bearer "+full)
 		req.Header.Set("Content-Type", "application/json")

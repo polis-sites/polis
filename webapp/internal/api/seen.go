@@ -84,6 +84,9 @@ func (h *handlers) handleSeen(w http.ResponseWriter, r *http.Request, site stora
 		if !h.requireScope(w, r, site, apidesc.ScopeNotify) {
 			return
 		}
+		if op, _ := hostOperation(seenOperations, "pub.polis.seen", "mark"); !h.bodyMatches(w, r, op) {
+			return
+		}
 		var req struct {
 			Section string `json:"section"`
 			UpTo    string `json:"up_to"`

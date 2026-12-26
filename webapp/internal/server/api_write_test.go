@@ -85,8 +85,9 @@ func TestBlessingDecisionsGoThroughTheSharedFunctions(t *testing.T) {
 			t.Errorf("%s without a discovery service = %d %v", action, code, out)
 		}
 	}
-	// Unbless needs none, and succeeds for a comment that wasn't blessed.
-	if code, out := apiCall(t, h, "POST", "/v1/content/comment/actions/unbless", bless, comment); code != http.StatusOK || out["success"] != true {
+	// Unbless needs none, and succeeds for a comment that wasn't blessed. It
+	// names the comment alone: in_reply_to is not one of its fields.
+	if code, out := apiCall(t, h, "POST", "/v1/content/comment/actions/unbless", bless, `{"comment_url":"https://alice.example/comments/20261113/hi.md"}`); code != http.StatusOK || out["success"] != true {
 		t.Errorf("unbless = %d %v", code, out)
 	}
 	for _, action := range []string{"bless", "deny", "unbless"} {

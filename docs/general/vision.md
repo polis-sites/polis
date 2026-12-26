@@ -102,7 +102,7 @@ Once the network is real, the domain-and-key you've been carrying stops being a 
 
 You already know the shape of this. `you@gmail.com` is a name with a place on the other side of it: recognizably yours, routable by other systems, handed out as shorthand for "this is where to find me." Email got one thing right that the platforms later un-learned — identity as an address, not the property of any single app.
 
-polis is that shape with the missing piece restored. `you@gmail.com` you rent; the provider holds the account, and your name ends the day they close it. `you.polis.pub` you can walk away from: your key and your writing come with you, and the old key signs the handover to the next address, so anyone can check that you are still you there. What doesn't come is the old address itself: old links stay behind, and your followers have to follow the new one. On a domain of your own, even the address is yours for as long as you keep it. Email made your name an address. polis makes your name something you hold the deed to.
+polis is that shape with the missing piece restored. `you@gmail.com` you rent; the provider holds the account, and your name ends the day they close it. `you.polis.pub` you can walk away from: your key and your writing come with you, and the old key signs the handover to the next address, so anyone can check that you are still you there. What doesn't come is the old address itself: old links stay behind, and your followers find you at the new one through the record of the move, then follow it there. On a domain of your own, even the address is yours for as long as you keep it. Email made your name an address. polis makes your name something you hold the deed to.
 
 ## Step six — invert the model
 

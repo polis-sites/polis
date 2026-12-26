@@ -79,7 +79,7 @@ func (s *Server) siteRoutes() []api.HostRoute {
 				"or null to go back to the default. The favicon follows.",
 			Input: map[string]any{"type": "object", "properties": map[string]any{
 				"avatar": map[string]any{"type": []string{"object", "null"}, "description": "The avatar config, or null for the default."},
-			}, "required": []string{"avatar"}},
+			}, "required": []string{"avatar"}, "additionalProperties": false},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeProfile, Write: true,
 		}, Serve: forward(s.handleUpdateAvatar, http.MethodPost, "/api/settings/avatar")},
 		{Op: apidesc.Operation{
@@ -118,7 +118,7 @@ func (s *Server) siteRoutes() []api.HostRoute {
 			Input: map[string]any{"type": "object", "properties": map[string]any{
 				"tokens":  map[string]any{"type": "object", "description": "Token names to values, e.g. {\"site\": \"#b5562a\", \"font-heading\": \"Lora\"}. theme.tokens lists the names and what each allows.", "additionalProperties": map[string]any{"type": "string"}},
 				"replace": map[string]any{"type": "boolean", "description": "true: these become all of the site's own values (the rest go back to the theme's). Default false: only these change."},
-			}, "required": []string{"tokens"}},
+			}, "required": []string{"tokens"}, "additionalProperties": false},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeAppearance, Write: true,
 		}, Serve: s.handleSetTokens},
 		{Op: apidesc.Operation{
@@ -130,7 +130,7 @@ func (s *Server) siteRoutes() []api.HostRoute {
 			Input: map[string]any{"type": "object", "properties": map[string]any{
 				"tokens": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "The token names to put back."},
 				"all":    map[string]any{"type": "boolean", "description": "true: put every token back to the theme's."},
-			}},
+			}, "additionalProperties": false},
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeAppearance, Write: true,
 		}, Serve: s.handleResetTokens},
 		{Op: apidesc.Operation{

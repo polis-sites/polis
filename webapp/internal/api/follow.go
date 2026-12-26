@@ -111,9 +111,19 @@ func (h *handlers) hostAction(contentType, action string) func(http.ResponseWrit
 	is := func(short string) bool { return contentType == short || contentType == "pub.polis."+short }
 	switch {
 	case h.host.Blessing != nil && is("comment") && (action == "bless" || action == "deny" || action == "unbless"):
-		return func(w http.ResponseWriter, r *http.Request) { h.handleBlessing(w, r, action) }
+		op, _ := hostOperation(blessingOperations, contentType, action)
+		return func(w http.ResponseWriter, r *http.Request) {
+			if h.bodyMatches(w, r, op) {
+				h.handleBlessing(w, r, action)
+			}
+		}
 	case h.host.Following != nil && is("follow") && (action == "create" || action == "delete"):
-		return func(w http.ResponseWriter, r *http.Request) { h.handleFollow(w, r, action) }
+		op, _ := hostOperation(followOperations, contentType, action)
+		return func(w http.ResponseWriter, r *http.Request) {
+			if h.bodyMatches(w, r, op) {
+				h.handleFollow(w, r, action)
+			}
+		}
 	}
 	return nil
 }

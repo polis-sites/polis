@@ -2,7 +2,7 @@
 
 *For* [Writers](../README.md#writing-on-polis) · [Developers](../README.md#building-on-polis) · [Reviewers](../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../README.md#kinds-of-page) — *See also* [concept](plain-answers.md) · [reference](security/security-model.md#9-known-limitations) · no recipe yet
 
-*Last reviewed: 2026-12-25. The maintainer reviews this page before every release.*
+*Last reviewed: 2026-12-26. The maintainer reviews this page before every release.*
 
 This page lists what polis does not do, sorted by why. "Not yet" and "never" are different
 answers, so they are kept apart. Each gap says what you can do today instead. There are no

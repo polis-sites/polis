@@ -2613,8 +2613,10 @@ A post's canonical URL is **not stored in the file** — it is `POLIS_BASE_URL` 
 | Other people's links, and their comments' `in-reply-to` | ❌ Broken | they point at the old URLs, inside *their* signatures |
 
 **Bottom line:** your content stays cryptographically valid, but the network still knows you by the old
-domain. `polis branch` carries your content and the proof that the new site continues the old one; your followers still
-have to follow the new address, and old links still point at the old one.
+domain. `polis branch` carries your content and the proof that the new site continues the old one. Register the new
+site and run [`polis branch announce`](#polis-branch-announce), and the discovery service records the move, so your
+followers can find you at the new address. Their follow lists name the old one until they follow the new one, and old
+links still point at the old one.
 
 ## Upgrading
 

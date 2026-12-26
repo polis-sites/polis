@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.80.0] - 2026-12-26
+
+### Changed
+
+- **[Webapp] The site API checks every request's fields against the operation's description before doing anything.** A field the operation doesn't take, a field of the wrong type, or a required one missing is answered `400 invalid_request`, naming the field (and for a wrong type, the type expected), and nothing is written. Before, a misspelt or mistyped optional field was ignored, so `page_pth` published a post at the default address. MCP and the command line's own publishing, tagging and commenting get the same check. The settings that took any extra field (avatar, design tokens and their reset, the rules, a new token, Rosie's switch) are now described as taking only their own.
+
+### Docs
+
+- **[Docs]** The README is rewritten: it opens on what polis is and sites running it, shows how the parts fit in a diagram, gives the discovery service a section of its own, ends each row of *What polis derives from a key and a domain* with something live to check, and says what is in the repository before how to install it.
+- **[Docs]** The guides no longer say a moved site's followers must re-follow it as if the move were invisible to them. `polis branch announce` records the move with the discovery service, so a follower's software can find the new address; only changing the follow list is still the follower's. *What works without a discovery service* lists this.
+- **[Docs]** The API reference says how a request body is checked, and no longer lists payload validation as a known gap.
+
 ## [0.79.0] - 2026-12-25
 
 ### Changed

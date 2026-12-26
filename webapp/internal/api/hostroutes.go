@@ -50,6 +50,11 @@ func (h *handlers) mountHostRoutes(mux *http.ServeMux, site storage.Site) {
 				if hr.Op.Auth == apidesc.AuthOwner && !h.requireScope(w, r, site, hr.Op.Scope) {
 					return
 				}
+				// ⭐ The body against the operation's declared Input, before
+				// the handler reads it: one check, the action layer's.
+				if !h.bodyMatches(w, r, hr.Op) {
+					return
+				}
 				hr.Serve(w, r)
 				return
 			}

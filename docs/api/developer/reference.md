@@ -1086,7 +1086,14 @@ than its message (the reasons a change was refused, which rule in a list failed)
 `error` beside `code` and `message`, for example `"reasons": [...]`. Every answer, error or not, carries the
 request's `X-Request-Id` header; quote it when reporting a problem. For a content operation `message` is a fixed
 sentence per code, never the underlying error (which may contain server paths); the underlying error is logged
-server-side with the request id. ⚠️ Send a JSON body with every `POST`, `{}` when there is nothing to say: an empty
+server-side with the request id.
+
+⭐ **Every request body is checked against the operation's `requestBody` schema in the description, before
+anything is done.** A required field missing, a field of the wrong type, or a field the operation does not take
+(where its schema says `additionalProperties: false`) answers `400 invalid_request`, and the `message` names the
+field and, for a wrong type, the type expected, for example `page_path must be a string.` or `"page_pth" is not a
+field this operation takes.` Nothing is written. An operation that describes no request body takes none: a field
+sent to it is refused the same way. The fields an operation reads from its path or query string are not the body's. ⚠️ Send a JSON body with every `POST`, `{}` when there is nothing to say: an empty
 body answers `400 invalid_request` with the message `EOF`.
 
 | HTTP Status | Error Code | When |
@@ -1205,6 +1212,5 @@ if a described operation ever answers that way:
 
 ### Known Gaps
 
-1. **Payload validation** — No per-action schema validation. Bad inputs produce confusing errors deep in handler code.
-2. **Pagination** — List operations return all results. Needs cursor/limit support.
-3. **No feed type** — the feed is populated by the webapp's background sync loop and is not a content type this API serves.
+1. **Pagination** — List operations return all results. Needs cursor/limit support.
+2. **No feed type** — the feed is populated by the webapp's background sync loop and is not a content type this API serves.

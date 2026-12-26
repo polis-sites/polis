@@ -157,7 +157,7 @@ Engine errors are mapped to HTTP status codes:
 |-------------|-------------|
 | Unknown content type | 404 (to an authenticated caller; `401` without auth) |
 | Unsupported action | 400 |
-| Validation failure | 400 |
+| Validation failure (`apidesc.InputError`: the request's fields against the operation's declared `Input`, checked in `Engine.Dispatch` before the handler runs, and by the API's wrapper for a host route; the message names the field) | 400 `invalid_request` |
 | Auth failure | 401/403 (`403 insufficient_scope` for a scoped key) |
 | Internal error | 500 |
 

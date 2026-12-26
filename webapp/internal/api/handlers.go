@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/polis-sites/polis/cli-go/pkg/apidesc"
 	"github.com/polis-sites/polis/cli-go/pkg/dm"
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
 	"github.com/polis-sites/polis/cli-go/pkg/publish"
@@ -269,7 +270,16 @@ func (h *handlers) handleDispatchError(w http.ResponseWriter, r *http.Request, e
 	var code, publicMessage string
 	var recipient *ops.RecipientError
 	var keyChanged *dm.KeyChangedError
+	var badInput *apidesc.InputError
 	switch {
+	case errors.As(err, &badInput):
+		// ⭐ The request's fields do not match the operation's declared Input
+		// (checked at dispatch, before the handler ran): said naming the field,
+		// and for a wrong type the type expected. The words are the
+		// declaration's and the field's name, quoted, never a server path.
+		status = http.StatusBadRequest
+		code = "invalid_request"
+		publicMessage = badInput.Message()
 	case errors.As(err, &keyChanged):
 		// The recipient's messages key is not the one this site pinned: a
 		// question for the owner (compare fingerprints, then accept), in

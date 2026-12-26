@@ -231,6 +231,14 @@ func (e *Engine) Dispatch(ctx context.Context, req ActionRequest) (*ActionResult
 		return nil, fmt.Errorf("not configured: no private key available")
 	}
 
+	// ⭐ The request's fields against the operation's declared Input, before
+	// the handler runs (apidesc.CheckInput): every caller, /v1, MCP and the
+	// CLI's in-process engine alike, gets the same refusal, and nothing is
+	// written.
+	if err := checkRequest(h, fullType, req); err != nil {
+		return nil, err
+	}
+
 	// ⭐ Name the operation on the request, and stamp every event the write
 	// emits (the DM package's lifecycle events included) with the shared fields.
 	op := fullType + "." + req.Action
@@ -274,6 +282,42 @@ func (e *Engine) Dispatch(ctx context.Context, req ActionRequest) (*ActionResult
 	}
 
 	return result, nil
+}
+
+// checkRequest checks a request's payload against its operation's declared
+// Input. A read (GET) carries no body: its payload is only what the API read
+// from the path and the query string, so there is nothing of the caller's to
+// check. The fields the host fills from the request's path or query string
+// (an {id}, a page's limit) are not the body's and are not checked.
+//
+// ⚠️ An operation another polis site calls (AuthSiteSigned: a message's
+// delivery, its protection status) is not checked here: its payload is not a
+// caller's body but what the API built from a verified signed request (the
+// sending site's domain, and the sealed envelope as it arrived), and refusing
+// it would refuse messages from sites running any earlier version. An action
+// no operation declares is left to its handler, which refuses it.
+func checkRequest(h Handler, fullType string, req ActionRequest) error {
+	d, ok := h.(Describer)
+	if !ok {
+		return nil
+	}
+	for _, op := range d.Operations() {
+		if op.Type != fullType || op.Action != req.Action {
+			continue
+		}
+		if op.Auth == apidesc.AuthSiteSigned || op.Method == http.MethodGet {
+			return nil
+		}
+		var filled []string
+		for name := range op.PathParams {
+			filled = append(filled, name)
+		}
+		for name := range op.QueryParams {
+			filled = append(filled, name)
+		}
+		return apidesc.CheckInput(op.Input, req.Payload, filled...)
+	}
+	return nil
 }
 
 // ListBundles returns information about all installed bundles.

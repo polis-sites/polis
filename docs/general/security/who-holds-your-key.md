@@ -122,7 +122,8 @@ What that does not do:
   can still contain it for up to 7 days. The old key can still sign things that claim to predate your rotation.
 - **`yourname.polis.pub` is unchanged.** It stays up under the old key, which the service still holds, until you delete
   the account. The two sites are separate from then on.
-- **Your address changes.** You need your own domain, and your followers need to follow the new address.
+- **Your address changes.** You need your own domain. Announce the move with `polis branch announce` and your
+  followers can find you there; their follow lists name the old address until they follow the new one.
 - **Not everything comes along:** your direct messages, API keys and agent connections stay behind.
 
 ## Deleting your polis.pub account

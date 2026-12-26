@@ -259,7 +259,11 @@
       sheet.open('reply', { url: cm.dataset.url, root: full(it.url), site: cm.dataset.site, self: cm.dataset.site === me(), quote: quote.trim() });
       return;
     }
-    var body = { comment_url: cm.dataset.url, in_reply_to: full(it.url) };
+    // Each decision sends only the fields it takes: unbless names the
+    // comment alone (comment.unbless declares nothing else, and the API
+    // refuses a field an operation does not take).
+    var body = { comment_url: cm.dataset.url };
+    if (what !== 'unbless') body.in_reply_to = full(it.url);
     if (what === 'bless' && cm.dataset.version) body.comment_version = cm.dataset.version;
     btn.disabled = true;
     var r = await ctx.api.post('/v1/content/comment/actions/' + what, body);

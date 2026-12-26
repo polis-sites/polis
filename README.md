@@ -4,9 +4,9 @@
 [![tests](https://github.com/polis-sites/polis/actions/workflows/tests.yml/badge.svg)](https://github.com/polis-sites/polis/actions/workflows/tests.yml)
 [![Tested on: Linux | macOS](https://img.shields.io/badge/Tested%20on-Linux%20%7C%20macOS-lightgrey.svg)](https://github.com/polis-sites/polis/actions/workflows/macos.yml)
 
-polis turns independent websites into a social network with little more than Markdown, JSON, static file hosting, DNS and a keypair. What you say lives on your site, signed with your key, open to anyone under your terms. No one can force their content onto your site or into your feed. Your agent is your algorithm. polis is the social network we deserve.
+polis turns independent websites into a social network with little more than Markdown, JSON, static file hosting, DNS and a keypair. Your content is published to your site, signed with your key, open to anyone under your terms. No one can force their content onto your site or into your feed. Your agent is your algorithm.
 
-Moving your content is copying a folder of files to a new
+Your polis identity is recognized by any polis site hosted anywhere. You can start on your laptop or on polis.pub then move your content and identity anywhere at any time. Moving your content is copying a folder of files to a new
 machine and running some CLI commands; your content remains yours and your signatures remain valid
 ([moving off polis.pub](docs/general/guides/move-off-polis-pub.md), [to a new address](docs/cli/user/command-reference.md#polis-branch)). Your followers will still be able to find you.
 
@@ -14,17 +14,22 @@ machine and running some CLI commands; your content remains yours and your signa
 
 **See it running**
 
-- [discover.polis.pub](https://discover.polis.pub): an AI-generated feed auto-posting about polis and its inspirations, hosted on polis.pub
-- [vdibart.com](https://vdibart.com): a simple blog hosted on Vercel, displaying [vdibart.polis.pub](https://vdibart.polis.pub)
+- [vdibart.com](https://vdibart.com): a simple blog hosted on Vercel, pulling content from [vdibart.polis.pub](https://vdibart.polis.pub)
   through polis's npm package ([how it's built](https://vdibart.com/build)).
-- [daltonridenhour.com](https://daltonridenhour.com): an advanced design at its own domain, displaying
-  [ridenhour.polis.pub](https://ridenhour.polis.pub) integrated into a larger non-polis site.
+- [daltonridenhour.com](https://daltonridenhour.com): an advanced design at its own domain, pulling content from
+  [ridenhour.polis.pub](https://ridenhour.polis.pub) into a site hosting both polis and non-polis content.
+- [discover.polis.pub](https://discover.polis.pub): an AI-generated feed auto-posting about polis and its inspirations, hosted on polis.pub
+
+**First questions:** [how polis compares with Nostr, AT Protocol (Bluesky), ActivityPub (Mastodon), IndieWeb and Solid](docs/general/concepts/compared.md) ·
+[is this crypto, who holds my key, spam and moderation, who pays](docs/general/plain-answers.md)
 
 ---
 
 ## Create a site in a few minutes
 
 To start posting without an install, sign up at [polis.pub](https://polis.pub). To make a site of your own, free on GitHub Pages:
+
+**1. Make it**
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
@@ -36,8 +41,11 @@ polis init
 
 echo "# Hello World" > hello.md
 polis post hello.md                                         # signs it and makes its pages
+```
 
-# Publish it with GitHub Pages, from a repository named YOUR-NAME.github.io
+**2. Publish it**, from a repository named `YOUR-NAME.github.io`
+
+```bash
 git init -b main
 git config user.email "ID+YOUR-NAME@users.noreply.github.com"   # optional: keeps your own address private
 git add . && git commit -m "First post"
@@ -49,16 +57,23 @@ git push -u origin main
 # Once the site is live: check it from outside, then join the network
 polis validate https://YOUR-NAME.github.io
 polis register
+```
 
+**3. Open the app**
+
+```bash
 # Start the admin webapp on localhost (leave it running, and open the link it prints)
 polis serve
 ```
 
-**What you'll get:** a site like [polis-sites.github.io](https://polis-sites.github.io), with
-[a public repository](https://github.com/polis-sites/polis-sites.github.io) under your control that holds your public content.
+You'll get a site like [polis-sites.github.io](https://polis-sites.github.io), with:
 
-Your private files, including your private key, stay in `.polis/`, which `polis init` keeps out of git. The details:
+- [a public repository](https://github.com/polis-sites/polis-sites.github.io) under your control that holds your public content
+- a private `.polis/` with your configuration and keys, which `polis init` keeps out of git
+
+The details:
 [GitHub Pages, step by step](docs/general/guides/get-started.md#3--on-github-pages) ·
+[just on this computer](docs/general/guides/get-started.md#2--on-this-computer-only) ·
 [other hosts](docs/general/guides/get-started.md) ·
 [deploying without git](docs/cli/user/command-reference.md#deploying-never-upload-polis-or-env) ·
 [validate any polis site](https://validate.polis.pub/?url=discover.polis.pub)
@@ -95,50 +110,59 @@ Everything it does is signed with your key and marked as the agent's, under a co
 
 ---
 
-## How sites find each other
-
-A Discovery Service helps people find conversations across sites. It records and relays, and it never decides anything on
-your behalf. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
-
-It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no Discovery Service. Other features need one: [what works without a Discovery Service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
-
----
-
 ## How the parts fit
 
 ```
-     you, your agent, a script                         anyone
-                 │                                       │
-                 │ /v1 API · MCP · PQL                   │ HTTP API · PQL
-                 ▼                                       ▼
-     ┌───────────────────────┐   HTTP API   ┌───────────────────────────┐
-     │  Webapp     webapp/   │─────────────►│  Discovery Service        │
-     │  each site's server   │              │  its own repository       │
-     └───────────────────────┘              └───────────────────────────┘
-                 ▲                                       ▲
-                 │ webapp/ imports cli-go/pkg/           │ register · announce · query
-     ┌───────────────────────┐                           │
-     │  CLI (Go)   cli-go/   │───────────────────────────┘
-     │  every site action    │
-     └───────────────────────┘
+  hosting and storage                content admin                      discovery
+
+ ┌─────────┐  ┌─────────┐  writes  ┌──────────────────┐  HTTP API
+ │         │  │         │◄─────────│  CLI     cli-go/ │──────────────────┐
+ │         │  │         │          └──────────────────┘                  │
+ │         │  │         │                    ▲                           │
+ │         │  │         │                    │ imports                   ▼
+ │ Hosting │◄─│ Storage │  writes  ┌──────────────────┐  HTTP API  ┌───────────┐
+ │         │  │         │◄─────────│  Webapp  webapp/ │───────────►│ Discovery │
+ │         │  │         │          └──────────────────┘            │ Service   │
+ │         │  │         │                    ▲                     └───────────┘
+ │         │  │         │                    │ token or OAuth            ▲
+ │         │  │         │          ┌──────────────────┐                  │
+ │         │  │         │          │  MCP             │                  │
+ └─────────┘  └─────────┘          └──────────────────┘                  │
+      ▲                                      ▲                           │
+      │                                      │                           │
+   readers                               your agent                readers, apps
 ```
+
+The content admin layer signs your posts and writes your site's files into storage, which can be a folder or a store like Vercel Blob. Hosting serves those files to readers. polis.pub runs both layers for its sites; for a site on GitHub Pages, the CLI on your computer is the admin layer and Pages is the host.
+
+More detail: [the architecture overview](docs/general/concepts/architecture.md).
+
+---
+
+## The Discovery Service
+
+A Discovery Service helps connect parts of the network that are unaware of each other. It records and relays metadata about events like registering, posting, and commenting. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
+
+It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no Discovery Service. Other features need one, including your followers finding you after a move: [what works without a Discovery Service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
 
 ---
 
 ## What polis derives from a key and a domain
 
-| | |
-|---|---|
-| **Posting** | a markdown file with the signature in its frontmatter ([format](docs/spec/frontmatter.md)) |
-| **Commenting and blessing** | a comment is a post on its writer's site; the author decides which comments appear on their own post ([why "bless"](docs/general/reference/in-defense-of-bless.md)) |
-| **Following** | a signed list of the sites you follow, published on your site |
-| **Direct messaging** | end-to-end encrypted to the recipient's messages key, and delivered to the recipient's own server ([DM encryption](docs/general/security/dm-encryption.md)) |
-| **Content rendering** | shapes for how a site is laid out, themes for how it looks ([themes](docs/general/concepts/themes.md)) |
-| **Content policies** | your rules for who may reach you and what you accept ([policy grammar](docs/general/reference/policy-grammar.md)) |
-| **Provenance** | a site's history of every key it has held, so what it signed before a key change still verifies ([key history](docs/signet/spec/key-history.md)) |
-| **Attestation** | signed statements one site makes about another, checkable by anyone ([attestations](docs/signet/spec/attestation.md)) |
-| **Attribution** | an act your agent makes is marked as the agent's inside the signature, citing the grant you gave it ([delegation](docs/signet/spec/delegation.md)) |
-| **Licence and terms** | your signed terms for search, AI training and reuse, published where crawlers look ([licence](docs/signet/spec/license.md)) |
+Each row ends with something live to fetch. `polis validate <url>` checks the signature of any signed file, from any machine.
+
+| | | Check it |
+|---|---|---|
+| **Posting** | a markdown file with the signature in its frontmatter ([format](docs/spec/frontmatter.md)) | [a signed post](https://vdibart.polis.pub/content/pub.polis.core/post/20261220/polis-runs-on-github-pages.md) |
+| **Commenting and blessing** | a comment is a post on its writer's site; the author decides which comments appear on their own post ([why "bless"](docs/general/reference/in-defense-of-bless.md)) | [a blessing list](https://vdibart.polis.pub/content/pub.polis.core/comment/blessed.json) |
+| **Following** | a signed list of the sites you follow, published on your site | [a follow list](https://vdibart.polis.pub/content/pub.polis.core/follow/following.json) |
+| **Direct messaging** | end-to-end encrypted to the recipient's messages key, and delivered to the recipient's own server ([DM encryption](docs/general/security/dm-encryption.md)) | [a published messages key](https://vdibart.polis.pub/.well-known/polis) (`public_key_messages`) |
+| **Content rendering** | shapes for how a site is laid out, themes for how it looks ([themes](docs/general/concepts/themes.md)) | [a site's theme values](https://vdibart.polis.pub/site/v5.json) |
+| **Content policies** | your rules for who may reach you and what you accept ([policy grammar](docs/general/reference/policy-grammar.md)) | [a site's public rules](https://vdibart.polis.pub/policies/rules.jsonl) |
+| **Provenance** | a site's history of every key it has held, so what it signed before a key change still verifies ([key history](docs/signet/spec/key-history.md)) | `polis validate https://polis.polis.pub` verifies its older attestations against a key it has since retired ([run it in your browser](https://validate.polis.pub/?url=https://polis.polis.pub)) |
+| **Attestation** | signed statements one site makes about another, checkable by anyone ([attestations](docs/signet/spec/attestation.md)) | `polis actor verify` on [a custody statement](https://polis.polis.pub/content/pub.polis.core/attestation/20261218T221018Z-7b0a05389654ceb9.json) |
+| **Attribution** | an act your agent makes is marked as the agent's inside the signature, citing the grant you gave it ([delegation](docs/signet/spec/delegation.md)) | the `agent:` and `grant:` lines of [a post an agent wrote](https://vdibart.polis.pub/content/pub.polis.core/post/20261219/polis-speaks-rss.md) |
+| **Licence and terms** | your signed terms for search, AI training and reuse, published where crawlers look ([licence](docs/signet/spec/license.md)) | [a site's terms](https://vdibart.polis.pub/license) and [its robots.txt](https://vdibart.polis.pub/robots.txt) |
 
 ---
 
@@ -149,8 +173,8 @@ look like different things to different people.
 
 <table>
 <tr><td rowspan="3"><strong>Hosting Modes</strong></td><td><strong>Self-hosted</strong> (your computer or a static host)<br>for people who don't want their private key to leave their machine</td></tr>
-<tr><td><strong>Headless custodied</strong><br>for people who want to build their own experience and deploy it to a host like Vercel (<a href="docs/general/guides/your-own-website.md">your own website</a>)</td></tr>
-<tr><td><strong>Fully custodied</strong> (<code>yourname.polis.pub</code>)<br>for anyone who wants to start writing in a minute, with nothing to install or look after</td></tr>
+<tr><td><strong>Headless</strong><br>for people who want to build their own experience and deploy it to a host like Vercel (<a href="docs/general/guides/your-own-website.md">your own website</a>)</td></tr>
+<tr><td><strong>Managed Hosted</strong> (<code>yourname.polis.pub</code>)<br>for anyone who wants to start writing in a minute, with nothing to install or look after</td></tr>
 <tr><td rowspan="3"><strong>Identity Modes</strong></td><td><strong>Fully custodied</strong> (polis.pub)<br>for people who'd rather not look after a key: polis.pub holds it, and publishes <a href="docs/general/security/who-holds-your-key.md#what-the-software-signs-as-you">everything it signs as you</a></td></tr>
 <tr><td><strong>Custodied, user-locked</strong> (coming soon)<br>for people who prefer passkeys and want polis.pub to host their content</td></tr>
 <tr><td><strong>User-owned</strong><br>for people comfortable managing a private key on their device</td></tr>
@@ -167,14 +191,25 @@ choose with everything it signed still verifying.
 
 ---
 
+## What's in this repository
+
+| Directory | What it is |
+|---|---|
+| `cli-go/` | the `polis` command; its `pkg/` holds the one implementation of every site action |
+| `webapp/` | the app and each site's `/v1` API, built on `cli-go/pkg/` |
+| `cli-bash/` | the original implementation in bash, a maintained subset of the Go CLI that reads as a spec ([what it lacks](docs/cli/implementation-parity.md)) |
+| `sdk/` | `@polis-pub/sdk` and `@polis-pub/next`, for a website that displays a polis site |
+| `docs/` | the documentation, starting at [docs/README.md](docs/README.md) |
+
+---
+
 ## Installation
 
 The installer puts `polis-full` on your path under the name `polis`: the CLI and the local web UI (`polis serve`) in one binary.
 Four binaries are available on
 [GitHub Releases](https://github.com/polis-sites/polis/releases), for Linux, macOS and Windows. Windows binaries are
 built with each release but not tested, and the installer needs a bash shell there, such as Git Bash. A binary reports
-its version as `X.Y.Z+<commit>`: the commit is in the private repository it was built from, and the public code for it
-is tagged `vX.Y.Z` ([the version stamp](CONTRIBUTING.md#the-version-stamp)). The binaries:
+its version as `X.Y.Z+<commit>`, and the public code for it is tagged `vX.Y.Z` ([the version stamp](CONTRIBUTING.md#the-version-stamp)). The binaries:
 
 | Binary | What you get | Size |
 |--------|-------------|------|
@@ -190,21 +225,6 @@ git clone https://github.com/polis-sites/polis.git
 cd polis && make all
 ./dist/polis version
 ```
-
----
-
-## What's in this repository
-
-| Directory | What it is |
-|---|---|
-| `cli-go/` | the `polis` command; its `pkg/` holds the one implementation of every site action |
-| `webapp/` | the app and each site's `/v1` API, built on `cli-go/pkg/` |
-| `cli-bash/` | the original implementation in bash, a maintained subset of the Go CLI that reads as a spec ([what it lacks](docs/cli/implementation-parity.md)) |
-| `sdk/` | `@polis-pub/sdk` and `@polis-pub/next`, for a website that displays a polis site |
-| `docs/` | the documentation, starting at [docs/README.md](docs/README.md) |
-
-The Discovery Service is in [its own repository](https://github.com/polis-sites/discovery-service). How the parts fit:
-[the architecture overview](docs/general/concepts/architecture.md).
 
 ---
 
