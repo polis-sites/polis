@@ -263,7 +263,7 @@ does not hold.
 
 ⛔ **What it does not prove.** Public content can be copied, and a `projection` record does not stop
 that. It proves which copy the author authorised, dated, and — once registered — witnessed by a
-discovery service (see [witness.md](witness.md)). Never describe it as preventing copies.
+Discovery Service (see [witness.md](witness.md)). Never describe it as preventing copies.
 
 **Withdrawing it** is the ordinary `withdrawal` record (§6); nothing is deleted. A display that moves to
 another origin is a withdrawal and a new record.
@@ -350,7 +350,7 @@ to it: `withdrawn_by`, the URL of the withdrawal record.
   "signature": "-----BEGIN SSH SIGNATURE-----\n…" }
 ```
 
-- **It exists because a reader holding only the record has no index to search.** A discovery service
+- **It exists because a reader holding only the record has no index to search.** A Discovery Service
   can look for a withdrawal in its own rows; a stranger who fetched one record cannot. The pointer
   makes a withdrawn record self-describing.
 - ⭐ **It is DISCOVERY, not proof.** Follow it, verify the withdrawal it names against the issuer's
@@ -526,7 +526,7 @@ https://<issuer>/content/pub.polis.core/attestation/<id>.json
 That URL is what a countersignature, a correction, or a withdrawal points at, which is why it is the
 **content path** and not a rendered mount — a reference to a URL that 404s is not a reference.
 
-A site that is registered with a discovery service also announces each record there, with `version`
+A site that is registered with a Discovery Service also announces each record there, with `version`
 set to `current_version` — that is how the DS tells a changed row from an unchanged one — and metadata
 carrying `predicate`, `subject`, `subject_type` and, when present, `subject_version`.
 
@@ -549,7 +549,7 @@ unsigned roster is editable by anything that can write to the disk, which puts a
 the trust layer: alter the graph and you alter every conclusion drawn from it, undetectably.
 
 **It is authored, not derived**, and that distinction decides everything else here. Your action puts
-an entry in it; it is the source of truth the discovery service mirrors; nothing writes it back from
+an entry in it; it is the source of truth the Discovery Service mirrors; nothing writes it back from
 DS state. (The *followers* list is the opposite — a genuine projection of data you do not control, and
 it is not signed, because you did not author it.) So the signature is you asserting *these are my
 follows* — a first-class claim, not a checksum over generated output.
@@ -588,7 +588,7 @@ follows* — a first-class claim, not a checksum over generated output.
 | `signature` | no | Absent means **unsigned**, which is a legitimate state (§5). |
 
 There is deliberately **no `current_version` hash field**, though sibling types such as
-`pub.polis.tag` carry one. That field exists so the discovery service can tell when a registered
+`pub.polis.tag` carry one. That field exists so the Discovery Service can tell when a registered
 content row changed; the follow file is never registered with the DS as content — the DS sees only
 aggregate follow *events* — so the field would have no consumer, would sit outside the signature, and
 would be recomputable from the file anyway. **Do not add one for symmetry.**
@@ -714,7 +714,7 @@ beside their post, and the version pin that would have shown it was edited after
 rewritten in the same pass.
 
 **It is authored, not derived.** The causality runs one way — the blesser decides, the local record
-is written, and the discovery service learns afterward. It never runs backwards. So this file is a
+is written, and the Discovery Service learns afterward. It never runs backwards. So this file is a
 source, and the signature is the author asserting *these are the comments I have blessed*.
 
 ⚠️ **Signing it is not back-signing.** The claim is *"this is my current list"*, which is true of a
@@ -824,8 +824,8 @@ unrecognised fields is the follow file's too (§3 there).
 
 Identical to the follow file's (§5 above), and for a sharper reason: **most sites will be `unsigned`
 for a long time.** A blessing list is only signed when its author's own software next writes it: a
-bless or unbless, a blessing sync, or a comment moving to blessed (a rebuild from the discovery
-service's view writes it unsigned, on purpose; a key rotation re-signs a list that is already signed; it never signs one that is not), and
+bless or unbless, a blessing sync, or a comment moving to blessed (a rebuild from the Discovery
+Service's view writes it unsigned, on purpose; a key rotation re-signs a list that is already signed; it never signs one that is not), and
 every file written before this shipped has no signature at all. An implementation that
 reads absent-as-failure reports the entire network as broken on its first sweep.
 

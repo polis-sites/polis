@@ -157,7 +157,7 @@ Every holder signs with the same key, so every holder produces the same signatur
 
 The only arrangement in which the key holder and the author are known to coincide is one where the author generated the key and has never let a copy out. The author can know that. Nobody else can verify it.
 
-**When someone else has held the key.** Rotating (`polis rotate-key`) moves future signing to a new key. It does not strip the other copy of all its power: a retired key still verifies content whose self-reported signing time (its `updated:`, else the last entry of its version history, else its `published:`) falls inside that key's validity window, so whoever holds the old key can still sign content that *claims* to predate the rotation (see the resolution rule in [key history](../../signet/spec/key-history.md)). A discovery-service witness can contradict such a claim for content that was registered with that service; nothing requires one. And whoever rotates first controls the key the discovery service treats as current (§7.2).
+**When someone else has held the key.** Rotating (`polis rotate-key`) moves future signing to a new key. It does not strip the other copy of all its power: a retired key still verifies content whose self-reported signing time (its `updated:`, else the last entry of its version history, else its `published:`) falls inside that key's validity window, so whoever holds the old key can still sign content that *claims* to predate the rotation (see the resolution rule in [key history](../../signet/spec/key-history.md)). A discovery-service witness can contradict such a claim for content that was registered with that service; nothing requires one. And whoever rotates first controls the key the Discovery Service treats as current (§7.2).
 
 **Holding the only copy has a cost.** The author becomes the only party who can back the key up (§7.12), and a key lost with no copy cannot be recovered by anyone.
 
@@ -205,7 +205,7 @@ After a rotation, retired keys stay in the DID Document's `verificationMethod` a
 `assertionMethod` and `authentication`, so a resolver can still find the key an older artifact was
 signed with. Signed key succession itself lives on the site, in `.well-known/polis` →
 `public_key_history` ([key history](../../signet/spec/key-history.md)), where each handover is signed
-by the key it retires; the discovery service keeps an independent record that can contradict an
+by the key it retires; the Discovery Service keeps an independent record that can contradict an
 edited chain.
 
 Full profile: [`../../signet/spec/did-web.md`](../../signet/spec/did-web.md).
@@ -325,8 +325,8 @@ A signature that verifies proves the site's key signed those bytes; a body hash 
 
 A site's key signs many different things: posts and comments, the licence, the follow list, tags, the
 blessing list, attestations and grants, the actor registry, key-rotation handovers, the messages-key binding,
-DM delivery requests, and every request a site makes to a discovery service. All of them use the SSHSIG
-namespace `file`, as do the discovery service's own signatures; the two that do not are named at the end of this section. The namespace
+DM delivery requests, and every request a site makes to a Discovery Service. All of them use the SSHSIG
+namespace `file`, as do the Discovery Service's own signatures; the two that do not are named at the end of this section. The namespace
 cannot be changed for any of them: every signature already made under it would stop verifying, and most of
 the keys that made them are on other people's machines. So the question a reviewer asks is fair: **could a
 signature over one of these be presented as another?**
@@ -352,7 +352,7 @@ so that cannot happen:
 - **A signed query** (`{"action":"query","domain","timestamp"}`) is not bound to the path it was sent with: for
   its five minutes it reads anything that domain may read. That is replay within a request type, not confusion
   between types (Section 7.5).
-- **The discovery service's own signatures share `file` too**: its signed answers, its countersignature on a
+- **The Discovery Service's own signatures share `file` too**: its signed answers, its countersignature on a
   registration and its witness records. They stay apart by their members: only a witness or a countersignature has an
   `action`, which no answer has at its top level, and what a caller can influence is values, never member names.
   Giving each its own namespace would stop every verifier already released from checking them.
@@ -361,7 +361,7 @@ so that cannot happen:
 
 **New types get their own namespace.** ⛔ A newly introduced signed format never uses `file`: it takes a
 namespace of its own, so it is separated from every existing format by the signature itself and needs no
-argument like the one above. The site's recovery proof uses `polis-recovery`, and the discovery service's key
+argument like the one above. The site's recovery proof uses `polis-recovery`, and the Discovery Service's key
 handover ([witness §2](../../signet/spec/witness.md#the-dss-own-key-history)) uses `pub.polis.ds.key-handover`.
 
 ### Instance-to-Instance Signed Requests
@@ -372,7 +372,7 @@ One site authenticates to another (for DM delivery) with signed request headers,
 
 ## 5. Trust Model
 
-polis trusts domains, the keys those domains publish, and signatures checked against those keys — nothing else. The discovery service is a coordination layer whose output is checked, not an authority.
+polis trusts domains, the keys those domains publish, and signatures checked against those keys — nothing else. The Discovery Service is a coordination layer whose output is checked, not an authority.
 
 ### What polis Trusts
 
@@ -386,11 +386,11 @@ This is a limit of what a signature can say, not a flaw in how polis checks one,
 
 ### What polis Does NOT Trust
 
-Self-reported fields (email, display names, timestamps), who holds a key, the discovery service, and other sites' content, which is always fetched and verified independently.
+Self-reported fields (email, display names, timestamps), who holds a key, the Discovery Service, and other sites' content, which is always fetched and verified independently.
 
 ### Discovery Service Trust
 
-The discovery service signs its responses, so a client can detect a response tampered with on the way. ⚠️ **What the stream says is trusted to the service itself:** no client checks a stream event against its author's key today. The service checks the author's signature when a site registers or publishes, but most events it relays carry the signature of that registration, not one over the event, so a reader can't rebuild what was signed. So a compromised service could invent an event. The `require_author_signatures` setting in a site's verification settings has no effect yet. Checking events against the author's key, as a setting for an operator and for each site, is planned work. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
+The Discovery Service signs its responses, so a client can detect a response tampered with on the way. ⚠️ **What the stream says is trusted to the service itself:** no client checks a stream event against its author's key today. The service checks the author's signature when a site registers or publishes, but most events it relays carry the signature of that registration, not one over the event, so a reader can't rebuild what was signed. So a compromised service could invent an event. The `require_author_signatures` setting in a site's verification settings has no effect yet. Checking events against the author's key, as a setting for an operator and for each site, is planned work. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
 
 **Why `ds_key_id` sits outside the service's signature.** A signed response carries `ds_signature` and
 `ds_key_id`, and the signature covers the response minus both, so the key id is not signed. That is
@@ -417,7 +417,7 @@ A site's follow list is published and signed with the site's key. It is a statem
 
 ## 6. Policies
 
-A site decides what it accepts from others with declarative policy rules, evaluated by the site's own software — never by the discovery service on the site's behalf. The grammar, the three policy layers, the verb validity matrix, the evaluation order and the default files are specified in the [policy grammar](../reference/policy-grammar.md); the user guide is [Policies](../../cli/user/policies.md).
+A site decides what it accepts from others with declarative policy rules, evaluated by the site's own software — never by the Discovery Service on the site's behalf. The grammar, the three policy layers, the verb validity matrix, the evaluation order and the default files are specified in the [policy grammar](../reference/policy-grammar.md); the user guide is [Policies](../../cli/user/policies.md).
 
 ### File Locations
 
@@ -485,7 +485,7 @@ The reference implementation is `cli-go/pkg/policy`.
 |--------|--------|
 | **Attack** | Someone other than the author obtains a copy of the site's private key — from `.polis/keys/`, from a backup or snapshot, or from any party that generated or stores the key |
 | **Mitigation** | The reference CLIs write the key with mode `0600` and exclude `.polis/` from git. These protect one copy on one machine; they do nothing about copies held anywhere else ([Key Custody](#key-custody)) |
-| **Residual risk** | No key *revocation*. Until a rotation, the copy signs freely, and **indistinguishably** — its signatures are exactly as valid as the author's. **The author may not get to rotate at all.** A rotation needs only the current private key: the discovery service checks that the old key is the one it holds as current and that the transition signature verifies, and nothing else. So a holder of a copy can rotate to a key of their own choosing, the discovery service accepts it and records their key as current, and anyone who can also write to the site can publish it in the site's key history. Author and thief hold the same key, **whoever rotates first wins**, and the protocol gives the other no way to undo it. Even after the author rotates first, the retired key can still sign content that claims to predate the rotation ([Key Custody](#key-custody)). Pre-rotation — committing to the next key in advance — would close the first-rotation race; it is not implemented |
+| **Residual risk** | No key *revocation*. Until a rotation, the copy signs freely, and **indistinguishably** — its signatures are exactly as valid as the author's. **The author may not get to rotate at all.** A rotation needs only the current private key: the Discovery Service checks that the old key is the one it holds as current and that the transition signature verifies, and nothing else. So a holder of a copy can rotate to a key of their own choosing, the Discovery Service accepts it and records their key as current, and anyone who can also write to the site can publish it in the site's key history. Author and thief hold the same key, **whoever rotates first wins**, and the protocol gives the other no way to undo it. Even after the author rotates first, the retired key can still sign content that claims to predate the rotation ([Key Custody](#key-custody)). Pre-rotation — committing to the next key in advance — would close the first-rotation race; it is not implemented |
 
 ### 7.3 Domain Takeover
 
@@ -509,8 +509,8 @@ The reference implementation is `cli-go/pkg/policy`.
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | Attacker re-submits a previously valid signed message |
-| **Mitigation** | **Most** signed requests carry a timestamp inside the signed bytes, accepted only within a freshness window — ±5 minutes at the discovery service, ±2 minutes for instance-to-instance DM delivery. **Three are still accepted without one from older software, and the table below says with what limits.** A replayed DM is dropped by its message ID, which is derived from the transport nonce |
-| **Residual risk** | A request replayed inside its freshness window changes nothing at the discovery service: it takes a stream event once, and registrations, removals, blessing decisions and follows only in the order they were signed. One thing is still open inside the window: a signed read is not bound to what it reads (see *Signature Domain Separation*) |
+| **Mitigation** | **Most** signed requests carry a timestamp inside the signed bytes, accepted only within a freshness window — ±5 minutes at the Discovery Service, ±2 minutes for instance-to-instance DM delivery. **Three are still accepted without one from older software, and the table below says with what limits.** A replayed DM is dropped by its message ID, which is derived from the transport nonce |
+| **Residual risk** | A request replayed inside its freshness window changes nothing at the Discovery Service: it takes a stream event once, and registrations, removals, blessing decisions and follows only in the order they were signed. One thing is still open inside the window: a signed read is not bound to what it reads (see *Signature Domain Separation*) |
 
 #### Which signed requests carry a freshness window
 
@@ -532,7 +532,7 @@ request is what its canonical covers, not what the request contains.
 | `POST /v1/content` — **register** | ✅ ±5 min | an older client's request, with no time in it, is refused when it would bring back something its author removed, or an older version. A post's has always signed its time in `metadata.last_updated_at`, which is checked |
 
 ⭐ **A registration can no longer undo what its author did later.** Until this change a content registration signed no
-time, and the discovery service published its signature on the stream, so anyone could send it again and bring back a
+time, and the Discovery Service published its signature on the stream, so anyone could send it again and bring back a
 post its author had unpublished; a site registration could be replayed the same way after its owner left, with a name
 and email of the sender's choosing. Now the service keeps the signed time of the last request it accepted for each
 address and refuses one that is not later, reads a site's name and email only from the site itself, and serves no
@@ -729,7 +729,7 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | A site's own website (a display authorised by the site, see the attestation spec's `projection`) runs script that takes the widget tokens its readers' sites issued to it, and comments or follows as those readers, there or elsewhere |
-| **Mitigation** | A reader's token is issued by the reader's own site, only after the reader confirms on that site, and only to a page whose origin the post's author has authorised (a projection the discovery service witnessed). It reaches exactly three operations on the reader's own site, `comment.create`, `follow.create` and `follow.delete`: never a comment's edit, a read, or anything else. It is bound to the origin it was issued to: the reader's site refuses it from any other origin and from a request with no origin, and the legacy widget routes (which answer any origin) refuse a bound token outright. The cross-origin answer allows no credentials, so no session cookie ever travels with it. What it does is the reader's own act on their own site, which they can see and undo there |
+| **Mitigation** | A reader's token is issued by the reader's own site, only after the reader confirms on that site, and only to a page whose origin the post's author has authorised (a projection the Discovery Service witnessed). It reaches exactly three operations on the reader's own site, `comment.create`, `follow.create` and `follow.delete`: never a comment's edit, a read, or anything else. It is bound to the origin it was issued to: the reader's site refuses it from any other origin and from a request with no origin, and the legacy widget routes (which answer any origin) refuse a bound token outright. The cross-origin answer allows no credentials, so no session cookie ever travels with it. What it does is the reader's own act on their own site, which they can see and undo there |
 | **Residual risk** | ⚠️ **The origin binding constrains browsers, not the token.** A client outside a browser sets `Origin` to anything, so a display website that keeps its readers' tokens can use them from its own servers: to comment and follow as those readers, for as long as a token lasts (30 days), and nothing more. A reader trusts the website they connect on. A polis.pub page's token (issued to a polis.pub page) works from any polis.pub page, as it always has |
 
 ### 7.28 A Follow Planted at Signup
@@ -752,7 +752,7 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 
 | Aspect | Detail |
 |--------|--------|
-| **Attack** | The discovery service reads a site's key from the domain the caller names. Someone names a domain that points inside the service's own network (by its DNS records, a redirect, or a name such as `alice.com@10.0.0.1`), or one that reads as someone else's |
+| **Attack** | The Discovery Service reads a site's key from the domain the caller names. Someone names a domain that points inside the service's own network (by its DNS records, a redirect, or a name such as `alice.com@10.0.0.1`), or one that reads as someone else's |
 | **Mitigation** | Every endpoint accepts only a plain domain name. The name is resolved once, refused if any address it gives is not public, and the connection is made to the address that was checked, with the certificate checked against the name, so a second DNS answer changes nothing. Redirects (at most three, none for a wake) are held to the same rules. When a key can't be read the caller is told only that; what the target answered goes to the operator's log |
 | **Residual risk** | How long a refusal takes can still hint at what was tried. A caller can make the service fetch `/.well-known/polis` from any public domain, within the per-client limits |
 
@@ -912,16 +912,16 @@ The CLI generates and holds people's signing keys, so a vulnerable dependency or
 
 | What | How | When |
 |------|-----|------|
-| **Known vulnerabilities in Go code** | `govulncheck`, against the Go vulnerability database. It reports only vulnerabilities in code polis can actually reach, and a reachable one refuses the deploy or release. Each Go module is scanned the way it is released (on its own, not through the development workspace) and under the Go toolchain that builds it, because the standard library's fixes arrive with the toolchain | Before every deploy of `polis.pub` and the discovery service, and before every release |
-| **Known vulnerabilities in the discovery service's dependencies** | `deno audit` against its lockfile | Before every discovery-service deploy, and before every release |
-| **Known vulnerabilities in the container images** | Grype, over the operating-system packages of the image actually built. The image is built first, scanned, and only then deployed, so what was scanned is what runs. A High or Critical finding with a fix available refuses the deploy; one with no fix yet is recorded | Before every deploy of `polis.pub` and the discovery service |
-| **Static security analysis of Go code** | `gosec`, through `golangci-lint`, both pinned like the scanners above. Any finding refuses the deploy or release until it is fixed or suppressed in the code with its reason beside it, including in code written before the check existed | Before every deploy of `polis.pub` and the discovery service, and before every release |
+| **Known vulnerabilities in Go code** | `govulncheck`, against the Go vulnerability database. It reports only vulnerabilities in code polis can actually reach, and a reachable one refuses the deploy or release. Each Go module is scanned the way it is released (on its own, not through the development workspace) and under the Go toolchain that builds it, because the standard library's fixes arrive with the toolchain | Before every deploy of `polis.pub` and the Discovery Service, and before every release |
+| **Known vulnerabilities in the Discovery Service's dependencies** | `deno audit` against its lockfile | Before every discovery-service deploy, and before every release |
+| **Known vulnerabilities in the container images** | Grype, over the operating-system packages of the image actually built. The image is built first, scanned, and only then deployed, so what was scanned is what runs. A High or Critical finding with a fix available refuses the deploy; one with no fix yet is recorded | Before every deploy of `polis.pub` and the Discovery Service |
+| **Static security analysis of Go code** | `gosec`, through `golangci-lint`, both pinned like the scanners above. Any finding refuses the deploy or release until it is fixed or suppressed in the code with its reason beside it, including in code written before the check existed | Before every deploy of `polis.pub` and the Discovery Service, and before every release |
 | **Fuzzing** | Go's native fuzzing, over every parser that reads bytes from another site: PQL queries, policy rules, the six signed JSON types and the blessing list, `.well-known/polis`, direct-message envelopes; and the agent sign-in server's anonymous inputs (client registration, authorize and token requests), checked never to register a redirect it must refuse, redirect anywhere the client did not register, or issue a token from nothing. A differential target checks that what a post or comment's signer signed is exactly what every verifier rebuilds, since a disagreement there is either authentic content reported as tampered or a forgery. A crash refuses the deploy or release | Briefly (seconds per target) before every deploy of `polis.pub` and before every release |
 | **Release binaries** | The built binaries are scanned too. A binary scan counts every vulnerable function linked in, called or not, so its result is recorded with the release rather than refusing it | Every release |
 | **Credentials** | `gitleaks`, with an allow-list in which every entry records why it is safe. It runs over each push of the development repository, and over the public tree before each release is published. On the public repository, GitHub's secret scanning with push protection refuses a push that contains a credential it recognises | Every push, and every release |
-| **A weekly re-scan** | The Go vulnerability check, the static analysis, the fuzz targets (longer, 30 seconds each) and the discovery service's dependency audit also run once a week on the development repository, so a vulnerability published against code that has not changed is found without waiting for the next deploy. On the public repository, GitHub's Dependabot alerts report a vulnerable Go dependency | Weekly, and as advisories are published |
+| **A weekly re-scan** | The Go vulnerability check, the static analysis, the fuzz targets (longer, 30 seconds each) and the Discovery Service's dependency audit also run once a week on the development repository, so a vulnerability published against code that has not changed is found without waiting for the next deploy. On the public repository, GitHub's Dependabot alerts report a vulnerable Go dependency | Weekly, and as advisories are published |
 
-**How versions are pinned.** Each Go module pins exact dependency versions, verified by checksum (`go.mod`, `go.sum`), and names the Go toolchain that builds it, so a build never silently uses an older or unpatched one. The discovery service's dependencies are locked (`deno.lock`) and installed with `--frozen`. The scanners themselves are pinned the same way. The container images `polis.pub` and the discovery service run are pinned by digest rather than by tag, on a supported base image release.
+**How versions are pinned.** Each Go module pins exact dependency versions, verified by checksum (`go.mod`, `go.sum`), and names the Go toolchain that builds it, so a build never silently uses an older or unpatched one. The Discovery Service's dependencies are locked (`deno.lock`) and installed with `--frozen`. The scanners themselves are pinned the same way. The container images `polis.pub` and the Discovery Service run are pinned by digest rather than by tag, on a supported base image release.
 
 **What this does not do.** A scan finds only vulnerabilities already in a database; it is not an audit. A fix reaches `polis.pub` only when it is deployed, and reaches a self-hosted site only when its owner upgrades: fixes go into the latest release only (see [SECURITY.md](SECURITY.md)). Release archives are published with SHA-256 checksums. From the first release that carries `checksums.txt.sig`, those checksums are **signed by the polis release key** (an SSH signature under the namespace `polis-release`), whose public half is published in the repository and pinned in the programs that download releases: the installer (`scripts/install.sh`), `polis-upgrade` and the code that fetches a remote instance's function build, each of which refuses a file the signed checksums do not name. A release made before then carries unsigned checksums, which show a download was not corrupted, not who built it. Each signed release also carries an SBOM (SPDX) per archive. The signature says who published a file, not how it was built: the build itself runs on the release machine and carries no build provenance.
 
@@ -1085,7 +1085,7 @@ today, and experimental). What it holds, and who can act through it:
 | **No identity-key pinning** | Clients fetch the key fresh on every verification, so a substituted `public_key` is trusted on first contact. A DM recipient's *messages* key is pinned on first use by the sender's site, with fingerprints to compare out of band (Section 8.8); on a hosted sender that check runs on the host's code, so a swap by the sender's own host is made harder and visible, not impossible ([dm-encryption.md](dm-encryption.md#key-substitution)) | TOFU (Trust On First Use) identity-key pinning, possibly anchored on the DS's first-seen key history. JUDGE's key-continuity monitoring (Section 8.10) is a partial mitigation today, alerting on unexpected key changes for hosted tenants. Self-signing the identity file does *not* help — its proof verifies against the same key the file declares |
 | **No forward secrecy** | Key compromise exposes all past signatures (though content is public anyway) | N/A for public content system |
 | **Unencrypted private keys** | Keys stored without password protection, so anything that can read the file — including every backup of it — can sign as the site | Optional passphrase encryption |
-| **No trusted timestamps** | Self-reported timestamps could be backdated or future-dated. A discovery service's witness countersignature records when that service saw a registration or key rotation ([witness spec](../../signet/spec/witness.md)), but only for what was registered with it, and nothing requires one | A timestamping authority |
+| **No trusted timestamps** | Self-reported timestamps could be backdated or future-dated. A Discovery Service's witness countersignature records when that service saw a registration or key rotation ([witness spec](../../signet/spec/witness.md)), but only for what was registered with it, and nothing requires one | A timestamping authority |
 | **Single key per site** | No key delegation or sub-keys. A person or program acting for a site signs with the site's one key, so a signature cannot show which of them acted. An operator can publish a signed registry of the separate actor sites it runs ([custody spec](../../signet/spec/custody.md)); that registry records expected actions and enforces nothing, and does not change what a signature made with a site's own key shows. A key a site grants to someone else, and can revoke, is not implemented | Delegated, revocable sub-keys; hierarchical key model |
 | **No content encryption for public types** | Public content (posts, comments) is unencrypted by design. Direct messages are end-to-end encrypted (NaCl box) and stored at rest as that same ciphertext. | Per-reader encryption for public content |
 | **No multi-signature** | No support for content requiring multiple signers | Multi-sig threshold signatures |
@@ -1105,7 +1105,7 @@ today, and experimental). What it holds, and who can act through it:
 `polis rotate-key` implements key rotation end to end:
 1. Generates a new Ed25519 keypair
 2. Signs a canonical rotation message with the **old** key, proving control of both keys
-3. Submits the rotation to the discovery service, which verifies the old-key transition signature, confirms the old key matches the site's current active key, and atomically records the new key in its versioned key history (emitting a signed `pub.polis.site.key_rotated` event)
+3. Submits the rotation to the Discovery Service, which verifies the old-key transition signature, confirms the old key matches the site's current active key, and atomically records the new key in its versioned key history (emitting a signed `pub.polis.site.key_rotated` event)
 4. Publishes the new public key at `.well-known/polis` and appends the handover to the site's `public_key_history`. No `.old` backup of the retired private key is written; it is held at `id_ed25519.prev` only from the install until the handover is recorded, so an interrupted rotation can be finished, and a rotation refuses to start from a key that is not the published chain head (judged by the private key on disk, so a crash midway through the install is finished, not mis-signed)
 
 Existing content is *not* re-signed. It stays verifiable because a verifier that fails against the current key resolves the retired key from the site's published key history ([key history](../../signet/spec/key-history.md)) — rotation moves identity forward without re-anchoring history. The retired key keeps verifying content that claims a time inside its window, whoever signs it (Section 7.2).
@@ -1123,7 +1123,7 @@ A revocation mechanism could use:
 
 ### DS Signature Verification ✅ (Implemented)
 
-The discovery service signs all query responses with its Ed25519 private key, and clients verify that envelope signature. Checking each stream event against its author's key was built too, then switched off, because most events carry the author's registration signature rather than one over the event; it is planned again as a setting. See Section 5 (Discovery Service Trust) and Section 7.4 for details.
+The Discovery Service signs all query responses with its Ed25519 private key, and clients verify that envelope signature. Checking each stream event against its author's key was built too, then switched off, because most events carry the author's registration signature rather than one over the event; it is planned again as a setting. See Section 5 (Discovery Service Trust) and Section 7.4 for details.
 
 Remaining future work:
 - **Certificate transparency for DS keys**: partly done. The service publishes its own key history, each handover signed by the key before it (Section 5); an append-only log others witness is not built
@@ -1159,18 +1159,18 @@ Integration with hardware security modules (HSMs) or hardware keys:
 
 | Date | Change |
 |------|--------|
-| 2026-12-22 | Sections 7.5, 7.30 and *Signature Domain Separation*: the discovery service takes an event once and acts in the order they were signed; it accepts only plain domain names and never connects to a private address; its own signatures' shared namespace is stated. Corrected: an unregister could never be replayed as an unpublish, which this page had said since 2026-12-18 |
-| 2026-12-22 | Section 7.5: registrations carry a signed time; the discovery service refuses one older than what its author did since, reads a site's name and email only from the site, and serves no registration signature on the stream |
-| 2026-12-22 | Section 8.11: the discovery service counts every per-domain write limit after the signature verifies, so unsigned requests can no longer spend a site's limits |
+| 2026-12-22 | Sections 7.5, 7.30 and *Signature Domain Separation*: the Discovery Service takes an event once and acts in the order they were signed; it accepts only plain domain names and never connects to a private address; its own signatures' shared namespace is stated. Corrected: an unregister could never be replayed as an unpublish, which this page had said since 2026-12-18 |
+| 2026-12-22 | Section 7.5: registrations carry a signed time; the Discovery Service refuses one older than what its author did since, reads a site's name and email only from the site, and serves no registration signature on the stream |
+| 2026-12-22 | Section 8.11: the Discovery Service counts every per-domain write limit after the signature verifies, so unsigned requests can no longer spend a site's limits |
 | 2026-12-21 | Section 8.15: a separate domain for user sites is described as the alternative considered, without named triggers |
 | 2026-12-19 | Section 8.11: every public route of a site's server has a per-client limit, the capability descriptor and enrolment included; sign-in and recovery refusals now carry `Retry-After` |
-| 2026-12-18 | Section 4: why the signed formats sharing the namespace `file` cannot be read as one another, the two exceptions (a content unregister and unpublish sign the same bytes; a signed query is not bound to its path), and that a new signed type takes its own namespace. Section 5: why the discovery service's key id sits outside its signature (a lookup hint that fails closed), and the service's own signed key history. Added 8.14 (browser security headers: HSTS preload, `Referrer-Policy`, `Permissions-Policy`; comment images shown as links) and 8.15 (tenants share `polis.pub`'s domain: why, the single control and what enforces it, what it does not cover, and what would force a separate user-site domain) |
+| 2026-12-18 | Section 4: why the signed formats sharing the namespace `file` cannot be read as one another, the two exceptions (a content unregister and unpublish sign the same bytes; a signed query is not bound to its path), and that a new signed type takes its own namespace. Section 5: why the Discovery Service's key id sits outside its signature (a lookup hint that fails closed), and the service's own signed key history. Added 8.14 (browser security headers: HSTS preload, `Referrer-Policy`, `Permissions-Policy`; comment images shown as links) and 8.15 (tenants share `polis.pub`'s domain: why, the single control and what enforces it, what it does not cover, and what would force a separate user-site domain) |
 | 2026-12-12 | Section 8.11: a login email's 6-digit code can be re-used, for 2 minutes after it signs someone in and within its 5 tries, but only by the page that used it: the page sends a random retry value with the code, and only a request carrying the same value is signed in again. A lost answer on a flaky network no longer strands the person, and to anyone else (someone who saw the code) it stays single-use; the emailed link stays single-use |
 | 2026-12-05 | The widget no longer makes an account: its inline signups are retired, so no site, key, discovery registration or follow exists before its email is confirmed, and a stranger signs up on polis.pub's front page (7.28) |
 | 2026-12-03 | Added 7.28 (a follow planted at signup): a follow at signup or sign-in is taken only from polis.pub's own page |
 | 2026-11-27 | Added 7.25 (server-side request forgery through a webhook or a check of a display website), 7.26 (forged or replayed webhooks) and 7.27 (a display website misusing its readers' tokens) |
 | 2026-11-24 | Sections 1 and 8.6: a key is made with the sign-in-only `POST /v1/agents/tokens`, not the retired `/api/keys` routes. Section 8.12: the installer verifies the signed checksums too |
-| 2026-11-24 | Sections 7.8, 7.13, 7.24, 8.11 and 8.13: the discovery service's and the site API's rate-limit numbers are stated once, in their API references, and linked from here rather than repeated |
+| 2026-11-24 | Sections 7.8, 7.13, 7.24, 8.11 and 8.13: the Discovery Service's and the site API's rate-limit numbers are stated once, in their API references, and linked from here rather than repeated |
 | 2026-11-24 | Section 8.13: an at-a-glance summary of what an agent can and cannot do, each threat against its controls (cross-referenced with 7.21–7.24 and 8.11), and what the operator can see; agent sign-in is on at `polis.pub` |
 | 2026-11-18 | Section 8.13: every change to the messages key (set or change the password, a fresh key, re-wrapping an earlier key) takes the owner's sign-in alone, never a token |
 | 2026-11-17 | Section 8.13: the owner-only actions are `/v1` operations, and three of them (downloading the site, making a token, rotating the key) take the owner's sign-in alone, never a token; `polis.pub` serves no download, only its verified export |
@@ -1188,7 +1188,7 @@ Integration with hardware security modules (HSMs) or hardware keys:
 | 2026-11-15 | Section 8.12: a weekly re-scan, Dependabot alerts, and secret scanning with push protection on the public repository |
 | 2026-11-14 | A scoped API key is a personal token presenting the owner's signed grant for one connection; requests check the grant is live and writes carry its marker (Section 1). Corrected Section 8.6, which said polis never writes the key file |
 | 2026-09-15 | The DS no longer decides blessings: comment registration is always pending, and the post author's own software (or a user agent under the author's grant) decides and signs. `thread-blessed` is resolved by the post author's site. Updated Sections 5, 7, 8.3, 9, 10 |
-| 2026-09-13 | Key-holder accuracy pass: the intro no longer says content is signed with "the author's" key or that the document covers "the entire polis system" — it documents the protocol and its reference implementation, and states that a signature proves the site's key, not who held it. Added **Key Custody** (Section 2) and **What a Signature Does Not Tell You** (Section 5); reworded the Section 4 verification outcomes and Section 8 authorship rows to name the key rather than the author. Section 7.2 now states that anyone holding a copy of a key can rotate first and that the discovery service accepts the first valid rotation. Split Section 7.12's "user responsibility" into what the protocol does and what a backup implies. Added the "a key is not bound to a person" limitation and reframed "single key per site" (Section 9). Corrected three statements made stale by later work: `did:web` and key history (Section 3), `following.json` signing (Section 5), and `.old` key backups (Section 10) |
+| 2026-09-13 | Key-holder accuracy pass: the intro no longer says content is signed with "the author's" key or that the document covers "the entire polis system" — it documents the protocol and its reference implementation, and states that a signature proves the site's key, not who held it. Added **Key Custody** (Section 2) and **What a Signature Does Not Tell You** (Section 5); reworded the Section 4 verification outcomes and Section 8 authorship rows to name the key rather than the author. Section 7.2 now states that anyone holding a copy of a key can rotate first and that the Discovery Service accepts the first valid rotation. Split Section 7.12's "user responsibility" into what the protocol does and what a backup implies. Added the "a key is not bound to a person" limitation and reframed "single key per site" (Section 9). Corrected three statements made stale by later work: `did:web` and key history (Section 3), `following.json` signing (Section 5), and `.old` key backups (Section 10) |
 | 2026-05-24 | Accuracy pass: removed the stale "no rate limiting" limitation and added Section 8.11 documenting the actual per-IP / per-domain / per-sender rate-limiting posture (DS, webapp, hosted, DM); marked the Key Rotation Protocol implemented (Section 10) and reflected `polis rotate-key` + DS-enforced transition signatures across attack vectors 7.2/7.3/7.8 and the key-revocation/pinning limitations; clarified that self-signing `.well-known/polis` does not mitigate key substitution (pinning / TOFU is the direction); removed the "public following lists" limitation (a by-design privacy property already documented in §8.4, not a security gap); credited DM index-preview encryption at rest across §7.16/§7.19/§8.8 (only structural routing metadata remains cleartext) |
 | 2026-03-27 | Added JUDGE automated verification system (Section 8.10): hourly cross-boundary verification covering HTTP content verification, DS attestation audit, key continuity monitoring, policy snapshots, index consistency, and cross-site comment verification. Updated Sections 9 (Known Limitations) and 10 (Future Considerations) to reference JUDGE capabilities |
 | 2026-03-23 | DS attestation signatures for autoblessed comments: DS signs autobless policy evaluation decisions, stored in blessing relationship signature field and stream event payload. Updated Sections 5, 7.4, 8.3, 9, 10 |
@@ -1204,4 +1204,4 @@ Integration with hardware security modules (HSMs) or hardware keys:
 
 If you find a security issue in polis, please report it responsibly. See the [security policy](SECURITY.md) for reporting instructions. Do not report security vulnerabilities through public GitHub issues.
 
-For questions about the security model, architecture discussions, or suggestions for improvements, open a discussion or reach out to the maintainers.
+polis has not been independently audited, and reviews are welcome. For questions about the security model or suggestions for improvements, [open an issue](https://github.com/polis-sites/polis/issues).

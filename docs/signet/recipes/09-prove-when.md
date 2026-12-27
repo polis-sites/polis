@@ -9,18 +9,18 @@ Every command on this page is run by the test suite.
 **The problem.** Everything a site signs carries dates the site wrote itself. You want to show that
 something existed **no later than** a certain moment — in a way the author could not have faked.
 
-**What makes it work.** When a site registers content with a discovery service, the service
+**What makes it work.** When a site registers content with a Discovery Service, the service
 **witnesses** it: it signs the exact bytes it saw and the time by its own clock, and the site
 publishes that countersignature beside the content. Spec: [witness](../spec/witness.md).
 
 ⛔ **Nothing ever requires a witness.** An artifact without one verifies exactly as it always did; a
 witness adds an independent date, and never takes anything away.
 
-The examples' discovery service is `ds.example`; on the public network it is `ds.polis.pub`.
+The examples' Discovery Service is `ds.example`; on the public network it is `ds.polis.pub`.
 
 ## Set up a registered site, and publish
 
-Registering once is what lets a discovery service witness your content. A hosted polis site is already
+Registering once is what lets a Discovery Service witness your content. A hosted polis site is already
 registered.
 
 ```bash
@@ -64,7 +64,7 @@ polis --json preview "$POST" \
 }
 ```
 
-`verified` means the witness's signature checks out against the key the discovery service publishes —
+`verified` means the witness's signature checks out against the key the Discovery Service publishes —
 fetched from the service the witness names, never from the witness itself. `earliest_binds: artifact`
 means it covers the whole signed post, frontmatter included.
 
@@ -121,7 +121,7 @@ polis --json validate https://alice.example \
 
 | It proves | It does not prove |
 |---|---|
-| a discovery service saw **these exact bytes** no later than `earliest_witnessed_at`, by its own clock | when they were written — only that they existed by then |
+| a Discovery Service saw **these exact bytes** no later than `earliest_witnessed_at`, by its own clock | when they were written — only that they existed by then |
 | the date is not the author's to choose | anything about the service's honesty — you are trusting its key and its clock, which is one party rather than none |
 | | that the content was not seen earlier somewhere else, or that nothing was left unregistered |
 

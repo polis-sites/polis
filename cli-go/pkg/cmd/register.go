@@ -12,11 +12,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/following"
 	"github.com/polis-sites/polis/cli-go/pkg/ops"
 	"github.com/polis-sites/polis/cli-go/pkg/projection"
 	"github.com/polis-sites/polis/cli-go/pkg/publish"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
 	"github.com/polis-sites/polis/cli-go/pkg/stream"
 	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
@@ -80,8 +82,47 @@ func handleRegister(args []string) {
 
 	client := discovery.NewClient(discoveryURL)
 
+	// Whether this is the site's first registration with this service, read
+	// before registering writes the marker.
+	first := !discovery.IsRegisteredLocally(storage.At(dir), discoveryURL)
+
 	// Register the site
 	handleSiteRegister(client, dir, domain, privKey, &display)
+
+	if offerWidget(storage.At(dir), first, !jsonOutput && isInteractive(), os.Stdin, os.Stderr) {
+		handleSiteSetThirdParty(dir, "widget", "on")
+		fmt.Println("[i] Publish your site again (deploy its files) for visitors to see Follow and reply.")
+	}
+}
+
+// offerWidget is register's offer of polis.pub's widget, made once: on a site
+// that starts with it off (`polis init`, site.InitOptions.WidgetOff), at its
+// first registration with a discovery service, which is when a comment or
+// follow made through the widget can first reach the owner. At a terminal it
+// asks, nothing pre-selected, and reports true for a yes; with nobody to ask
+// it says how to turn the widget on. A site that never chose (absent: on), or
+// one turned on, is told nothing.
+func offerWidget(site storage.Site, first, interactive bool, in io.Reader, out io.Writer) bool {
+	reg, err := bundle.LoadRegistry(site)
+	if err != nil || reg.Widget != "off" || !first {
+		return false
+	}
+	const how = "polis site set widget on"
+	if !interactive {
+		fmt.Fprintf(out, "[i] Your pages load nothing from polis.pub, so visitors can't follow you or reply from them. To add Follow and reply, run: %s\n", how)
+		return false
+	}
+	fmt.Fprintf(out, "Your pages load nothing from polis.pub, so visitors can't follow you or reply from them.\n"+
+		"Follow and reply come from polis.pub's widget: each page would load https://polis.pub/widget-%s.js,\n"+
+		"pinned by an integrity hash so a changed file does not run.\n"+
+		"Turn on Follow and reply? (y/n) ", render.WidgetVersion)
+	line, _ := bufio.NewReader(in).ReadString('\n')
+	switch strings.ToLower(strings.TrimSpace(line)) {
+	case "y", "yes":
+		return true
+	}
+	fmt.Fprintf(out, "[i] Left off. To turn it on later, run: %s\n", how)
+	return false
 }
 
 // confirmRegisterDespiteDisplay decides whether register goes ahead after the
@@ -180,6 +221,7 @@ func handleSiteRegister(client *discovery.Client, dir, domain string, privKey []
 			"registry_url":       result.RegistryURL,
 			"reconciled_follows": reconciledFollows,
 			"display_check":      display,
+			"widget":             widgetState(storage.At(dir)),
 		})
 	} else {
 		fmt.Printf("Site registered: %s\n", domain)
@@ -286,4 +328,13 @@ func confirmUnregister(domain string, force bool, in io.Reader) (bool, error) {
 	fmt.Printf("Are you sure you want to unregister %s? (type 'yes' to confirm) ", domain)
 	line, _ := bufio.NewReader(in).ReadString('\n')
 	return strings.TrimSpace(line) == "yes", nil
+}
+
+// widgetState is "on" or "off": whether the site's pages carry polis.pub's
+// widget, as register's JSON answer says it.
+func widgetState(site storage.Site) string {
+	if bundle.LoadThirdParty(site).WidgetOn(resolvedDiscoveryURL() == "") {
+		return "on"
+	}
+	return "off"
 }

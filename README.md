@@ -32,7 +32,7 @@ To start posting without an install, sign up at [polis.pub](https://polis.pub). 
 **1. Make it**
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/polis-sites/polis/main/scripts/install.sh | bash   # checks the release signature against a pinned key
 export PATH="$HOME/.local/bin:$PATH"                        # where the installer puts polis
 
 mkdir my-site && cd my-site
@@ -56,8 +56,12 @@ git push -u origin main
 
 # Once the site is live: check it from outside, then join the network
 polis validate https://YOUR-NAME.github.io
-polis register
+polis register                                              # asks whether visitors get Follow and reply
 ```
+
+Your pages load nothing from polis.pub until you say yes there. Follow and reply come from polis.pub's widget, a script
+pinned by an integrity hash ([what your site contacts](docs/general/guides/self-hosting.md#what-your-site-contacts-by-default)).
+If you turn it on, commit and push again.
 
 **3. Open the app**
 
@@ -159,7 +163,7 @@ Each row ends with something live to fetch. `polis validate <url>` checks the si
 | **Direct messaging** | end-to-end encrypted to the recipient's messages key, and delivered to the recipient's own server ([DM encryption](docs/general/security/dm-encryption.md)) | [a published messages key](https://vdibart.polis.pub/.well-known/polis) (`public_key_messages`) |
 | **Content rendering** | shapes for how a site is laid out, themes for how it looks ([themes](docs/general/concepts/themes.md)) | [a site's theme values](https://vdibart.polis.pub/site/v5.json) |
 | **Content policies** | your rules for who may reach you and what you accept ([policy grammar](docs/general/reference/policy-grammar.md)) | [a site's public rules](https://vdibart.polis.pub/policies/rules.jsonl) |
-| **Provenance** | a site's history of every key it has held, so what it signed before a key change still verifies ([key history](docs/signet/spec/key-history.md)) | `polis validate https://polis.polis.pub` verifies its older attestations against a key it has since retired ([run it in your browser](https://validate.polis.pub/?url=https://polis.polis.pub)) |
+| **Provenance** | a site's history of every key it has held, so what it signed before a key change still verifies ([key history](docs/signet/spec/key-history.md)) | `polis validate https://polis.polis.pub` verifies its older attestations against a key it has since retired ([check one in your browser](https://validate.polis.pub/?url=https://polis.polis.pub/content/pub.polis.core/attestation/20260913T020718Z-411630ed319bf4db.json)) |
 | **Attestation** | signed statements one site makes about another, checkable by anyone ([attestations](docs/signet/spec/attestation.md)) | `polis actor verify` on [a custody statement](https://polis.polis.pub/content/pub.polis.core/attestation/20261218T221018Z-7b0a05389654ceb9.json) |
 | **Attribution** | an act your agent makes is marked as the agent's inside the signature, citing the grant you gave it ([delegation](docs/signet/spec/delegation.md)) | the `agent:` and `grant:` lines of [a post an agent wrote](https://vdibart.polis.pub/content/pub.polis.core/post/20261219/polis-speaks-rss.md) |
 | **Licence and terms** | your signed terms for search, AI training and reuse, published where crawlers look ([licence](docs/signet/spec/license.md)) | [a site's terms](https://vdibart.polis.pub/license) and [its robots.txt](https://vdibart.polis.pub/robots.txt) |

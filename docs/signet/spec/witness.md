@@ -2,7 +2,7 @@
 
 *for implementers, including anyone writing a second implementation*
 
-*For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Developers](../../README.md#building-on-polis) — *About* [Identity](../../general/README.md#identity) — *Kind* [Spec](../../README.md#kinds-of-page) — *Component* [Discovery service](../../ds/README.md) — *Code* [`cli-go/pkg/discovery/witness.go`](../../../cli-go/pkg/discovery/witness.go) — *See also* [recipe](../recipes/09-prove-when.md)
+*For* [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Developers](../../README.md#building-on-polis) — *About* [Identity](../../general/README.md#identity) — *Kind* [Spec](../../README.md#kinds-of-page) — *Component* [Discovery Service](../../ds/README.md) — *Code* [`cli-go/pkg/discovery/witness.go`](../../../cli-go/pkg/discovery/witness.go) — *See also* [recipe](../recipes/09-prove-when.md)
 
 **Lives in:** discovery-service responses · `.well-known/polis` → `witnesses` (content) · `public_key_history[].witnesses` (rotations)
 
@@ -10,7 +10,7 @@
 
 ## 1 What a witness is
 
-A discovery service (DS) already verifies what it is shown: a site's registration, a post's
+A Discovery Service (DS) already verifies what it is shown: a site's registration, a post's
 signature, a key rotation's handover. A **witness** is the DS signing what it saw, so the observation
 can travel with the thing observed instead of living in the DS's database:
 
@@ -171,7 +171,7 @@ Go: `cli-go/pkg/discovery/dskeyhistory.go` (`DSKeyHistory.Verify`, and `DSKeys`,
 | **Key handover** (`transition_sig` in its key history) | its move from one signing key to the next | §2, *The DS's own key history*; namespace `pub.polis.ds.key-handover` | the DS's `.well-known/polis` |
 | ⭐ **Witness** | an **observation**: a content registration, a key rotation, a post author's blessing decision, or a site announcing it branched | §4 | carried by the site beside the thing witnessed (§5); a decision's, on its stream event (§4.1); a branch's, kept by the announcing site (§4.2) |
 
-⚠️ **The autobless decision is no longer made.** A discovery service records blessing requests and decides
+⚠️ **The autobless decision is no longer made.** A Discovery Service records blessing requests and decides
 nothing for a user: the post author's own software decides and signs ([delegation](delegation.md) §7).
 **The canonical form above stays specified, and verifiers keep checking it,** because every event that
 carries one is still on the stream and must keep verifying. Nothing produces a new one.
@@ -441,7 +441,7 @@ These are facts to report, never gates:
   minutes from its own clock, so a verified witness more than five minutes from the entry's
   `valid_from` cannot describe that moment.
 
-## 8 The discovery service's side, stated honestly
+## 8 The Discovery Service's side, stated honestly
 
 ### What the DS keeps
 
@@ -472,7 +472,7 @@ together:
 
 - **nothing fails** without a witness — an unwitnessed artifact is a weaker claim, not an invalid one;
 - **a self-hoster can register too** — witnessing is not a hosted privilege;
-- **the format allows more than one discovery service** — the set is a list, so in principle the
+- **the format allows more than one Discovery Service** — the set is a list, so in principle the
   gradient is not one party's to control. ⚠️ In practice it is today: one DS exists
   (`ds.polis.pub`), and a site registers with exactly one. Several are an aspiration with no
   design yet; that needs people wanting it, now that the DS's source is open.
@@ -486,7 +486,7 @@ operator's own DS constrains nothing the operator does.
 
 What a witness buys is the same thing custody buys: an honest operator is checkable, and a dishonest
 one leaves a record that can be contradicted. The mitigation is the one above — **more than one
-discovery service**, whose witnesses no single operator can issue. That mitigation does not exist
+Discovery Service**, whose witnesses no single operator can issue. That mitigation does not exist
 yet: there is one DS, and a site registers with one.
 
 ## 9 What this is not

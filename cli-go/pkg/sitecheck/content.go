@@ -156,6 +156,9 @@ type Frontmatter struct {
 	Signature      string
 	CurrentVersion string
 
+	// Title is the artifact's title, unquoted; for display only.
+	Title string
+
 	// Published is the artifact's first claimed signing time. It is INSIDE the
 	// signature for both posts and comments, and it is the last of the claims a
 	// verifier asks the key history about (SigningClaims) — self-reported, so it
@@ -283,6 +286,8 @@ func ParseFrontmatter(content string) (*Frontmatter, string, error) {
 				fm.Signature = value
 			case "current-version":
 				fm.CurrentVersion = value
+			case "title":
+				fm.Title = unquoteTitle(value)
 			case "published":
 				fm.Published = value
 			case "type":

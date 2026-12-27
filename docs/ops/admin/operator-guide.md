@@ -131,8 +131,8 @@ boot).
 | The owner's switch (`POST /v1/agents/rosie`) | ✅ works — saves the tenant's choice and says *"has not started yet"* | ✅ works |
 | Catch-up | — | each tenant whose grant has not had its pass is loaded and woken, 2 s apart, and decides requests left pending (≤ 30 days, ≤ 200) |
 
-⛔ **The switch goes on only after the discovery service understands the marker.** A marked relationship
-request sent to a discovery service that predates the marker fails verification (401).
+⛔ **The switch goes on only after the Discovery Service understands the marker.** A marked relationship
+request sent to a Discovery Service that predates the marker fails verification (401).
 
 ⚠️ **Switching it on changes every tenant's identity document once.** The pass writes an `agents` pointer
 into each tenant's `.well-known/polis`, so the integrity actors see one change per tenant and re-baseline.
@@ -236,7 +236,7 @@ it.** A tenant cannot decline the operational baseline. *"Leave"* is an answer; 
 `polis-hosted` declares. ⚠️ Actors now have identities of their own and Judge signs as itself — but
 Judge never uses a tenant's key, so that does not make any deployment `co-signed`.
 
-**What a discovery service records against it.** Every event it accepts carries `signed_by`,
+**What a Discovery Service records against it.** Every event it accepts carries `signed_by`,
 `principal` and `authority` (`self` · a grant URL · `none` · `withdrawn` · `unknown`). Under
 `as-tenant`, what you sign with a tenant's key records `authority: self` — accurate, and exactly why the
 declaration matters: **the tenant is the only one who knows which of those she made**, and
@@ -487,5 +487,5 @@ deciding anything.**
 
 ⚠️ **The last row is the one most likely to be misread.** A DS block is an **indexing** decision, and
 if you also run the hosting, it is not the same action as suspending the account. **Decide which one
-you mean.** The discovery service's side is its operator policy model — see
+you mean.** The Discovery Service's side is its operator policy model — see
 [Admin API](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md#admin-api).

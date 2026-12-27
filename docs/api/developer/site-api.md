@@ -34,7 +34,7 @@ The site operations this page used to write up, and the operation that does each
 
 | Was | Now | Notes |
 |---|---|---|
-| `GET /api/status` | `GET /v1/site/status` | the discovery service listing and publish state |
+| `GET /api/status` | `GET /v1/site/status` | the Discovery Service listing and publish state |
 | `GET /api/settings` | `GET /v1/site`, `GET /v1/site/tokens`, `GET /v1/agents/rosie` | the site's facts, its design tokens, its agent |
 | `POST /api/settings/avatar` · `/author-name` · `/theme` | `POST /v1/site/avatar` · `/name` · `/theme` | |
 | `GET, POST /api/settings/rosie` | `GET, POST /v1/agents/rosie` | |
@@ -109,7 +109,7 @@ an `assumed` member (`{"host": "plain-files", "basis": "guess"|"choice"}`) sayin
 is served as the host serves any file, so expect no particular `Content-Type`. A site with no descriptor is unknown.
 
 `/v1/wake`
-(the discovery service asking a site to sync) and a message delivered by another site (`dm.deliver`, a signed
+(the Discovery Service asking a site to sync) and a message delivered by another site (`dm.deliver`, a signed
 request) are site-to-site calls, not the owner's.
 
 ### The signed-in visitor's nav (polis.pub)

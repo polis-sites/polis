@@ -118,8 +118,8 @@ polis validate https://YOUR-NAME.github.io                          # 0 failed
 ```
 
 **Next posts:** `polis post next.md`, then `git add . && git commit -m "…" && git push`.
-**Optional:** `polis register` joins the discovery service. Until you do, nobody's comments reach you, your posts don't
-show in most followers' feeds, and your own comments don't reach the people you reply to. A site works without it: [what works without a discovery service](../concepts/without-a-discovery-service.md).
+**Optional:** `polis register` joins the Discovery Service. Until you do, nobody's comments reach you, your posts don't
+show in most followers' feeds, and your own comments don't reach the people you reply to. A site works without it: [what works without a Discovery Service](../concepts/without-a-discovery-service.md).
 
 **Your key** is `.polis/keys/id_ed25519` on this computer. It is never in the repository; check
 `https://YOUR-NAME.github.io/.polis/keys/id_ed25519` answers 404.

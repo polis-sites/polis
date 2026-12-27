@@ -160,7 +160,7 @@ Registering an actor produces three things, and they are not redundant:
 | Artifact | Lifetime | Job |
 |---|---|---|
 | **The file** on the operator's site | current state | ⭐ *what is true NOW* — **one `curl`** |
-| **`pub.polis.attestation.agent-disclosure`**, one per actor | ⭐ **permanent** | *what was claimed, and when* — survives the discovery service's 90-day prune |
+| **`pub.polis.attestation.agent-disclosure`**, one per actor | ⭐ **permanent** | *what was claimed, and when* — survives the Discovery Service's 90-day prune |
 | **`pub.polis.actor.registered`** in the event stream | ⚠️ **90 days** | ⭐ **DELIVERY** — it tells people who were not looking |
 
 ⭐ **This is `current` + `history` again**, the `public_key` / `public_key_history` shape applied to a
@@ -170,7 +170,7 @@ different fact. And it is Law 1: signed → portable and permanent; a delivery m
 
 1. ⛔ **THE EVENT IS NOT AUTHORITATIVE.** Its payload carries `target_domain` and a `registry_url`
    **pointer**, never the entry's contents. A consumer that trusts the announcement instead of
-   fetching the file has made the discovery service a **gate**; it is a **witness**. The event says
+   fetching the file has made the Discovery Service a **gate**; it is a **witness**. The event says
    *"go look"*. The file says what is true.
 2. ⛔ **A REMOVAL MUST ISSUE A WITHDRAWAL.** Deleting an entry without a
    `pub.polis.attestation.withdrawal` leaves a live disclosure for an actor the file no longer
@@ -182,8 +182,8 @@ different fact. And it is Law 1: signed → portable and permanent; a delivery m
 
 ⚠️ **The stream event's `actor` column is ALWAYS the OPERATOR**, never the actor being registered,
 because the claim is the operator's. The subject is `payload.target_domain`. ⛔ **The obvious later
-"fix" of putting the registered actor in the `actor` column is a correctness bug**: the discovery
-service verifies the signature against the named domain's published key, so such an event is rejected.
+"fix" of putting the registered actor in the `actor` column is a correctness bug**: the Discovery
+Service verifies the signature against the named domain's published key, so such an event is rejected.
 
 ⚠️ **`actor`, not `agent`.** There will be two kinds of agent registration — an operator registering
 its system actor (this page) and a tenant granting authority to their AI agent (delegation) — and
@@ -263,7 +263,7 @@ actors*, and it is a defined state rather than a gap.
 ## 7 ⭐ How a stranger checks — with nothing but `curl` and a signature verifier
 
 **This is the whole point of §2, so it has to be exact.** Nothing below needs the operator's logs,
-the discovery service, or any polis software beyond an Ed25519/SSHSIG verifier.
+the Discovery Service, or any polis software beyond an Ed25519/SSHSIG verifier.
 
 Given an action signed by `judge.example` that you want to evaluate:
 
@@ -522,9 +522,9 @@ the withdrawal against the issuer's key, and check it names this record's URL an
 ⚠️ **Its absence proves nothing** — whoever can write the file can remove it, and that is the party
 holding the key — so a reader that needs to know still looks through the issuer's withdrawals.
 
-### 12.4 What a discovery service records
+### 12.4 What a Discovery Service records
 
-A discovery service that follows this section records **three facts** on every event it accepts:
+A Discovery Service that follows this section records **three facts** on every event it accepts:
 
 ```
 signed_by:  the domain whose published key the event's signature verified against
@@ -554,7 +554,7 @@ authority:  self | <custody grant URL> | none | withdrawn | unknown
 - ⚠️ **Auto-blessing — historical only.** The reference service once auto-blessed comments under the
   post author's published policy, signing the decision with its own key (`auto_blessed: true` and a
   `ds_attestation` in the `pub.polis.comment.blessing.granted` payload). It no longer does: a
-  discovery service records the request and **never decides a blessing for a user**, and every
+  Discovery Service records the request and **never decides a blessing for a user**, and every
   `blessing.granted` event is now signed by the post author — `authority: self`, including the ones a
   user agent decides ([delegation](delegation.md) §7). Older auto-bless events carry no provenance
   fields at all (*not recorded*), and the service never wrote an `authority: none` row for one.
@@ -579,10 +579,10 @@ It answers three plain questions:
 |---|---|---|
 | **What does this helper do?** | the operator's `custody` declarations about her | ⭐ **the operator's key** |
 | **What did I allow?** | her own `custody-grant` records, withdrawals followed | ⭐ **her key** |
-| **Who did this?** | her events at a discovery service, with `signed_by`, `authority` and a user agent's marker (`agent`, `grant`), so an act her agent signed with her key is not counted as hers | ⚠️ **nothing — the service's own recording** |
+| **Who did this?** | her events at a Discovery Service, with `signed_by`, `authority` and a user agent's marker (`agent`, `grant`), so an act her agent signed with her key is not counted as hers | ⚠️ **nothing — the service's own recording** |
 
 Without `--operator`, the declarations read are those of the operator her newest standing `custody-grant`
-names, else those of the newest operator the discovery service names as having registered a `custody`
+names, else those of the newest operator the Discovery Service names as having registered a `custody`
 declaration about her. ⚠️ **The service's answer is discovery, not proof:** it only says where to look,
 and the declaration is read from that operator's site and verified against that operator's key as before.
 
@@ -591,12 +591,12 @@ only she knows which. If it declares `co-signed`, **something signed only with h
 do herself contradicts the declaration** — and that contradiction is the whole point of having one.
 
 ⛔ **State the independence exactly, never more.** On a hosted deployment the operator runs the site
-**and** may run the discovery service, so every byte this reads could be **withheld**. What it cannot
+**and** may run the Discovery Service, so every byte this reads could be **withheld**. What it cannot
 do is **forge** a declaration or grant that passes, because each is checked against a key fetched from
 the site that signed it. **The verification is independent; the data source is not.** And the event
 list is not re-verified at all.
 
-⚠️ **A discovery service's stream holds recent events** (about 90 days on the reference service), so
+⚠️ **A Discovery Service's stream holds recent events** (about 90 days on the reference service), so
 *"Who did this?"* is a recent window, not a full history.
 
 The check compares nothing automatically: its only **findings** are records whose signatures do not

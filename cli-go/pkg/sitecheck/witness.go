@@ -416,7 +416,7 @@ func reportKeyHistoryWitness(r *Report, block *site.KeyHistoryBlock, domain stri
 		}
 		r.passNoting(id, FamilyIdentity, detail, len(block.Keys()), findings...)
 	case rw.witnessed > 0:
-		r.passNoting(id, FamilyIdentity,
+		r.passWithout(AbsentRecord, id, FamilyIdentity,
 			fmt.Sprintf("%d of %d rotation(s) carry a verified discovery-service witness. A witness dates a rotation the chain records; it cannot reveal one the chain omits, and the comparison with a discovery service's own record did not run: %s.", rw.witnessed, rw.rotations, recordNotRun),
 			rw.rotations, findings...)
 	default:
@@ -668,6 +668,11 @@ func reportArtifactWitness(r *Report, f *site.WitnessFile, unavailable, artifact
 		r.fail(id, FamilyContent, detail, 1)
 	case WitnessUnverifiable:
 		r.na(id, FamilyContent, detail)
+	case WitnessUnwitnessed:
+		r.passWithout(AbsentWitness, id, FamilyContent, detail, 1)
+	case WitnessWitnessed:
+		r.facts.witnessedAt = w.EarliestWitnessedAt
+		r.pass(id, FamilyContent, detail, 1)
 	default:
 		r.pass(id, FamilyContent, detail, 1)
 	}

@@ -114,15 +114,16 @@ or in the code; the search limit on 2026-12-23.
   with the command line, or with `polis serve` on your own computer, and push.
 - **It can't receive direct messages.** A message is delivered by posting it to the recipient's own server, and a static
   host can't answer that. You can still send one from the command line.
-- **It isn't registered** with the discovery service (it isn't in the polis directory), and while it isn't, **nobody's
-  comments reach it**: the discovery service refuses a comment on a site it doesn't know. Comments are on their writers'
+- **It isn't registered** with the Discovery Service (it isn't in the polis directory), and while it isn't, **nobody's
+  comments reach it**: the Discovery Service refuses a comment on a site it doesn't know. Comments are on their writers'
   own sites either way.
 - **Its posts don't reach most followers' feeds while it isn't registered.** Anyone can follow it, since the follow is in
-  their own signed file, but a feed built from the discovery service only shows registered sites. A reader set up
+  their own signed file, but a feed built from the Discovery Service only shows registered sites. A reader set up
   without one (`DISCOVERY_SERVICE_URL=none`) reads it directly.
 - **It must be at the root of its address**: `YOUR-NAME.github.io` or a domain of your own, never a path under it.
-- **Its pages ask others for two things**: polis.pub for its comment-and-follow widget, and, on the following page, each
-  followed site for its latest post. `polis site set widget off` and `polis site set following-latest off` turn them off
+- **Its pages can ask others for two things**: polis.pub for its comment-and-follow widget, once it is on (a site
+  `polis init` makes starts with it off, and `polis register` offers to turn it on), and, on the following page, each
+  followed site for its latest post. `polis site set widget on|off` and `polis site set following-latest off` choose
   ([the command reference](../../cli/user/command-reference.md#polis-site)).
 
 **What lifts each one:**

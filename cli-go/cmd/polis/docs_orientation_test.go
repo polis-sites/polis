@@ -37,10 +37,10 @@ var noOrientationLine = map[string]string{
 	"docs/general/vision.md":                   "an essay, not a page in any door",
 	"docs/general/security/SECURITY.md":        "a policy GitHub renders specially",
 	"docs/ds/developer/storage-adapter.md":     "tombstone",
-	"docs/ds/developer/api-reference.md":       "forwards: the page is in the discovery service's repository",
-	"docs/ds/developer/pql-json-api.md":        "forwards: the page is in the discovery service's repository",
-	"docs/ds/admin/configuration.md":           "forwards: the page is in the discovery service's repository",
-	"docs/ds/admin/deployment.md":              "forwards: the page is in the discovery service's repository",
+	"docs/ds/developer/api-reference.md":       "forwards: the page is in the Discovery Service's repository",
+	"docs/ds/developer/pql-json-api.md":        "forwards: the page is in the Discovery Service's repository",
+	"docs/ds/admin/configuration.md":           "forwards: the page is in the Discovery Service's repository",
+	"docs/ds/admin/deployment.md":              "forwards: the page is in the Discovery Service's repository",
 	"docs/webapp/designer/README.md":           "tombstone",
 	"docs/webapp/designer/components.md":       "tombstone",
 	"docs/general/concepts/infinity-stream.md": "tombstone",
@@ -88,7 +88,7 @@ var (
 	components = map[string]string{
 		"CLI":               "docs/cli/README.md",
 		"Webapp":            "docs/webapp/README.md",
-		"Discovery service": "docs/ds/README.md",
+		"Discovery Service": "docs/ds/README.md",
 		"Hosted service":    "docs/ops/README.md",
 	}
 	seeAlsoLabels = map[string]bool{"concept": true, "spec": true, "reference": true, "guide": true, "recipe": true, "tour": true}

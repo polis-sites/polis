@@ -34,7 +34,7 @@ All core packages live in `cli-go/pkg/`. Grouped by concern:
 | `seen/` | How far the owner has seen each section of their app (one time per section) |
 | `navshortcut/` | The owner's nav shortcuts: buttons that each open one PQL sentence |
 | **Discovery / remote** | |
-| `discovery/` | HTTP client for discovery service endpoints |
+| `discovery/` | HTTP client for Discovery Service endpoints |
 | `following/` | `following.json` management |
 | `feed/` | Feed aggregation + cache (JSONL cache, read tracking, staleness) |
 | `notification/` | Local notification CRUD |
@@ -44,7 +44,7 @@ All core packages live in `cli-go/pkg/`. Grouped by concern:
 | `clone/` | Remote site cloning |
 | `cache/` | Isolated, non-canonical local mirrors of foreign content (the verified copy of a blessed comment) |
 | `httppool/` | Shared outbound HTTP client / pooling |
-| `announce/` | Telling the discovery service what the site just did, without being held by it: a bounded wait, and a list of what it is still owed |
+| `announce/` | Telling the Discovery Service what the site just did, without being held by it: a bounded wait, and a list of what it is still owed |
 | `netguard/` | An HTTP client for fetching addresses someone else chose, refusing the server's own network |
 | `sitelatest/` | A cache of each polis site's latest post, as the site itself says |
 | `resolve/` | URL → canonical handle/site resolution |
@@ -54,7 +54,7 @@ All core packages live in `cli-go/pkg/`. Grouped by concern:
 | `theme/` | Theme template loading |
 | `snippet/` | Snippet file management |
 | `bundle/` | Bundle loading, registry, fixture install (`pub.polis.core`) |
-| `pql/` | PQL sentence parsing and composition: the site's parser, behind `/pql/<sentence>` and `/v1/query` (the discovery service's TypeScript parser is its sibling; both pass one golden corpus) |
+| `pql/` | PQL sentence parsing and composition: the site's parser, behind `/pql/<sentence>` and `/v1/query` (the Discovery Service's TypeScript parser is its sibling; both pass one golden corpus) |
 | `sitemap/` | Sitemap generation |
 | `webfont/` | polis's own copy of every font its pages draw in (the v5 font catalog, and polis.pub's own pages' families), each with its licence; a site serves its theme's families itself from `/fonts/` |
 | `atom/` | Atom serialisation of a v5 site's `feed.xml` (what goes in it is the renderer's) |
@@ -97,8 +97,8 @@ All core packages live in `cli-go/pkg/`. Grouped by concern:
 | **Background actors** (run by the hosted service, `webapp/internal/hosted`, and by the standalone `webapp/cmd/patrol`, `cmd/medic` and `cmd/tailor` binaries) | |
 | `patrol/` | Patrol — local integrity checks on tenant sites (keys, permissions, signatures, hashes) |
 | `medic/` | Medic — safe, reversible fixes for what Patrol finds |
-| `judge/` | Judge — cross-boundary verification (what a site publishes vs. what the discovery service witnessed) |
-| `clerk/` | Clerk — state-parity measurement between a tenant's files and the discovery service's event log |
+| `judge/` | Judge — cross-boundary verification (what a site publishes vs. what the Discovery Service witnessed) |
+| `clerk/` | Clerk — state-parity measurement between a tenant's files and the Discovery Service's event log |
 | `chaplain/` | Chaplain — reconciliation repairs for what Clerk measures |
 | `agent/` | Rosie as the user's agent — grants, the in-signature marker, and her decisions |
 | `cache/upkeep/` | The cache-upkeep sweep Medic runs daily on hosted — reconcile, re-verify and garbage-collect local caches (was `rosie/`) |

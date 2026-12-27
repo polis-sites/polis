@@ -41,7 +41,7 @@ That one address is the one to:
   strings. A reader MUST NOT deduplicate on a rendered page URL or a title.
 - **cache under.** A copy of someone else's object (a blessed comment, a feed item) MUST be keyed by this address.
 - **fetch to verify.** It serves the signed bytes. A rendered page does not carry them.
-- **register, witness and cite.** The discovery service records an object under this address, a site's witness set is
+- **register, witness and cite.** The Discovery Service records an object under this address, a site's witness set is
   keyed by it ([witnesses](../signet/spec/witness.md)). Tags and attestations SHOULD name their targets by it; a
   blessing list holds older forms too ([attestation](../signet/spec/attestation.md#the-signed-blessing-list)).
 

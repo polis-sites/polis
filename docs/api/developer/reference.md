@@ -108,9 +108,9 @@ sites it follows; `all profiles from my network` lists the owner's followers too
 
 `all activity about me` is the owner's own activity, newest first, from the site's notifications: who followed or
 unfollowed them, who commented on their posts or asked for a blessing, and who blessed or turned away their
-comments. The site's own sync records these from the discovery service's events as they arrive, and keeps the
+comments. The site's own sync records these from the Discovery Service's events as they arrive, and keeps the
 newest 500. A followed author publishing is in `all posts from my network` instead. It needs the `notify` scope.
-Any other `about` is served by the discovery service's own `/pql/`.
+Any other `about` is served by the Discovery Service's own `/pql/`.
 
 When a request needs several scopes (a counts list, `new_for`), the token must carry every one of them.
 
@@ -122,10 +122,10 @@ the list. The owner's own content, and comments waiting for a blessing, are neve
 owner has seen that section up to ([What the owner has seen](#what-the-owner-has-seen)); in a section never marked,
 everything is new. `only_new=1` keeps only the new items. Both need the `read` scope, and neither clears anything.
 
-`all comments from all polis to bless` lists every comment waiting for the owner's blessing, from the discovery
-service's pending list, however old and whoever wrote it. Anyone may ask: blessing decides who is notified (the post
+`all comments from all polis to bless` lists every comment waiting for the owner's blessing, from the Discovery
+Service's pending list, however old and whoever wrote it. Anyone may ask: blessing decides who is notified (the post
 author) and what the author's page shows, not who may ask which comments are waiting. Asked of the author's own site by anyone but the
-author, it is empty, because the author's site strips unblessed comments about its own posts; the discovery service
+author, it is empty, because the author's site strips unblessed comments about its own posts; the Discovery Service
 answers in full. See [who you ask decides what you see](../../general/concepts/content-types.md#what-blessing-does-and-why-the-answer-depends-on-who-you-ask).
 
 ## The site: its facts and settings
@@ -154,7 +154,7 @@ The settings an owner changes in their app are operations under `/v1/site`, each
 A site may be shown by a website its owner builds (a *remote projection*: the website reads the site's published
 files and renders them its own way). Authorising one makes it provably the owner's display: the website serves
 `/.well-known/polis-projection` naming the site, and the site signs a `pub.polis.attestation.projection` record
-naming the website, registered with the discovery service, which witnesses it. Both formats are in the attestation
+naming the website, registered with the Discovery Service, which witnesses it. Both formats are in the attestation
 spec, §4.2. While a website is authorised, the site's post pages live there: polis.pub serves none and answers a
 request for one with one permanent redirect (308) straight to the post's address on the website (its own path, or
 `/posts/<date>/<slug>.html`). A post's address is `page_path` in a post's answer when it has a chosen path, and `/posts/<date>/<slug>.html` when `page_path` is empty; an address a post moved away from
@@ -167,11 +167,11 @@ answers one permanent redirect to where it is now, on every instance.
 | `POST /v1/site/projections` | `{"domain"}`: checks again and, only if the website names the site, signs and registers the record. Its answer carries `site_check` and `warnings` (below) | owner only |
 | `POST /v1/site/projections/remove` | `{"domain"}`: signs a withdrawal; nothing is deleted | owner only |
 
-A website is not a polis site, so check and add also ask the discovery service whether the website's domain, or its
-`www.` twin, is registered as a polis site of its own (the discovery service's `GET /v1/sites/check`), which would list the owner twice.
+A website is not a polis site, so check and add also ask the Discovery Service whether the website's domain, or its
+`www.` twin, is registered as a polis site of its own (the Discovery Service's `GET /v1/sites/check`), which would list the owner twice.
 `site_check` is `{"ran", "domains", "warning", "problem"}`: `domains` are the registered sites found, `warning` says
 so and how that registration is removed (a signed `polis unregister` from the instance holding its key), and
-`problem` says the check could not run (no discovery service, or it did not answer). An add's `warnings` repeats
+`problem` says the check could not run (no Discovery Service, or it did not answer). An add's `warnings` repeats
 whichever sentence there is, for the owner or their agent to pass on. ⛔ Neither ever stops the add.
 
 It proves which display the owner authorised; it does not stop anyone copying what is published.
@@ -231,7 +231,7 @@ should treat what it reads there as that other site's content.
 
 `GET /v1/events?since=<cursor>&limit=<n>` is the site's own log of what happened on it: each post published,
 republished or unpublished, oldest first, with the same `object` a webhook carries, and a `cursor` to ask from next
-time for only what is newer (`limit` up to 500). A site answers it with no discovery service, so anything built on
+time for only what is newer (`limit` up to 500). A site answers it with no Discovery Service, so anything built on
 it can poll the site itself. `read` scope.
 
 ## Messages
@@ -265,7 +265,7 @@ they were. An agent marks a section seen only when the owner asks it to.
 
 - **Site owner tools**: Publish posts, manage comments, handle blessings from scripts, mobile apps, or external tools.
 - **3rd party integrations**: Any tool that speaks HTTP+JSON can manage content on a polis site.
-- **Instance-to-instance operations**: DMs use signed-request auth for cross-site delivery without discovery service coupling.
+- **Instance-to-instance operations**: DMs use signed-request auth for cross-site delivery without Discovery Service coupling.
 
 This is the site's one API: everything the owner's own app does to the site is an operation here, its settings
 included (`/v1/site`, `/v1/agents`, `/v1/messages`). What stays outside `/v1` (getting signed in, polis.pub's
@@ -380,7 +380,7 @@ they say what it is for and tick what it may do, and the token is shown once. Th
   tokens (`GET /v1/agents/tokens`), which renews it with a grant of its own (dropping `tag`, and `follow` too: the key was minted before an
   agent could be granted it, so the owner grants it by making a new connection).
 - ⚠️ **The grant is public.** Like every attestation, it is published on the site and registered with the
-  discovery service, and the site's agents page lists it. A connection's name is visible to anyone, so name it
+  Discovery Service, and the site's agents page lists it. A connection's name is visible to anyone, so name it
   accordingly. Minting a personal token answers with a `warning` saying so, and a token minted with no `name`
   is called `Agent <n>`, which names no software.
 
@@ -502,10 +502,10 @@ Not offered: `GET /v1/content/post/{id}` (read a post's markdown through `…/po
 /v1/content/post/{id}` (taking a post down is `unpublish`), and a render preview (`POST …/post/actions/render`):
 a post is rendered when it is published, and the whole site by `POST /v1/site/rebuild`. Each answers
 `400 unsupported_action`, and none is in the description. Unpublishing takes the post off the
-site and the discovery service, removes its page, its earlier versions and its index entry, and puts its
+site and the Discovery Service, removes its page, its earlier versions and its index entry, and puts its
 text back in the drafts, without its signature. It cannot be undone: publishing the draft again is a new
-post. `discovery` in the answer says what became of telling the discovery service (*What became of it at the
-discovery service*, below), with `unpublished` for done. `/v1/openapi.json` is the authoritative list.
+post. `discovery` in the answer says what became of telling the Discovery Service (*What became of it at the
+Discovery Service*, below), with `unpublished` for done. `/v1/openapi.json` is the authoritative list.
 
 **Create post request:**
 ```json
@@ -530,7 +530,7 @@ discovery service*, below), with `unpublished` for done. `/v1/openapi.json` is t
 
 `url` is the post's signed source on the web, empty when the site has no address (`POLIS_BASE_URL`). A reader's page
 is at `/posts/<date>/<slug>.html`, or at the post's chosen path when `page_path` is set; `page_path` is empty for a post
-with no chosen path. `discovery` is `skipped` when the site isn't registered or has no discovery service.
+with no chosen path. `discovery` is `skipped` when the site isn't registered or has no Discovery Service.
 
 **List posts response** (200):
 ```json
@@ -603,7 +603,7 @@ to a comment. The site needs an address (`POLIS_BASE_URL`); without one the answ
 
 (The `comment` also carries its `title`, `comment_version`, `timestamp` and `version_history`.) The comment is signed and
 on your site whatever `sent` says. When it is `false`, the post's author hasn't been told, and `send_error` says why: for
-example, the site isn't registered with a discovery service.
+example, the site isn't registered with a Discovery Service.
 
 **Send again** a comment your site already has, with the same route and only its id:
 ```json
@@ -624,7 +624,7 @@ example, the site isn't registered with a discovery service.
 }
 ```
 
-A new comment is always pending: the post author's own site decides it later, so the commenter learns the outcome asynchronously. `auto_blessed` is `true` only when the comment had already been blessed and was re-registered. `message` is the discovery service's message, or a local note when the site is not registered with one. When `discovery` is `pending`, `sent` and `success` are `false`, there is no `status`, and `message` says what is still to happen: the comment is on the site and the site goes on sending it.
+A new comment is always pending: the post author's own site decides it later, so the commenter learns the outcome asynchronously. `auto_blessed` is `true` only when the comment had already been blessed and was re-registered. `message` is the Discovery Service's message, or a local note when the site is not registered with one. When `discovery` is `pending`, `sent` and `success` are `false`, there is no `status`, and `message` says what is still to happen: the comment is on the site and the site goes on sending it.
 
 **Update (republish) request** — `{id}` in the path is not used; the comment is named by `path`:
 ```json
@@ -648,18 +648,18 @@ A new comment is always pending: the post author's own site decides it later, so
 }
 ```
 
-Signs a new version of an already-published comment and re-registers it; a granted or denied blessing is preserved. `blessing_state` is `pending`, `blessed` or `denied`; `rebeseeched` is `true` when a pending comment was re-sent for blessing; `deferred` is `true` when the discovery service was skipped because the site is not registered.
+Signs a new version of an already-published comment and re-registers it; a granted or denied blessing is preserved. `blessing_state` is `pending`, `blessed` or `denied`; `rebeseeched` is `true` when a pending comment was re-sent for blessing; `deferred` is `true` when the Discovery Service was skipped because the site is not registered.
 
-#### What became of it at the discovery service
+#### What became of it at the Discovery Service
 
-A post, comment, follow or unpublish is done on the site first, and the discovery service is told after. The answer
+A post, comment, follow or unpublish is done on the site first, and the Discovery Service is told after. The answer
 never waits long for it, and says what became of that as `discovery`:
 
 | `discovery` | Meaning |
 |---|---|
 | `registered` (`unpublished` for an unpublish) | The service has it |
 | `pending` | The service has not answered within about three seconds. The site goes on trying in the background, and again at its next sync if that fails. Do not repeat the call |
-| `skipped` | There is no discovery service, or the site is not registered with it |
+| `skipped` | There is no Discovery Service, or the site is not registered with it |
 | `failed: <why>` | It could not be told. Unless the service refused it, the site tries again later |
 
 What the site sends later is how things stand then: a follow undone meanwhile is not announced, and a post
@@ -930,7 +930,7 @@ With nothing unsent the response is `{"retried": 0, "message": "no unsent messag
 }
 ```
 
-On success, the tag is synced to the discovery service (non-fatal if DS is unavailable).
+On success, the tag is synced to the Discovery Service (non-fatal if DS is unavailable).
 
 **Remove target request:**
 ```json
@@ -949,7 +949,7 @@ On success, the tag is synced to the discovery service (non-fatal if DS is unava
 }
 ```
 
-Unregisters the target from the discovery service (non-fatal if DS is unavailable).
+Unregisters the target from the Discovery Service (non-fatal if DS is unavailable).
 
 **Delete tag request:**
 ```json
@@ -966,7 +966,7 @@ Unregisters the target from the discovery service (non-fatal if DS is unavailabl
 }
 ```
 
-Deletes the tag file locally and unregisters all targets from the discovery service.
+Deletes the tag file locally and unregisters all targets from the Discovery Service.
 
 ### `pub.polis.theme`
 
@@ -1156,7 +1156,7 @@ marked *sign-in only* are refused to every token: the owner does them signed in,
 | `POST /v1/site/key/rotate` | Replace the site's signing key. *Sign-in only* |
 | `POST /v1/site/license` | State, change or withdraw the site's terms |
 | `POST /v1/site/policy/reset` | Put the owner's rules back to the defaults |
-| `POST /v1/site/register`, `…/unregister` | Register the site with the discovery service, or remove it |
+| `POST /v1/site/register`, `…/unregister` | Register the site with the Discovery Service, or remove it |
 | `GET`, `POST /v1/site/tokens`, `POST /v1/site/tokens/reset` | Read, set or reset the design's tokens (the `appearance` scope is enough) |
 | `GET /v1/site/validate` | Run `polis validate`'s checks on the site, explained (the `status` scope is enough) |
 
@@ -1186,7 +1186,7 @@ above):
 19. **`pub.polis.theme/get`** — Returns a single theme's declaration (`GET /v1/content/theme/{name}` or `POST …/actions/get`)
 20. **`pub.polis.license/get`** — Returns the site's current terms, or `stated: false`
 21. **`pub.polis.post/update`** — Signs a new version of one of the site's posts at the same path (`PUT /v1/content/post/{id}` with `{"path", "markdown"}`; scope `publish`)
-22. **`pub.polis.comment/bless`** — Blesses a comment waiting on one of the owner's posts (`POST …/comment/actions/bless` with `{"comment_url", "in_reply_to"}`; scope `bless`; needs a discovery service the site is registered with)
+22. **`pub.polis.comment/bless`** — Blesses a comment waiting on one of the owner's posts (`POST …/comment/actions/bless` with `{"comment_url", "in_reply_to"}`; scope `bless`; needs a Discovery Service the site is registered with)
 23. **`pub.polis.comment/deny`** — Turns a waiting comment away ("not here"; scope `bless`; same requirement)
 24. **`pub.polis.comment/unbless`** — Takes a blessed comment off a post; it leaves other sites at their next sync (scope `bless`)
 25. **`pub.polis.follow/create`** — Follows a site (`POST /v1/content/follow` with `{"url"}`; scope `follow`)

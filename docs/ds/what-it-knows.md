@@ -1,8 +1,8 @@
-# What the discovery service knows about you
+# What the Discovery Service knows about you
 
-*For* [Writers](../README.md#writing-on-polis) · [Reviewers](../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../README.md#kinds-of-page) — *Component* [Discovery service](README.md) — *See also* [concept](../general/security/registration-and-privacy.md) · [reference](developer/api-reference.md)
+*For* [Writers](../README.md#writing-on-polis) · [Reviewers](../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../README.md#kinds-of-page) — *Component* [Discovery Service](README.md) — *See also* [concept](../general/security/registration-and-privacy.md) · [reference](developer/api-reference.md)
 
-The discovery service (the DS, `ds.polis.pub`) is the directory polis sites use to find each other: it knows which
+The Discovery Service (the DS, `ds.polis.pub`) is the directory polis sites use to find each other: it knows which
 sites registered, what they published, who follows whom, and the stream of those events. This page lists everything
 it keeps, table by table and log by log: what each holds, how long it is kept, and who can read it.
 

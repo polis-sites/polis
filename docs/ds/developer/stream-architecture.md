@@ -1,6 +1,6 @@
 # Discovery Stream Architecture
 
-*For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md) — *See also* [reference](api-reference.md) · [tour](../../handbook/ds-to-stream.md)
+*For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery Service](../README.md) — *See also* [reference](api-reference.md) · [tour](../../handbook/ds-to-stream.md)
 
 polis solved content ownership: files, signatures, static hosting. Your posts live on
 your domain, and a change to them is detectable: a copy that was altered no longer verifies.
@@ -116,7 +116,7 @@ the way back to the actor's `/.well-known/polis` public key.
 
 ### 5. Operator sovereignty
 
-Each discovery service operator sets their own moderation policy. The architecture provides
+Each Discovery Service operator sets their own moderation policy. The architecture provides
 mechanisms—policy rules that allow or deny events by type and actor domain, and event
 purging—but prescribes no policy. One operator may run a permissive stream open to all
 registered sites. Another may allow only approved event types. Both are valid deployments of
@@ -338,7 +338,7 @@ for all projections.
 
 ## The Stream Store
 
-Projection state lives on disk, namespaced by discovery service domain and bundle:
+Projection state lives on disk, namespaced by Discovery Service domain and bundle:
 
 ```
 .polis/ds/
@@ -364,11 +364,11 @@ Note: `followers` and `me` feed scopes are runtime-filtered over the network cac
 not materialized as separate files. Only `global` gets its own file because it contains
 data outside the unified sync boundary (posts from unfollowed domains).
 
-### Why namespaced by discovery service domain?
+### Why namespaced by Discovery Service domain?
 
-Today a site uses exactly one discovery service (`DISCOVERY_SERVICE_URL`), but the
+Today a site uses exactly one Discovery Service (`DISCOVERY_SERVICE_URL`), but the
 layout leaves room for more than one, should a site ever connect to several. That is an
-aspiration with no design yet: it needs people wanting it, now that the discovery service's
+aspiration with no design yet: it needs people wanting it, now that the Discovery Service's
 source is open. Each
 service has its own event sequence with its own cursor space. Namespacing by domain
 prevents cursor collisions. No hashing—the domain name is the directory name, readable
@@ -415,7 +415,7 @@ without requiring centralized approval.
 
 | Layer | Mechanism | Enforced by |
 |-------|-----------|-------------|
-| 1. Registration gate | Actor must be registered with discovery service | `POST /v1/stream` and the Service mutation handlers |
+| 1. Registration gate | Actor must be registered with Discovery Service | `POST /v1/stream` and the Service mutation handlers |
 | 2. Signature verification | Ed25519 signature over canonical payload | `POST /v1/stream` |
 | 3. Namespace restriction | `pub.polis.*` types restricted to server-side emission, except follow and actor-registry events | `POST /v1/stream` validation |
 | 4. Rate limiting | events per hour per actor ([stream publish](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits)) | `POST /v1/stream` |
@@ -457,7 +457,7 @@ for their community. The architecture enforces whatever they decide.
 
 Alice follows Bob. Her client publishes a `pub.polis.follow.announced` event to the stream.
 The stream carries Bob's `pub.polis.post.published` events, giving Alice prompt awareness of
-his new posts. With no discovery service, her client reads Bob's own post index instead, a few
+his new posts. With no Discovery Service, her client reads Bob's own post index instead, a few
 minutes behind ([the following feed without one](../../general/concepts/without-a-discovery-service.md#the-following-feed-without-one)).
 
 No algorithm. No platform intermediary. Just events flowing through a stream and a client
@@ -483,18 +483,18 @@ the operator, no protocol changes.
 
 ### Different operators, different policies
 
-⚠️ **This one is an aspiration, not a design.** One discovery service runs today,
+⚠️ **This one is an aspiration, not a design.** One Discovery Service runs today,
 `ds.polis.pub`, and a site uses exactly one. Nothing is designed for several. Two things come
-first: people wanting it, and the discovery service's source being open. The source is open now;
+first: people wanting it, and the Discovery Service's source being open. The source is open now;
 the first is not true yet.
 
-Community A runs a permissive discovery service: any registered site can publish any
+Community A runs a permissive Discovery Service: any registered site can publish any
 event type. Community B runs a strict service: its policy allows approved event types and
 denies everything else.
 Both use the same protocol, the same client software, the same event format. The operator
 policy is the only difference.
 
-A site would choose which discovery service to connect to. Sites on different ones would not
+A site would choose which Discovery Service to connect to. Sites on different ones would not
 see each other's comments or follows; connecting to several at once is not designed. The
 stream store already namespaces by domain, so two would not collide on disk.
 

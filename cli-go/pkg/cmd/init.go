@@ -39,7 +39,8 @@ func recordBaseURLInEnv(base string) bool {
 // initDiscoveryLine is what init prints about what the site contacts: which
 // discovery service it will use, that publishing sends it nothing until polis
 // register (publish's registrable), what it sends from then on and what that
-// gives, polis.pub's widget, and how to turn each off. Wrapped, so a terminal
+// gives, that the pages load nothing from polis.pub until the owner turns the
+// widget on (site.InitOptions.WidgetOff), and how to run with no discovery service. Wrapped, so a terminal
 // doesn't break it mid-word. It asks nothing; the setting is DISCOVERY_SERVICE_URL, in the environment or the site's .env.
 // dsURL is the resolved URL ("" when the discovery service is switched off,
 // and then the pages carry no widget either: render.PageConfig.DiscoveryOff).
@@ -51,9 +52,9 @@ func initDiscoveryLine(dsURL string) string {
 	}
 	return "[i] Discovery service: " + dsURL + ". Publishing sends it nothing until you run polis register;\n" +
 		"    from then on it sends your site's address, public key and a notice of each post, so comments reach you,\n" +
-		"    you get notifications, and the directory lists you. Your pages load polis.pub's widget for Follow and\n" +
-		"    reply either way. Turn both off with " + discovery.EnvVar + "=" + discovery.NoneValue + " in .env, or just the widget with:\n" +
-		"    polis site set widget off"
+		"    you get notifications, and the directory lists you. Your pages load nothing from polis.pub: Follow and\n" +
+		"    reply for your visitors need polis.pub's widget, which polis register offers to turn on (or run\n" +
+		"    polis site set widget on). To run with no discovery service, set " + discovery.EnvVar + "=" + discovery.NoneValue + " in .env"
 }
 
 // discoveryServiceForJSON is the discovery service init's JSON answer names:
@@ -107,6 +108,7 @@ func handleInit(args []string) {
 		Generator: generator,
 		License:   licenseChoice,
 		BaseURL:   baseURL,
+		WidgetOff: true,
 	}
 
 	result, err := site.Init(getSite(), opts)

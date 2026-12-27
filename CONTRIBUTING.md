@@ -30,7 +30,7 @@ check that enforces it are under [Sign your work](#sign-your-work-the-dco).
 The [tests workflow](https://github.com/polis-sites/polis/actions/workflows/tests.yml) runs on every push and pull
 request here: the Go CLI's and the server's tests (on Linux and macOS) and the bash CLI's (on Linux). It runs what
 this repository holds; the hosted service is not published, and its tests run in the private repository before each
-release. The discovery service runs its own tests in its own repository.
+release. The Discovery Service runs its own tests in its own repository.
 
 ### The version stamp
 
@@ -78,7 +78,7 @@ Before submitting a bug report:
 1. Check existing issues to avoid duplicates
 2. Use the latest version
 3. Include in your report:
-   - Which component (Go CLI, webapp, bash CLI, discovery service)
+   - Which component (Go CLI, webapp, bash CLI, Discovery Service)
    - OS and version
    - Steps to reproduce
    - Expected vs actual behavior
@@ -141,7 +141,7 @@ Core packages live in `cli-go/pkg/` and are designed to be importable:
 - `pkg/signing/` — Ed25519 cryptographic signing
 - `pkg/render/` — Markdown to HTML rendering
 - `pkg/template/` — Mustache-like template engine
-- `pkg/discovery/` — Discovery service HTTP client
+- `pkg/discovery/` — Discovery Service HTTP client
 - `pkg/metadata/` — Public index (JSONL) management
 
 See [cli-go/README.md](https://github.com/polis-sites/polis/blob/main/cli-go/README.md) for the full package list and library usage examples.
@@ -272,10 +272,12 @@ polis is not under one licence. Which one covers a file depends on where it is:
 A source file under Apache-2.0 says so on its first line (`SPDX-License-Identifier: Apache-2.0`), except the SDK's generated and copied files
 (`formats.d.ts`, `widget.js`, `social-core.js`), which their directory's `LICENSE` covers.
 
-**Inbound = outbound.** A contribution is licensed under the licence of the files it changes, and a new
-file takes the licence of the directory it is added to. There is no separate contributor agreement: you
-keep your copyright, and the project receives your contribution under the same terms everyone else
-receives polis under.
+**Inbound = outbound, plus one grant.** A contribution is licensed under the licence of the files it
+changes, and a new file takes the licence of the directory it is added to. You keep your copyright.
+polis.pub runs a hosting service built on this code that is not published ([What polis.pub
+runs](#what-polispub-runs)). So that it can keep running what you contribute, a pull request is accepted
+on the understanding that vdibart may also use it under other terms; what you contribute stays available
+to everyone here under the licence of the files it changes.
 
 ## Sign your work: the DCO
 
@@ -320,7 +322,7 @@ A check on every pull request fails when a commit has no sign-off from its autho
 ## What polis.pub runs
 
 polis.pub runs the code in this repository and also hosting code that is not published: the multi-tenant
-hosted service (accounts, sign-up, sign-in mail) and its background actors. It also runs the discovery service at
+hosted service (accounts, sign-up, sign-in mail) and its background actors. It also runs the Discovery Service at
 ds.polis.pub, whose code is in [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service). Outside contributions are merged only into the published parts, which are the files in this
 repository.
 

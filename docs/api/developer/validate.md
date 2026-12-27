@@ -49,6 +49,15 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
   "input": "alice.polis.pub",
   "checked_at": "2026-11-25T14:02:00Z",
   "ok": true,
+  "summary": {
+    "answer": "good",
+    "headline": "The site checks out. We haven’t checked its posts.",
+    "text": "alice.polis.pub passed all 14 checks we made on the site itself. …",
+    "sections": [
+      { "title": "What we found", "statements": [
+        { "answer": "good", "title": "Its signing key is in order", "text": "…", "checks": [0, 6, 7, 8, 9, 10] } ] }
+    ]
+  },
   "report": {
     "target": "https://alice.polis.pub",
     "form": "remote",
@@ -64,7 +73,7 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
   },
   "differences": [ "A site-level check here does not examine each post, …" ],
   "reproduce": "polis validate https://alice.polis.pub",
-  "explanations": { "identity.well_known": { "title": "Identity document", "what": "…", "why": "…", "learn": [ { "label": "Who holds your key", "url": "…" } ] } },
+  "explanations": { "identity.well_known": { "title": "The site’s identity file", "what": "…", "why": "…", "learn": [ { "label": "Who holds your key", "url": "…" } ] } },
   "families": { "key-handle-alignment": { "title": "Identity", "about": "…" } },
   "not_checked": { "agents.acts": "owner_only", "content.posts": "item_level" },
   "causes": { "item_level": { "title": "Checked at each item's own address", "about": "…" } }
@@ -75,12 +84,16 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
 |---|---|
 | `input` | the address as given |
 | `ok` | no check failed, and the run was not stopped (a warning or a not-applicable check does not make it false) |
+| `summary` | the report in plain words: what the page shows. See [The summary](#the-summary) |
 | `report` | exactly the `data` of what `polis validate --json` prints for the same address, except where `differences` says otherwise |
 | `report.target` | what was actually checked: a page's signed source, or the site's root |
 | `report.scope` | `site` or `artifact` (one item). An item's result says nothing about the site around it |
 | `report.checks[]` | one entry per check: `id`, `family`, `outcome`, and `detail` (what was found) or `reason` (why it did not run); `findings` lists individual problems |
 | `report.fatal_error` | present when nothing could be checked (the site did not answer, or serves no `.well-known/polis`) |
 | `report.post_to_check` | on a site result, the signed source address of the newest post the site's index lists, which this check did not examine: give it as the address to check that post. Absent when the index lists no post |
+| `report.listed` | on a site result, how many items the site's index lists, by kind (`post`, `comment`, `attestation`, `tag`, and `other` for anything else) |
+| `report.about` | on one item's result, what the item is: `kind`, `site` (whose key it was checked against), `title`, `published`, `opening` (its first words, as plain text) and `page` (where a post is read). It is the item's own text, present whether or not the signature verified |
+| `report.checks[].absent` | on a passed check, what it looked for and did not find, where having none is allowed: `signature` (the file is not signed), `witness` (no outside service recorded it) or `record` (no outside record of the site's keys to compare with). A pass that carries it is not a signature that verified |
 | `differences` | every way this result differs from `polis validate` on the same address. Always present |
 | `reproduce` | the command that runs the same checks on your own machine |
 | `explanations` | for each check in this report: a title, what it checks, why it matters, and links to read more |
@@ -88,6 +101,20 @@ Every JSON answer is served with `Access-Control-Allow-Origin: *`, so a page on 
 | `not_checked` | for each check that did not run, the cause, by check id (`owner_only`, `item_level`, …) |
 | `causes` | for each cause in `not_checked`: a title and what it means, in plain words |
 | `display` | present when the address is a website that shows a polis site: whether it is a display that site's owner authorised |
+
+### The summary
+
+`summary` answers in one sentence, then gives the few statements that make it true.
+
+- **`answer`**, on the whole and on each statement, is `good`, `warning`, `problem` or `none` (nothing was
+  settled either way: an unsigned post, an address with no polis site, a check that did not run).
+- **`sections[].statements[]`** each have a `title` and a `text`. `checks` lists the checks behind a statement, as
+  positions in `report.checks`. `fix` says what an owner can do about a problem, and `fix_for` who it is
+  for. `address` is another site the statement is about.
+- A site's summary always says that its posts were not checked.
+
+The words are for people and may be reworded at any time. A program should read `ok`, `report` and
+`summary.answer`.
 
 ### Outcomes
 

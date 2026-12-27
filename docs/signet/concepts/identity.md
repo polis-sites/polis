@@ -148,7 +148,7 @@ key — that is what hosting is — and when your key is used, the result is ind
 So an honest operator **declares** it: a signed `custody` record about you, on the operator's own site,
 signed with the operator's own key, saying it holds your key and whether it signs **as you**
 (`as-tenant`) or **co-signs** what it does. ⭐ **That is a promise you can test**, because you are the
-one person who knows what you did yourself — and a discovery service that records **who signed** each
+one person who knows what you did yourself — and a Discovery Service that records **who signed** each
 of your events gives you something to test it against.
 
 ⚠️ **The honest limits, stated where they belong:**

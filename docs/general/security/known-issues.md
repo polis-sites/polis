@@ -40,7 +40,7 @@ computed correctly, with the real key, before the wipe.
 
 The embedded public-key field is **not covered by the signature** — it is a
 convenience copy, not part of what was signed. Every polis verifier (the site
-itself, the discovery service, the Judge and Patrol integrity actors, and the
+itself, the Discovery Service, the Judge and Patrol integrity actors, and the
 in-browser reader) verifies each signature against the author's **real,
 published key** from their `.well-known/polis`, and ignores the embedded copy.
 So affected content is, and always was, **authentic and correctly signed** — our
@@ -77,7 +77,7 @@ tooling.
 
 ### The DS-held copies (deferred, harmless)
 
-The discovery service keeps its own signature for each registration, produced by
+The Discovery Service keeps its own signature for each registration, produced by
 the same tool, so `0.59.0` registrations carry the same zeroed envelope there
 too. These are **inert**: like everywhere else in polis, they are only ever
 verified against the author's real published key, never the embedded field. They
@@ -142,12 +142,12 @@ The precise version is in the [security model](security-model.md#what-a-signatur
 
 **Where they stand:** each is open, and each is described in full on the page linked.
 
-- **A captured content registration can be replayed.** A post's or comment's registration with a discovery service
+- **A captured content registration can be replayed.** A post's or comment's registration with a Discovery Service
   carries no timestamp, so anyone who kept a copy of one can send it again, including to restore a listing the author has
-  since unpublished. It restores the discovery service's listing only; the site itself is unchanged. The service stopped
+  since unpublished. It restores the Discovery Service's listing only; the site itself is unchanged. The service stopped
   publishing the signature this needs on 2026-09-21, so only a copy taken before then works.
   [Security model, *Replay*](security-model.md#75-replay-attacks).
-- **Clients trust the discovery service for what its stream says.** A site checks the service's response signature,
+- **Clients trust the Discovery Service for what its stream says.** A site checks the service's response signature,
   but no client checks a stream event against its author's key, because most events carry the author's registration
   signature rather than one over the event. A compromised service could invent an event (a follow, a post
   announcement). The `require_author_signatures` setting has no effect yet. [Security model, *Discovery Service

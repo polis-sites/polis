@@ -63,7 +63,7 @@ Each name links to its section. `polis <command> --help` prints the same, with e
 | [`site`](#polis-site) | Your name, language, avatar, theme, fonts and widget |
 | [`did`](#polis-did) | The site's `did:web` identifier and document |
 | [`validate`](#polis-validate) | Check a site, a clone or one item: signatures, keys, index, policies |
-| [`register`](#polis-register), [`unregister`](#polis-unregister---force) | Join or leave a discovery service |
+| [`register`](#polis-register), [`unregister`](#polis-unregister---force) | Join or leave a Discovery Service |
 | [`clone`](#polis-clone-url-target-dir) | Copy someone's site to read offline |
 | [`rotate-key`](#polis-rotate-key) | Replace your signing key, keeping its history |
 | [`branch`](#polis-branch) | Continue a site at a new address, from an export |
@@ -80,7 +80,7 @@ The polis CLI enables authors to:
 - Keep a version history of every published file (`.versions/`), independent of git ([one limit](#polis-extract-file-version-hash))
 - Publish content as static files with frontmatter metadata
 - Render markdown to static HTML with customizable templates
-- Request blessings from discovery services for authenticated comment discovery
+- Request blessings from Discovery Services for authenticated comment discovery
 - Automate workflows with JSON mode for scripting and CI/CD integration
 
 ### How it behaves
@@ -173,7 +173,7 @@ polis init --site-title "My Awesome Blog"
 polis init --site-title "My Blog" --license reserved     # Go CLI
 ```
 
-Registering with the discovery service is a separate step, once the site is deployed: [`polis register`](#polis-register).
+Registering with the Discovery Service is a separate step, once the site is deployed: [`polis register`](#polis-register).
 
 **Options (Go CLI):**
 - `--site-title <title>` - Set a custom site title for branding (optional)
@@ -244,9 +244,9 @@ CLI has no `--license`**: it refuses one, publishes nothing, and points here.
 4. Starts its version history in the directory's `.versions/`
 5. Appends an entry to `content/pub.polis.core/index.jsonl`
 6. Makes the post's page and redraws the pages that list it (Go CLI; with bash, run `polis render`)
-7. Registers the post with the discovery service, when one is configured
+7. Registers the post with the Discovery Service, when one is configured
 
-**If the discovery service does not answer**, `post` and `republish` stop waiting after 10 seconds. The post is
+**If the Discovery Service does not answer**, `post` and `republish` stop waiting after 10 seconds. The post is
 published on your site either way, and they say it is not announced. With the Go CLI,
 [`polis register`](#polis-register) announces it; with bash, republishing it with a change does.
 
@@ -289,7 +289,7 @@ A post moved with `--path` keeps its history, and its old address leads to the n
 3. Updates the frontmatter with the new version hash and version history
 4. Re-signs the file
 5. Updates the file's entry in `index.jsonl` (no duplicate entry)
-6. Registers the new version with the discovery service, as [`polis post`](#polis-post-file) does
+6. Registers the new version with the Discovery Service, as [`polis post`](#polis-post-file) does
 
 **Version history:**
 - Stored in a `.versions/` subdirectory beside the content file
@@ -332,11 +332,11 @@ polis comment my-reply.md --reply-to https://alice.example.com/posts/20260106/he
 What it does:
 1. Adds `in-reply-to` frontmatter (with `url` and `root-post` fields)
 2. Signs the comment and writes it to `content/pub.polis.core/comment/YYYYMMDD/`
-3. Registers it with the discovery service and requests a blessing from the post's author. If the service does not
+3. Registers it with the Discovery Service and requests a blessing from the post's author. If the service does not
    answer, the command stops waiting after 10 seconds and says the author has not been sent it; republishing the
    comment with a change sends it
 
-**Nested threads:** When replying to a comment (instead of a post), bash detects this and fetches the original post URL (`root-post`) from the discovery service.
+**Nested threads:** When replying to a comment (instead of a post), bash detects this and fetches the original post URL (`root-post`) from the Discovery Service.
 
 **Go CLI — `polis comment draft | sign | send | list | sync`:**
 
@@ -350,13 +350,13 @@ polis comment sync               # check the blessing status of pending comments
 ```
 
 `comment sign` does what the web app and the API do when you write a reply: it signs the comment (it moves
-to `comments/pending/`), publishes it on your site, and registers it with the discovery service with its
+to `comments/pending/`), publishes it on your site, and registers it with the Discovery Service with its
 blessing request. If the send fails (the service is unreachable, or does not answer within 10 seconds) or your
-site is not registered with the discovery service yet, the comment stays signed in pending and the command exits
+site is not registered with the Discovery Service yet, the comment stays signed in pending and the command exits
 `1`, naming `polis comment send <id>` to send it again (after `polis register`, for an unregistered site).
 [`polis register`](#polis-register) also sends every comment the service did not answer about.
 
-`comment sync` only checks: it asks the discovery service whether each pending comment has been blessed or
+`comment sync` only checks: it asks the Discovery Service whether each pending comment has been blessed or
 denied, and files it accordingly. It sends nothing. Once a comment is published,
 `polis republish <comment path>` signs a new version and asks for the blessing again.
 
@@ -398,15 +398,15 @@ The address must be `https://`, so a site on `localhost` can't be previewed; che
   ```
   The site's current key is always tried first. See [key-history §4](../../signet/spec/key-history.md).
 - Content hash verification (valid/mismatch)
-- **Whether a discovery service witnessed it** — read from the site's published witness set, with the
-  witness's signature checked against the key its discovery service publishes:
+- **Whether a Discovery Service witnessed it** — read from the site's published witness set, with the
+  witness's signature checked against the key its Discovery Service publishes:
   ```
   [✓] witnessed: a discovery service countersigned these bytes at 2026-09-13T12:00:01.500Z, so they existed by then …
   [i] unwitnessed: no discovery service countersignature covers these bytes. The artifact still verifies …
   [?] a witness is published for these bytes but could not be checked — …
   ```
   ⛔ **None of these is a failure.** An unwitnessed post is a weaker claim, not a broken one, and a
-  discovery service that cannot be reached leaves the witness unchecked. **One thing is:** a witness
+  Discovery Service that cannot be reached leaves the witness unchecked. **One thing is:** a witness
   the site publishes for these bytes that does **not** verify prints
   `[x] INVALID WITNESS: …` — the site is claiming testimony it does not have, and `polis validate`
   fails `content.witnesses` for it. If a post verified only
@@ -467,7 +467,7 @@ including types this CLI does not recognise. The result says so:
     preserved: 23 comment
 ```
 
-⚠️ **`--comments` will not rebuild `blessed.json` from the discovery service.**
+⚠️ **`--comments` will not rebuild `blessed.json` from the Discovery Service.**
 That file is authored by you, not derived: the DS records *which* comment you
 blessed and never *which version*, so rebuilding from it would silently erase the
 version pin and with it the "edited since blessing" signal. If the file exists it
@@ -638,20 +638,21 @@ List your site in the public directory. Registration makes your site discoverabl
 polis register [--allow-display-website]
 ```
 
-**A display website is not a polis site.** Before registering, both CLIs ask the discovery service whether the
+**A display website is not a polis site.** Before registering, both CLIs ask the Discovery Service whether the
 domain (or its `www.` twin) is the display website of a live projection: a website another polis site has
 authorised to show its content. If it is, register warns, naming that site, because registering it would list the
 same person twice. At a terminal it goes ahead only if you type `yes`; under `--json` or with no terminal it
-refuses unless you pass `--allow-display-website`. If the discovery service cannot answer the check, register says
+refuses unless you pass `--allow-display-website`. If the Discovery Service cannot answer the check, register says
 so and goes ahead. (The Bash CLI makes the check only when the site is not registered yet, where it registers; the
 Go CLI registers again every time, so it checks every time.)
 
 **Features:**
 - **Idempotent** (Bash CLI) - Running on an already-registered site shows current status
-- **Attestation verification** (Bash CLI) - Verifies the discovery service's signature on your registration
+- **Attestation verification** (Bash CLI) - Verifies the Discovery Service's signature on your registration
 - **Automatic metadata** - Sends the author name from `.well-known/polis` if set; your email is never sent
-- **Announces what is waiting** (Go CLI) - Announces the posts, comments, follows and unpublishes that could not be when they were made, because the discovery service did not answer. Each is sent as your site stands now: a follow you have undone since is not announced. Safe to run again
+- **Announces what is waiting** (Go CLI) - Announces the posts, comments, follows and unpublishes that could not be when they were made, because the Discovery Service did not answer. Each is sent as your site stands now: a follow you have undone since is not announced. Safe to run again
 - **Does not wait for a service that never answers** - `register` and `unregister` stop within 15 seconds and say so; run them again
+- **Offers Follow and reply** (Go CLI) - On a site whose widget is off (as `polis init` leaves it), at its first registration with a Discovery Service, register asks at a terminal whether to turn on polis.pub's widget, naming the script the pages would then load. Only `y` or `yes` turns it on, and then the site is rendered; publish it again for visitors to see it. Under `--json` or with no terminal it asks nothing and says how (`polis site set widget on`); the `--json` answer's `widget` is `on` or `off`
 
 **Example output (new registration):**
 ```
@@ -680,7 +681,7 @@ Registration Details:
 ```
 
 The example output above is the Bash CLI's. The Go CLI prints `Site registered: <domain>` and `Registry URL: …`,
-and also reconciles your follows to the discovery service.
+and also reconciles your follows to the Discovery Service.
 
 **Requirements:**
 - `POLIS_BASE_URL` must be set (domain is extracted from this); `DISCOVERY_SERVICE_URL` defaults to `https://ds.polis.pub`
@@ -690,7 +691,7 @@ and also reconciles your follows to the discovery service.
 
 ### `polis unregister [--force]`
 
-Unregister your site from the discovery service. The service removes your site's registration record.
+Unregister your site from the Discovery Service. The service removes your site's registration record.
 ⚠️ **Records of your content, your relationships and your stream events are not deleted** by unregistering, nor are
 the public keys that content is checked against.
 
@@ -811,7 +812,7 @@ polis blessing grant sha256:9f2a...
 The Go CLI also accepts the comment's URL in place of the hash (the Bash CLI accepts a short hash).
 
 **What it does:**
-1. Finds the pending request, which carries the comment URL and the post it replies to, then updates the discovery service's record of it to granted
+1. Finds the pending request, which carries the comment URL and the post it replies to, then updates the Discovery Service's record of it to granted
 2. Adds the comment to `content/pub.polis.core/comment/blessed.json`, signed with your key
 3. Comment becomes visible to your audience
 
@@ -824,7 +825,7 @@ polis blessing deny sha256:9f2a...
 ```
 
 **What it does:**
-1. Updates the discovery service's record of the request to denied
+1. Updates the Discovery Service's record of the request to denied
 2. Comment remains on author's site but won't be amplified
 
 #### `polis blessing beseech <hash>`
@@ -842,26 +843,26 @@ polis blessing beseech sha256:9f2a...
 ⚠️ **In the Go CLI, only a pending comment signed on this site.** `polis blessing beseech <version>`
 finds the pending comment with that full version (`sha256:…`, no short hashes) and sends it again, exactly
 as `polis comment send <id>` does. Any other version exits `1` with `NOT_FOUND` and contacts nothing. A
-**denied** comment cannot be re-requested, by either CLI: the discovery service returns an earlier denial
+**denied** comment cannot be re-requested, by either CLI: the Discovery Service returns an earlier denial
 (or blessing) unchanged. To ask again with changed words, republish the comment
 (`polis republish <comment path>`), which signs a new version.
 
 #### `polis blessing sync`
 
-Copy blessings recorded at the discovery service for your posts into your local `blessed.json`.
+Copy blessings recorded at the Discovery Service for your posts into your local `blessed.json`.
 
 ```bash
 polis blessing sync
 ```
 
 **What it does:**
-1. Fetches the blessed comments on your posts from the discovery service
+1. Fetches the blessed comments on your posts from the Discovery Service
 2. Compares them with `content/pub.polis.core/comment/blessed.json`
 3. Adds any missing entries (e.g., comments blessed from another device while you were offline)
 
 **When to use:**
 - After being offline for a while
-- To ensure the local file matches the discovery service
+- To ensure the local file matches the Discovery Service
 
 **Example output:**
 ```
@@ -887,11 +888,11 @@ polis follow https://alice.example.com
    bless** (your own act, signed with your key). With the default `bless pub.polis.comment from following`
    that is the author you just followed; a site with no such rule blesses nothing. This is the same step the
    web app's follow runs
-3. Announces the follow to the discovery service (`pub.polis.follow.announced`), so the author can see it — when
+3. Announces the follow to the Discovery Service (`pub.polis.follow.announced`), so the author can see it — when
    the site is registered
 4. Future comments from this author match `bless pub.polis.comment from following` — decided by your own site when Rosie runs there (the web app); a CLI-only site decides nothing automatically
 
-**If the discovery service does not answer**, `follow` and `unfollow` stop waiting within 15 seconds. The change is
+**If the Discovery Service does not answer**, `follow` and `unfollow` stop waiting within 15 seconds. The change is
 saved on your site either way, and they say it is not announced. With the Go CLI,
 [`polis register`](#polis-register) announces it, and blesses or denies the comments that were waiting then.
 
@@ -945,7 +946,7 @@ polis --json notifications
 
 The two CLIs keep notifications in different places. The Go CLI (and the web app) reads
 `.polis/ds/<discovery-domain>/pub.polis.core/state/pub.polis.notification.jsonl`, which the web app's sync
-writes (on polis.pub, and wherever `polis serve` runs) from the discovery service's events. It records the
+writes (on polis.pub, and wherever `polis serve` runs) from the Discovery Service's events. It records the
 activity about you: comments and blessing requests on your posts, blessings and refusals of your comments,
 and new and lost followers, each once, keeping the newest 500. The `notifications` rules in
 `.polis/bundles/registry.json` set the wording and which of those are recorded; a new post from an author
@@ -970,7 +971,7 @@ points here.
 
 ### When a comment is blessed without you
 
-Registering a comment never blesses it: the discovery service records the request as pending. Comments are blessed automatically only by **your own site**, applying your rules, when Rosie is switched on there (the web app — localhost, `serve`, or polis.pub). A CLI-only site has no Rosie, so every request waits for `polis blessing grant`. With the default rules, three scenarios bless automatically — your own comments on your own posts (`bless pub.polis.comment from self`), and these two:
+Registering a comment never blesses it: the Discovery Service records the request as pending. Comments are blessed automatically only by **your own site**, applying your rules, when Rosie is switched on there (the web app — localhost, `serve`, or polis.pub). A CLI-only site has no Rosie, so every request waits for `polis blessing grant`. With the default rules, three scenarios bless automatically — your own comments on your own posts (`bless pub.polis.comment from self`), and these two:
 
 **1. Global Trust (Following)**
 When you follow an author, ALL their future comments on ANY of your posts are blessed.
@@ -1146,7 +1147,7 @@ and reported (*"Refused"*, or `rejected_paths` in JSON mode); the rest of the cl
 ### `polis rotate-key`
 
 Rotate your site's Ed25519 signing key. Generates a fresh keypair, signs a handover with the **old**
-key, tells the discovery service, publishes the new key in `.well-known/polis` — and **appends the
+key, tells the Discovery Service, publishes the new key in `.well-known/polis` — and **appends the
 handover to your site's own key history**, so what you signed under the old key stays verifiable from
 your site alone (with two exceptions, below).
 
@@ -1168,7 +1169,7 @@ Nothing to do to enable it. `polis init` writes the first entry; each rotation a
 
 **If a rotation is interrupted, run `polis rotate-key` again.** It finishes the rotation it finds
 rather than starting a second one. The new key is staged at `.polis/keys/id_ed25519.new` before the
-discovery service is told. From the moment it is installed until the handover is recorded, the retired
+Discovery Service is told. From the moment it is installed until the handover is recorded, the retired
 key is kept at `.polis/keys/id_ed25519.prev`, because the handover must be signed by it. ⛔ Never move
 either file into place by hand. A run also **refuses to start** when your key on disk is not the key
 `.well-known/polis` publishes. Nothing is changed then; run `polis validate`, because a handover signed
@@ -1203,14 +1204,14 @@ your `.well-known/did.json`, because the handover signatures are made over your 
 else in the directory states it; without one, `polis validate` reports the old posts as not verifying
 and says why. `polis validate https://yoursite.example` has no such gap.
 
-**The rotation is witnessed.** When your site is registered, the discovery service countersigns the
+**The rotation is witnessed.** When your site is registered, the Discovery Service countersigns the
 rotation and `rotate-key` records that countersignature inside your new key-history entry. `polis
 validate` then verifies it (`identity.key_history_witness`), which dates the rotation independently of
-anything your site says about itself. No witness — an unregistered site, or a discovery service that
+anything your site says about itself. No witness — an unregistered site, or a Discovery Service that
 issued none — is a weaker claim, never an error.
 
 ⚠️ A witness cannot show a rotation that was **left out** of the chain, so `polis validate` also
-compares your chain with the discovery service's own record of your keys: the service your site's
+compares your chain with the Discovery Service's own record of your keys: the service your site's
 witness set names (a site that publishes no witness set names none, and nothing is assumed). It
 passes when both hold the same keys in the same order, and fails, naming the first difference, when a
 key is left out, reordered, or never reached the service. When the service cannot be identified or
@@ -1260,7 +1261,7 @@ the export's `.well-known/polis` publishes. The origin's domain is read from the
 when the export has it. Without it the command refuses, unless you pass `--without-private`, which
 resets every item to its default and lists each one, policies first.
 
-**Nothing is sent anywhere.** No discovery service is told, and the origin site is not changed: it
+**Nothing is sent anywhere.** No Discovery Service is told, and the origin site is not changed: it
 carries on under its own key, and both sites are valid. Deploying the result is a separate step. ⚠️ Your
 export still holds the retired private key; delete it once the branch is deployed.
 
@@ -1334,11 +1335,11 @@ branch again with another `--to`. ⛔ **Refuses, and leaves the instance as it w
 already holds a site. Each instance is set up once; after that it deploys itself every time you publish,
 so this command never redeploys it.
 
-Nothing is announced to a discovery service.
+Nothing is announced to a Discovery Service.
 
 ### `polis branch announce`
 
-Tell your discovery service where a branched site came from, so the software of people who follow the
+Tell your Discovery Service where a branched site came from, so the software of people who follow the
 original can offer them the new address. Go CLI only. Optional: the branch is valid without it.
 
 **Usage:**
@@ -1348,7 +1349,7 @@ polis register && polis branch announce
 
 Run it in the branched site's directory (`POLIS_BASE_URL` set to its new address), **after** `polis
 register`. It presents the handover in the site's key history (the original's key signing over to this
-site's key, under the original's domain), and the discovery service checks it against the key it saw the
+site's key, under the original's domain), and the Discovery Service checks it against the key it saw the
 original holding at that time, then publishes a `pub.polis.site.branched` event. The service's witness is
 kept at `.polis/ds/<service host>/branched.json`.
 
@@ -1357,7 +1358,7 @@ original's owner agrees, and **it changes nothing of the original's**: no follow
 frozen. ⚠️ Nothing runs it for you yet. `polis branch deploy` mentions it once, and the rest is up to you.
 
 **Refuses** when the site's key history holds no handover from another domain (it wasn't made by `polis
-branch`), when the site isn't registered with the discovery service yet, and with the service's reason when
+branch`), when the site isn't registered with the Discovery Service yet, and with the service's reason when
 it declines the announcement.
 
 ### Branching and deploying, end to end
@@ -1494,7 +1495,7 @@ polis attest <subcommand> [options]
 | `show` | `polis attest show <id>` | Show one attestation and its signature status |
 | `verify` | `polis attest verify [id]` | Verify issued attestations against the site's published key |
 | `withdraw` | `polis attest withdraw <id>` | Retract a claim you issued. **Writes a new record and deletes nothing** — the withdrawn claim stays published and still verifies |
-| `register` | `polis attest register <id>` | Announce a record this site **already issued** to the discovery service — one written without it (`polis actor register`'s disclosures), or whose registration at issue time was skipped. **Refuses, and says why**, when no discovery service is configured, the site is not registered with it, the record's issuer is another site, or its signature does not verify. Safe to repeat |
+| `register` | `polis attest register <id>` | Announce a record this site **already issued** to the Discovery Service — one written without it (`polis actor register`'s disclosures), or whose registration at issue time was skipped. **Refuses, and says why**, when no Discovery Service is configured, the site is not registered with it, the record's issuer is another site, or its signature does not verify. Safe to repeat |
 
 **`issue` options:**
 
@@ -1626,17 +1627,17 @@ Only `pub.polis.attestation` records are accepted today. Exits `1` when there is
 
 | Subcommand | Syntax | Description |
 |------------|--------|-------------|
-| `verify --custody` | `polis actor verify --custody <domain> [--operator <domain>] [--ds <url>]` | **A site's own check of custody** ([`custody.md` §12.5](../../signet/spec/custody.md#125--how-the-tenant-checks--and-what-is-honestly-independent)) — run it from your own machine. *What does this helper do?* — the operator's signed declarations about the site, verified against the operator's key. *What did I allow?* — the site's custody grants, verified against its own key, withdrawals followed. *Who did this?* — the site's events at a discovery service, with who signed each and under what authority, as the service recorded them; those signed with the site's key split into **by you** and **by an agent under a grant** (the agent marker, each act listed with the grant it cites) |
+| `verify --custody` | `polis actor verify --custody <domain> [--operator <domain>] [--ds <url>]` | **A site's own check of custody** ([`custody.md` §12.5](../../signet/spec/custody.md#125--how-the-tenant-checks--and-what-is-honestly-independent)) — run it from your own machine. *What does this helper do?* — the operator's signed declarations about the site, verified against the operator's key. *What did I allow?* — the site's custody grants, verified against its own key, withdrawals followed. *Who did this?* — the site's events at a Discovery Service, with who signed each and under what authority, as the service recorded them; those signed with the site's key split into **by you** and **by an agent under a grant** (the agent marker, each act listed with the grant it cites) |
 
 `--operator` names the operator whose declarations to read; without it, the operator the site's newest
-standing grant names is used, else the newest operator the discovery service names as having registered a
+standing grant names is used, else the newest operator the Discovery Service names as having registered a
 custody declaration about the site (a pointer only: the declaration is read from that operator's site and
 verified against its key). With none of these, no declaration is read. Beside each agent act is the
 service's record of the grant it cites, and the output says what that state means: ⚠️ `not-found` is about
 the service's records, not the grant, and a grant that is published on the site but was never registered
 with the service reads that way. `--ds` defaults to
 `DISCOVERY_SERVICE_URL`, else `https://ds.polis.pub`. ⚠️ **It verifies records, not events:** the event
-list is the discovery service's own recording, and the service holds only recent events. The only
+list is the Discovery Service's own recording, and the service holds only recent events. The only
 findings are declarations or grants whose signatures do not verify — a missing declaration, a withdrawn
 grant or an unreachable service are notes. Exits `1` when there is any finding.
 
@@ -1737,7 +1738,7 @@ The file the website serves, at `https://example.com/.well-known/polis-projectio
 
 `add` refuses until that file names this site. Each `add` and `remove` signs a `projection` attestation
 ([the spec](../../signet/spec/attestation.md#42-projection-authorises-a-display-site-and-the-display-confirms))
-and registers it with the discovery service, which answers who authorised what (`GET /v1/projections`). Anyone can
+and registers it with the Discovery Service, which answers who authorised what (`GET /v1/projections`). Anyone can
 check both halves with `polis validate https://example.com`. ⚠️ It proves which display you authorised; it doesn't
 stop anyone copying what you publish.
 
@@ -1823,7 +1824,7 @@ the **display website** family:
 - `display.confirmation`: the file parses and names the polis site(s) the website displays;
 - `display.authorised`: each named site's half, a signed projection record naming this website,
   verified against the site's key (through its key history) and not withdrawn. It is found through the
-  discovery service, or in the site's own index when the service has none. ⭐ This is the check that
+  Discovery Service, or in the site's own index when the service has none. ⭐ This is the check that
   matters: the confirmation file is unsigned and anyone can publish one, so a file with no such record
   **fails**. A record whose key could not be fetched is NOT CHECKED;
 - `display.posts`: the site's three newest posts are served at their addresses on the website
@@ -2004,16 +2005,16 @@ polis discover --json
 - `--author <url>` — limit discovery to one specific author
 - `--since <date>` — **Bash CLI only**: show items since a date instead of since the last check
 
-Reads `following.json` to determine who to check. **Go CLI:** with a discovery service
+Reads `following.json` to determine who to check. **Go CLI:** with a Discovery Service
 (`DISCOVERY_SERVICE_URL`, default `https://ds.polis.pub`) it reads that service's stream of the followed
-sites' posts and comments. With `DISCOVERY_SERVICE_URL=none`, or when the discovery service does not
+sites' posts and comments. With `DISCOVERY_SERVICE_URL=none`, or when the Discovery Service does not
 answer, it reads each followed site's own public index (`content/pub.polis.core/index.jsonl`), which a
 polis server and a static host both serve, and lists the posts it has not shown before. Each site is read
 at most once every five minutes and at most twenty sites per run; a site that does not answer is said,
 keeps what was already read from it, and is tried again later. Under `--json`, `data.source` is
 `discovery` or `sites`. **Bash CLI:** always reads each followed site directly (its `.well-known/polis`,
-then its index), with no discovery service. See [What works without a discovery
-service](../../general/concepts/without-a-discovery-service.md).
+then its index), with no Discovery Service. See [What works without a Discovery
+Service](../../general/concepts/without-a-discovery-service.md).
 
 ### `polis unpublish <path>`
 
@@ -2030,12 +2031,12 @@ polis unpublish --url <discovery-service-url>        # Go CLI: remove one discov
 **Flags (Go CLI; before or after the path):**
 - `-y`, `--yes` — skip the confirmation prompt. The Bash CLI never prompts.
 - ⚠️ **Under `--json`, `-y` is required.** `--json` cannot show a prompt, so an unpublish without `-y` refuses, exits non-zero and unpublishes nothing — choosing an output format is not consent. This holds for `--url` too.
-- `--url <url>` — unpublish that exact URL at the discovery service and touch no local file — for a stale or duplicate registration
+- `--url <url>` — unpublish that exact URL at the Discovery Service and touch no local file — for a stale or duplicate registration
 - `--type pub.polis.post|pub.polis.comment` — the content type for `--url`, when it cannot be inferred from the URL
 
-**What it does (Go CLI):** tells the discovery service, removes the file, its earlier versions, its index entry and its page, and saves its text, stripped of signature and versions, as a draft (the path is printed, and under `--json` it is `draft_path`). For a post this is the same code the API's owner-only `post.unpublish` runs.
+**What it does (Go CLI):** tells the Discovery Service, removes the file, its earlier versions, its index entry and its page, and saves its text, stripped of signature and versions, as a draft (the path is printed, and under `--json` it is `draft_path`). For a post this is the same code the API's owner-only `post.unpublish` runs.
 
-**If the discovery service does not answer**, the command stops waiting after 10 seconds. The post is off your site
+**If the Discovery Service does not answer**, the command stops waiting after 10 seconds. The post is off your site
 either way, and it says the service may still list it. With the Go CLI, [`polis register`](#polis-register) tells
 it; after the Bash CLI's `unpublish`, use the Go CLI's `polis unpublish --url <url>`.
 
@@ -2079,9 +2080,10 @@ polis site rewrite-unsigned content/pub.polis.core/follow/following.json
   what the site's public pages ask of anyone else: whether they draw in web fonts (`site`, the default: the site's
   own copy of its theme's fonts, written into `/fonts/` with their licences; or `system`, the reader's own; either
   way no one else is asked; `google` was a choice before 0.74.0 and is refused now), whether they load polis.pub's comment and follow
-  widget (default on, except with the discovery service off: see below), and whether the following page asks each followed site for its latest post (default on).
+  widget (off on a site `polis init` made from 0.81.0, which `polis register` offers to turn on; on for a site made
+  before, except with the Discovery Service off: see below), and whether the following page asks each followed site for its latest post (default on).
   Each records the choice in `.polis/bundles/registry.json` (`fonts`, `widget`, `following_latest`; a default is
-  stored as absent, except the widget's `on`, which is kept as said) and renders the site. With
+  stored as absent, except the widget's `on` and `off`, which are kept as said; `polis init` writes `off`) and renders the site. With
   `DISCOVERY_SERVICE_URL=none` a page carries no widget unless the owner ran `polis site set widget on`, because a
   comment or follow made through it could never reach them; the command says so when it is set that way. With the widget and following-latest off a page fetches nothing from
   any other origin. What each sends, and to whom: [What your pages ask of others](../../general/security/registration-and-privacy.md#what-your-pages-ask-of-others).
@@ -2267,10 +2269,10 @@ export VERSIONS_DIR_NAME=".versions"
 
 Add to `~/.bashrc` or `~/.zshrc` for persistence.
 
-### Running with no discovery service
+### Running with no Discovery Service
 
-A discovery service is optional. Set `DISCOVERY_SERVICE_URL=none` (in the environment or the site's `.env`;
-any case) and the CLI talks to no discovery service at all: unset still means `https://ds.polis.pub`, so
+A Discovery Service is optional. Set `DISCOVERY_SERVICE_URL=none` (in the environment or the site's `.env`;
+any case) and the CLI talks to no Discovery Service at all: unset still means `https://ds.polis.pub`, so
 nothing changes for a site that sets nothing.
 
 ```bash
@@ -2289,24 +2291,24 @@ signed follow list is yours); tags, attestations, the licence and key rotation (
 your own key history); rendering and serving; `polis validate` and verifying signatures through each site's
 key history; `polis about` (it shows `URL: none`); and your own site's PQL.
 
-**Left out**, because each goes through a discovery service today. [What works without a discovery
-service](../../general/concepts/without-a-discovery-service.md) says which need one for now, until comments
+**Left out**, because each goes through a Discovery Service today. [What works without a Discovery
+Service](../../general/concepts/without-a-discovery-service.md) says which need one for now, until comments
 can travel without one, and which need one by nature:
 
 | Feature | What happens with `none` |
 |---|---|
-| Registering your site (`register`, `unregister`) | refused, saying the discovery service is off |
+| Registering your site (`register`, `unregister`) | refused, saying the Discovery Service is off |
 | Telling the network about a post, comment, tag, follow, attestation or key rotation | skipped, and said |
 | Sending a comment to a post's author for blessing; blessing requests (`blessing requests/grant/deny/sync`, `comment sync`) | the comment is published here only; the blessing commands refuse |
 | Re-checking blessings against your rules when you follow or unfollow | skipped, and said |
 | Your comments awaiting a blessing in `notifications` | not fetched; local notifications are still listed |
-| Reading the posts of the sites you follow (`discover`) | read from each site's own index instead of the discovery service's stream; comments are not listed |
-| Witness countersignatures, and comparing your key history with a discovery service's record (`validate`) | not checked (reported as not checked) |
+| Reading the posts of the sites you follow (`discover`) | read from each site's own index instead of the Discovery Service's stream; comments are not listed |
+| Witness countersignatures, and comparing your key history with a Discovery Service's record (`validate`) | not checked (reported as not checked) |
 | `polis branch announce`, `polis attest register` | refused |
 | `polis actor verify --custody` | the custody declarations and grants are checked; your events are not read (pass `--ds <url>` to read them from one) |
 
-⚠️ **The bash CLI honours `none` too, but says less:** it sends nothing to a discovery service, and its
-discovery-service steps report "Discovery service not configured" rather than the line above.
+⚠️ **The bash CLI honours `none` too, but says less:** it sends nothing to a Discovery Service, and its
+discovery-service steps report "Discovery Service not configured" rather than the line above.
 
 ### Using a `.env` File
 
@@ -2609,12 +2611,12 @@ A post's canonical URL is **not stored in the file** — it is `POLIS_BASE_URL` 
 | Signatures and content hashes on your posts | ✅ Still valid | a signature doesn't depend on where the file is served. ⚠️ A post that states terms carries `terms:` and `contact:` links to your old address, inside the signature, and they stay |
 | Rendered HTML, `sitemap.xml`, `.well-known/did.json` | ⚠️ Stale | they name the old host — run `polis render` and `polis did --write` |
 | Your key history, if you have ever rotated | ❌ Does not verify under the new domain | each handover signature is made over the domain (`site.VerifyChain`) |
-| Discovery service records | ❌ Stale | registered under the old domain |
+| Discovery Service records | ❌ Stale | registered under the old domain |
 | Other people's links, and their comments' `in-reply-to` | ❌ Broken | they point at the old URLs, inside *their* signatures |
 
 **Bottom line:** your content stays cryptographically valid, but the network still knows you by the old
 domain. `polis branch` carries your content and the proof that the new site continues the old one. Register the new
-site and run [`polis branch announce`](#polis-branch-announce), and the discovery service records the move, so your
+site and run [`polis branch announce`](#polis-branch-announce), and the Discovery Service records the move, so your
 followers can find you at the new address. Their follow lists name the old one until they follow the new one, and old
 links still point at the old one.
 

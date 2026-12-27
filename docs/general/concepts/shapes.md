@@ -50,7 +50,7 @@ JSON and draws each by taking its card from its own page. See [PQL](../reference
 
 ## The feed (`/feed.xml`)
 
-Every v5 site publishes a feed at **`/feed.xml`**, so anyone can follow it from an ordinary feed reader, with no polis software and no discovery service. It is an [Atom](https://www.rfc-editor.org/rfc/rfc4287) feed (what people usually call an RSS feed) of the site's **newest 50 posts, in full**. Every page of the site links it in its head (`<link rel="alternate" type="application/atom+xml" href="/feed.xml">`), so a reader given the site's address finds it.
+Every v5 site publishes a feed at **`/feed.xml`**, so anyone can follow it from an ordinary feed reader, with no polis software and no Discovery Service. It is an [Atom](https://www.rfc-editor.org/rfc/rfc4287) feed (what people usually call an RSS feed) of the site's **newest 50 posts, in full**. Every page of the site links it in its head (`<link rel="alternate" type="application/atom+xml" href="/feed.xml">`), so a reader given the site's address finds it.
 
 ⭐ **The feed is a projection of the signed markdown, exactly as the HTML pages are.** A post's signed markdown is the source. The feed, like each page, is derived from it on every render: regenerated, never authored, and **not signed itself**. Delete `feed.xml` and the next render writes the same file again. So the feed is not a second copy of the content and not a way of publishing it; it is one more view of what the site has signed. Whoever wants proof follows an entry to its source:
 
@@ -60,7 +60,7 @@ Every v5 site publishes a feed at **`/feed.xml`**, so anyone can follow it from 
 
 Publishing, editing and unpublishing a post each show in the feed after the render that follows them. The feed is a static file written beside the pages, so it works on any static host (S3, GitHub Pages, a plain web server). The blog and stream shapes publish no feed.
 
-⚠️ This is not the *following feed* in the owner app (what the people you follow have posted, `pub.polis.feed`), which is a private cache built from the discovery service.
+⚠️ This is not the *following feed* in the owner app (what the people you follow have posted, `pub.polis.feed`), which is a private cache built from the Discovery Service.
 
 ---
 

@@ -114,17 +114,17 @@ A site whose `bundle.json` declares a different `dir` for the core types still p
 today, because every remote reader looks there. Moving one is a future change that adds a pointer first; until it has,
 the address is the specification.
 
-## 5 A discovery service's `.well-known/polis` is a different document
+## 5 A Discovery Service's `.well-known/polis` is a different document
 
-A discovery service also serves `/.well-known/polis`, and it is **not** a site identity document. It carries
+A Discovery Service also serves `/.well-known/polis`, and it is **not** a site identity document. It carries
 `public_key` (the service's own signing key), `key_id`, `signing_algorithm` and, where the service publishes one, a
 `public_key_history` of its own keys ([witnesses](../signet/spec/witness.md)). It carries no `author_name`, `created` or
 pointers. Its `public_key` is served as a bare base64 Ed25519 key, not in OpenSSH form.
 
-A reader MUST NOT treat a discovery service's document as a site's. The two are told apart by what the reader went to
-fetch: a site's base URL, or the discovery service it is configured with. A reader that must decide from the bytes alone
+A reader MUST NOT treat a Discovery Service's document as a site's. The two are told apart by what the reader went to
+fetch: a site's base URL, or the Discovery Service it is configured with. A reader that must decide from the bytes alone
 uses the presence of `key_id` and `signing_algorithm`, which a site's document never carries. It MUST NOT go by the form
-of `public_key`: a discovery service's key may be bare base64 or `ssh-ed25519 …` ([witnesses](../signet/spec/witness.md)). How a discovery service's
+of `public_key`: a Discovery Service's key may be bare base64 or `ssh-ed25519 …` ([witnesses](../signet/spec/witness.md)). How a Discovery Service's
 signatures are checked is [witnesses](../signet/spec/witness.md).
 
 ## 6 What a reader can conclude

@@ -20,7 +20,7 @@ These never change, in any version:
 - **The signature envelope**: Ed25519 in the SSH signature format, namespace `file` for everything a site's key signs, hash `sha512`
   ([signing base §3](../signet/spec/signing-base.md)).
 - **The other signed messages**: the key-rotation handover message ([key history](../signet/spec/key-history.md)), the
-  messages-key block's signature ([delivery protocol](../../cli-go/pkg/dm/PROTOCOL.md)), and the discovery service's
+  messages-key block's signature ([delivery protocol](../../cli-go/pkg/dm/PROTOCOL.md)), and the Discovery Service's
   signatures, witness records and its own key handover, under namespace `pub.polis.ds.key-handover`
   ([witnesses](../signet/spec/witness.md)).
 - **The byte-exact test vectors** for the eight shapes and the key-rotation message
@@ -59,8 +59,8 @@ Everything not listed in §1 may change before 1.0. In particular:
   written keeps verifying (§1); a file written next year may carry fields this year's reader has not seen, and readers
   are required to ignore them.
 - [Object identity](object-identity.md): the address layout and the legacy mapping.
-- The site API (`/v1`), the discovery service's API, and the agent tools generated from them.
-- **Request signatures**: what a site signs to authenticate a request, to a discovery service (registering, rotating,
+- The site API (`/v1`), the Discovery Service's API, and the agent tools generated from them.
+- **Request signatures**: what a site signs to authenticate a request, to a Discovery Service (registering, rotating,
   relationships, stream events, admin calls) or to another site (the direct-message delivery headers). They belong to the
   API they authenticate and may change with it. They are not among the signed formats of §1.
 - The CLI's commands, flags and `--json` output; the rendered HTML, shapes and themes; the hosted service's behaviour.

@@ -485,7 +485,7 @@ does not change, an empty `author_name` and a broken path to any other bundle. N
 
 #### `unpublished-emits-migration`
 
-*provision.* Declares two events the discovery service already sends, `pub.polis.post.unpublished` and
+*provision.* Declares two events the Discovery Service already sends, `pub.polis.post.unpublished` and
 `pub.polis.comment.unpublished`, on the two types they belong to. It only adds.
 
 - Apply:

@@ -129,8 +129,8 @@ password plus Argon2id makes that infeasible.
   key really signed.
 - **Metadata.** The two endpoint operators — the hosts of the sender's and the recipient's
   sites — still see who messages whom, when, frequency, and message sizes. "We can't read
-  your DMs" means **content**. Because delivery is [point-to-point](#delivery), no discovery
-  service is in the path to learn even the metadata; the exposure is to the endpoint operators only. When both of you
+  your DMs" means **content**. Because delivery is [point-to-point](#delivery), no Discovery
+  Service is in the path to learn even the metadata; the exposure is to the endpoint operators only. When both of you
   are on polis.pub, that is one operator, which sees both ends.
 - **The bootstrap window.** Messages received before you set a password are sealed to a
   server-held key and are operator-readable. See [The bootstrap window](#bootstrap-window).
@@ -298,8 +298,8 @@ sender's instance makes for a message (the delivery, the recipient's messages ke
 sent one) is refused unless the address the name resolves to is public: never loopback, private,
 link-local (cloud metadata included), carrier-grade NAT, unspecified or multicast, checked at the
 moment of connecting, redirects included. An instance in local mode may still message another on
-the same machine. The discovery service is **not** in the message path. This is why the metadata
-exposure is to the two endpoint operators only: no discovery service sees that a DM
+the same machine. The Discovery Service is **not** in the message path. This is why the metadata
+exposure is to the two endpoint operators only: no Discovery Service sees that a DM
 was sent, let alone its contents. When both sites are on polis.pub, the two operators are the same one. Acceptance is gated by the recipient's Layer-1 policy
 (`pub.polis.dm`), which by default accepts DMs only from domains the recipient follows; the
 sending UI separately offers messaging only between mutual follows.

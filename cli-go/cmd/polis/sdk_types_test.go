@@ -17,8 +17,10 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/attestation"
 	"github.com/polis-sites/polis/cli-go/pkg/dispatch"
 	"github.com/polis-sites/polis/cli-go/pkg/following"
+	"github.com/polis-sites/polis/cli-go/pkg/license"
 	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 	"github.com/polis-sites/polis/cli-go/pkg/projection"
+	"github.com/polis-sites/polis/cli-go/pkg/render"
 )
 
 // ⭐ The JS SDK's types are GENERATED from the Go structs that write each
@@ -200,5 +202,51 @@ func TestTheWebhookSignatureVectorIsGosOwn(t *testing.T) {
 	have, err := os.ReadFile(out)
 	if err != nil || string(have) != string(vec) {
 		t.Errorf("%s is not Go's signature (run with POLIS_UPDATE_SDK_TYPES=1)", out)
+	}
+}
+
+// The SDK says a post's terms in the words of render.TermsSummary, so a post
+// reads the same on polis and on any website that shows it. The vector holds
+// every combination of terms with polis's sentence for it, written from Go,
+// and the SDK's test compares its own. POLIS_UPDATE_SDK_TYPES=1 rewrites it.
+func TestTheSDKsTermsVectorIsPolissOwnWords(t *testing.T) {
+	out := filepath.Join("..", "..", "..", "sdk", "packages", "sdk", "test", "terms-vector.json")
+	if _, err := os.Stat(filepath.Dir(out)); errors.Is(err, fs.ErrNotExist) {
+		t.Skip("the SDK is not in this tree")
+	}
+	type termsCase struct {
+		License map[string]string `json:"license"`
+		Summary string            `json:"summary"`
+	}
+	var cases []termsCase
+	yesNo := []string{"", license.Allow, license.Disallow}
+	for _, train := range yesNo {
+		for _, search := range yesNo {
+			for _, input := range yesNo {
+				for _, credit := range []string{"", license.AttributionRequired} {
+					stated := map[string]string{}
+					for k, v := range map[string]string{"train-ai": train, "search": search, "ai-input": input, "attribution": credit} {
+						if v != "" {
+							stated[k] = v
+						}
+					}
+					cases = append(cases, termsCase{stated, render.TermsSummary(&license.Terms{TrainAI: train, Search: search, AIInput: input, Attribution: credit})})
+				}
+			}
+		}
+	}
+	vec, err := json.MarshalIndent(cases, "", "  ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	vec = append(vec, '\n')
+	if os.Getenv("POLIS_UPDATE_SDK_TYPES") == "1" {
+		if err := os.WriteFile(out, vec, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	have, err := os.ReadFile(out)
+	if err != nil || string(have) != string(vec) {
+		t.Errorf("%s is not polis's own wording (run with POLIS_UPDATE_SDK_TYPES=1)", out)
 	}
 }

@@ -88,7 +88,7 @@ publishes the same key.
 ```
 
 **After a rotation.** [`judge.polis.pub`](https://judge.polis.pub/.well-known/polis) changed its key on 2026-11-18. Its
-key history (trimmed) names both keys, and the handover is signed by the old one and witnessed by the discovery service:
+key history (trimmed) names both keys, and the handover is signed by the old one and witnessed by the Discovery Service:
 
 ```jsonc
 "public_key_history": {
@@ -147,7 +147,7 @@ signature: U1NIU0lHAAAAAQAAADMAAAALc3NoLWVkMjU1MTk…
 - **Assent.** The subject answers. The format can already carry this, because a record can be the
   subject of another record. What assent should *mean* is unsettled: polis has no predicate for it
   yet, and *"I agree this is true"* is the definition it wants to avoid.
-- **Witness.** A discovery service countersigns what it saw registered, and when. It is **evidence,
+- **Witness.** A Discovery Service countersigns what it saw registered, and when. It is **evidence,
   never a requirement**: an unwitnessed artifact verifies exactly as before.
 
 **Live:** [a withdrawal](https://vdibart.polis.pub/content/pub.polis.core/attestation/20260829T044519Z-be6a9fa4824a7bad.json)
@@ -171,7 +171,7 @@ That claim stays published and still verifies. A withdrawal adds a record and de
 ```
 
 **Live:** one record from [`discover.polis.pub`'s witness set](https://discover.polis.pub/content/witness/witnesses.json),
-found through the `witnesses` pointer in its `.well-known/polis`. The discovery service's signing key
+found through the `witnesses` pointer in its `.well-known/polis`. The Discovery Service's signing key
 is published at [`ds.polis.pub/.well-known/polis`](https://ds.polis.pub/.well-known/polis).
 
 ```jsonc

@@ -3,10 +3,10 @@
 > **polis** *(noun)* · from the Ancient Greek **πόλις**, *city* — understood not as its walls or buildings but as its citizens and the public life they made in common. The root of *politics*, *metropolis*, and *cosmopolitan*.
 
 > **What works today.** A site of your own, signed with your key, on polis.pub or on any host you choose
-> ([get started](guides/get-started.md)); following, comments and blessings between sites, through the discovery
-> service; an owner app, a CLI, an API with MCP for agents, and a JS SDK; moving a site to a new address with its
+> ([get started](guides/get-started.md)); following, comments and blessings between sites, through the Discovery
+> Service; an owner app, a CLI, an API with MCP for agents, and a JS SDK; moving a site to a new address with its
 > history ([move off polis.pub](guides/move-off-polis-pub.md)). Not yet: a desktop app or installer for non-technical
-> writers, followers that move with you, and more than one discovery service. What runs where:
+> writers, followers that move with you, and more than one Discovery Service. What runs where:
 > [architecture](concepts/architecture.md).
 
 ## Why "polis"
@@ -86,7 +86,7 @@ Nobody signs up for a foundation. People come for something to do and someone to
 
 So the things you already do online get rebuilt on owned ground. **Publishing** becomes signing files to your domain. **Following** becomes a list of URLs, with no algorithm deciding what you see. **Conversation** becomes linked posts across domains, where no single party owns the thread.
 
-That last one needs care, and it's where the **blessing** model comes in: anyone can reply to your work — their reply lives on *their* domain, signed by *their* key — and you choose which replies your own site amplifies. Nothing is censored; the reply exists whether you bless it or not. What you control is your own front page, not other people's speech — which is [why polis says *bless*, not *moderate*](reference/in-defense-of-bless.md). The connective tissue is the **Discovery Service** — a thin coordination layer that stores metadata about content on the network, never the content itself, so people can find and follow each other across domains. Today there is one, `ds.polis.pub`. A site can also use none: it still publishes, follows and verifies, and only what travels between sites through the index waits on one, comments first ([what works without a discovery service](concepts/without-a-discovery-service.md)). Several discovery services are an aspiration with no design yet: that needs people wanting it, and the service's source being open.
+That last one needs care, and it's where the **blessing** model comes in: anyone can reply to your work — their reply lives on *their* domain, signed by *their* key — and you choose which replies your own site amplifies. Nothing is censored; the reply exists whether you bless it or not. What you control is your own front page, not other people's speech — which is [why polis says *bless*, not *moderate*](reference/in-defense-of-bless.md). The connective tissue is the **Discovery Service** — a thin coordination layer that stores metadata about content on the network, never the content itself, so people can find and follow each other across domains. Today there is one, `ds.polis.pub`. A site can also use none: it still publishes, follows and verifies, and only what travels between sites through the index waits on one, comments first ([what works without a Discovery Service](concepts/without-a-discovery-service.md)). Several Discovery Services are an aspiration with no design yet: that needs people wanting it, and the service's source being open.
 
 The social experience is what brings people in. The ownership is what they keep.
 
@@ -133,7 +133,7 @@ It's fair to wonder, at the end of a vision like this, whether it's only a visio
 
 **The pieces already exist.** Nothing here waits on an invention. Ed25519 signatures, static web hosting, domains, `.well-known` files, ordinary HTTPS — decades old, boring, everywhere. polis is an assembly of proven parts, not a bet on a breakthrough.
 
-**Every layer can be replaced — including us.** A promise of ownership is worth exactly the ease of walking away from it, and polis's is structural. The binary, the authoring app, where your files live, how your key is held, the rendering, the theme, the host, the discovery service, the reader — each is a separate concern with a swappable default. Don't like the app? The files are plain markdown. Don't like the host? They're static files; move them. Don't like the discovery service? Use none, or write one against its published API. Don't like polis? Take your key and your content and go. What *can't* be swapped is a small, fixed contract — Ed25519 signatures over canonical content, an identity file at `.well-known/polis`, a published namespace, a discovery API, the minimum shape of the core content types — and everything else is a choice. That is what makes the ownership real instead of rhetorical: you don't own what you can't leave with. (The full layer-by-layer account is in [snap-off-architecture.md](concepts/snap-off-architecture.md).)
+**Every layer can be replaced — including us.** A promise of ownership is worth exactly the ease of walking away from it, and polis's is structural. The binary, the authoring app, where your files live, how your key is held, the rendering, the theme, the host, the Discovery Service, the reader — each is a separate concern with a swappable default. Don't like the app? The files are plain markdown. Don't like the host? They're static files; move them. Don't like the Discovery Service? Use none, or write one against its published API. Don't like polis? Take your key and your content and go. What *can't* be swapped is a small, fixed contract — Ed25519 signatures over canonical content, an identity file at `.well-known/polis`, a published namespace, a discovery API, the minimum shape of the core content types — and everything else is a choice. That is what makes the ownership real instead of rhetorical: you don't own what you can't leave with. (The full layer-by-layer account is in [snap-off-architecture.md](concepts/snap-off-architecture.md).)
 
 ---
 
@@ -147,7 +147,7 @@ polis did not invent cryptographic identity, owned data, or applications-as-view
 
 | Project | Shared ground | Where polis differs |
 |---|---|---|
-| **IndieWeb** | Own your domain; your site is your identity; publish on your own site first | polis signs every post and comment with the site's key. Its pages carry microformats (`h-entry`, `h-card`) and an Atom feed; it does not use Webmention, Micropub or IndieAuth |
+| **IndieWeb** | Own your domain; your site is your identity; publish on your own site first | polis signs every post and comment with the site's key. Its pages carry microformats (`h-entry`, `h-card`) and an Atom feed; it does not use Webmention, Micropub or IndieAuth, though it is built to be compatible with the first two |
 | **AT Protocol / Bluesky** | A domain as your handle; signed personal data; applications as views over data you own | No personal data server to run: the public side is static files, each signed on its own, rather than a signed repository on a PDS |
 | **Nostr** | Signed content; a domain can point to your key (NIP-05) | The domain is the identity, not a pointer to it; content is files on your own site, not events held by relays; keys rotate with a published history |
 | **ActivityPub / Mastodon** | Decentralized social, no single owner | No instance or inbox server; signatures are on the content, not only on server-to-server requests |

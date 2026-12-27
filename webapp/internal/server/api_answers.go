@@ -128,6 +128,8 @@ var hostAnswers = map[string]hostAnswer{
 	"pub.polis.site.register": {output: hOut(map[string]any{
 		"success": hBool("It was registered."), "domain": hStr("The site."), "created_at": hStr("When the service first listed it."),
 		"registry_url": hStr("Where the service lists it."), "reconciled_follows": hNum("Follows announced again."),
+		"widget": hStr("on or off: whether the site's pages carry polis.pub's widget for Follow and reply. A site polis init made " +
+			"starts with it off; registering does not turn it on (polis site set widget on does)."),
 	})},
 	"pub.polis.site.unregister": {output: hOut(map[string]any{
 		"success": hBool("It was removed."), "domain": hStr("The site."), "message": hStr("The service's answer."),

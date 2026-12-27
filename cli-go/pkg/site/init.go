@@ -81,6 +81,16 @@ type InitOptions struct {
 	//     own, and on a laptop it would put the operator's name on the site.
 	//     The title falls back to BaseURL's host.
 	AdoptExistingKey bool
+
+	// WidgetOff starts the site with polis.pub's widget off: its pages load
+	// nothing from polis.pub until the owner turns it on (`polis register`
+	// offers to, and `polis site set widget on` does). The registry records
+	// "off" in so many words, so the site is told apart from one made before
+	// this existed, whose absent setting still means on.
+	//
+	// ⛔ Only the CLI's `polis init` sets it. polis.pub's signup calls Init
+	// too, and its sites keep the widget: on polis.pub it is the product.
+	WidgetOff bool
 }
 
 // ErrAlreadyInitialised: an adopting init found .well-known/polis already
@@ -562,6 +572,20 @@ func Init(site storage.Site, opts InitOptions) (*InitResult, error) {
 		// always was: render picks the same stable theme until it is saved.
 		if _, err := theme.SelectRandomTheme(site, ""); err != nil && !errors.Is(err, theme.ErrThemeNotSaved) {
 			return nil, fmt.Errorf("failed to select default theme: %w", err)
+		}
+	}
+
+	// A self-hosted site starts with the widget off. A resumed init keeps a
+	// choice already in the registry.
+	if opts.WidgetOff {
+		reg, err := bundle.LoadRegistry(site)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read the registry for the widget setting: %w", err)
+		}
+		if reg.Widget == "" {
+			if err := bundle.SetThirdParty(site, "widget", "off"); err != nil {
+				return nil, fmt.Errorf("failed to record the widget setting: %w", err)
+			}
 		}
 	}
 

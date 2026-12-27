@@ -9,7 +9,7 @@ in the owner app's gather and write is a PQL sentence run on `/v1/query`,
 and the same sentences are served at a site's `/pql/<sentence>` (to anyone
 for a public sentence; a first-person one, or drafts or messages, only to
 the signed-in owner, and anyone else gets `401`), to agents through the `query_pql` tool, and across the network by the
-discovery service. A view's sentence is also its address
+Discovery Service. A view's sentence is also its address
 (`/_/gather/pql/all+activity+from+my+network`). This doc is the
 canonical spec — what tokens are valid, how they compose, and how
 they map to the URL.
@@ -50,9 +50,9 @@ Each of these is a live sentence; open it in a browser, or `curl` it.
 | Sentence | Asked of | What you get |
 |---|---|---|
 | [`all posts by date`](https://discover.polis.pub/pql/all+posts+by+date) | one site, discover.polis.pub | its posts, as a page (or JSON with `Accept: application/json`) |
-| [`all posts by date`](https://ds.polis.pub/pql/all+posts+by+date) | the discovery service | the same sentence across every registered site, as JSON |
-| [`all posts from vdibart.polis.pub by date`](https://ds.polis.pub/pql/all+posts+from+vdibart.polis.pub+by+date) | the discovery service | one site's posts, asked of the network |
-| [`all profiles by date`](https://ds.polis.pub/pql/all+profiles+by+date) | the discovery service | every registered site |
+| [`all posts by date`](https://ds.polis.pub/pql/all+posts+by+date) | the Discovery Service | the same sentence across every registered site, as JSON |
+| [`all posts from vdibart.polis.pub by date`](https://ds.polis.pub/pql/all+posts+from+vdibart.polis.pub+by+date) | the Discovery Service | one site's posts, asked of the network |
+| [`all profiles by date`](https://ds.polis.pub/pql/all+profiles+by+date) | the Discovery Service | every registered site |
 
 The same sentence works on any site, across the network, and from an agent (the `query_pql` tool).
 
@@ -123,7 +123,7 @@ it concerns** (target/source — the event "involves" that handle):
 | `all activity about me` | events about me — someone blessed my comment, commented on my post, followed me (notifications/mentions) |
 | `all activity about alice.polis.pub` | what's happening around Alice |
 
-`about <handle>` maps onto the discovery service's existing
+`about <handle>` maps onto the Discovery Service's existing
 `involvedDomain` filter (target OR source = handle). Combining
 relations (`from X about Y`) is reserved for a future grammar
 extension; today a sentence carries exactly one.
@@ -148,7 +148,7 @@ comment, marked. Asked about anyone else's post, it is every comment, marked.
 | `all blessed comments on https://alice.polis.pub/posts/20261113/hello.html` | only what Alice blessed |
 
 The post's address keeps its case (paths are case-sensitive). `on` is for comments only, and a polis site
-serves it from the discovery service's records; the discovery service's own `/pql/` refuses `on` and `blessed`
+serves it from the Discovery Service's records; the Discovery Service's own `/pql/` refuses `on` and `blessed`
 (`PQL_ON_UNSUPPORTED`, `PQL_BLESSED_UNSUPPORTED`).
 
 ## The type slot — aliases and fully-qualified event types
@@ -281,7 +281,7 @@ query directed at the tenant's own domain:
 The composer is symmetric: when the scope equals the tenant default
 (and the relation is `from`), the clause is omitted from the URL — so
 the bar reads `…/pql/all+posts+by+date`, not the verbose form. The
-discovery service has no single tenant, so a missing clause there
+Discovery Service has no single tenant, so a missing clause there
 defaults to `from all polis` (the cross-tenant index).
 
 The owner app always uses explicit scopes (`from me`, `from my
@@ -302,7 +302,7 @@ This is a **dispatch policy, not a grammar fork** — both parsers
 (Go and TypeScript) parse every scope identically; each *surface* then narrows
 what it will resolve:
 
-- **Discovery service** (`ds…/pql/…`) resolves only public scopes; it
+- **Discovery Service** (`ds…/pql/…`) resolves only public scopes; it
   rejects first-person scopes with a 400 + a `warn` log. It still
   authenticates callers — but only for *visibility* (denial filtering),
   never to interpret a first-person scope.
@@ -430,7 +430,7 @@ Parser implementations (all assert against the shared
 The server parses every sentence; no page carries a parser of its own.
 
 Endpoints: tenant `GET /pql/<sentence>`
-(`webapp/internal/server/handlers_pql.go`); discovery service
+(`webapp/internal/server/handlers_pql.go`); Discovery Service
 `GET /pql/:sentence` ([`discovery-service/server/src/index.ts`](https://github.com/polis-sites/discovery-service/blob/main/server/src/index.ts) →
 `pqlToStreamQueryFilters` in `core/handlers/stream.ts`).
 

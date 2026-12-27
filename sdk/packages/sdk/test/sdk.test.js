@@ -1,6 +1,7 @@
 // node --test sdk/packages/sdk/test/
 import test from 'node:test';
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { createPolis, verifyWebhook, signWebhook, handleWebhook, projectionFile, relMe, parseFrontmatter, social } from '../src/index.js';
 
 const SITE = 'https://vdibart.polis.pub';
@@ -49,9 +50,29 @@ test('a post comes with its frontmatter, its terms, and images and links resolve
     assert.equal(p.license['train-ai'], 'n');
     assert.match(p.markdown, /!\[chart\]\(https:\/\/vdibart\.polis\.pub\/images\/abc\.webp\)/);
     assert.match(p.markdown, /\[the first\]\(https:\/\/vdibart\.com\/posts\/20260901\/first\.html\)/);
-    assert.match(polis.licenseNotice(p), /reserved/);
+    assert.equal(polis.licenseNotice(p), 'No AI training on this work. Full terms: https://vdibart.polis.pub/license');
     assert.ok(p.raw.includes('signature: SSHSIG'), 'the signed file is kept as it is');
   }
+});
+
+test('a post\'s terms are in polis\'s own words, for every combination', () => {
+  const polis = createPolis({ site: SITE });
+  const cases = JSON.parse(readFileSync(new URL('./terms-vector.json', import.meta.url), 'utf8'));
+  assert.equal(cases.length, 54);
+  for (const { license, summary } of cases) {
+    assert.equal(polis.licenseTerms({ license }).summary, summary, JSON.stringify(license));
+  }
+});
+
+test('terms come with a link that is one; no licence, no notice', () => {
+  const polis = createPolis({ site: SITE });
+  const license = { profile: 'pub.polis.license.reserved/1', 'train-ai': 'n', terms: SITE + '/license' };
+  assert.deepEqual(polis.licenseTerms({ license }), { summary: 'No AI training on this work.', url: SITE + '/license', profile: 'pub.polis.license.reserved/1' });
+  assert.equal(polis.licenseTerms({ license: { ...license, terms: 'javascript:alert(1)' } }).url, '');
+  assert.equal(polis.licenseTerms({ license: null }), null);
+  assert.equal(polis.licenseNotice({ license: null }), '');
+  const { licenseNotice } = polis;   // taken off the object, it still works
+  assert.equal(licenseNotice({ license: { terms: SITE + '/license' } }), 'Full terms: ' + SITE + '/license');
 });
 
 test('the default resolveLink sends only post links to the website; the feed, terms, app and comments stay on the site', async () => {

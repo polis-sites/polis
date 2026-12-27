@@ -1,6 +1,6 @@
 # Unpublish Lifecycle
 
-*For* [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery service](../README.md)
+*For* [Developers](../../README.md#building-on-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Discovery Service](../README.md)
 
 Unpublish is the mechanism for authors to retract published posts or comments. It is a **clean break** — all ties to the published identity are severed, and any future republish is treated as a completely fresh publication.
 
@@ -9,7 +9,7 @@ Unpublish is the mechanism for authors to retract published posts or comments. I
 When an author unpublishes content:
 
 - **DS record**: Content status transitions from `active` to `unpublished`
-- **With no discovery service** (`DISCOVERY_SERVICE_URL=none`), or a site that never registered: only the local half
+- **With no Discovery Service** (`DISCOVERY_SERVICE_URL=none`), or a site that never registered: only the local half
   below happens, and the command says it skipped telling the service.
 - **Local files**: Frontmatter (signature, version hash, version history, generator) is stripped. Only the title and body are preserved as a draft. Version history files (`.versions/`) are permanently deleted for posts.
 - **Rendered HTML**: Removed from the site

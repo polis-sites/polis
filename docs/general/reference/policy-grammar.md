@@ -57,7 +57,7 @@ the verbs are decision verbs.
 | Content type | Valid verbs | What each means | Evaluator |
 |---|---|---|---|
 | `pub.polis.dm` | `allow`, `deny` | Accept this DM into storage, or reject it | recipient: `Receiver.checkPolicy` in `cli-go/pkg/dm/receive.go`; sender pre-flight: `CheckDMEligibilityURL` in `cli-go/pkg/policycheck/check.go` |
-| `pub.polis.comment` | `deny`, `bless`, `review` | Reject the comment; auto-display it alongside my post; queue it for human review | the post author's own site: webapp `internal/server/rosie.go` (`rosieEvaluate`, Rosie); CLI `following/social.go` (`FollowWithBlessing`). ⛔ **Never the discovery service** |
+| `pub.polis.comment` | `deny`, `bless`, `review` | Reject the comment; auto-display it alongside my post; queue it for human review | the post author's own site: webapp `internal/server/rosie.go` (`rosieEvaluate`, Rosie); CLI `following/social.go` (`FollowWithBlessing`). ⛔ **Never the Discovery Service** |
 
 **Why no `allow` for `pub.polis.comment`.** Comments live on the commenter's
 site; there is no acceptance/storage step on the recipient's side. The only
@@ -136,7 +136,7 @@ rows. These rules are not authored by tenants. They must not appear in
 tenant `rules.jsonl` files — the tenant-mode parser rejects them.
 
 **Why bless/review appear here, and what they do now.** They are history the
-grammar still parses. A discovery service used to fetch the target tenant's
+grammar still parses. A Discovery Service used to fetch the target tenant's
 public `rules.jsonl` when a comment announcement arrived, decide the blessing
 itself, and fall back to its own seeded blessing rows when that fetch failed.
 **It no longer decides a blessing for anyone:** registering a comment records a
@@ -174,7 +174,7 @@ ingestion is untouched and live.
 - `followers` — domains in the tenant's followers list
 - `thread-blessed` — actors with a comment already blessed on the same thread
   (resolved on the post author's own instance, from its blessing list for the
-  thread's root post; the discovery service does not resolve it)
+  thread's root post; the Discovery Service does not resolve it)
 - `<specific-domain>` — exact actor domain (via the `at` clause)
 
 **Optional clauses:**
@@ -483,6 +483,6 @@ several type+verb combinations that looked valid but had no evaluator.
 - `docs/cli/user/policies.md` — user-facing policy reference
 - `docs/general/security/security-model.md` — overall security model
 - `cli-go/pkg/policy/` — Go parser + evaluator
-- [`discovery-service/core/policy.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/policy.ts) — the discovery service's TypeScript parser and evaluator
+- [`discovery-service/core/policy.ts`](https://github.com/polis-sites/discovery-service/blob/main/core/policy.ts) — the Discovery Service's TypeScript parser and evaluator
 - [`docs/signet/spec/license.md`](../../signet/spec/license.md) — the **outbound** licence
   (`pub.polis.license`). Not policy; see the callout in the TL;DR.

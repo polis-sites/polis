@@ -143,7 +143,7 @@ An ordinary attestation ([`attestation.md`](attestation.md)) with predicate
 [`signing-base.md`](signing-base.md), the record's URL is its content path. **That URL is what every act
 cites.**
 
-**Registration.** A grant, and its withdrawal, are registered with the discovery service **at the moment
+**Registration.** A grant, and its withdrawal, are registered with the Discovery Service **at the moment
 they are made**. Registration failing does not undo the record: the record on the site is the record.
 
 ### 3.1 Withdrawal
@@ -205,7 +205,7 @@ switch her on.
 
 When an agent becomes live for a user — the operator switch turns on, or the user switches it on — it makes
 **one** pass over requests still pending and decides them exactly as it would a new one. Rosie reads
-"pending" from the discovery service, considers requests up to **30 days** old, and decides at most **200**
+"pending" from the Discovery Service, considers requests up to **30 days** old, and decides at most **200**
 per pass; everything else, and anything the user's rules hold for review, stays waiting. The pass runs once
 per grant.
 
@@ -237,7 +237,7 @@ The signed canonical payload is compact JSON, fields in this order:
 {"type":"pub.polis.comment.blessing","source_url":"https://bob.example/c.md","target_url":"https://alice.example/p.md","action":"deny","timestamp":"2026-09-15T12:00:00Z","agent":"rosie","grant":"https://alice.example/content/pub.polis.core/attestation/x.json"}
 ```
 
-The request body carries `agent` and `grant` beside the other fields. ⚠️ **A discovery service that predates
+The request body carries `agent` and `grant` beside the other fields. ⚠️ **A Discovery Service that predates
 the marker rebuilds the payload from the five older fields and rejects a marked request (`401`)**; see §7.
 
 ### 5.2 A blessing-list entry — `blessed.json`
@@ -258,7 +258,7 @@ marker does **not** tell you.
 ### 5.3 A request about content — `POST /v1/content`, `/v1/content/unpublish`, `/v1/content/unregister`
 
 A post the agent publishes, a comment it writes (whose registration is also the comment's blessing request),
-and an unpublish or unregister it causes are signed requests to the discovery service, and each carries the
+and an unpublish or unregister it causes are signed requests to the Discovery Service, and each carries the
 marker after its other fields, in this order:
 
 ```
@@ -276,7 +276,7 @@ four shapes, each unmarked then marked (registration, then unpublish), exactly a
 {"type":"pub.polis.post","url":"https://alice.example/content/pub.polis.core/post/20261122/hello.md","timestamp":"2026-11-22T12:00:00Z","agent":"Claude Code","grant":"https://alice.example/content/pub.polis.core/attestation/g.json"}
 ```
 
-Each is signed under namespace `file` with the site's key; the reference client and the discovery service both test
+Each is signed under namespace `file` with the site's key; the reference client and the Discovery Service both test
 against these four strings.
 ⛔ **A re-registration is not the agent's act**: operator upkeep re-registers unmarked (next section), whatever
 the file says, which is why the marker comes from the act and is never read back from the file.
@@ -351,14 +351,14 @@ sits beside it at `<mount>/agents/`.
   identical value would turn every refresh into a finding.
 - **A site that never had a grant publishes nothing**: no pointer, no file. Absence is never a finding.
 
-## 7 What a discovery service does
+## 7 What a Discovery Service does
 
-A discovery service **records requests, verifies signatures, and witnesses decisions. It does not decide.**
+A Discovery Service **records requests, verifies signatures, and witnesses decisions. It does not decide.**
 Registering a comment always yields a **pending** request and a `pub.polis.comment.blessing.requested`
 event, and wakes the post author. The post author's own software — the agent, under the post author's
 grant — evaluates the rules and signs the decision.
 
-For a marked `POST /v1/relationships`, the discovery service:
+For a marked `POST /v1/relationships`, the Discovery Service:
 
 - **Accepts** `agent` and `grant` in the signed payload, appended after the five fields only when both are
   present, and verifies the request against the post author's key. An unmarked request's bytes are the five
@@ -373,13 +373,13 @@ For a marked `POST /v1/relationships`, the discovery service:
 - ⛔ **Never rejects on `grant_state`.** The relationship updates whatever it says. A `withdrawn` citation is
   logged on `source: security` as `agent_grant_withdrawn`; a `not-found` one on `source: api` as
   `agent_grant_not_found`.
-- ⛔ **No per-agent allowlist and no agent configuration** in the discovery service.
+- ⛔ **No per-agent allowlist and no agent configuration** in the Discovery Service.
 
-⭐ **Enforcement lives in the agent, evidence in the discovery service.** The agent's own code refuses to act
-without a live grant (§3.2). The discovery service is the witness that shows, publicly and permanently, when
+⭐ **Enforcement lives in the agent, evidence in the Discovery Service.** The agent's own code refuses to act
+without a live grant (§3.2). The Discovery Service is the witness that shows, publicly and permanently, when
 an act went out anyway.
 
-⚠️ **History.** Before this, a discovery service evaluated the post author's published rules and, on a
+⚠️ **History.** Before this, a Discovery Service evaluated the post author's published rules and, on a
 match, granted the blessing itself, signing the decision with its own key (`auto_blessed`, `ds_attestation`
 on the event). Those records stay on the stream and their attestation still verifies
 ([witness](witness.md) §3); nothing produces a new one.
@@ -390,9 +390,9 @@ type's own fields, one half refused (`400`), the grant checked against the actin
 refuse. ⚠️ The **content witness** does not carry the marker: its signed fields are a fixed list that
 verifiers already shipped rebuild, and adding one would make them call a marked record forged.
 
-⚠️ **Deploy order.** An implementation that sends marked requests must not do so until the discovery service
+⚠️ **Deploy order.** An implementation that sends marked requests must not do so until the Discovery Service
 it talks to accepts the fields: an older one rebuilds the older fields and answers `401`. polis.pub keeps
-`POLIS_ROSIE` off until then, and deploys the discovery service before a hosted build that marks content
+`POLIS_ROSIE` off until then, and deploys the Discovery Service before a hosted build that marks content
 requests.
 
 ## 8 What this design does NOT claim
@@ -401,7 +401,7 @@ requests.
   acts are **fully traceable**; unmarked acts are **no more visible than before**. An agent driving the
   user's own CLI is one such case, and by rule the user's act (§2.2).
 - ⛔ **`hosting-terms` is not consent.**
-- ⛔ **Enforcement is the agent's own code.** It checks the live grant before signing. The discovery service
+- ⛔ **Enforcement is the agent's own code.** It checks the live grant before signing. The Discovery Service
   witnesses and flags; it does not stop an act.
 - ⛔ **Custody is not reduced.** On hosting the operator still holds the user's key, for interactive
   publishing, not because of the agent. Only client-side signing reduces custody, and that is the one change

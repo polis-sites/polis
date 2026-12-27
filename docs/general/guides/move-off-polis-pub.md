@@ -25,7 +25,7 @@ drafts and comments waiting for you. Everything signed with the old key still ve
 
 - **your address.** Your site is `https://your.domain` from now on, and other sites know you by the old one;
 - **the address in your followers' follow lists**, which still names the old one. Your followers can find you at the
-  new one once you register the new site and announce the move (step 7): the discovery service then records that the
+  new one once you register the new site and announce the move (step 7): the Discovery Service then records that the
   new site continues the old one;
 - **your direct messages** and their key: set messages up again at the new site;
 - **your agent connections and tokens**: connect them again;
@@ -107,7 +107,7 @@ It should say `0 failed`, and list your old posts and comments as "verified agai
 the site's key history says was current when they were signed.
 
 **7. Be found again** (optional): `polis register` lists the new site in the polis directory, so comments reach you.
-Then `polis branch announce` records the move: the discovery service checks the handover against the key it saw
+Then `polis branch announce` records the move: the Discovery Service checks the handover against the key it saw
 `yourname.polis.pub` holding, and publishes that the new site continues the old one, so people who follow
 `yourname.polis.pub` can find you at the new address. It changes nobody's follow list: following the new address is
 still theirs to do.

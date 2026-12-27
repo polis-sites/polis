@@ -2,7 +2,7 @@
 
 The Discovery Service (DS) is the coordination layer for the polis decentralized network. Individual polis sites are fully independent — they own their content and serve it from their own domains. The DS enables interaction between sites.
 
-**What it keeps about you, table by table and log by log, and for how long:** [What the discovery service knows
+**What it keeps about you, table by table and log by log, and for how long:** [What the Discovery Service knows
 about you](what-it-knows.md).
 
 **You don't need to run one.** A site uses the one at `ds.polis.pub`, or none at all. These pages are for a developer
@@ -15,7 +15,7 @@ reading its API, and a reviewer checking what it may and may not do; it never de
 3. **Relationships are managed** — blessings (comment approval), following
 4. **Events are streamed** — real-time notifications of network activity
 
-Sites can operate without a DS: they publish, follow, verify and read the sites they follow on their own. Comments reaching a post's author, the blessing queue, comment counts and activity need one for now, until comments can travel without one; the network-wide views and witnessing need one by nature. The full list is [What works without a discovery service](../general/concepts/without-a-discovery-service.md).
+Sites can operate without a DS: they publish, follow, verify and read the sites they follow on their own. Comments reaching a post's author, the blessing queue, comment counts and activity need one for now, until comments can travel without one; the network-wide views and witnessing need one by nature. The full list is [What works without a Discovery Service](../general/concepts/without-a-discovery-service.md).
 
 ## Architecture
 
@@ -47,7 +47,7 @@ Sites use the one running DS, `ds.polis.pub`, through its [REST API](https://git
 published to be read, and is **not packaged for others to run yet**: [Deployment](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/deployment.md) says what a
 deployment consists of, and how to start one on your own machine to look at. Anyone may implement the API; no second
 implementation exists yet. What works with no DS at all is in
-[What works without a discovery service](../general/concepts/without-a-discovery-service.md).
+[What works without a Discovery Service](../general/concepts/without-a-discovery-service.md).
 
 ## Documentation
 

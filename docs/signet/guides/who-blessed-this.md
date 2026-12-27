@@ -15,8 +15,8 @@ it on their behalf. **Both are signed with the author's key.** What tells them a
 the signature, and the grant the marker cites says, in `basis`, whether the user made it or the host
 issued it. This guide reads both.
 
-⛔ **The discovery service never decides this.** It records what the author's site told it and flags what
-it notices. Everything below is fetched from **the author's own site**; the discovery service appears
+⛔ **The Discovery Service never decides this.** It records what the author's site told it and flags what
+it notices. Everything below is fetched from **the author's own site**; the Discovery Service appears
 once, as corroboration, and only for as long as its stream retains the event.
 
 ## The records involved
@@ -57,7 +57,7 @@ this does not prove*.
 }
 ```
 
-Empty `version`, no marker. Those were decided by a discovery service, in a design that recorded neither
+Empty `version`, no marker. Those were decided by a Discovery Service, in a design that recorded neither
 **which bytes** were approved nor **who decided**. The newer shape records both.
 
 ## Check the version pin
@@ -73,7 +73,7 @@ curl -s https://vdibart.polis.pub/content/pub.polis.core/comment/20260916/pub-po
 
 Equal, so **the bytes blessed are the bytes served**. If the author of the comment edits it, its
 `current-version` moves and the pin does not — which is the canonical *edited since blessing* signal, and
-why the pin is never regenerated from a discovery service's records.
+why the pin is never regenerated from a Discovery Service's records.
 
 To verify the signature rather than eyeball the field:
 
@@ -104,7 +104,7 @@ not be read as one.
 `basis` says how the grant came to exist. `hosting-terms` means the hosting provider issued it under the
 terms of the service, **not** that the user sat down and wrote it.
 
-## Corroborate at the discovery service — while it lasts
+## Corroborate at the Discovery Service — while it lasts
 
 ```bash
 curl -s "https://ds.polis.pub/v1/stream?type=pub.polis.comment.blessing.granted&limit=5" | jq '.events[-1]'
@@ -120,7 +120,7 @@ payload.witness:      { ds, type, actor, agent, grant }
 ```
 
 ⚠️ **This is corroboration, not the source.** Stream events are retained for about 90 days; the site's own
-records above are permanent. If the two ever disagree, the site is the authority — a discovery service
+records above are permanent. If the two ever disagree, the site is the authority — a Discovery Service
 witnesses, it does not decide.
 
 ## What this proves
@@ -128,7 +128,7 @@ witnesses, it does not decide.
 - The post author's site says this comment is blessed, **over exactly these bytes**.
 - The decision was made by an agent named `rosie`, acting under **a grant the author's own site
   publishes**, and both facts are **inside the signature** on the blessing list rather than beside it.
-- A discovery service saw the same thing and countersigned it, recording the signer as the author and the
+- A Discovery Service saw the same thing and countersigned it, recording the signer as the author and the
   authority as `self`.
 
 ## What this does not prove
@@ -141,7 +141,7 @@ witnesses, it does not decide.
   ⚠️ **Never cite a default grant as evidence that a user asked for something.**
 - ⛔ **That an unmarked blessing is suspicious.** No marker means no agent decided — the author approved
   it in person, or their software predates the marker. Absence is not evidence of concealment.
-- ⛔ **That `grant_state: live` is true now.** It is what the discovery service observed when it recorded
+- ⛔ **That `grant_state: live` is true now.** It is what the Discovery Service observed when it recorded
   the decision. A grant withdrawn afterwards does not rewrite that row, and it should not: the row says
   what was true then. To know the state now, fetch the grant.
 - ⛔ **That the agent stayed inside its grant generally.** This is one act. The grant lists behaviours; an
@@ -149,6 +149,6 @@ witnesses, it does not decide.
 
 ## See also
 
-- [The delegation spec](../spec/delegation.md) — the grant record, the marker, and what a discovery service does with it
+- [The delegation spec](../spec/delegation.md) — the grant record, the marker, and what a Discovery Service does with it
 - [Recipe 5 — verify a site you do not own](../recipes/05-verify-a-site.md)
 - [Recipe 9 — prove a claim existed by a given time](../recipes/09-prove-when.md) — the witness machinery this leans on

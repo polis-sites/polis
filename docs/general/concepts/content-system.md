@@ -132,7 +132,7 @@ comments/                            # mount: /comments
 
 **Bundle install.** Each tenant has its `.polis/bundles/<bundle>/` populated with the bundle's reference payload — shape templates and per-theme CSS — by `polis init` (new sites) and resynced by Medic whenever the installed versions fall behind the binary's (existing tenants). The reference payload ships embedded in the CLI binary at build time. See SHAPE/BUNDLE/THEME below.
 
-**DS state scoping.** Discovery service state is scoped by DS domain and bundle name: `.polis/ds/<domain>/<bundle>/`. Each bundle maintains its own state and config directories. State files are safely deletable (recomputed from the stream). Config files hold user preferences and survive resets. All state filenames match their cursor key in `cursors.json` (e.g., cursor key `pub.polis.feed` corresponds to file `pub.polis.feed.jsonl`).
+**DS state scoping.** Discovery Service state is scoped by DS domain and bundle name: `.polis/ds/<domain>/<bundle>/`. Each bundle maintains its own state and config directories. State files are safely deletable (recomputed from the stream). Config files hold user preferences and survive resets. All state filenames match their cursor key in `cursors.json` (e.g., cursor key `pub.polis.feed` corresponds to file `pub.polis.feed.jsonl`).
 
 ---
 
@@ -196,7 +196,7 @@ Listing a bundle is what activates it; an older `active` flag was always true an
 | Field | Type | Description |
 |-------|------|-------------|
 | `description` | string | Human-readable description of the bundle. |
-| `ds` | object | Discovery service integration settings. See [DS Integration](#ds-integration). |
+| `ds` | object | Discovery Service integration settings. See [DS Integration](#ds-integration). |
 | `shapes` | map | Shape declarations — `name`, `version`, `entry` (template map), `partials`, `default_css`. See [SHAPE / BUNDLE / THEME](#shape--bundle--theme). |
 | `themes` | map | Theme declarations — `name`, `version`, `css`, `display_name`, `compatible_shapes`. |
 | `artifacts` | string[] | Bundle-level output filenames (e.g., `["index.jsonl"]`). |
@@ -229,7 +229,7 @@ The handler declares how the system dispatches operations for this bundle's cont
 
 ### DS Integration
 
-The `ds` field controls how the bundle interacts with discovery service events.
+The `ds` field controls how the bundle interacts with Discovery Service events.
 
 ```json
 {
@@ -469,7 +469,7 @@ For `builtin` handlers, the dispatch is a Go function call within `BuiltinCoreHa
 |----------|-------|
 | `POLIS_SITE_DIR` | Absolute path to the site root |
 | `POLIS_BASE_URL` | Site's base URL |
-| `POLIS_DISCOVERY_URL` | Discovery service URL |
+| `POLIS_DISCOVERY_URL` | Discovery Service URL |
 
 ### Naming Convention
 
@@ -647,13 +647,13 @@ Posts are the primary content unit in polis -- markdown files with signed frontm
 | `update` | Republish an existing post with updated content (new version). |
 | `save_draft` | Save unfinished writing to `.polis/bundles/pub.polis.core/posts/drafts/`, new or replacing a draft by id. Owner only. |
 | `discard_draft` | Remove one draft. Owner only. |
-| `unpublish` | Remove the post from the site and tell the discovery service. |
+| `unpublish` | Remove the post from the site and tell the Discovery Service. |
 
 Drafts are read with PQL (`all drafts from me`). Saving and discarding them are owner-only: they need the owner's own full-access token, and no agent's token reaches them. The site's API description (`/v1/openapi.json`) is the authoritative list of what each type does.
 
 **Events declared:** `pub.polis.post.published`, `pub.polis.post.republished`, `pub.polis.post.unpublished`
 
-**Lifecycle:** Create writes signed markdown to the dated content directory, stores a version hash in frontmatter, appends to `index.jsonl`, and registers with the discovery service (emitting `pub.polis.post.published`). Republish updates the content, creates a new version entry in `.versions/`, and emits `pub.polis.post.republished`. Unpublish removes the post, and the discovery service emits `pub.polis.post.unpublished` — declared behind a migration; see *Adding a declared event* below.
+**Lifecycle:** Create writes signed markdown to the dated content directory, stores a version hash in frontmatter, appends to `index.jsonl`, and registers with the Discovery Service (emitting `pub.polis.post.published`). Republish updates the content, creates a new version entry in `.versions/`, and emits `pub.polis.post.republished`. Unpublish removes the post, and the Discovery Service emits `pub.polis.post.unpublished` — declared behind a migration; see *Adding a declared event* below.
 
 ### `pub.polis.comment`
 
@@ -741,7 +741,7 @@ Direct messages are private, end-to-end encrypted messages between polis instanc
 
 The `deliver` action accepts **signed-request auth** (not a Bearer token) so remote instances can push messages without a pre-shared API key. See [`api/developer/reference.md` § Authentication](../../api/developer/reference.md#authentication).
 
-**Events emitted:** None. DMs are private and do not register with the discovery service.
+**Events emitted:** None. DMs are private and do not register with the Discovery Service.
 
 **Lifecycle:** The sender's instance POSTs the sealed envelope straight to the recipient's `/v1/content/dm/actions/deliver` with signed request headers, and keeps its own copy sealed to the sender's epoch key; a failed delivery is kept as unsent and retried via `retry`. The recipient's instance verifies the signed request and the sender's published messages key, checks its DM acceptance policy, refuses an envelope sealed to a superseded epoch so the sender refetches, and stores the ciphertext exactly as received — it does not decrypt or re-encrypt it.
 
@@ -765,7 +765,7 @@ Tags are lightweight labels applied to content (posts, feed items). A tag is a m
 
 **Events emitted:** `pub.polis.tag.applied`, `pub.polis.tag.removed`
 
-**Lifecycle:** Apply writes a tag association linking a tag name to a target URL, registers with the discovery service (emitting `pub.polis.tag.applied`). Remove deletes the association and emits `pub.polis.tag.removed`. Tags are local to the author's site -- each author maintains their own tag vocabulary.
+**Lifecycle:** Apply writes a tag association linking a tag name to a target URL, registers with the Discovery Service (emitting `pub.polis.tag.applied`). Remove deletes the association and emits `pub.polis.tag.removed`. Tags are local to the author's site -- each author maintains their own tag vocabulary.
 
 ### `pub.polis.attestation`
 
@@ -792,9 +792,9 @@ These are `polis attest` subcommands, run by the key holder. ⚠️ **The type h
 
 ⚠️ **There is no delete action, deliberately.** Withdrawing a claim is a signed record saying so (predicate `pub.polis.attestation.withdrawal`), never a file deletion -- a `404` read as a retraction would make an outage, a moved site or a lapsed domain read as one too, and the evidence would be gone.
 
-**Events emitted:** `pub.polis.attestation.issued`, `pub.polis.attestation.withdrawn` — the discovery service emits `.withdrawn` instead of `.issued` when the registered record's predicate is `pub.polis.attestation.withdrawal`
+**Events emitted:** `pub.polis.attestation.issued`, `pub.polis.attestation.withdrawn` — the Discovery Service emits `.withdrawn` instead of `.issued` when the registered record's predicate is `pub.polis.attestation.withdrawal`
 
-**Lifecycle:** Issue writes one signed JSON record per claim and registers it with the discovery service (emitting `pub.polis.attestation.issued`), with `version` set to the record's `current_version` so the DS can tell a changed row from an unchanged one. Records are never edited: a correction to a claim is a new record whose subject is the old one. Because a record has a permanent URL, an attestation can be the subject of another attestation -- which is how counter-signing, withdrawal and dispute all work without any new primitive.
+**Lifecycle:** Issue writes one signed JSON record per claim and registers it with the Discovery Service (emitting `pub.polis.attestation.issued`), with `version` set to the record's `current_version` so the DS can tell a changed row from an unchanged one. Records are never edited: a correction to a claim is a new record whose subject is the old one. Because a record has a permanent URL, an attestation can be the subject of another attestation -- which is how counter-signing, withdrawal and dispute all work without any new primitive.
 
 **Format:** [`docs/signet/spec/attestation.md`](../../signet/spec/attestation.md) is the specification, including the byte-level signing base and what a reader must do with a predicate it does not recognise.
 
@@ -864,7 +864,7 @@ Core events use the `pub.polis.*` namespace. Third-party events use reverse-doma
 
 #### Adding a declared event
 
-Every event the discovery service emits for a core content type is declared in that type's `emits` list. `pub.polis.post.unpublished` and `pub.polis.comment.unpublished` were the last two to be added, and how they were added is the rule for the next one.
+Every event the Discovery Service emits for a core content type is declared in that type's `emits` list. `pub.polis.post.unpublished` and `pub.polis.comment.unpublished` were the last two to be added, and how they were added is the rule for the next one.
 
 ⛔ **Adding an emit to an existing type is a fleet migration, not an edit.** Patrol and Tailor compare a tenant's `bundle.json` against the shipped defaults as a superset test (the tenant must declare at least what the defaults do), `MergeDefaults` only adds whole missing types, and both remediations *flag* per-field drift rather than repairing it — deliberately, so a tenant's own edits are never overwritten. A new name in the defaults would therefore put every existing tenant into drift that no maintenance cycle clears. So the two `unpublished` events went in behind a **named migration** in Medic and Tailor that adds exactly those two strings to exactly those two types, and nothing else — shipped in one deploy, confirmed on every tenant, and only then followed by the deploy that changed the defaults.
 
@@ -1076,7 +1076,7 @@ For side-effect events, the signature is the one on the request that caused it (
 
 The following constraints are enforced by the DS when accepting events:
 
-1. The actor must be registered with the discovery service.
+1. The actor must be registered with the Discovery Service.
 2. The Ed25519 signature must be valid over the canonical payload.
 3. `pub.polis.*` event types cannot be published by clients (except the five above).
 4. The actor and type must not be denied by operator policy.

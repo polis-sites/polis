@@ -15,8 +15,8 @@ comments, `following.json`, `blessed.json`, every attestation — stops verifyin
 publishes. The signature is still perfectly good; the key that made it is simply gone from the
 document a verifier reads.
 
-Before this, the evidence needed to check those signatures existed in exactly one place: the discovery
-service's `ds_key_history` table. **So the permanence of an identity routed through a central
+Before this, the evidence needed to check those signatures existed in exactly one place: the Discovery
+Service's `ds_key_history` table. **So the permanence of an identity routed through a central
 database** — which makes *signed → portable and permanent* false at the moment it matters most,
 because a rotation is the security escape hatch and must not cost you your history.
 
@@ -89,7 +89,7 @@ It mirrors `public_key_messages`, the block that already publishes the DM messag
 - ⛔ **An empty `history` is `[]`, never absent.** *"This site has never rotated"* is a statement.
   *"This document does not model history"* is a different one.
 - ⚠️ **`witnesses` is the opposite: omitted entirely when there are none.** A site that never rotated,
-  or rotated before its discovery service witnessed rotations, publishes a byte-identical document.
+  or rotated before its Discovery Service witnessed rotations, publishes a byte-identical document.
 - ⚠️ **So is `signing_domain`: omitted when absent.** Every chain written before it existed — and every
   entry written by the bash CLI (a maintained subset of the Go CLI), which does not record it — is byte-identical.
 
@@ -97,7 +97,7 @@ It mirrors `public_key_messages`, the block that already publishes the DM messag
 
 > ⚠️ **This is a deliberate divergence from `public_key_messages`, which sorts newest-first, and it
 > must not be "unified" away.** Two readers depend on it: the verifier walk in §4 is defined as
-> *current verifies against `history[last]`*, and the discovery service serves its own record ordered
+> *current verifies against `history[last]`*, and the Discovery Service serves its own record ordered
 > by `valid_from ASC` — so a parity check zips the two directly instead of reversing one first.
 
 ⚠️ **One more deliberate difference from `public_key_messages`:** the messages history has `epoch`
@@ -154,7 +154,7 @@ strings and an RFC 3339 timestamp — and a writer MUST NOT put one there: a `"`
 character would be escaped by the Go writer and not by the bash one, and the two would sign different
 bytes.
 
-The message is the same one the discovery service verifies at
+The message is the same one the Discovery Service verifies at
 `POST /v1/sites/keys/rotate`, so a chain and a DS record are attesting to identical bytes.
 
 Signatures are SSH signatures (`ssh-keygen -Y sign -n file`), like everything else polis signs.
@@ -186,7 +186,7 @@ key is published is wherever `.well-known/polis` was fetched from. Without the f
 signed at the old address would fail at the new one, and a chain is never re-signed.
 
 ⭐ **Announcing the branch to the network is optional and separate.** A branched site may present
-that handover to its discovery service (`POST /v1/sites/branched`, `polis branch announce`), which checks
+that handover to its Discovery Service (`POST /v1/sites/branched`, `polis branch announce`), which checks
 it against the key it witnessed the source holding at the handover's `valid_from` and emits
 `pub.polis.site.branched`. ⛔ **The event shows descent, never consent:** anyone holding the source's
 key at that instant could have signed the handover, and the event says nothing about whether the
@@ -327,9 +327,9 @@ co-signer whose signature a log entry *requires*. A polis witness signs what it 
 ([witness §1](witness.md)).
 
 ⛔ **It changes nothing above.** A witness is evidence: never required, checked against the key the
-discovery service publishes, and a missing or unverifiable witness leaves the resolution rule exactly
-as stated. It bounds backdating only for artifacts that were registered with a witnessing discovery
-service — which is a real gradient, stated in [witness §8](witness.md).
+Discovery Service publishes, and a missing or unverifiable witness leaves the resolution rule exactly
+as stated. It bounds backdating only for artifacts that were registered with a witnessing Discovery
+Service — which is a real gradient, stated in [witness §8](witness.md).
 
 ## 5 What the chain cannot prove, and who can
 
@@ -342,7 +342,7 @@ A published chain proves it is **internally consistent**. It does not prove it i
 | **Genesis** | `transition_sig` is `null` by definition. Nothing signs for the first key. |
 
 All three are answered by a **witness**: a third party that is append-only and stamped its own record
-of each rotation. For polis that is the discovery service, and it exposes what it saw at
+of each rotation. For polis that is the Discovery Service, and it exposes what it saw at
 [`GET /v1/sites/keys/history`](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) — public, unauthenticated, and
 **read-only**.
 
@@ -362,7 +362,7 @@ a stronger claim than it is.
 
 ### The witness the site carries
 
-A discovery service now also **signs** each rotation it records, and the rotating site carries that
+A Discovery Service now also **signs** each rotation it records, and the rotating site carries that
 countersignature inside the new entry (`witnesses`, §2; format in [witness](witness.md)). A verified
 rotation witness answers **backdating** for that rotation **offline** — its `witnessed_at` is the DS's
 own clock, and the DS refuses rotations stamped more than five minutes from it.
@@ -403,7 +403,7 @@ valid_until    (absent)
 transition_sig null
 ```
 
-⭐ **Nothing comes from the discovery service.** The genesis entry says only what the identity
+⭐ **Nothing comes from the Discovery Service.** The genesis entry says only what the identity
 document already says, restated as a chain — which is what makes it *derived* rather than *authored*,
 and safe for an actor to write on a site's behalf.
 

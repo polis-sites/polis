@@ -1,15 +1,15 @@
-# What works without a discovery service
+# What works without a Discovery Service
 
-*For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../../README.md#kinds-of-page) — *Component* [Discovery service](../../ds/README.md) — *See also* [reference](../../ds/developer/api-reference.md) · no recipe yet
+*For* [Writers](../../README.md#writing-on-polis) · [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *Kind* [Concept](../../README.md#kinds-of-page) — *Component* [Discovery Service](../../ds/README.md) — *See also* [reference](../../ds/developer/api-reference.md) · no recipe yet
 
-A polis site is a set of signed files on its own domain. A **discovery service** (DS) is an index
+A polis site is a set of signed files on its own domain. A **Discovery Service** (DS) is an index
 that sites register with, so they can find each other's comments and follows and get a stream of
 what happened. This page says exactly which parts of polis need one and which do not, as the code
 stands. Each line was checked against the code; where it names a file, that file is the evidence.
 
 Everything polis does falls into one of three groups:
 
-1. **Works with no discovery service.**
+1. **Works with no Discovery Service.**
 2. **Needs one for now, until comments can travel without one.** Nothing about these needs a central
    index; today the code reaches them only through one. A few could easily work without one, and are
    marked so.
@@ -17,7 +17,7 @@ Everything polis does falls into one of three groups:
 
 ## The facts first
 
-- **One discovery service exists: `ds.polis.pub`.** No second implementation is known.
+- **One Discovery Service exists: `ds.polis.pub`.** No second implementation is known.
 - **Its source is public, and not packaged for others to run yet.** [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)
   is the code `ds.polis.pub` runs, published so anyone can see what it does. Its HTTP API is documented in
   [the DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md), and anyone may implement it. There is no supported way
@@ -26,11 +26,11 @@ Everything polis does falls into one of three groups:
   (`cli-go/pkg/cmd/root.go`); when that is unset, it is `https://ds.polis.pub`. A site cannot
   register with two at once, so if a second DS existed, sites on different ones would not see each
   other's comments or follows.
-- **Several discovery services are an aspiration, not a design.** Nothing is designed for a site
+- **Several Discovery Services are an aspiration, not a design.** Nothing is designed for a site
   using more than one, or for sites on different ones to see each other. Two things come first:
   people wanting it, and the DS's source being open. The source is open now; the first is not true yet.
 
-## Works with no discovery service
+## Works with no Discovery Service
 
 | What | Why it needs none |
 |---|---|
@@ -61,7 +61,7 @@ Everything polis does falls into one of three groups:
 
 ### What a comment count means
 
-**Only the discovery service knows every comment on a post.** A comment lives on its writer's site,
+**Only the Discovery Service knows every comment on a post.** A comment lives on its writer's site,
 and the post's author learns of it from the DS. The author's own blessing list holds only the
 comments the author blessed. It is not the full list, and nothing on the author's site is.
 
@@ -95,7 +95,7 @@ later, with a growing wait; nothing is removed because a site is unreachable. On
 app it runs when there is no DS; `polis discover` also falls back to it when the DS does not answer.
 polis.pub always has a DS and does not read tenants' followed sites this way.
 
-**What a discovery service adds beyond this:**
+**What a Discovery Service adds beyond this:**
 
 - **Promptness and cost.** A DS hears of a post when it is published and hands every follower one
   stream; read directly, a post appears at the next read of its site (minutes later), and every
@@ -106,10 +106,10 @@ polis.pub always has a DS and does not read tenants' followed sites this way.
 - **A witness.** A DS countersigns what it registers. Neither path checks a feed item's signature:
   the feed is a list of links to each author's own pages, where the signed post is.
 
-## Running a site with no discovery service
+## Running a site with no Discovery Service
 
 Set `DISCOVERY_SERVICE_URL=none`, in the environment or the site's `.env`, and the CLI sends
-nothing to any discovery service: each command does its local work and says what it skipped, and
+nothing to any Discovery Service: each command does its local work and says what it skipped, and
 the commands that are only a discovery-service call refuse. Left unset, the commands that talk to a
 DS use `ds.polis.pub`. See the command reference,
-[Running with no discovery service](../../cli/user/command-reference.md#running-with-no-discovery-service).
+[Running with no Discovery Service](../../cli/user/command-reference.md#running-with-no-discovery-service).

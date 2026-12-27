@@ -12,7 +12,7 @@ its design stops.
 
 | Page | What it is for |
 |---|---|
-| [Architecture overview](general/concepts/architecture.md) | **start here**: what polis is, where a site can run, how people and software reach it, and what a discovery service does |
+| [Architecture overview](general/concepts/architecture.md) | **start here**: what polis is, where a site can run, how people and software reach it, and what a Discovery Service does |
 | [Get started](general/guides/get-started.md) | make a site: on polis.pub, on this computer, on GitHub Pages or on Vercel |
 | [Vision](general/vision.md) | why polis exists, and what works today |
 | [Plain answers](general/plain-answers.md) | the questions people ask first: your key, moderation, who pays, deleting a post, no blockchain |
@@ -31,7 +31,7 @@ its design stops.
 | [Connect your AI](webapp/user/connect-your-ai.md) · [MCP preferred](general/mcp-preferred.md) | let an AI assistant work on your site, under a permission you give and can withdraw |
 | [Themes](general/guides/themes.md) · [Put a button in a post](general/guides/buttons-in-posts.md) | switch or restyle your site's look; mark a link as a button |
 | [Set your terms](signet/guides/set-your-terms.md) · [Policy and licence](general/concepts/policy-and-licence.md) | say how others may use your work, and how that differs from who may reach you |
-| [Who holds your key](general/security/who-holds-your-key.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Known issues](general/security/known-issues.md) | what each place holds, what the discovery service learns, and what is imperfect |
+| [Who holds your key](general/security/who-holds-your-key.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Known issues](general/security/known-issues.md) | what each place holds, what the Discovery Service learns, and what is imperfect |
 | [Check a site](signet/guides/verify-content.md) · [Make a claim](signet/guides/attest.md) · [Who blessed this?](signet/guides/who-blessed-this.md) | the signed layer, used by hand |
 
 ## Hosting your own site
@@ -45,7 +45,7 @@ its design stops.
 | [A polis site, file by file](general/guides/a-site-file-by-file.md) | every file of a real site: which you write, which are signed and which are made again |
 | [Move your site off polis.pub](general/guides/move-off-polis-pub.md) | to an address of your own, with a key only you have held, and everything you signed still verifying |
 | [Upgrade a self-hosted site](cli/user/upgrade-a-site.md) | every step Tailor takes, and how to take each one yourself |
-| [Without a discovery service](general/concepts/without-a-discovery-service.md) | what works with none, and what needs one |
+| [Without a Discovery Service](general/concepts/without-a-discovery-service.md) | what works with none, and what needs one |
 | [Implementation parity](cli/implementation-parity.md) | which CLI you need: where the Go and bash CLIs differ |
 
 ## Building on polis
@@ -69,7 +69,7 @@ its design stops.
 | [The site's API](api/README.md) | **start here**: your first read, token and write, in five commands |
 | [API reference](api/developer/reference.md) · [What is outside `/v1`](api/developer/site-api.md) | every operation, its tokens and scopes, errors and limits |
 | [MCP and agent access](api/developer/mcp.md) | the tools an AI agent gets, generated from the same API |
-| [PQL](general/reference/pql.md) · [Discovery service API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) · [PQL over HTTP](https://github.com/polis-sites/discovery-service/blob/main/docs/pql-json-api.md) | querying a site and the network |
+| [PQL](general/reference/pql.md) · [Discovery Service API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) · [PQL over HTTP](https://github.com/polis-sites/discovery-service/blob/main/docs/pql-json-api.md) | querying a site and the network |
 | [JSON mode](cli/user/json-mode.md) | scripting the CLI |
 
 **A second implementation**
@@ -95,9 +95,9 @@ polis.pub is run.*
 | [Security model](general/security/security-model.md) · [Known issues](general/security/known-issues.md) | the threat model and attack analysis; what a signature does not prove |
 | [Identity](signet/concepts/identity.md) · [Verification](signet/concepts/verification.md) · [Projection](signet/concepts/projection.md) · [Assertions](signet/concepts/assertions.md) · [Trust](signet/concepts/trust.md) · [Delegation](signet/concepts/delegation.md) | the concepts |
 | [Key history](signet/spec/key-history.md) · [Custody](signet/spec/custody.md) · [Delegation](signet/spec/delegation.md) · [Witnesses](signet/spec/witness.md) · [did:web](signet/spec/did-web.md) | each states what it does **not** claim |
-| [Who holds your key](general/security/who-holds-your-key.md) · [Policy and licence](general/concepts/policy-and-licence.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [What the discovery service knows about you](ds/what-it-knows.md) | custody, rules against terms, confidentiality, and what the discovery service learns, table by table |
+| [Who holds your key](general/security/who-holds-your-key.md) · [Policy and licence](general/concepts/policy-and-licence.md) · [Direct-message encryption](general/security/dm-encryption.md) · [Registration and privacy](general/security/registration-and-privacy.md) · [What the Discovery Service knows about you](ds/what-it-knows.md) | custody, rules against terms, confidentiality, and what the Discovery Service learns, table by table |
 | [How polis.pub is run](ops/README.md) · [The operator's manual](ops/admin/operator-guide.md) · [The actors](general/concepts/actors.md) · [The hosted service](ops/admin/hosted-service.md) | what an operator takes on by holding other people's keys, and the background jobs, by design |
-| [Discovery service deployment](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/deployment.md) · [configuration](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md) · [What Judge could not verify](signet/guides/network-health.md) | what a discovery service operator can tune and check; a hosted fleet's health read from outside |
+| [Discovery Service deployment](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/deployment.md) · [configuration](https://github.com/polis-sites/discovery-service/blob/main/docs/admin/configuration.md) · [What Judge could not verify](signet/guides/network-health.md) | what a Discovery Service operator can tune and check; a hosted fleet's health read from outside |
 | [Check it yourself](signet/recipes/05-verify-a-site.md) · [Verify a follow file by hand](signet/recipes/14-verify-signed-edges.md) | a site you do not own, trusting nothing |
 | [Report a vulnerability](general/security/SECURITY.md) | |
 
@@ -132,7 +132,7 @@ The code and the docs use short names for the software that works around a site.
 | **Patrol** | looks for trouble in a site's files, and reports it |
 | **Medic** | repairs what Patrol finds, and keeps the cached copies of comments faithful |
 | **Judge** | checks signatures, hashes and keys independently, and reports; never repairs |
-| **Clerk** | measures where a site and the discovery service disagree |
+| **Clerk** | measures where a site and the Discovery Service disagree |
 | **Chaplain** | settles what Clerk finds |
 | **Reaper** | archives and removes abandoned accounts |
 | **Jester** | holds each site to the version a rollout gives it, and can move it back |
@@ -184,5 +184,5 @@ matter.
 | [webapp/](webapp/) | The site's server and its owner app | [webapp/README.md](webapp/README.md) |
 | [api/](api/) | The site's one API (`/v1`), and MCP | [api/README.md](api/README.md) |
 | [sdk/](../sdk/) | The JavaScript SDK and its Next.js package (outside `docs/`) | [sdk/packages/sdk/README.md](../sdk/packages/sdk/README.md) |
-| [ds/](ds/) | The discovery service: what it does, and its public API | [ds/README.md](ds/README.md) |
+| [ds/](ds/) | The Discovery Service: what it does, and its public API | [ds/README.md](ds/README.md) |
 | [ops/](ops/) | How polis.pub is run | [ops/README.md](ops/README.md) |

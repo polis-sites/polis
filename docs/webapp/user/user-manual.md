@@ -239,7 +239,7 @@ yours alone: [moving from hosted to your own machine](../../general/security/who
 your posts and comments, and how comments on your posts reach you.
 
 A polis.pub site is listed for you. A site on your own computer or host isn't, until you run `polis register` in its
-folder. The app has no button for it. What works without being listed: [without a discovery service](../../general/concepts/without-a-discovery-service.md).
+folder. The app has no button for it. What works without being listed: [without a Discovery Service](../../general/concepts/without-a-discovery-service.md).
 
 ## Publishing a site from your computer
 
@@ -335,6 +335,6 @@ and a real site toured file by file: [a polis site, file by file](../../general/
 - **A hook didn't run.** Check it's in `.polis/webapp/hooks/`, named for its event, executable, and that you published
   from the app, not the command line.
 - **The polis directory says "Not reachable just now".** The directory didn't answer, or your site has
-  `DISCOVERY_SERVICE_URL=none`. Your site still works; see [without a discovery service](../../general/concepts/without-a-discovery-service.md).
+  `DISCOVERY_SERVICE_URL=none`. Your site still works; see [without a Discovery Service](../../general/concepts/without-a-discovery-service.md).
 - **The polis.pub email didn't come.** Look in spam, and ask again after a minute. A link lasts 15 minutes and works
   once.

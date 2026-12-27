@@ -2,7 +2,7 @@
 
 *For* [Contributors](../../README.md#contributing-to-polis) — *Kind* [Reference](../../README.md#kinds-of-page) — *Component* [Webapp](../README.md) — *Code* [`cli-go/pkg/feed`](../../../cli-go/pkg/feed) — *See also* [reference](../../general/reference/pql.md)
 
-The feed is **local-first**: a site's server copies what the people it follows publish, from the discovery service's
+The feed is **local-first**: a site's server copies what the people it follows publish, from the Discovery Service's
 event stream, into JSONL files on its own disk. Reads filter that cache locally, with no discovery-service call, and the
 owner app shows the result. The app's lists are PQL sentences fetched through `/v1/query`, which runs the site's own
 `/pql/` handler.
@@ -26,13 +26,13 @@ the feed displays.
 
 ## The sync
 
-`runUnifiedSync()` (`webapp/internal/server/sync.go`) makes one call to the discovery service,
+`runUnifiedSync()` (`webapp/internal/server/sync.go`) makes one call to the Discovery Service,
 `/v1/stream/unified?since=<cursor>&involved=<my-domain>&actor=<followed-domains>`: every event involving this site
 (as target or source), plus every event from the sites it follows, after one cursor (`pub.polis.sync`). The response
 carries the cursor of its last event, which the next call passes as `since`.
 
 **When it runs.** No timer syncs. It runs once at start; whenever it is asked (`TriggerSync`: after a write, or when
-the discovery service wakes the site for an event about it); and when the owner reads their network and the last sync
+the Discovery Service wakes the site for an event about it); and when the owner reads their network and the last sync
 is more than two minutes old (`syncIfStale`, called from the stream-items pipeline, which the owner app, an agent over
 `/v1/query` and MCP all read through). The read that asks never waits: it answers from the cache as it is, and the next
 read sees what the sync found. The server's 30-second ticker only prunes logs.
@@ -62,7 +62,7 @@ from cursor 0.
 | Scope | How it is read |
 |---|---|
 | `my network` (`network`) | the network cache, filtered to followed sites |
-| `all polis` | **not the cache**: the discovery service's content registry and event stream, newest first (`pql_all_polis.go`). A search unions the network cache with the discovery service's title search |
+| `all polis` | **not the cache**: the Discovery Service's content registry and event stream, newest first (`pql_all_polis.go`). A search unions the network cache with the Discovery Service's title search |
 | `followers`, `me` | runtime filters over the network cache (`FilterOptions.AuthorDomains`, from `feedFilterForScope()`) |
 
 The owner's own posts and comments are read from disk, not the cache: the sync skips self-authored events. Only the
@@ -72,8 +72,8 @@ Runtime filtering over ~500 cached items is sub-millisecond.
 ## Comment counts
 
 A post from another site shows how many comments it has, though this site holds none of them. The stream-items
-pipeline asks the discovery service for the whole page's counts in one batched call (up to 50 addresses,
-`streamCountBatchMax`, matching the discovery service's `COMMENT_COUNTS_MAX_URLS`), synchronously, so a post's count is
+pipeline asks the Discovery Service for the whole page's counts in one batched call (up to 50 addresses,
+`streamCountBatchMax`, matching the Discovery Service's `COMMENT_COUNTS_MAX_URLS`), synchronously, so a post's count is
 the same every time it is shown (`populateCrossTenantCommentCounts`, `handlers_stream.go`). Only a page of more than
 50 items spills past that, into a background fill.
 
@@ -129,6 +129,6 @@ its cursor.
 | `webapp/internal/server/sync.go` | runUnifiedSync(), syncIfStale(), the sync handlers |
 | `webapp/internal/server/server.go` | feedCacheForScope(), feedFilterForScope() |
 | `webapp/internal/server/handlers_stream.go` | the stream-items pipeline behind `/pql/`, streamCacheForScope(), comment counts |
-| `webapp/internal/server/pql_all_polis.go` | `all polis`, from the discovery service |
+| `webapp/internal/server/pql_all_polis.go` | `all polis`, from the Discovery Service |
 
-How the discovery service stores and serves the stream: [stream architecture](../../ds/developer/stream-architecture.md).
+How the Discovery Service stores and serves the stream: [stream architecture](../../ds/developer/stream-architecture.md).

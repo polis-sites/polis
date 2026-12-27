@@ -48,12 +48,12 @@ making it, at a place you find through that party's identity document.
 | **blessing** | site → comment on its post, pinned | `blessed.json` | the blessing site | the file itself |
 | **key handover** | key → the key after it | `public_key_history` in `.well-known/polis` | the retiring key | the identity document |
 | **actor listing** | operator → actor domain, with expected actions (the record and event types the operator expects it to produce) | the actor registry | the operator, and optionally the actor, which **countersigns** its entry | `.well-known/polis` → `actor_registry` |
-| **witness** | discovery service → record, pinned to its hash | the site's witness set | the discovery service | `.well-known/polis` → `witnesses` |
+| **witness** | Discovery Service → record, pinned to its hash | the site's witness set | the Discovery Service | `.well-known/polis` → `witnesses` |
 
 Three properties hold for all of them.
 
 - **Every edge is signed by the party whose claim it is.** Nothing in the graph is a row in a service
-  that says what someone else did. A discovery service holds copies to index, and an event stream
+  that says what someone else did. A Discovery Service holds copies to index, and an event stream
   that says what happened recently (§2a). **Both sit outside the graph**, which ends at what sites
   publish. The site holds the record.
 - **A record can be an edge's subject.** It has a URL and a hash, so a correction, a withdrawal or a
@@ -65,7 +65,7 @@ Three properties hold for all of them.
 
 ## 2a Events: notices, not records
 
-A discovery service also carries a **stream of events**. An event is a short, typed notification,
+A Discovery Service also carries a **stream of events**. An event is a short, typed notification,
 such as `pub.polis.comment.blessing.requested` or `pub.polis.actor.registered`. It names the site whose
 signed request caused it (its `actor`) and carries that signature, which the service checked before
 accepting the event. Events are how a site learns that something happened without watching every other
@@ -75,10 +75,10 @@ site.
 
 | | Record | Event |
 |---|---|---|
-| Lives | at a URL on the site that signed it | in one discovery service's stream |
+| Lives | at a URL on the site that signed it | in one Discovery Service's stream |
 | Pinned by | a content hash | its position in that stream |
 | Kept | for as long as the site publishes it | recent events only; the reference service keeps about 90 days |
-| Found by | following pointers from an identity document | asking that discovery service |
+| Found by | following pointers from an identity document | asking that Discovery Service |
 | Is | the statement | a notice that a statement was made, or that a request arrived |
 
 - **Events are not edges.** Nothing in §2 is an event, and walking the graph never needs one. An event
@@ -97,7 +97,7 @@ Most structures people build out of claims combine three signatures over one cla
 | Leg | Says | In polis today |
 |---|---|---|
 | **Assertion** — the issuer | *"I assert X about B."* | ✅ an attestation — [recipe 1](../recipes/01-make-a-claim.md) |
-| **Witness** — a discovery service | *"I saw these bytes at time T."* | ✅ a witness, carried beside the record — [recipe 9](../recipes/09-prove-when.md) |
+| **Witness** — a Discovery Service | *"I saw these bytes at time T."* | ✅ a witness, carried beside the record — [recipe 9](../recipes/09-prove-when.md) |
 | **Assent** — the subject | *"I saw this, and I do not disown it."* | ⛔ **not yet.** The format can carry it — B issues a record whose subject is A's attestation, pinned — but **no predicate is reserved**, and what assent should mean is unsettled |
 
 ⚠️ **Assent is the missing leg, and the reason it is missing is the definition, not the format.**
@@ -148,7 +148,7 @@ https://alice.example/.well-known/polis
 
 **Inward — *"who has said something about Bob?"* — is not answerable from the sites.** Every edge is
 published by its issuer, so the only way to find edges pointing *at* a node is to already know every
-issuer, or to ask something that has indexed many of them. A discovery service indexes registered
+issuer, or to ask something that has indexed many of them. A Discovery Service indexes registered
 attestations and can be asked for the ones naming a subject
 (`GET /v1/content?type=pub.polis.attestation&metadata.subject=…`), but it is a cache — it holds only what
 was registered with it — so its answer is never *everyone*. Its event stream carries an attestation's
@@ -164,7 +164,7 @@ entry on the [gap list](../recipes/README.md#what-you-cannot-build-yet).
 | whether two domains are one party | both halves of a `same-as` pair | [6](../recipes/06-prove-same-party.md) |
 | whether a signer is an operator's actor | the operator's registry | [7](../recipes/07-check-an-actor.md) |
 | an independent date for a record | its witness | [9](../recipes/09-prove-when.md) |
-| everyone who vouched for someone | ⚠️ only what a discovery service indexed | gap list |
+| everyone who vouched for someone | ⚠️ only what a Discovery Service indexed | gap list |
 
 ## 5 What a reader verifies, and what is policy
 

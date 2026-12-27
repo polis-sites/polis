@@ -26,7 +26,7 @@ names. A site that counts as unhealthy but passed its latest check gets no `not-
 halt or a mute held one back until then. A site that failed its latest check gets no `verified`.
 
 A healthy fleet produces **no records at all**. The records are signed with Judge's own key, live on
-`judge.polis.pub`, and are registered with the discovery service.
+`judge.polis.pub`, and are registered with the Discovery Service.
 
 A record looks like this:
 
@@ -64,7 +64,7 @@ The question has two parts, and only one of them is a query:
 - **Which of those were in the last 24 hours** is your own choice of window. That is a filter you
   apply, not something the query language does.
 
-### 1 · Ask the discovery service for everything Judge has issued
+### 1 · Ask the Discovery Service for everything Judge has issued
 
 ```bash
 curl -s -H 'Accept: application/json' \
@@ -76,7 +76,7 @@ The sentence is `all pub.polis.attestation.issued from judge.polis.pub by date`.
 such as its own agent disclosure. Each item names the record's `url` and `predicate`, but not what the
 record found.
 
-⚠️ The discovery service keeps events for **90 days**. For anything older, list Judge's own site
+⚠️ The Discovery Service keeps events for **90 days**. For anything older, list Judge's own site
 instead: `https://judge.polis.pub/content/pub.polis.core/index.jsonl`.
 
 ### 2 · Keep the integrity observations, and read what each one found
@@ -98,7 +98,7 @@ jq -s --arg since "$(date -u -d '24 hours ago' +%Y-%m-%dT%H:%M:%SZ)" '
 
 *(On macOS, `date -u -v-24H +%Y-%m-%dT%H:%M:%SZ`.)*
 
-The window is applied to `observed`, the moment Judge examined the site. The discovery service's own
+The window is applied to `observed`, the moment Judge examined the site. The Discovery Service's own
 timestamp records when the event arrived.
 
 ⚠️ **A record with no `result` is not a pass.** The filter above keeps only `not-verified`. A record
@@ -106,7 +106,7 @@ you cannot read is one you leave out, not one you count as clean.
 
 ### 3 · Check each record yourself
 
-Do not take the discovery service's word for a record, or this guide's. Verify it against Judge's
+Do not take the Discovery Service's word for a record, or this guide's. Verify it against Judge's
 published key:
 
 ```bash

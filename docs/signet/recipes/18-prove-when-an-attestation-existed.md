@@ -11,7 +11,7 @@ to someone who does not trust the issuer, that the claim existed **no later than
 *this endorsement was on the record before the dispute started.*
 
 **What makes it work.** When a registered site issues an attestation, `polis attest issue` registers it
-with a discovery service, and the service **witnesses** it: it signs the record's `current_version` and
+with a Discovery Service, and the service **witnesses** it: it signs the record's `current_version` and
 the time by its own clock, and the site publishes that countersignature in its witness set. For an
 attestation, `current_version` is the hash of the **whole** signed record, so the witness binds every
 field — subject, predicate, payload and `asserted` included. Spec: [witness](../spec/witness.md).
@@ -20,11 +20,11 @@ field — subject, predicate, payload and `asserted` included. Spec: [witness](.
 ⛔ **Nothing ever requires a witness.** An attestation without one verifies exactly as it always did; a
 witness adds an independent date, and never takes anything away.
 
-The examples' discovery service is `ds.example`; on the public network it is `ds.polis.pub`.
+The examples' Discovery Service is `ds.example`; on the public network it is `ds.polis.pub`.
 
 ## Set up a registered site, and make a claim
 
-Registering the site once is what lets a discovery service witness its records. A hosted polis site is
+Registering the site once is what lets a Discovery Service witness its records. A hosted polis site is
 already registered.
 
 ```bash
@@ -53,7 +53,7 @@ jq -c --arg u "$URL" '.witnesses[][] | select(.url == $u) | {type, ds, witnessed
 {"type":"pub.polis.attestation","ds":"https://ds.example","witnessed_at":"…Z"}
 ```
 
-If registration fails — no discovery service configured, or it is unreachable — the record is still
+If registration fails — no Discovery Service configured, or it is unreachable — the record is still
 issued, just unwitnessed; `polis attest register <id>` registers it later, and the witness then carries
 that later time.
 
@@ -82,7 +82,7 @@ polis --json validate "$URL" | jq -r '.data.checks[] | select(.id == "content.wi
 witnessed: a discovery service countersigned these bytes at …Z, so they existed by then (the witness covers its `current_version`, which hashes the whole signed record)
 ```
 
-The witness's signature is checked against the key the discovery service publishes — fetched from
+The witness's signature is checked against the key the Discovery Service publishes — fetched from
 the service the witness names, never from the witness itself. The detail says what the witness covers:
 the record's `current_version`, which for an attestation hashes the whole signed record, not just part
 of it. (For a post or comment, as [recipe 9](09-prove-when.md) shows, a witness covers the whole signed file. One that
@@ -108,7 +108,7 @@ a discovery service saw this exact claim before 2100-01-01T00:00:00Z
 ```
 
 ⚠️ **Read the date only after `validate` has passed the witness.** The file is the site's to edit; the
-check is what tells you its entries are the discovery service's. Matching on `version` matters too: a
+check is what tells you its entries are the Discovery Service's. Matching on `version` matters too: a
 witness of a different `current_version` is testimony about other bytes.
 
 ## 3 · What a forged date looks like
@@ -153,8 +153,8 @@ polis --json validate https://alice.example \
 
 | It proves | It does not prove |
 |---|---|
-| a discovery service saw **this exact record** — every signed field — no later than the witness time, **by its own clock** | when the claim was made or signed — only that it existed by then. `asserted` is still the issuer's own claim |
-| the date is not the issuer's to choose, and a site that edits it is caught | anything about the discovery service's honesty — you are trusting its key and its clock, which is one party rather than none |
+| a Discovery Service saw **this exact record** — every signed field — no later than the witness time, **by its own clock** | when the claim was made or signed — only that it existed by then. `asserted` is still the issuer's own claim |
+| the date is not the issuer's to choose, and a site that edits it is caught | anything about the Discovery Service's honesty — you are trusting its key and its clock, which is one party rather than none |
 | the record was presented by a party that could sign as the issuing domain | that the claim is **true**, or that the issuer is who you think — that is the attestation's own signature, DNS, and your judgment |
 | | that it was not seen earlier somewhere else, or that the issuer has no older claims left unregistered — an unwitnessed record is only unwitnessed |
 | | that the claim still stands — a withdrawal is a later record of its own ([recipe 3](03-withdraw-a-claim.md)) |

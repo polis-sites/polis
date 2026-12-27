@@ -29,7 +29,7 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 - **Reading a site:** [`.well-known/polis`](well-known-polis.md), [`index.jsonl`](index-jsonl.md),
   [frontmatter](frontmatter.md), [object identity](object-identity.md).
 - **Taking part in the network** (registering, commenting, being blessed): the
-  [discovery service requests](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) (not yet a specification, below), then
+  [Discovery Service requests](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) (not yet a specification, below), then
   [witnesses](../signet/spec/witness.md) and the [policy grammar](../general/reference/policy-grammar.md).
 
 ## The documents
@@ -38,7 +38,7 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 
 | Document | What it specifies | Status | Stability |
 |---|---|---|---|
-| [`.well-known/polis`](well-known-polis.md) | the identity document: its members, which are required, how a pointer resolves, the addresses that are fixed, and how a discovery service's document differs | normative | may change before 1.0 |
+| [`.well-known/polis`](well-known-polis.md) | the identity document: its members, which are required, how a pointer resolves, the addresses that are fixed, and how a Discovery Service's document differs | normative | may change before 1.0 |
 | [`index.jsonl`](index-jsonl.md) | the content index: where it is, its lines and members, what `current_version` hashes, who writes it | normative | may change before 1.0 |
 | [Post and comment frontmatter](frontmatter.md) | the frontmatter block, every field of a post and a comment, the `author` field, where the body starts and how it is hashed | normative | field set may change before 1.0; signed bytes frozen |
 | [Object identity](object-identity.md) | the one address of a post or comment, to reply to, deduplicate on and cache under; moved posts; the legacy-address mapping | normative | may change before 1.0 |
@@ -49,9 +49,9 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 | Document | What it specifies | Status | Stability |
 |---|---|---|---|
 | [Signing base](../signet/spec/signing-base.md) | the exact bytes every signature covers, for all eight signed shapes, the signature envelope, and how a verifier reports | normative | **frozen** |
-| [Test vectors](../signet/spec/test-vectors.json) | byte-exact inputs, signing bases, keys and signatures for every type a site signs and a key handover. The messages-key signature and a discovery service's signatures are pinned in their own pages, not here | normative | **frozen** |
+| [Test vectors](../signet/spec/test-vectors.json) | byte-exact inputs, signing bases, keys and signatures for every type a site signs and a key handover. The messages-key signature and a Discovery Service's signatures are pinned in their own pages, not here | normative | **frozen** |
 | [Key history](../signet/spec/key-history.md) | a site's published key chain, the rotation message, and how an old signature resolves to the key that made it | normative | signed bytes **frozen**; the chain's container is part of `.well-known/polis` |
-| [Witnesses](../signet/spec/witness.md) | every signature a discovery service makes, and the witness set a site carries | normative | signed bytes **frozen** |
+| [Witnesses](../signet/spec/witness.md) | every signature a Discovery Service makes, and the witness set a site carries | normative | signed bytes **frozen** |
 | [Licence](../signet/spec/license.md) | the signed licence and the terms block in frontmatter | normative | signed bytes **frozen** |
 | [Attestation](../signet/spec/attestation.md) | the attestation record, the follow file and the blessing list | normative | signed bytes **frozen** |
 | [Custody](../signet/spec/custody.md) | the actor registry and its countersignature | normative | signed bytes **frozen** |
@@ -63,7 +63,7 @@ one day do. The reference implementation is the Go code in `cli-go/pkg/`.
 | Document | What it specifies | Status | Stability |
 |---|---|---|---|
 | [Direct-message format](../../cli-go/pkg/dm/FORMAT.md) · [delivery protocol](../../cli-go/pkg/dm/PROTOCOL.md) | the bytes of an encrypted message, the messages key, and delivery between sites | normative | the messages-key signature **frozen**; the rest may change before 1.0 |
-| [Discovery service requests](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) · [with an agent's marker](../signet/spec/delegation.md) | the signed payloads for registering a site, registering content, deciding a blessing and telling the service about a key rotation, and the signed headers of a private read. ⚠️ Not yet a specification of its own: these pages describe the service, and there are no test vectors for these requests | informative | may change before 1.0 |
+| [Discovery Service requests](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) · [with an agent's marker](../signet/spec/delegation.md) | the signed payloads for registering a site, registering content, deciding a blessing and telling the service about a key rotation, and the signed headers of a private read. ⚠️ Not yet a specification of its own: these pages describe the service, and there are no test vectors for these requests | informative | may change before 1.0 |
 | [Policy grammar](../general/reference/policy-grammar.md) | inbound policy rules and their layers | normative | may change before 1.0 |
 | [Site API](../api/developer/site-api.md) | `/v1`, as each site describes it at `/v1/openapi.json` | the served description is normative | versioned, and may change before 1.0 |
 
@@ -87,16 +87,16 @@ would arrive as a new, announced version of it.
 These are needed to build some parts of polis, and no normative document holds them yet. Until one does, the reference
 implementation is the only statement of them.
 
-- **Requests to a discovery service.** Registering a site, registering content (which is also a comment's blessing
+- **Requests to a Discovery Service.** Registering a site, registering content (which is also a comment's blessing
   request), deciding a blessing, unpublishing, telling the service about a key rotation or a branch, sending a stream
   event, and the signed headers of a private read. The payloads are shown in the
-  [discovery service's API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md), and four of them, with their golden bytes, in
+  [Discovery Service's API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md), and four of them, with their golden bytes, in
   [delegation §5.3](../signet/spec/delegation.md). ⚠️ They are written with different escaping from signed files:
   [delegation §5](../signet/spec/delegation.md) says how. There are no test vectors for them.
 - **The tag file's rules.** [The signing base](../signet/spec/signing-base.md) gives its signed fields; its path, the
   rules for a tag's name and what it may tag are only in the reference code (`cli-go/pkg/tag`).
 - **A comment's life end to end**, from writing it to its entry in the post author's blessing list. The parts are here
-  (frontmatter, object identity, the blessing list, the discovery service's requests); the sequence is described only in
+  (frontmatter, object identity, the blessing list, the Discovery Service's requests); the sequence is described only in
   [the content system](../general/concepts/content-system.md).
 - **The version history beside each post** (`.versions/`): published, read by `polis extract`, and not specified.
 - **An agent with its own key** (delegation's mode B): reserved, not specified.

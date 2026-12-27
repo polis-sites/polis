@@ -99,7 +99,7 @@ whether it has since been withdrawn.
   its terms, and it says so. It is revocable and prospective, and it applies rules the user already
   published. It is neither consent nor terms, and nothing should cite it as either.
 - ⛔ **That the agent was stopped from acting.** Enforcement is the agent's own code, checking the live grant
-  before it signs. A discovery service records the cited grant's state beside the decision and flags a
+  before it signs. A Discovery Service records the cited grant's state beside the decision and flags a
   withdrawn one; it never refuses the act ([spec §7](../spec/delegation.md#7-what-a-discovery-service-does)).
 - ⛔ **That the decision was right.** Delegation moves the labour, not the responsibility.
 - ⛔ **That an unmarked act is suspicious.** No marker means no agent decided, or the software predates the

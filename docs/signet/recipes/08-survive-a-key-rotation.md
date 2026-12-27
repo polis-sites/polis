@@ -82,7 +82,7 @@ signing time. It does not say the artifact is authentic.** The signing time is t
 author's claim either way. Someone holding a retired key could sign something new and
 date it into that key's window, and this check alone could not tell.
 
-What bounds that is a **witness**: a discovery service's signature saying it saw those exact bytes at a
+What bounds that is a **witness**: a Discovery Service's signature saying it saw those exact bytes at a
 time by its own clock. A post witnessed before the key was retired cannot have been backdated after.
 That is [recipe 9](09-prove-when.md), and `polis validate` reports a witness that post-dates the key's
 retirement.

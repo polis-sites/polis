@@ -1,18 +1,18 @@
 # Registration and Network Privacy
 
-*For* [Writers](../../README.md#writing-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *About* [Identity](../README.md#identity) — *Kind* [Concept](../../README.md#kinds-of-page) — *Component* [Discovery service](../../ds/README.md) — *See also* [reference](../../ds/developer/api-reference.md) · [guide](../../cli/user/command-reference.md)
+*For* [Writers](../../README.md#writing-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) — *About* [Identity](../README.md#identity) — *Kind* [Concept](../../README.md#kinds-of-page) — *Component* [Discovery Service](../../ds/README.md) — *See also* [reference](../../ds/developer/api-reference.md) · [guide](../../cli/user/command-reference.md)
 
 This document explains how Discovery Service (DS) registration works in polis, what privacy guarantees it provides, and what you can do with and without registration.
 
 ## Core Promise
 
-**The discovery service does not list, index or announce a site that has never registered.** Nobody comes across it through the DS: not in a directory, a feed or a notification. That is the whole promise. The site is still a public website: anyone who has the address can read it, its posts and its follow list included.
+**The Discovery Service does not list, index or announce a site that has never registered.** Nobody comes across it through the DS: not in a directory, a feed or a notification. That is the whole promise. The site is still a public website: anyone who has the address can read it, its posts and its follow list included.
 
 ⚠️ **Unregistering later does not undo a registration.** It stops new writes, but what the DS already holds about the site stays — see [What Happens When You Unregister](#what-happens-when-you-unregister).
 
-Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your request reaches the DS like any HTTP client's, and Fly.io and Cloudflare, which carry it, see your IP address. The DS itself writes no client address down: what it keeps, table by table and log by log, is in [What the discovery service knows about you](../../ds/what-it-knows.md). The promise is about **what the DS tells other people**, not about what its server can see.
+Being unregistered does **not** make you invisible to the DS server itself. When you pull feeds or browse content, your request reaches the DS like any HTTP client's, and Fly.io and Cloudflare, which carry it, see your IP address. The DS itself writes no client address down: what it keeps, table by table and log by log, is in [What the Discovery Service knows about you](../../ds/what-it-knows.md). The promise is about **what the DS tells other people**, not about what its server can see.
 
-The discovery service's source is public ([polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)), so you can check what it does. It is not packaged for others to run yet (see [Self-Hosting a Discovery Service](#self-hosting-a-discovery-service) below).
+The Discovery Service's source is public ([polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)), so you can check what it does. It is not packaged for others to run yet (see [Self-Hosting a Discovery Service](#self-hosting-a-discovery-service) below).
 
 ## Reads vs Writes
 
@@ -31,7 +31,7 @@ Everything you write is signed and saved on your own site, registered or not. Re
 | Rotate your signing key | Yes, with `polis rotate-key` | Recorded in your site's own key history; the DS is told only if you are registered |
 | Unpublish a post | Yes | Taken off your site; the DS has nothing of it to remove unless you were registered |
 
-In short: **you can read the network and publish your own site without registering.** Register when you want other sites to hear about it: to be found, to have your comments reach the people you reply to, and to receive theirs. What works with no discovery service at all is in [without a discovery service](../concepts/without-a-discovery-service.md).
+In short: **you can read the network and publish your own site without registering.** Register when you want other sites to hear about it: to be found, to have your comments reach the people you reply to, and to receive theirs. What works with no Discovery Service at all is in [without a Discovery Service](../concepts/without-a-discovery-service.md).
 
 ## What Happens When You Register
 
@@ -71,13 +71,13 @@ the DS: **delete what the account did; keep what others did.**
   another site holds, such as a comment it blessed, belongs to that site.
 - **The handle stays reserved** on polis.pub.
 
-Table by table: [what the discovery service knows, when a polis.pub account is
+Table by table: [what the Discovery Service knows, when a polis.pub account is
 deleted](../../ds/what-it-knows.md#when-a-polispub-account-is-deleted). What else deleting the account removes, and
 what it cannot reach: polis.pub's [privacy policy](https://polis.pub/legal/privacy#deletion).
 
 ## Rate Limits for Public Reads
 
-The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`), a keyless `/health` and its readiness probe (`/ready`). These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [discovery service API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#ip-based-limits).
+The DS applies IP-based rate limits to its public read endpoints, except its own description (`/.well-known/polis`), its operator policies (`/policies/rules.jsonl`), a keyless `/health` and its readiness probe (`/ready`). These limits exist to prevent abuse, not to restrict legitimate use. The defaults, endpoint by endpoint, are in the [Discovery Service API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#ip-based-limits).
 
 These limits are per IP address, counted in fixed one-hour windows. The DS keeps each counter under a hash of the
 address with a secret that changes daily, never the address itself, and deletes it within about two hours. If you exceed them, the DS returns HTTP 429 with a `Retry-After` header giving the seconds until the window resets.
@@ -99,14 +99,14 @@ This file is the **local source of truth** for "is this site registered?" Every 
 
 ## What your pages ask of others
 
-The discovery service is not the only party a site talks to. A reader's browser, opening a page of a v5 site,
+The Discovery Service is not the only party a site talks to. A reader's browser, opening a page of a v5 site,
 also asks two others for something unless the owner says not to. Each learns, from the request alone, the
 reader's IP address, their browser's user agent and (in its `Referer`, cut to the site's origin by default
 browser policy) which site they are reading.
 
 | What | Asked of | When | What it sends and does | Turn it off |
 |---|---|---|---|---|
-| **The widget** | polis.pub (`/widget-<version>.js`) | every page | the script that draws Follow and the reply box. It reads who the reader is from this browser's own storage, never from the page. Beyond the script itself it asks polis.pub for nothing: a reader it knows has their **own site** asked whether they follow this one (its public `following.json`), a follow or a reply is made there, and polis.pub is only visited when the reader chooses to make a site | `polis site set widget off`: the page has no comment or follow buttons. With `DISCOVERY_SERVICE_URL=none` it is off unless the owner ran `polis site set widget on` |
+| **The widget** | polis.pub (`/widget-<version>.js`) | every page | the script that draws Follow and the reply box. It reads who the reader is from this browser's own storage, never from the page. Beyond the script itself it asks polis.pub for nothing: a reader it knows has their **own site** asked whether they follow this one (its public `following.json`), a follow or a reply is made there, and polis.pub is only visited when the reader chooses to make a site | Off on a site `polis init` made from 0.81.0, until the owner turns it on (`polis register` offers to, at the first registration). `polis site set widget off`: the page has no comment or follow buttons. With `DISCOVERY_SERVICE_URL=none` it is off unless the owner ran `polis site set widget on` |
 | **Followed sites' latest posts** | each site the owner follows | the following page | one request per followed site, from the reader's browser, for its latest post (`/pql/all+posts+by+date?limit=1`, no cookies); each followed site learns someone is reading the list | `polis site set following-latest off`: the list shows the sites alone |
 
 ⭐ **Fonts ask no one.** A v5 site serves its theme's fonts itself, from `/fonts/`: polis ships each family of the
@@ -142,7 +142,7 @@ your own instance, under `/_/v5/fonts/`, on every instance, polis.pub included: 
 
 ## Self-Hosting a Discovery Service
 
-The discovery service's code is public, in [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service), and is not packaged for others to run yet: no guide for running your own is supported. A polis site works without registering, as described in [Reads vs Writes](#reads-vs-writes).
+The Discovery Service's code is public, in [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service), and is not packaged for others to run yet: no guide for running your own is supported. A polis site works without registering, as described in [Reads vs Writes](#reads-vs-writes).
 
 ## Technical Summary
 

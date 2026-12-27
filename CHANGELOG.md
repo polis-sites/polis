@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.81.0] - 2026-12-27
+
+### Added
+
+- **[CLI] `polis --json validate` on one item's address says what the item is.** `about` holds its kind, site, title, date and opening words, whether or not the signature verified. A passed check that had nothing to verify says so in `absent`: an unsigned file (`signature`), or no outside record (`witness`, `record`).
+
+### Changed
+
+- **[CLI] A site `polis init` makes starts with polis.pub's widget off, so its pages load nothing from polis.pub.** `polis register` asks, at the site's first registration, whether to turn on Follow and reply, naming the script the pages would then load. Under `--json` or with no terminal it asks nothing, and its answer says `widget`. A site made before keeps the widget on: turn it off with `polis site set widget off`. polis.pub's sites are unchanged.
+- **[CLI] `polis validate` explains its checks in plain words.** Check IDs and outcomes are the same.
+- **[Webapp] validate.polis.pub is redesigned.** It answers in one sentence, then gives the few statements behind it, with each check one click below. Its API returns the same words as `summary`.
+- **[All] `@polis-pub/sdk` 0.3.5:** `licenseNotice(post)` says a post's terms in the plain words polis's own pages use, instead of the licence's identifier, and `licenseTerms(post)` gives those words, the full terms' address and the identifier separately, so a page can link the terms.
+
+### Fixed
+
+- **[CLI] A post's terms notice always says when its terms refuse search indexing.** It was said only beside a training term, so terms refusing search alone showed readers no notice. Pages pick this up on their next render; signed files don't change.
+
+### Docs
+
+- **[Docs]** The README's install line says the installer checks the release signature against a pinned key, its first steps say what a new site loads from polis.pub and when, and its provenance check links one attestation signed by a retired key.
+- **[Docs]** CONTRIBUTING's licensing section adds one grant: polis.pub runs a hosting service built on this code that is not published, so a pull request is accepted on the understanding that the maintainer may also use it under other terms. What you contribute stays available to everyone under the licence of the files it changes.
+- **[Docs]** The roadmap lists passkey sign-in on polis.pub as planned, lists the missing guide to running your own always-on server as a gap, and lists Webmention and Micropub as compatible with polis and to be added if people ask. The comparison page says the same.
+- **[Docs]** The security model says polis has not been independently audited, and points at issues for questions.
+- **[Docs]** The docs write Discovery Service with capitals.
+
 ## [0.80.0] - 2026-12-26
 
 ### Changed

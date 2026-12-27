@@ -5,6 +5,22 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.81.0] - 2026-12-27
+
+### Added
+
+- **`polis --json validate` on one item's address says what the item is.** `about` holds its kind, site, title, date and opening words, whether or not the signature verified. A passed check that had nothing to verify says so in `absent`: an unsigned file (`signature`), or no outside record (`witness`, `record`).
+
+### Changed
+
+- **A site `polis init` makes starts with polis.pub's widget off, so its pages load nothing from polis.pub.** `polis register` asks, at the site's first registration, whether to turn on Follow and reply, naming the script the pages would then load. Under `--json` or with no terminal it asks nothing, and its answer says `widget`. A site made before keeps the widget on: turn it off with `polis site set widget off`. polis.pub's sites are unchanged.
+- **`polis validate` explains its checks in plain words.** Check IDs and outcomes are the same.
+- **[Webapp] validate.polis.pub is redesigned.** It answers in one sentence, then gives the few statements behind it, with each check one click below. Its API returns the same words as `summary`.
+
+### Fixed
+
+- **A post's terms notice always says when its terms refuse search indexing.** It was said only beside a training term, so terms refusing search alone showed readers no notice. Pages pick this up on their next render; signed files don't change.
+
 ## [0.80.0] - 2026-12-26
 
 ### Changed

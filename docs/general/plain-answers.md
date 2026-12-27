@@ -78,14 +78,14 @@ own site. It appears under a post only when the post's author blesses it. Blessi
 what the author's site shows: an unblessed comment still exists on its writer's site, and anyone
 can read it there. The author can bless by hand, or set rules that bless or deny automatically.
 
-**A discovery service's operator decides what that service indexes and promotes.** A discovery
-service is an index sites register with, so they can find each other's comments and follows. Its
+**A Discovery Service's operator decides what that service indexes and promotes.** A Discovery
+Service is an index sites register with, so they can find each other's comments and follows. Its
 operator writes rules that decide which announcements it takes in, and which sites it puts
-forward in its directory and network-wide views. A discovery service never acts for a site: it
+forward in its directory and network-wide views. A Discovery Service never acts for a site: it
 does not apply your rules for you, and it cannot bless a comment.
 
-**polis.pub decides what it promotes, and what it hosts.** It runs today's only discovery
-service, `ds.polis.pub`, and it hosts sites at `<name>.polis.pub`. It has two separate actions:
+**polis.pub decides what it promotes, and what it hosts.** It runs today's only Discovery
+Service, `ds.polis.pub`, and it hosts sites at `<name>.polis.pub`. It has two separate actions:
 
 - **Muted.** The site stays up at its own address, and polis.pub stops promoting it: it is left
   out of the site directory and the network-wide views, and search engines are asked not to index
@@ -119,12 +119,12 @@ reads every appeal and answers within 14 days.
 
 **A site you run yourself, polis.pub cannot take down.** It does not host it. ds.polis.pub can
 still stop indexing it or promoting it, and your site keeps working: publishing, following,
-verifying and your own pages need no discovery service at all.
+verifying and your own pages need no Discovery Service at all.
 
 Deeper: polis.pub's [terms](https://polis.pub/legal/terms#moderation) (*Moderation and suspension*) ·
 [policy grammar](reference/policy-grammar.md) (the rules an author or an operator writes) ·
 [in defence of "bless"](reference/in-defense-of-bless.md) ·
-[what works without a discovery service](concepts/without-a-discovery-service.md).
+[what works without a Discovery Service](concepts/without-a-discovery-service.md).
 
 ## Who pays, and what happens if it stops?
 
@@ -132,8 +132,6 @@ Vincent DiBartolo runs polis.pub and ds.polis.pub, as an individual, in New York
 for both himself. They cost less than $500 a month to run.
 
 polis.pub is free. There are no ads, and no paid tiers are planned.
-
-polis is a one-person project. The repository history is public; judge the bus factor from it.
 
 If polis.pub stops, its terms promise 90 days' notice, and every owner can download their site
 and key in that time to host it themselves. And:
@@ -143,39 +141,39 @@ and key in that time to host it themselves. And:
 - **You can download your whole site today**, key included, from the app on polis.pub.
 - **Your address would change.** A polis.pub site's identity is `<name>.polis.pub`. Your
   posts and their signatures survive a move, but other sites know you by the old address.
-- **Conversation would need another discovery service.** A comment reaches its post's author
-  only through one for now (see the next answer). The discovery service's source and API are
+- **Conversation would need another Discovery Service.** A comment reaches its post's author
+  only through one for now (see the next answer). The Discovery Service's source and API are
   public, but it is not packaged for others to run yet, and no second one runs. That is the biggest gap between polis's
   design and polis today. See the [roadmap](roadmap.md).
 
-Deeper: [what works without a discovery service](concepts/without-a-discovery-service.md) ·
-[running with no discovery service](../cli/user/command-reference.md#running-with-no-discovery-service) ·
+Deeper: [what works without a Discovery Service](concepts/without-a-discovery-service.md) ·
+[running with no Discovery Service](../cli/user/command-reference.md#running-with-no-discovery-service) ·
 polis.pub's [terms](https://polis.pub/legal/terms).
 
-## What needs the discovery service?
+## What needs the Discovery Service?
 
-A discovery service is an index that sites register with. Everything polis does falls into one
+A Discovery Service is an index that sites register with. Everything polis does falls into one
 of three groups:
 
-- **Works with no discovery service:** publishing, rendering and serving your site, following,
+- **Works with no Discovery Service:** publishing, rendering and serving your site, following,
   reading the posts of the sites you follow, verifying signatures, rotating your key from the
   command line, your licence, your own comments on your own site, showing the comments you
   blessed on your own posts, your site's own queries, and direct messages.
 - **Needs one for now, until comments can travel without one:** a comment reaching its post's
   author, the blessing queue, comment counts and latest comments, and activity and notifications.
   A comment lives on its writer's site, and today the post's author learns of it only from the
-  discovery service. So only the discovery service knows every comment on a post: your blessing
+  Discovery Service. So only the Discovery Service knows every comment on a post: your blessing
   list holds only what you blessed. Without one, your own posts show the number you blessed and
   other sites' posts show 0, and neither is the full count. And your followers' feeds show your
   posts but not yet your comments.
 - **Needs one by nature:** gather's "all of polis" view, the directory of sites, and witnessing.
   They are about the whole network, which no single site can see.
 
-There is one discovery service, `ds.polis.pub`, and a site uses exactly one. Several are an
-aspiration with no design yet. Two things come first: people wanting it, and the discovery
-service's source being open. The source is open now; the first is not true yet.
+There is one Discovery Service, `ds.polis.pub`, and a site uses exactly one. Several are an
+aspiration with no design yet. Two things come first: people wanting it, and the Discovery
+Service's source being open. The source is open now; the first is not true yet.
 
-Deeper: [what works without a discovery service](concepts/without-a-discovery-service.md) ·
+Deeper: [what works without a Discovery Service](concepts/without-a-discovery-service.md) ·
 [roadmap](roadmap.md).
 
 ## Can I delete a post?
@@ -184,7 +182,7 @@ You can take it down. You cannot make every copy disappear.
 
 `polis unpublish` (or Unpublish in the app) removes the post from your site: its file, its page,
 its version history and its index entry, and puts its text back in your drafts. It tells the
-discovery service, with a signed request, which marks the post unpublished and tells the sites
+Discovery Service, with a signed request, which marks the post unpublished and tells the sites
 that follow the event stream. A post's blessed comments are orphaned.
 
 What it does not do:
@@ -193,7 +191,7 @@ What it does not do:
   signed file can show it was yours, and key history keeps that true after you rotate.
 - **Others may keep copies**: an archive, a screenshot, a site that was offline when you
   unpublished.
-- **The discovery service keeps its record that it saw the post.** It marks it unpublished; it
+- **The Discovery Service keeps its record that it saw the post.** It marks it unpublished; it
   does not forget that it existed.
 - **An edit is not a deletion.** When you edit a post, its earlier versions stay public beside
   it, by design, until you unpublish it.
@@ -216,7 +214,7 @@ polis.pub's [terms](https://polis.pub/legal/terms).
 Not on its own. A post's date is written by its author, inside the signature, so the author
 chose it.
 
-A discovery service adds an independent date. When a site registers a post, the service signs
+A Discovery Service adds an independent date. When a site registers a post, the service signs
 a **witness**: a record that it saw those exact bytes at a time the site did not choose. Anyone
 can check a witness with the service's published key. A witness proves the post existed by
 then. It does not prove the post is true, or that it is the current version. And nothing

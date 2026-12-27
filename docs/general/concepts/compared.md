@@ -15,11 +15,11 @@ the site's Ed25519 key, and the site publishes its public key, and a signed hist
 held, at `/.well-known/polis` ([key history](../../signet/spec/key-history.md)). Anyone can fetch a file and
 check its signature against that key with no server of ours involved (`polis validate <url>`,
 [signing base](../../signet/spec/signing-base.md)). The public pages are static, so any static host can serve
-them. A **discovery service** is an index that sites register with, so they find each other's comments and
+them. A **Discovery Service** is an index that sites register with, so they find each other's comments and
 follows. One exists, `ds.polis.pub`; its source is public, and not yet packaged for others to run ([details](without-a-discovery-service.md)).
 polis.pub is a free host for polis sites. It holds each hosted site's key ([custody](../security/who-holds-your-key.md)).
 
-## Where polis is worse, whatever you compare it with
+## Where polis differs, whatever you compare it with
 
 - **The network is small**, far smaller than any other on this page except s@.
 - **Lose your key with no copy, and it is gone.** Nobody can recover it. On polis.pub the service holds a
@@ -30,12 +30,13 @@ polis.pub is a free host for polis sites. It holds each hosted site's key ([cust
   rotation ([key history](../../signet/spec/key-history.md)).
 - **Everything published is public.** There are no friends-only posts. Direct messages are encrypted, with
   limits stated in [DM encryption](../security/dm-encryption.md).
-- **One discovery service.** Its source is public, but nobody else runs one yet. A comment reaches its post's author only through it today, and
+- **One Discovery Service.** Its source is public, but nobody else runs one yet. A comment reaches its post's author only through it today, and
   so do comments, follows and blessings in the following feed. Posts from the sites you follow, and your
   own comments on your own site, need none
   ([what needs one](without-a-discovery-service.md#needs-one-for-now-until-comments-can-travel-without-one)).
-- **Little interoperability.** polis speaks no ActivityPub, Nostr, AT Protocol or Webmention. What it has
-  is what any website can read: every v5 site publishes an Atom feed at `/feed.xml`, and its pages carry
+- **Little interoperability.** polis speaks no ActivityPub, Nostr, AT Protocol or Webmention. It is
+  compatible with Webmention and Micropub, and would add them if people ask
+  ([roadmap](../roadmap.md#known-limitations-addressed-as-needed)). What it has is what any website can read: every v5 site publishes an Atom feed at `/feed.xml`, and its pages carry
   microformats2 (`h-entry` on posts and comments, `h-card` for the author). See the
   [roadmap](../roadmap.md#undecided) for what is undecided.
 - **One maintainer.** Almost every commit is by one person.
@@ -55,7 +56,7 @@ addresses" ([NIP-05](https://github.com/nostr-protocol/nips/blob/master/05.md)).
   ([NIP-05](https://github.com/nostr-protocol/nips/blob/master/05.md)). In polis the domain is the name.
 - **Many relays, many clients.** A user publishes the list of relays they write to
   ([NIP-65](https://github.com/nostr-protocol/nips/blob/master/65.md)), so no single operator holds their
-  posts. polis has one discovery service.
+  posts. polis has one Discovery Service.
 - **A far larger network.** Nostr publishes no official count. A measurement study accepted at ACM
   CoNEXT 2025 found 911 relays online at some point between July and December 2023, and 1,558,891 unique
   public keys ([Nostr measurement study](https://arxiv.org/abs/2402.05709), §3.1–3.2).
@@ -149,10 +150,10 @@ activities, made with the actor's private key
   21 December 2026 ([Mastodon's statistics](https://api.joinmastodon.org/statistics)), and Mastodon is
   one ActivityPub server among several.
 - **Delivery is direct.** One server posts to another's inbox, with no index in the middle. A polis comment
-  reaches its post's author only through a discovery service today.
+  reaches its post's author only through a Discovery Service today.
 - **Moving accounts moves followers.** Mastodon moves your followers to a new account
   ([moving](https://docs.joinmastodon.org/user/moving/)). In polis your followers can find you after a move, through
-  the discovery service's record of it ([moving off polis.pub](../guides/move-off-polis-pub.md)), but their follow lists
+  the Discovery Service's record of it ([moving off polis.pub](../guides/move-off-polis-pub.md)), but their follow lists
   change only when they follow the new address.
 
 **What polis does differently, and why.**
@@ -189,15 +190,18 @@ fetches the source and checks it links to the target ([Webmention](https://www.w
 **What it does better.**
 - **Standards that work with any website**, in many implementations, with no key to manage.
 - **Direct replies between sites.** A Webmention goes straight from one site to another. polis comments
-  reach their post's author through a discovery service today.
+  reach their post's author through a Discovery Service today. (A static site usually receives Webmentions
+  through a hosted service such as [webmention.io](https://webmention.io).)
 - **A full kit of building blocks.** Webmention, Micropub and IndieAuth let sites reply to each other,
   post from any client and sign in with a domain. polis uses none of the three.
 
 **What polis does differently, and why.**
 - **Signatures.** Webmention involves "no authentication or other credentials"
   ([Webmention](https://www.w3.org/TR/webmention/)); what it checks is that the source page links to the
-  target, at the time it is fetched. A polis comment is signed by the commenter's site, so it can be
-  checked from any copy, later.
+  target, at the time it is fetched, and the receiver keeps its own copy. Nobody else can check that copy,
+  and once the source is edited or its domain changes hands, neither can the receiver. A polis comment is
+  signed by the commenter's site, so any copy of it, anywhere, can be checked against the key that site
+  published, later.
 - **One tool, not a kit.** polis gives one program for writing, signing, rendering and following. The
   IndieWeb gives practices and building blocks you assemble.
 - **Some of the building blocks, not all.** A v5 polis page carries microformats2: each post and comment
@@ -205,9 +209,10 @@ fetches the source and checks it links to the target ([Webmention](https://www.w
   `rel=me`. Every v5 site also publishes an Atom feed. It sends and receives no Webmention and has no
   Micropub or IndieAuth.
 
-**Interop.** We are exploring Webmention as a way for a comment to reach its post's author with no
-discovery service, and would consider it carefully before adopting it. Nothing is decided
-([roadmap](../roadmap.md#undecided)).
+**Interop.** polis is built to be compatible with Webmention and Micropub: every v5 post and comment page
+carries the microformats2 they read, and a comment page is a reply (`u-in-reply-to`). We would add them if
+people ask for them ([roadmap](../roadmap.md#known-limitations-addressed-as-needed)). IndieAuth is not
+planned.
 
 **Choose the IndieWeb if** you already run a website and want it to talk to other websites with
 established standards.
@@ -259,7 +264,7 @@ servers or relays" ([satproto.org](https://satproto.org/)).
 
 **What it does better.**
 - **Private posts for a circle of friends.** polis posts are all public.
-- **No index at all.** Nothing sits between sites. polis has a discovery service.
+- **No index at all.** Nothing sits between sites. polis has a Discovery Service.
 - **Smaller and simpler**, and says so: "Does this scale?" "No! Neither does friendship."
   ([satproto.org](https://satproto.org/)).
 

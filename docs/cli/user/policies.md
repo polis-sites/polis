@@ -111,8 +111,8 @@ What these mean:
 - Your own comments on your posts are blessed.
 - Comments from people you follow are blessed.
 - Authors with a prior blessed comment in the same thread are blessed.
-- ⚠️ These comment rules are applied by **your own site** when Rosie is on (the web app). The discovery
-  service records requests and never decides them; a CLI-only site leaves every comment for you.
+- ⚠️ These comment rules are applied by **your own site** when Rosie is on (the web app). The Discovery
+  Service records requests and never decides them; a CLI-only site leaves every comment for you.
 - **All other commenters land in the review queue** — this is the
   explicit terminal rule that replaces the v1 silent-deny behavior.
 - Default-deny catch-all for unrecognized content types.
@@ -171,9 +171,9 @@ own posts, regardless of policy. Required for the blessing workflow.
 
 ### Fail-closed
 
-If a discovery service cannot evaluate its operator's ingestion rules (e.g. a storage error), the event
+If a Discovery Service cannot evaluate its operator's ingestion rules (e.g. a storage error), the event
 is blocked rather than allowed. Prevents policy bypass during outages. Your own rules are applied by your
-own software, not by the discovery service.
+own software, not by the Discovery Service.
 
 ### Operational limits
 
@@ -260,10 +260,10 @@ yourself. See [Detecting and upgrading v1 files](../../general/reference/policy-
 
 ## DS operator policies
 
-The discovery service maintains its own operator policies, stored in the
+The Discovery Service maintains its own operator policies, stored in the
 database and served at `GET /policies/rules.jsonl`. These are **Layer 3**
 rules — they gate whether announcements enter the DS event stream. ⛔ They
-never decide a blessing for you: the discovery service records a comment's
+never decide a blessing for you: the Discovery Service records a comment's
 blessing request as pending and wakes you; your own site decides it.
 
 Operators manage these via the admin API:
@@ -280,11 +280,11 @@ Operators manage these via the admin API:
 **Operator-layer rules differ from tenant-layer rules.** Operator policies
 accept `allow`/`deny` on `pub.polis.{post,comment,follow,site}` — which
 tenant files reject. They also parse `bless`/`review` on `pub.polis.comment`,
-left over from when a discovery service decided blessings itself; ⚠️ **nothing
+left over from when a Discovery Service decided blessings itself; ⚠️ **nothing
 applies them**. They do not accept `emit`/`omit`. See the [grammar spec](../../general/reference/policy-grammar.md#layer-3--ds-operator-ingestion)
 for the full operator matrix.
 
 ⚠️ **A blessing decision is yours, so no event reports a DS policy source.**
 Blessing events recorded before this change may still carry
-`policy_source: "ds-default"` and a `fallback_reason` from when a discovery
-service applied its own rules; nothing writes either field now.
+`policy_source: "ds-default"` and a `fallback_reason` from when a Discovery
+Service applied its own rules; nothing writes either field now.

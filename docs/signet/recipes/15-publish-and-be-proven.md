@@ -159,7 +159,7 @@ Good "file" signature for alice.example
 ```
 
 ⭐ **The copy still says Alice.** Authorship travelled with the bytes, off her site,
-onto someone else's disk, with no discovery service and no registry in the loop. That is
+onto someone else's disk, with no Discovery Service and no registry in the loop. That is
 the whole of the Attribution capability, and it is what a platform structurally cannot
 give you: on a platform, the proof that you wrote something *is* the platform saying so.
 

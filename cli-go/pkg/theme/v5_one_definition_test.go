@@ -29,6 +29,9 @@ func TestV5ThemesAreDefinedOnlyInTheirDefinition(t *testing.T) {
 	// The dark sketch is an early mockup drawn in the v4 sols palette, which it
 	// names as its source. It is a record of that sketch, not a v5 theme.
 	sketch := filepath.Join(design, "mockups", "99-dark-sketch.html")
+	// validate.polis.pub is polis.pub's own page, not a site: it takes no theme,
+	// and its stylesheet (webapp/internal/hosted/validate/) holds its colours.
+	validator := filepath.Join(design, "mockups", "10-validate.html")
 
 	type pair struct{ name, site, bg string }
 	var pairs []pair
@@ -66,7 +69,7 @@ func TestV5ThemesAreDefinedOnlyInTheirDefinition(t *testing.T) {
 				}
 				return nil
 			}
-			if p == sketch {
+			if p == sketch || p == validator {
 				return nil
 			}
 			switch filepath.Ext(p) {

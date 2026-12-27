@@ -47,7 +47,8 @@ await polis.getComments(post);   // every comment on it (with polisFetch: up to 
 await polis.getProfile();        // name, title, avatar, key
 await polis.getFollowing();      // whom the site follows
 await polis.getLatest();         // the latest from all of polis
-polis.licenseNotice(post);       // the terms line a page showing the post must carry
+polis.licenseTerms(post);        // its terms, which a page showing it must carry: { summary, url, profile }, or null
+polis.licenseNotice(post);       // the same as one line of plain text
 polis.renderType(type, fn); polis.render(post);   // your renderer for a content type
 polis.projectionFile();          // the file your website serves to confirm it displays the site (this site)
 await polis.route('/writing/my-post'); // a catch-all route's answer: the post, a 308, or null (see below)
@@ -175,7 +176,9 @@ ones are yours to redirect.
 
 - `<link rel="canonical">` to the post's page on your website;
 - a link to the signed source (`post.source`);
-- the licence: `<link rel="license" href="<post.license.terms>">` and `licenseNotice(post)` visibly;
+- the licence: `<link rel="license" href="<post.license.terms>">` and its terms in words a reader
+  can find: `licenseTerms(post)`'s `summary`, linked to its `url` (escape both), or `licenseNotice(post)` as plain text.
+  A post with no licence gets neither;
 - absolute image URLs (the default `resolveImage`), and links between posts resolved to your website;
 - comments on the post's **signed source** (`post.source`, the address `PolisComments` takes as `post`), never
   your page's: a comment only ever points at a signed source.

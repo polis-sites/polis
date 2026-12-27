@@ -38,7 +38,7 @@ into protocols that require the same thing — and is unreachable from everythin
 So the moment worth scrutinising in any design is the moment something becomes **required**: that is
 when it quietly makes a set of other shapes unreachable.
 
-The clearest case in polis is the discovery-service **witness**. A discovery service countersigns
+The clearest case in polis is the discovery-service **witness**. A Discovery Service countersigns
 what it saw registered, and the site carries that countersignature — **as evidence, never as a
 requirement.** An artifact without one verifies exactly as before. That single choice is what lets
 the same mechanism feed a protocol that demands witnesses and stay invisible to one that has none.
@@ -68,7 +68,7 @@ Most trust structures people build are combinations of three signatures over one
 |---|---|---|
 | **Assertion** — the issuer | *"I assert X about B."* | an [attestation](assertions.md) — shipped |
 | **Assent** — the subject | *"I saw this, and I do not disown it."* | **not yet — the missing leg.** The format can carry it, because a record can be the subject of another record, but no predicate is reserved and what assent should *mean* is unsettled ([the graph §3](graph.md#3-the-trust-triangle)) |
-| **Witness** — a discovery service | *"I saw this, at time T."* | a DS [witness](../spec/witness.md) — shipped |
+| **Witness** — a Discovery Service | *"I saw this, at time T."* | a DS [witness](../spec/witness.md) — shipped |
 
 The table below is about **structure**: which legs a shape needs. Where it names assent, the shape is
 reachable once an assent predicate exists — not today.
@@ -113,7 +113,7 @@ internally consistent; it never proves *when* anything happened. A log created t
 past date and still verify. The only thing that bounds that is a third party's signature made at the
 time — and that signature has to have been collected at the time.
 
-So polis collects witness testimony from the first registration a witnessing discovery service sees,
+So polis collects witness testimony from the first registration a witnessing Discovery Service sees,
 and carries it beside the thing witnessed. Every day that passes without it is a day of history that
 can never be independently dated, whichever protocol later wants to read it.
 
@@ -123,7 +123,7 @@ A sentence like *"the primitives recombine into other shapes"* is exactly the ki
 evaluator should distrust until something checks it. So one check exists.
 
 The Go implementation carries a test (`cli-go/pkg/site/webvh_sufficiency_test.go`) that builds a site,
-rotates its key through the same code a real rotation uses, has a discovery service witness the
+rotates its key through the same code a real rotation uses, has a Discovery Service witness the
 rotation, and asserts that **every field a
 `did:webvh` log entry requires has a populated source** in what polis already publishes — naming the
 source for each:

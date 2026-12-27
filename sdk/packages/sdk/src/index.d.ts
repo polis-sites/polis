@@ -61,6 +61,9 @@ export interface Polis {
   getProfile(): Promise<Record<string, any>>;
   getFollowing(): Promise<FollowingFile['following']>;
   getLatest(opts?: { sentence?: string }): Promise<any>;
+  /** The post's own terms in plain words, with the full terms' address to link; null when it carries no licence. */
+  licenseTerms(post: Post): { summary: string; url: string; profile: string } | null;
+  /** The same as one line of plain text; '' when it carries no licence. */
   licenseNotice(post: Post): string;
   renderType(type: string, fn: (post: Post) => any): void;
   render(post: Post): any;

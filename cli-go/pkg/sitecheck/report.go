@@ -75,7 +75,20 @@ type Check struct {
 	Findings []string `json:"findings,omitempty"`
 	// Examined counts the artifacts actually inspected.
 	Examined int `json:"examined"`
+	// Absent names what a PASSED check looked for and did not find, where not
+	// having one is allowed: "signature" (an unsigned file), "witness" (nobody
+	// outside recorded these bytes) or "record" (no outside record of the
+	// site's keys to compare with). A reader of the outcome alone would take
+	// such a pass for a signature that verified.
+	Absent string `json:"absent,omitempty"`
 }
+
+// What a passed check can be missing (Check.Absent).
+const (
+	AbsentSignature = "signature"
+	AbsentWitness   = "witness"
+	AbsentRecord    = "record"
+)
 
 // Totals is the census. One number per outcome, never one figure for
 // "problems": that would hide the not-applicable count, which is the thing a
@@ -128,6 +141,17 @@ type Report struct {
 	// (the newest its index lists), so a reader of the result can check an item
 	// in one step. Only a site-only remote run sets it.
 	PostToCheck string `json:"post_to_check,omitempty"`
+	// Listed counts the items a site's index lists, by kind ("post",
+	// "comment", "attestation", "tag", and "other"). Only a site-only remote run sets it.
+	Listed map[string]int `json:"listed,omitempty"`
+	// About is what the one item checked is: its kind, title, date and opening
+	// words. Only an artifact run sets it. ⛔ It is the item's own text, shown
+	// whether or not the signature verified, so never treat it as vouched for.
+	About *About `json:"about,omitempty"`
+
+	// facts are what a run learned that its summary words need (Summarise) and
+	// no check's outcome says. Never serialized.
+	facts runFacts
 
 	// dsKeys is where witness signatures get their discovery-service keys.
 	// Carried on the run so the checks that need it do not
@@ -185,6 +209,12 @@ func (r *Report) add(c Check) {
 
 func (r *Report) pass(id, family, detail string, examined int) {
 	r.add(Check{ID: id, Family: family, Outcome: OutcomePassed, Detail: detail, Examined: examined})
+}
+
+// passWithout records a passed check whose subject has no signature, witness or
+// outside record, which is allowed (Check.Absent).
+func (r *Report) passWithout(absent, id, family, detail string, examined int, notes ...string) {
+	r.add(Check{ID: id, Family: family, Outcome: OutcomePassed, Detail: detail, Examined: examined, Findings: notes, Absent: absent})
 }
 
 func (r *Report) fail(id, family, detail string, examined int, findings ...string) {
@@ -249,7 +279,7 @@ func (r *Report) signatureOutcome(id, family, artifact string, status string, de
 		}
 		r.pass(id, family, msg, 1)
 	case "unsigned":
-		r.pass(id, family, artifact+": not signed, which is allowed; there is no signature to check", 1)
+		r.passWithout(AbsentSignature, id, family, artifact+": not signed, which is allowed; there is no signature to check", 1)
 	case "invalid":
 		r.fail(id, family, artifact+": signature does NOT verify", 1, detail)
 	default:

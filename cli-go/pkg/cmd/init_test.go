@@ -10,6 +10,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
+	"github.com/polis-sites/polis/cli-go/pkg/storage"
 )
 
 func TestInit_Basic(t *testing.T) {
@@ -197,8 +200,8 @@ func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
 		t.Errorf("default DS: want one line naming %s and DISCOVERY_SERVICE_URL=none, got %q", DefaultDiscoveryServiceURL, got)
 	}
 	// That publishing sends nothing before polis register, what it sends and gives
-	// after, the widget, and how to turn it off.
-	for _, want := range []string{"address", "public key", "each post", "comments reach you", "directory", "polis.pub's widget", "polis site set widget off", "nothing until you run polis register"} {
+	// after, that the pages load nothing from polis.pub, and how to turn the widget on.
+	for _, want := range []string{"address", "public key", "each post", "comments reach you", "directory", "load nothing from polis.pub", "polis register offers to turn on", "polis site set widget on", "nothing until you run polis register"} {
 		if len(got) == 1 && !strings.Contains(got[0], want) {
 			t.Errorf("default DS: the line does not say %q: %q", want, got[0])
 		}
@@ -215,5 +218,61 @@ func TestInitSaysWhichDiscoveryServiceItUsesAndHowToRunWithout(t *testing.T) {
 		if strings.Contains(l, "?") {
 			t.Errorf("the discovery line asks a question: %q", l)
 		}
+	}
+}
+
+// A site the CLI's init makes starts with polis.pub's widget off, said in so
+// many words in its registry, and its pages load nothing from polis.pub.
+func TestInitStartsANewSiteWithTheWidgetOff(t *testing.T) {
+	oldDataDir, oldJSON, oldDS := dataDir, jsonOutput, discoveryURL
+	defer func() { dataDir, jsonOutput, discoveryURL = oldDataDir, oldJSON, oldDS }()
+	dataDir, jsonOutput, discoveryURL = t.TempDir(), true, DefaultDiscoveryServiceURL
+
+	oldOut := os.Stdout
+	_, w, _ := os.Pipe()
+	os.Stdout = w
+	handleInit([]string{"--license", "none", "--author", "A"})
+	w.Close()
+	os.Stdout = oldOut
+
+	reg, err := bundle.LoadRegistry(storage.At(dataDir))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reg.Widget != "off" {
+		t.Fatalf(`the new site's registry should say "widget": "off", got %q`, reg.Widget)
+	}
+	r, err := newCascadeRenderer(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RenderAll(true); err != nil {
+		t.Fatal(err)
+	}
+	page, err := os.ReadFile(filepath.Join(dataDir, "index.html"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(page), "polis.pub/widget-") {
+		t.Error("a new site's front page loads polis.pub's widget")
+	}
+
+	// The same site with no widget setting, as every site made before this
+	// was, still loads it: absent means on.
+	reg.Widget = ""
+	if err := bundle.SaveRegistry(storage.At(dataDir), reg); err != nil {
+		t.Fatal(err)
+	}
+	if r, err = newCascadeRenderer(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.RenderAll(true); err != nil {
+		t.Fatal(err)
+	}
+	if page, err = os.ReadFile(filepath.Join(dataDir, "index.html")); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(page), "polis.pub/widget-") {
+		t.Error("a site whose registry never chose should still load polis.pub's widget")
 	}
 }

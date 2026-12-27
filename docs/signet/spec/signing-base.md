@@ -340,7 +340,7 @@ Go's `encoding/json` does, by default, and the escaping is **inside the bytes th
 `terms` URL of `https://x.example/license?ref=a&b` is signed as
 `https://x.example/license?ref=a\u0026b`. Write the raw `&` and your digest differs from ours.
 
-⚠️ **Requests to a discovery service do not follow this rule.** Their signed payloads are written as JavaScript's
+⚠️ **Requests to a Discovery Service do not follow this rule.** Their signed payloads are written as JavaScript's
 `JSON.stringify` writes them, with all five characters raw: see [delegation §5](delegation.md#5-the-marker).
 
 ### 5.3 The field lists, per type
@@ -686,7 +686,7 @@ A second implementation is compatible when it can:
 | Blessing list | `cli-go/pkg/metadata/blessed_signature.go` |
 | Attestation | `cli-go/pkg/attestation/attestation.go` |
 | Actor registry | `cli-go/pkg/actor/registry.go` |
-| Test vectors (`test-vectors.json`) | `cli-go/pkg/conformance/` — generated from the rows above, checked on every test run; the bash CLI and the discovery service each check their own verifier against the same file |
+| Test vectors (`test-vectors.json`) | `cli-go/pkg/conformance/` — generated from the rows above, checked on every test run; the bash CLI and the Discovery Service each check their own verifier against the same file |
 
 ## See also
 

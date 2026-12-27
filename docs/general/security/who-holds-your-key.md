@@ -48,8 +48,8 @@ signature you made yourself, except for Rosie's, which carry her mark.
 | When | What it signs with your key | Which software |
 |---|---|---|
 | when you act | what you publish, comment on and follow, including a comment you write while signing up and comments held until you verify your email | the hosted service, at your request |
-| when you sign up | your site's first registration with the discovery service | the hosted service |
-| with nobody watching | your site, posts, comments and tags registered again with the discovery service when its copy has gone missing | Chaplain |
+| when you sign up | your site's first registration with the Discovery Service | the hosted service |
+| with nobody watching | your site, posts, comments and tags registered again with the Discovery Service when its copy has gone missing | Chaplain |
 | with nobody watching | a follow announcement sent again when it didn't arrive | Chaplain |
 | with nobody watching | the separate key your direct messages use, set up when your site has none | Medic (and Tailor, when an operator runs it) |
 | with nobody watching | the default grant that turns Rosie on, marked `basis: hosting-terms` | the hosted service |
@@ -87,9 +87,9 @@ polis actor verify --custody yourname.polis.pub --operator polis.polis.pub
 ```
 
 `--operator` names the site the service declares from; polis.pub's is `polis.polis.pub`, and it does publish these
-declarations. Leave it out and the check asks the discovery service who has declared custody of your site, then
+declarations. Leave it out and the check asks the Discovery Service who has declared custody of your site, then
 reads and verifies that declaration in the same way. The command shows the service's declarations about you, the custody records published on your site, and recent events at the
-discovery service signed with your key. You are the only one who knows which of those you did yourself;
+Discovery Service signed with your key. You are the only one who knows which of those you did yourself;
 something you did not do is the finding. ⛔ **None of this limits what the service can do.** A declaration
 makes custody visible, so a deviation can be noticed and raised; it does not make it smaller. The same
 check reads data the service may also host, so it can show you what was said, not guarantee you were
@@ -110,7 +110,7 @@ address, where everything you signed before still verifies ([`polis branch`](../
 From then on you sign with a key only you have held.
 
 ⛔ **Don't run `polis rotate-key` in the export itself.** The export still carries your polis.pub address, so the
-discovery service would take the new key for `yourname.polis.pub`, while the live site there goes on signing with the
+Discovery Service would take the new key for `yourname.polis.pub`, while the live site there goes on signing with the
 old one. `polis rotate-key` is for later, at the new address.
 
 Delete the export once the new site is live: it still holds the old key. Every step, checked:
@@ -131,7 +131,7 @@ What that does not do:
 There is no button for it: you ask polis.pub, as its privacy policy says (`polis.pub/legal/privacy`, *Data deletion*).
 Download your export first if you want to keep anything. What deleting the account cannot remove:
 
-- **What the discovery service holds.** Its records of your posts, comments, follows and blessings stay, as on any
+- **What the Discovery Service holds.** Its records of your posts, comments, follows and blessings stay, as on any
   site that stops being registered ([registration and privacy](registration-and-privacy.md#what-happens-when-you-unregister)).
 - **Copies on other sites.** Sites that follow you or show your comments may keep copies of what you published.
 - **Snapshots.** A snapshot of polis.pub's servers taken before the deletion can still hold your site, key included,

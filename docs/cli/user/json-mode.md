@@ -129,9 +129,9 @@ small set of stable strings; `message` is for a person and may change.
 |---|---|
 | `invalid_request` | The command line is wrong: a missing or unexpected argument, an unknown flag, subcommand or value. Nothing was done |
 | `not_found` | Something the command was pointed at does not exist: a file, a post, a comment, a conversation, a record |
-| `not_ready` | This site lacks what the command needs first: it is not a polis site, has no key or `POLIS_BASE_URL`, is not registered or deployed, or the discovery service is off |
+| `not_ready` | This site lacks what the command needs first: it is not a polis site, has no key or `POLIS_BASE_URL`, is not registered or deployed, or the Discovery Service is off |
 | `refused` | The command could run but will not, to protect something: it would drop what it cannot keep, it needs `-y` / `--force` under `--json`, a key rotation is unfinished. The message says how to proceed |
-| `failed` | The command tried and failed: a read, a write, a signature, the network, the discovery service |
+| `failed` | The command tried and failed: a read, a write, a signature, the network, the Discovery Service |
 
 A new code is added only with a release note; an existing one is never renamed.
 
@@ -145,7 +145,7 @@ A new code is added only with a release note; an existing one is never renamed.
 A few commands produce their answer and still exit `1`, because the answer is a finding:
 `validate` (a check failed), `attest verify` and `actor verify` (something does not verify), and
 `comment sign` / `comment send` / `blessing beseech` when the comment was signed and kept here but did
-not reach the discovery service (`data.sent` is `false`; see [`polis comment`](#polis-comment)).
+not reach the Discovery Service (`data.sent` is `false`; see [`polis comment`](#polis-comment)).
 
 ### Commands that would ask first
 
@@ -196,7 +196,7 @@ Captured from `POLIS_BASE_URL=https://alice.example polis --json init` (lists ab
 }
 ```
 
-`discovery_service` is `null` when the discovery service is off.
+`discovery_service` is `null` when the Discovery Service is off.
 
 ### `polis about`
 
@@ -259,7 +259,7 @@ Captured from a freshly initialised site:
 
 - **`page_path`** is the address the author chose with `--path` (`/writing/hello-world`), and `""` for a post at
   the default one, `/posts/<date>/<name>.html`.
-- **`discovery`** is what happened at the discovery service: `registered`, `skipped` (there is none, or the site
+- **`discovery`** is what happened at the Discovery Service: `registered`, `skipped` (there is none, or the site
   has no address or is not registered with it), or `failed: ` and the reason. ⚠️ **A failure there is still a
   `success`:** the post is published on your site but not announced. `polis register` announces it.
 
@@ -314,11 +314,11 @@ is the error `refused` and nothing changes.
 
 - **`type`** is `post` or `comment`.
 - **`draft_path`** is where the text now waits on this computer, without its signature and versions.
-- **`discovery`** is what happened at the discovery service: `unpublished`, `skipped` (there is none, or the site
+- **`discovery`** is what happened at the Discovery Service: `unpublished`, `skipped` (there is none, or the site
   is not registered with it), or `failed: ` and the reason. ⚠️ **A failure there is still a `success`:** the post
   is off your site, but the service may still list it. `polis register` tells it again, unless it refused.
 
-With `--url` only the discovery service is told and no file is touched. `type` is then the full type name:
+With `--url` only the Discovery Service is told and no file is touched. `type` is then the full type name:
 
 ```json
 {
@@ -392,7 +392,7 @@ retired-key pass says *the artifact verifies against the key that was current at
 time*; `published:` is self-reported, so it is a weaker claim than a current-key pass. Which one you
 accept is your policy. See [`key-history.md` §4](../../signet/spec/key-history.md).
 
-**`witness`** — whether a discovery service countersigned **these exact bytes**, read from the site's
+**`witness`** — whether a Discovery Service countersigned **these exact bytes**, read from the site's
 published witness set. Always present on a successful preview:
 
 ```json
@@ -408,10 +408,10 @@ published witness set. Always present on a successful preview:
 ```
 
 - **`state`** — `witnessed`, `unwitnessed`, `unverifiable` (a witness names these bytes but its
-  discovery service's key could not be fetched), or `invalid` (a published witness for these bytes
-  does **not** verify against its discovery service's key — the site claims testimony it does not
+  Discovery Service's key could not be fetched), or `invalid` (a published witness for these bytes
+  does **not** verify against its Discovery Service's key — the site claims testimony it does not
   have). ⛔ **None of the four affects `signature` or `hash`.** Only `invalid` is a failure; no witness
-  and an unreachable discovery service never are.
+  and an unreachable Discovery Service never are.
 - **`earliest_binds`** — `artifact` (the whole signed post, via `artifact_hash`) or `version` (only
   what `current_version` hashes — for a post or comment, the body).
 - **`checks[].status`** — `verified`, `invalid` (a record whose signature does not verify — makes
@@ -440,12 +440,12 @@ in the envelope; the fields below are its `data`.
             "status": "created", "message": "…", "auto_blessed": false, "discovery": "registered" } }
 ```
 
-`data.sent` is whether the comment reached the discovery service with its blessing request;
+`data.sent` is whether the comment reached the Discovery Service with its blessing request;
 `data.status` and `data.message` are the service's answer, and `auto_blessed` is true only when the
 post's author had already blessed it. When it did not reach the service, the comment is still signed
 and kept in pending, `sent` is `false`, the command exits `1` (the envelope's own `status` is still
 `success`: the comment was signed), and either `send_error` says why or `data.status` is `"deferred"`
-(the site is not registered with the discovery service). With the discovery service off, `sent` is
+(the site is not registered with the Discovery Service). With the Discovery Service off, `sent` is
 `false` and the command exits `0`: publishing is then the whole job. `discovery` sums it up: `registered`,
 `skipped` (not registered, or the service is off), or `failed: ` and the reason. The comment is on your site in
 every case, and `polis register` also sends one the service did not answer about.
@@ -580,7 +580,7 @@ Without `--json` it prints `[x] Not found:` and the same message to stderr.
 }
 ```
 
-`discovery` is what happened at the discovery service: `registered`, `skipped` (there is none, or the site is not
+`discovery` is what happened at the Discovery Service: `registered`, `skipped` (there is none, or the site is not
 registered with it), or `failed: ` and the reason. ⚠️ **A failure there is still a `success`:** the follow is saved
 on your site but not announced, and the comment counts cover only what was done. `polis register` announces it.
 
@@ -625,7 +625,7 @@ New posts and comments from the sites you follow. `--author <url>` asks about on
 
 - **`items`** is what this run found, `[]` when there is nothing. A run starts where the last one stopped, so an
   item is not repeated. `total_new_items` counts those not already in your feed, and can be lower.
-- **`source`** is `discovery` when the discovery service answered, or `sites` when the followed sites were read
+- **`source`** is `discovery` when the Discovery Service answered, or `sites` when the followed sites were read
   directly (it is off, or did not answer).
 - **`sites_failed`** and **`sites_waiting`** are about a direct read: sites that did not answer, and sites left for
   a later run because they were read minutes ago. Both are `0` otherwise.
@@ -645,12 +645,16 @@ New posts and comments from the sites you follow. `--author <url>` asks about on
     "owed_posts": 0,
     "announced": { "comments": 0, "follows": 0, "unpublished": 0 },
     "owed": 0,
-    "display_check": { "ran": true }
+    "display_check": { "ran": true },
+    "widget": "off"
   }
 }
 ```
 
-- **`created_at`** and **`registry_url`** are the discovery service's, and either can be `""`.
+- **`widget`** is `on` or `off`: whether the site's pages carry polis.pub's widget for Follow and reply. A site
+  `polis init` made starts with it `off`, and under `--json` register asks nothing and leaves it so: turn it on with
+  `polis site set widget on`.
+- **`created_at`** and **`registry_url`** are the Discovery Service's, and either can be `""`.
 - **`reconciled_follows`** counts follows made before the site was registered, announced now.
 - **`announced_posts`** counts posts announced now that could not be when they were published, and
   **`owed_posts`** those still not announced: run it again for them.
@@ -677,7 +681,7 @@ Under `--json` it needs `--force`; without it the answer is the error `refused` 
 }
 ```
 
-`message` is the discovery service's, for a person; it can be `""`.
+`message` is the Discovery Service's, for a person; it can be `""`.
 
 ### `polis rebuild`
 
@@ -852,7 +856,7 @@ at directly.
 - **`notifications`** — unread local notifications (`--all` includes read ones, which carry `read_at`).
   `link` and `payload` are omitted when empty.
 - **`pending_blessings`** — blessing requests still pending where **this site is the commenter**, read
-  from the discovery service. ⚠️ It is `null`, not `[]`, when there are none or `POLIS_BASE_URL` is unset.
+  from the Discovery Service. ⚠️ It is `null`, not `[]`, when there are none or `POLIS_BASE_URL` is unset.
 
 `polis notifications clear` returns `command: "notifications clear"` and `data.notifications_cleared`.
 
@@ -1168,9 +1172,9 @@ never fails the run and is never used for a defect the owner can fix. Read all f
   unsigned"`) and each finding names the artifact, the key's epoch and window, and its claimed signing
   time. A passed check with findings is still passed.
 - **The witness checks** — ⛔ **`failed` only when a published witness does not verify** against its
-  discovery service's key, or (`identity.key_history_witness` alone) when the discovery service's own
-  record of the site's keys disagrees with the published chain. No witness, an unreachable discovery
-  service, and a witness of a different version never fail:
+  Discovery Service's key, or (`identity.key_history_witness` alone) when the Discovery Service's own
+  record of the site's keys disagrees with the published chain. No witness, an unreachable Discovery
+  Service, and a witness of a different version never fail:
   - **`content.witnesses`** — a census across the site's content (posts and comments; locally also
     attestations and tags): `detail` counts witnessed, unwitnessed, witnessed-but-unverifiable, and
     invalid-witness artifacts. `not_applicable` when the site publishes no witness set, or its
@@ -1179,7 +1183,7 @@ never fails the run and is never used for a defect the owner can fix. Read all f
     the key's retirement.
   - **`content.witness`** — the same question for the one artifact of a per-URL run.
   - **`identity.key_history_witness`** — the published key chain against the record kept by each
-    discovery service the site's witness set names (there is no default service). `passed` when a
+    Discovery Service the site's witness set names (there is no default service). `passed` when a
     service's record holds the same keys in the same order (keys and order only, never dates), or,
     when no record could be compared, when a rotation in the chain carries a verified witness.
     `failed` when a record differs (a key left out, reordered or substituted, or a rotation the service
@@ -1190,8 +1194,15 @@ never fails the run and is never used for a defect the owner can fix. Read all f
 - **`fatal_error`** — set when the run could not start at all (unreadable directory, unreachable
   host). When it is set, `checks` is empty and the absence of failures means nothing. `refused: true`
   beside it means the server answered `429` (rate limited), which says nothing about the site.
+- **`absent`** — on a `passed` check, what it looked for and did not find, where having none is allowed:
+  `signature` (the file is not signed), `witness` (no outside service recorded it) or `record` (no
+  outside record of the site's keys to compare with). A pass that carries it is not a signature that
+  verified.
 
-A per-URL run (`polis --json validate https://alice.example/content/pub.polis.core/post/20260101/hello.md`):
+A per-URL run (`polis --json validate https://alice.example/content/pub.polis.core/post/20260101/hello.md`).
+`about` says what the item is: its `kind`, the `site` whose key it was checked against, and, where it has
+them, its `title`, `published` date, `opening` (first words, as plain text) and `page` (where a post is
+read). It is the item's own text, present whether or not the signature verified:
 
 ```json
 {
@@ -1215,7 +1226,15 @@ A per-URL run (`polis --json validate https://alice.example/content/pub.polis.co
       "examined": 1
     }
   ],
-  "totals": { "passed": 2, "failed": 0, "warning": 0, "not_applicable": 0 }
+  "totals": { "passed": 2, "failed": 0, "warning": 0, "not_applicable": 0 },
+  "about": {
+    "kind": "post",
+    "site": "https://alice.example",
+    "title": "Hello",
+    "published": "2026-01-01T09:00:00Z",
+    "opening": "My first post.",
+    "page": "https://alice.example/posts/20260101/hello.html"
+  }
 }
 ```
 
@@ -1313,7 +1332,7 @@ A record type that carries no `current_version` (follow file, blessing list) rep
 ```
 
 - **`created`** is `false` when the website was already authorised; nothing new is signed.
-- **`registered`** is whether the record reached the discovery service, and `register_error` says why not. The
+- **`registered`** is whether the record reached the Discovery Service, and `register_error` says why not. The
   record is signed and published either way.
 - **`site_check`** is as `projection check`'s: `ran`, and `problem`, `domains` or `warning`. `warnings` repeats what
   it found, as sentences.
@@ -1413,7 +1432,7 @@ after the first rotation, `2` after the second. Genesis is `0` and is written by
 useful thing to assert in a script: it is the number that proves the handover was recorded where a
 verifier will look for it.
 
-`ds_rotation` says what happened at the discovery service: `"success"` when it was notified and accepted
+`ds_rotation` says what happened at the Discovery Service: `"success"` when it was notified and accepted
 the rotation, `"skipped"` when the site is not registered with one and nothing was sent. There is no
 `"failed"`: a rejected or unreachable notification fails the whole command with an error envelope before
 any key changes.
@@ -1435,7 +1454,7 @@ No retired private key is kept once the rotation is recorded; the published chai
 
 A rotation that cannot start or finish fails with an error envelope. The bash codes are
 `KEY_NOT_PUBLISHED` (your key on disk is not the key `.well-known/polis` publishes; nothing was changed)
-and `ROTATION_PENDING` (an interrupted rotation, or an unknown answer from the discovery service;
+and `ROTATION_PENDING` (an interrupted rotation, or an unknown answer from the Discovery Service;
 run the command again to finish it). ⚠️ One `ROTATION_PENDING` cannot be finished by running again:
 an earlier rotation installed its key and the retired key is gone. Its message says so; run
 `polis validate` to see what the site publishes.
@@ -1519,7 +1538,7 @@ original.
 
 ### `polis attest register <id>`
 
-Written from the handler, not captured (no discovery service in the capture harness).
+Written from the handler, not captured (no Discovery Service in the capture harness).
 
 ```json
 {
@@ -1642,7 +1661,7 @@ the weaker claim.
 
 ⚠️ **`announced: false` is not a failure.** A registry that exists and is not yet announced is a
 normal, recoverable state — the file and the attestation are the durable artifacts, and the stream
-event is delivery. It is `false` whenever `--no-announce` was passed, the discovery service was
+event is delivery. It is `false` whenever `--no-announce` was passed, the Discovery Service was
 unreachable, or the site is not registered with one.
 
 `updated` distinguishes `pub.polis.actor.registered` from `.reregistered`, which is also in `event`.
@@ -1868,7 +1887,7 @@ run from anywhere with no site and no key. Shape (values abridged):
 ```
 
 - **`operator_source`** — `given` (`--operator`), `granted` (the subject of the site's newest grant
-  that verifies and is not withdrawn) or `discovered` (the newest operator the discovery service names as
+  that verifies and is not withdrawn) or `discovered` (the newest operator the Discovery Service names as
   having registered a custody declaration about the site: a pointer, the declaration itself verified
   against that operator's key). Absent, with a note, when there was none of these.
 - **`declarations[]` / `grants[]`** — newest first. `signature` is `valid`, `invalid`, `unsigned` or
@@ -1876,7 +1895,7 @@ run from anywhere with no site and no key. Shape (values abridged):
   `not_withdrawn`, `withdrawn` or `unknown` (the issuer's withdrawals could not all be read).
   `withdrawn_by` is the record's own pointer, reported as found — ⚠️ **discovery, not proof**; a
   pointer that does not verify is discarded and named in `notes`.
-- **`events`** — absent only when no discovery service was given. ⚠️ **`signed_by` and `authority`
+- **`events`** — absent only when no Discovery Service was given. ⚠️ **`signed_by` and `authority`
   are the service's recording and are not re-verified.** `authority` counts use `self`, `none`,
   `withdrawn`, `unknown`, `grant` (any grant URL) and `not_recorded` (stored before the service
   recorded authority). `signed_by_other` lists up to 50. **`signed_with_your_key` splits into
@@ -1998,7 +2017,7 @@ It never asks for a missing setting under `--json`; it fails and names it.
 }
 ```
 
-`witness_file` is where the discovery service's signed witness was kept, `""` when it gave none.
+`witness_file` is where the Discovery Service's signed witness was kept, `""` when it gave none.
 
 ### `polis recover sign --domain <host>`
 

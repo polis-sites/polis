@@ -13,7 +13,7 @@ elsewhere, and linked below.
 |---|---|---|
 | The question | *who may reach me, and what do I accept?* | *what may be done with work I made?* |
 | Direction | **inbound**: others → me | **outbound**: me → the world |
-| Who reads it | polis software: yours and your peers'; a discovery service applies only its own operator's rules | any consumer, mostly not polis: crawlers, AI builders, archives, people |
+| Who reads it | polis software: yours and your peers'; a Discovery Service applies only its own operator's rules | any consumer, mostly not polis: crawlers, AI builders, archives, people |
 | Vocabulary | polis's own decision verbs ([the grammar](../reference/policy-grammar.md#tldr)) | other people's standards, IETF AIPREF and RSL ([vocabulary](../../signet/spec/license.md#3-vocabulary)) |
 | Where it lives | rules files, **not signed** | a licence document and each work's frontmatter, **signed with your key** |
 | What makes it matter | software applies it | nothing applies it: it is a **statement** |
@@ -39,7 +39,7 @@ one never sets the other**, and a reader that infers one from the other is wrong
 
 **Your inbound rules are applied by your own software.** Whether to accept a message is decided when it is
 delivered to you. Whether a comment is blessed is decided by the post author's own site, never by a
-discovery service. A discovery service has [rules of its own](../reference/policy-grammar.md#layer-3--ds-operator-ingestion),
+Discovery Service. A Discovery Service has [rules of its own](../reference/policy-grammar.md#layer-3--ds-operator-ingestion),
 written by whoever runs it, about what it admits into its stream. Those are the operator's rules, not
 yours. It decides no blessing for anyone.
 
@@ -71,7 +71,7 @@ your software did with them.
   Use of your words elsewhere is the licence's question, and without a licence the answer is *unstated*.
 - **"Reserved terms will block comments or messages."** No. A licence has no inbound meaning.
 - **The reserved outbound verbs in the grammar.** The grammar has a second, outbound layer, reserved and
-  not yet applied. It would decide whether your site *announces* its own events to a discovery service.
+  not yet applied. It would decide whether your site *announces* its own events to a Discovery Service.
   That is routing among polis peers, not terms of use, and it is not a licence either.
 - **"My host set my terms."** Nothing states terms for you. No host, no background job, no signup form, and
   no default ([the rule](../../signet/spec/license.md#nobody-states-terms-for-the-author)). A hosted

@@ -89,7 +89,7 @@ func TermsSummary(t *license.Terms) string {
 		sentences = append(sentences, "Search engines may index this work and link readers back")
 	}
 
-	if t.TrainAI != "" && t.Search == license.Disallow {
+	if t.Search == license.Disallow {
 		sentences = append(sentences, "Search indexing is not permitted")
 	}
 

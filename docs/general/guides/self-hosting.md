@@ -5,7 +5,7 @@
 This page is for after your first deploy: you have a polis site in a folder on your computer, and a host serving it.
 To get that far, start with [get started](get-started.md), which takes you through GitHub Pages and Vercel. This page
 covers what comes next: what to upload, publishing again, backups, upgrades, a new key, and running with no
-discovery service.
+Discovery Service.
 
 Want your own design at your own domain while polis.pub goes on running your site? That isn't self-hosting:
 see [your own website, showing your polis site](your-own-website.md).
@@ -115,31 +115,34 @@ Then **upload**: the new key is in `.well-known/polis`, and readers check your p
 Everything you signed with the old key still verifies, because your site keeps a signed record of every key it has
 had ([key history](../../signet/spec/key-history.md)).
 
-Use the command line for this on your own computer: the app's **Rotate** can't finish it when no discovery service is
+Use the command line for this on your own computer: the app's **Rotate** can't finish it when no Discovery Service is
 set.
 
 ## What your site contacts by default
 
-Two things outside your site are on by default, and `polis init` names both:
+One thing outside your site is on by default, and one is offered when you register. `polis init` names both:
 
 | What | Default | What it sends or loads | How to turn it off |
 |---|---|---|---|
-| **The discovery service** | `https://ds.polis.pub` | Nothing until you run `polis register`; from then on, publishing sends it your site's address, its public key and a notice of each post, so comments reach you, you get notifications, and the directory can list you | `DISCOVERY_SERVICE_URL=none` in your site's `.env` (or `DISCOVERY_SERVICE_URL` set to another service's URL) |
-| **polis.pub's widget** | on | Your pages load polis.pub's script for Follow and reply, pinned by an integrity hash | `polis site set widget off` |
+| **The Discovery Service** | `https://ds.polis.pub` | Nothing until you run `polis register`; from then on, publishing sends it your site's address, its public key and a notice of each post, so comments reach you, you get notifications, and the directory can list you | `DISCOVERY_SERVICE_URL=none` in your site's `.env` (or `DISCOVERY_SERVICE_URL` set to another service's URL) |
+| **polis.pub's widget** | off on a site `polis init` makes; `polis register` offers to turn it on | Once on, your pages load polis.pub's script for Follow and reply, pinned by an integrity hash | `polis site set widget off` (and `on` to turn it on) |
 
-With the discovery service off, your pages carry no widget either, because a comment or follow made through it could
-never reach you. If you want it anyway, `polis site set widget on` puts it back. What else a page can ask of other
+Until you turn the widget on, your pages load nothing from polis.pub, and visitors have no Follow button or reply box.
+`polis register` asks once, at your first registration, because that is when a comment or follow made through the
+widget can first reach you: the Discovery Service accepts no reply to a site that isn't registered. A site made
+before 0.81.0 keeps the widget on until you turn it off. With the Discovery Service off, your pages carry no widget
+either, unless you run `polis site set widget on`. What else a page can ask of other
 sites, and how to stop each: [registration and privacy](../security/registration-and-privacy.md).
 
-## Running with no discovery service
+## Running with no Discovery Service
 
-The discovery service is how polis sites find each other: it carries comments to the people they reply to, builds
+The Discovery Service is how polis sites find each other: it carries comments to the people they reply to, builds
 followers' feeds, and lists sites in the polis directory. A self-hosted site isn't listed until you run
 `polis register`, once the site is live at its address.
 
 You can also run with none at all, by putting `DISCOVERY_SERVICE_URL=none` in your site's `.env`. Each command then does
 its own work and says what it skipped. Your site still publishes, signs and verifies, and you can still follow others.
-What you give up, item by item: [without a discovery service](../concepts/without-a-discovery-service.md).
+What you give up, item by item: [without a Discovery Service](../concepts/without-a-discovery-service.md).
 
 ## What a static host can do, and what needs a running server
 

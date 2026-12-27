@@ -21,8 +21,8 @@ monitors and dashboards surface problems.
 
 The philosophy is layered: **detect**, **measure**, **heal**, **reconcile**, **verify**, **reclaim**,
 **curate**. Patrol walks the filesystem looking for trouble. Medic fixes what Patrol finds. Judge
-independently verifies trust across boundaries. Clerk measures drift between the tenant and the discovery
-service. Chaplain reconciles what Clerk surfaces. Reaper manages the lifecycle of abandoned accounts. Jester holds
+independently verifies trust across boundaries. Clerk measures drift between the tenant and the Discovery
+Service. Chaplain reconciles what Clerk surfaces. Reaper manages the lifecycle of abandoned accounts. Jester holds
 each site to the operator's rollout record. Medic also keeps each tenant's content caches faithful and tidy. Tailor
 brings self-hosted sites up to spec.
 
@@ -36,7 +36,7 @@ tenant's own grant. That Rosie is not an operator actor; see [*Rosie*](#rosie).
 Another way to read the roster is by *which protocol each actor keeps*. **Patrol, Medic, and Tailor
 enforce the CLI protocol**: the on-disk shape a polis site must have (file layouts, salts, bundles,
 policies, derived indexes). **Clerk and Chaplain enforce the DS protocol**: the state a tenant and the
-discovery service must agree on. **Reaper enforces the operator protocol**: the lifecycle rules the hosting
+Discovery Service must agree on. **Reaper enforces the operator protocol**: the lifecycle rules the hosting
 operator imposes (reaping abandoned accounts).
 **Judge is orthogonal**: it enforces no single protocol but independently verifies trust *across* all of
 them. This is just a lens for the reader. It doesn't change what any actor does.
@@ -95,7 +95,7 @@ key or site of her own. That is exactly what a housekeeper is: not a domain expe
 to act inside your house.
 
 ⚠️ **The cache upkeep that used to share her name is Medic's.** It signs nothing, so it was never hers
-to do. It is a third strain in the lane model: it reconciles against the discovery service and fetches
+to do. It is a third strain in the lane model: it reconciles against the Discovery Service and fetches
 from other authors, which is social-lane-shaped work, inside a protocol-lane actor. It lives there
 because it is keyless; see [*Medic*](#cache-upkeep).
 
@@ -425,7 +425,7 @@ protocol rule, and a site that fails one still verifies. Each fails the check:
   non-core `installed_bundles` entry in `registry.json` is flagged (HIGH, flag-only)
 - Rogue or stale discovery-service state: any `.polis/ds/<domain>/` whose domain isn't the operator's
   expected DS (from the hosted configuration, **not** the tenant's `.env`) is flagged as a warning, because
-  it is ambiguous between a rogue DS and a stale remnant of a discovery service the site used before.
+  it is ambiguous between a rogue DS and a stale remnant of a Discovery Service the site used before.
   Skipped when no expected domain is configured (self-hosted)
 
 **Infrastructure:**
@@ -454,7 +454,7 @@ threshold.
   reports, and no other actor acts on the report either: the report goes to a person.
 - **It never logs key content**, only file paths and pass/fail results.
 - **It makes no network calls.** Everything it checks is on the local filesystem.
-- **It does not check registration parity with the discovery service.** That moved to Clerk and Chaplain:
+- **It does not check registration parity with the Discovery Service.** That moved to Clerk and Chaplain:
   registration is a cross-boundary consistency issue, not a filesystem health check.
 - **It does not quarantine foreign content itself.** A post authored by another domain is alerted, and
   Medic moves it out on its next sweep.
@@ -482,8 +482,8 @@ threshold.
   per-content-type directories under `pub.polis.core/`. Those have real false-positive sources
   (`.polis/quips.txt` on the discover tenant, `.polis/tailor-backup/`, the blessed `cache/`) that need a
   curated allowlist; deferred.
-- No actor garbage-collects a stale `.polis/ds/<old-domain>/` left behind when a site changed discovery
-  service, so the foreign-DS check stays a warning (stale vs. rogue is ambiguous) rather than a hard fail.
+- No actor garbage-collects a stale `.polis/ds/<old-domain>/` left behind when a site changed Discovery
+  Service, so the foreign-DS check stays a warning (stale vs. rogue is ambiguous) rather than a hard fail.
 
 ---
 
@@ -576,7 +576,7 @@ repaired**: moving the file does not un-expose the key.
 >
 > ⛔ **But it assumes the current key is the FIRST key, and that is not provable from the site alone.** A
 > tenant that rotated before key history existed kept no local record of having done so. So before
-> writing, Medic asks the discovery service what it witnessed, and **writes nothing for a domain the DS
+> writing, Medic asks the Discovery Service what it witnessed, and **writes nothing for a domain the DS
 > has seen hold more than one key**. It reports that site for a person to decide instead. Writing there
 > would name the wrong key as first and erase real rotations, in a file whose entire purpose is to be a
 > durable record.
@@ -635,7 +635,7 @@ repaired**: moving the file does not un-expose the key.
   the same sweep, not at the owner's next publish), and when Chaplain asks after changing `blessed.json`
 
 **Owed registrations:**
-- A hosted signup makes one short attempt to register the new site with the discovery service and does
+- A hosted signup makes one short attempt to register the new site with the Discovery Service and does
   not wait for it. What it could not do is recorded on the site as owed
   (`.polis/ds/<ds>/registration_owed.json`). Each hourly sweep finishes what is owed: it registers the
   site, then the records that waited on that registration (the site's own, such as its default Rosie
@@ -649,8 +649,8 @@ repaired**: moving the file does not un-expose the key.
 - **It never renders the licence pages.** A tenant whose terms page was never published is Patrol's
   finding and needs a deliberate re-render; putting the render pipeline inside an hourly sweep would buy
   an enormous surface for a problem the renderer fix removes.
-- **It never rebuilds an existing key chain**, and never writes a genesis entry for a site the discovery
-  service has seen hold more than one key.
+- **It never rebuilds an existing key chain**, and never writes a genesis entry for a site the Discovery
+  Service has seen hold more than one key.
 - **It never deletes, rewrites or re-seals DM message data**, and never touches password epochs.
 - **It never writes, heals or re-issues a user-agent grant.** Nothing regenerates a site's generated
   `agents.json` except a grant or withdrawal write.
@@ -659,7 +659,7 @@ repaired**: moving the file does not un-expose the key.
 - **It never overwrites a policy file holding the site's own rules**, or one that does not parse. It
   reports either (`medic.report`, `report_kind` `policy_authored` or `policy_unparseable`) and leaves the
   file byte for byte as it is.
-- **It does not repair registration parity with the discovery service.** That is Clerk's and Chaplain's. A
+- **It does not repair registration parity with the Discovery Service.** That is Clerk's and Chaplain's. A
   site with no registration on either side is in parity, and Medic leaves it alone too, unless the site
   records that its registration is owed (above).
 - **It never forces a fix it isn't confident about.** Non-correctable issues are counted and skipped.
@@ -672,7 +672,7 @@ repaired**: moving the file does not un-expose the key.
 - **Medic is the only actor that renders without being asked**, and it has the only renderer. It
   re-renders an entire site after removing stale theme files or upgrading the active shape, and when
   Chaplain asks after changing `blessed.json`. Rendering signs nothing, so it is Medic's work.
-- The hourly heal makes two kinds of network call, both to the discovery service: the key-history guard
+- The hourly heal makes two kinds of network call, both to the Discovery Service: the key-history guard
   (how many keys it has witnessed, for a tenant that publishes no chain) and finishing an owed
   registration. The daily cache upkeep is network work
   throughout.
@@ -711,7 +711,7 @@ integrity pass re-fetches every cached entry from its author.
 Per tenant, for each registered cache **kind** (today: `blessed`, blessed comments authored by another
 tenant), generically over the `cli-go/pkg/cache` descriptor contract:
 
-- **Reconcile** desired-vs-present. The desired set is `blessed.json` ∩ what the discovery service
+- **Reconcile** desired-vs-present. The desired set is `blessed.json` ∩ what the Discovery Service
   currently reports as granted. Re-fetch and verify entries that are missing; evict entries whose blessing
   is withdrawn or denied; keep the rest.
 - **Verify integrity** of each cached entry by re-dereferencing the author's canonical artifact and
@@ -822,7 +822,7 @@ attestations.*
 
 ⭐ **Plus two global probes per sweep, before the per-tenant checks:**
 
-- a TLS dial to each hostname the operator configures (the apex, the discovery service and the tenant
+- a TLS dial to each hostname the operator configures (the apex, the Discovery Service and the tenant
   wildcard among them), reporting a certificate expiring within 14 days, an expired certificate, or a
   failed handshake. Healthy certificates report nothing;
 - check 20 **over the public wire**: the identity key's path on every tenant host, and the full list of
@@ -841,7 +841,7 @@ checked that sweep.
 
 When a site's health **changes**, Judge can publish a signed
 [integrity observation](../../signet/spec/attestation.md#41-integrity-is-an-observation-and-its-result-lives-in-the-payload)
-about it on its own site and register it with the discovery service: **once when the site becomes
+about it on its own site and register it with the Discovery Service: **once when the site becomes
 unhealthy, once when it recovers.** A healthy fleet publishes nothing. Each record also agrees with
 Judge's most recent check of the site. A site that still counts as unhealthy but has started passing
 gets nothing, and so does a site that still counts as healthy but has started failing.
@@ -947,8 +947,8 @@ either.*
 
 ### What it measures
 
-For each hosted tenant and each content type, Clerk compares what the tenant holds to what the discovery
-service holds.
+For each hosted tenant and each content type, Clerk compares what the tenant holds to what the Discovery
+Service holds.
 
 ⚠️ **Every comparison reads a DURABLE DS source, never a replay of the event stream.** Events age out of
 the live stream into an archive, so any check that replayed the stream under-counted every artifact once
@@ -1022,7 +1022,7 @@ witnessed more than one, which is the same guard Medic refuses to write past.
   drift it is meant to surface.
 - Clerk was born from an incident: a publish path silently returned success on a missing registration
   marker for the lifetime of the hosted service. Tenants accumulated drift undetected, and a human noticed
-  only by reading the discovery service's events directly. That was an unacceptable failure mode.
+  only by reading the Discovery Service's events directly. That was an unacceptable failure mode.
 - Clerk is intentionally not exposed as a CLI subcommand or standalone binary.
 - No discovery-service client means no-op. Clerk has no reason to exist without DS access.
 
@@ -1071,7 +1071,7 @@ Chaplain event records `attribution: as-tenant` without exception.
 - **It does not run Clerk.** It takes Clerk's pre-computed results, to avoid duplicating DS queries.
 - **It does not repair the `DS > local` direction**, and does not remove duplicate DS rows.
 - **It does not re-announce a follow merely because its announcement aged out** of the live stream.
-- **It does not flood the discovery service.** Repairs are capped per sweep and stop at the first
+- **It does not flood the Discovery Service.** Repairs are capped per sweep and stop at the first
   rate-limited response (see below).
 
 ### Key design decisions
@@ -1088,8 +1088,8 @@ Chaplain event records `attribution: as-tenant` without exception.
   rate-limited response stops that tenant's repair at once. Genuine drift is normally a handful; needing
   more is the signature of a mis-measurement, and a large real backlog drains over later daily sweeps
   instead of flooding the DS.
-- **Every repair is joinable end to end.** Each operation carries one request id, sent to the discovery
-  service too, so the operator's record of a repair and the DS's log of it can be matched.
+- **Every repair is joinable end to end.** Each operation carries one request id, sent to the Discovery
+  Service too, so the operator's record of a repair and the DS's log of it can be matched.
 - **Registration marker repair migrated from Medic.** It was architecturally a cross-boundary issue (DS
   state vs local state), and now lives in Clerk/Chaplain where it belongs.
 

@@ -90,11 +90,11 @@ messages key, what the owner has seen, the event log, webhooks, the websites tha
 
 **What is deliberately outside `/v1`**, each for a reason: getting signed in (a caller cannot need a
 credential to obtain one), polis.pub's account and export (the operator's, not the site's), the capability
-descriptor (read before a caller knows the API), site-to-site calls (the discovery service waking a site, a
+descriptor (read before a caller knows the API), site-to-site calls (the Discovery Service waking a site, a
 message delivered by another site), and the embeddable widget (polis.pub's own service). All of these are listed in
 [developer/site-api.md](developer/site-api.md).
 
 ## See Also
 
 - [docs/general/concepts/content-system.md](../general/concepts/content-system.md) — Content types, bundles, and events
-- [discovery-service/docs/api-reference.md](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) — Discovery service API (separate from the site's API)
+- [discovery-service/docs/api-reference.md](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) — Discovery Service API (separate from the site's API)

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.5]
+
+- `licenseNotice(post)` says the post's terms in plain words, the same ones polis's own pages use: "No AI training on
+  this work, except the models a search engine needs to index it and link readers back. …" It named the licence by its
+  identifier. It is still one line of plain text.
+- `licenseTerms(post)`: the same words, the full terms' address and the licence's identifier, separately, so a page can
+  link the terms.
+
 ## [0.3.4]
 
 - The widget it loads is 1.8.3: a reader whose stored site is wrong can name another one from the reply box, and what

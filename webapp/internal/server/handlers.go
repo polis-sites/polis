@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"github.com/polis-sites/polis/cli-go/pkg/blessing"
+	"github.com/polis-sites/polis/cli-go/pkg/bundle"
 	"github.com/polis-sites/polis/cli-go/pkg/comment"
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/dm"
@@ -805,7 +806,17 @@ func (s *Server) handleSiteRegister(w http.ResponseWriter, r *http.Request) {
 		"created_at":         result.CreatedAt,
 		"registry_url":       result.RegistryURL,
 		"reconciled_follows": reconciledFollows,
+		"widget":             widgetState(s.Site(), s.DiscoveryURL == ""),
 	})
+}
+
+// widgetState is "on" or "off": whether the site's pages carry polis.pub's
+// widget, as the register answer says it.
+func widgetState(site storage.Site, discoveryOff bool) string {
+	if bundle.LoadThirdParty(site).WidgetOn(discoveryOff) {
+		return "on"
+	}
+	return "off"
 }
 
 // handleSiteUnregister unregisters the site from the discovery service.

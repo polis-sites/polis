@@ -16,7 +16,7 @@ An **operator's** signed list of the system actors it runs (`pub.polis.actor`), 
 
 ### actors
 
-The background programs an operator runs on the sites it hosts: on polis.pub, Patrol (finds trouble), Medic (repairs it), Judge (checks trust across boundaries), Clerk (measures drift from the discovery service), Chaplain (reconciles it), Reaper (closes abandoned accounts) and Jester (rollouts). Tailor is the one a self-hoster runs by hand. Not to be confused with **Rosie**, who is the user's agent, not the operator's. See [actors](../concepts/actors.md).
+The background programs an operator runs on the sites it hosts: on polis.pub, Patrol (finds trouble), Medic (repairs it), Judge (checks trust across boundaries), Clerk (measures drift from the Discovery Service), Chaplain (reconciles it), Reaper (closes abandoned accounts) and Jester (rollouts). Tailor is the one a self-hoster runs by hand. Not to be confused with **Rosie**, who is the user's agent, not the operator's. See [actors](../concepts/actors.md).
 
 **Related**: operator, actor registry, Rosie
 
@@ -40,9 +40,9 @@ A signed claim one party makes about someone or something else (`pub.polis.attes
 
 ### beseech
 
-Request blessing from a post author. Publishing a comment registers it with the discovery service, which records a `pub.polis.comment.blessing.requested` event for the post author; `polis blessing beseech` re-sends a request. The discovery service records the request and decides nothing — the post author's own software does.
+Request blessing from a post author. Publishing a comment registers it with the Discovery Service, which records a `pub.polis.comment.blessing.requested` event for the post author; `polis blessing beseech` re-sends a request. The Discovery Service records the request and decides nothing — the post author's own software does.
 
-**Related**: blessing, comment, discovery service
+**Related**: blessing, comment, Discovery Service
 
 ---
 
@@ -82,7 +82,7 @@ A namespaced package that declares content types, events, storage layout, a hand
 
 ### canonical_url
 
-The authoritative HTTPS URL where a post or comment is published (e.g., `https://alice.com/content/pub.polis.core/post/20260101/hello.md`; its page is `/posts/20260101/hello.html`), built from `POLIS_BASE_URL` and the content's path. It is what a site registers with the discovery service and what a reader fetches to verify. It is not a frontmatter field.
+The authoritative HTTPS URL where a post or comment is published (e.g., `https://alice.com/content/pub.polis.core/post/20260101/hello.md`; its page is `/posts/20260101/hello.html`), built from `POLIS_BASE_URL` and the content's path. It is what a site registers with the Discovery Service and what a reader fetches to verify. It is not a frontmatter field.
 
 **Related**: frontmatter, signature, version
 
@@ -128,9 +128,9 @@ A site's identity key published as a W3C `did:web` document at `.well-known/did.
 
 ---
 
-### discovery service
+### Discovery Service
 
-An optional coordination service that enables interaction between polis sites. It verifies signatures on what sites register, indexes content metadata, records blessing requests and decisions, applies its operator's ingestion policy, and provides an event stream. It stores no content — just URLs, versions and signatures — and it decides no blessing for anyone. A site uses one at a time, or none ([without a discovery service](../concepts/without-a-discovery-service.md)).
+An optional coordination service that enables interaction between polis sites. It verifies signatures on what sites register, indexes content metadata, records blessing requests and decisions, applies its operator's ingestion policy, and provides an event stream. It stores no content — just URLs, versions and signatures — and it decides no blessing for anyone. A site uses one at a time, or none ([without a Discovery Service](../concepts/without-a-discovery-service.md)).
 
 **Related**: beseech, blessing, signature, event
 
@@ -138,9 +138,9 @@ An optional coordination service that enables interaction between polis sites. I
 
 ### event
 
-A named state change that flows through the discovery service stream (e.g., `pub.polis.post.published`, `pub.polis.comment.blessing.granted`). Events follow the pattern `<content_type>.<action>` and trigger notifications, policies, and handler logic.
+A named state change that flows through the Discovery Service stream (e.g., `pub.polis.post.published`, `pub.polis.comment.blessing.granted`). Events follow the pattern `<content_type>.<action>` and trigger notifications, policies, and handler logic.
 
-**Related**: bundle, content type, discovery service
+**Related**: bundle, content type, Discovery Service
 
 ---
 
@@ -148,7 +148,7 @@ A named state change that flows through the discovery service stream (e.g., `pub
 
 What the people you follow have posted, cached locally as JSONL. The site's server refreshes it when it is read and is more than two minutes old; `polis discover` lists new posts from the command line. Configured per-DS in `.polis/ds/<domain>/pub.polis.core/config/feed.json`.
 
-**Related**: follow, discovery service
+**Related**: follow, Discovery Service
 
 ---
 
@@ -212,7 +212,7 @@ One running copy of the site's software, serving one or more sites. It runs in o
 
 ### key history
 
-A site's own record of every identity key it has held (`public_key_history` in `.well-known/polis`). Each rotation is signed by the key it replaces, so anyone can walk the chain back to the first key and resolve an old signature to the key that made it, without asking a discovery service. Append-only. Specified in [`signet/spec/key-history.md`](../../signet/spec/key-history.md).
+A site's own record of every identity key it has held (`public_key_history` in `.well-known/polis`). Each rotation is signed by the key it replaces, so anyone can walk the chain back to the first key and resolve an old signature to the key that made it, without asking a Discovery Service. Append-only. Specified in [`signet/spec/key-history.md`](../../signet/spec/key-history.md).
 
 **Related**: public key, did.json, rotation
 
@@ -284,7 +284,7 @@ A file made from another, never written by hand: `did.json` from the key history
 
 ### public key
 
-The Ed25519 public key used to verify signatures on your posts and comments. Published at `.well-known/polis` (and as `did.json`) so anyone, including the discovery service, can verify your content's authenticity. Every key the site has held is recorded in its **key history**.
+The Ed25519 public key used to verify signatures on your posts and comments. Published at `.well-known/polis` (and as `did.json`) so anyone, including the Discovery Service, can verify your content's authenticity. Every key the site has held is recorded in its **key history**.
 
 **Related**: signature, .well-known/polis
 
@@ -348,7 +348,7 @@ A rendering approach declared by a bundle, comprising the templates and (optiona
 
 ### signature
 
-An Ed25519 cryptographic signature — in frontmatter for posts and comments, as a `signature` member for signed JSON files — proving the content was signed by the site's key and hasn't been tampered with. It covers the **signing base**, not simply the file. The discovery service verifies it before registering content.
+An Ed25519 cryptographic signature — in frontmatter for posts and comments, as a `signature` member for signed JSON files — proving the content was signed by the site's key and hasn't been tampered with. It covers the **signing base**, not simply the file. The Discovery Service verifies it before registering content.
 
 **Related**: public key, Ed25519, frontmatter
 
@@ -380,9 +380,9 @@ A reusable template fragment (HTML or markdown) included in rendered pages via `
 
 ### stream
 
-A discovery service's ordered list of **events**, which sites read from a cursor to learn what happened since they last looked. Not to be confused with the stream *shape* (`pub.polis.shapes.v4`, unsupported).
+A Discovery Service's ordered list of **events**, which sites read from a cursor to learn what happened since they last looked. Not to be confused with the stream *shape* (`pub.polis.shapes.v4`, unsupported).
 
-**Related**: event, discovery service
+**Related**: event, Discovery Service
 
 ---
 
@@ -420,7 +420,7 @@ SHA-256 hash of content used for content-addressing and change detection, writte
 
 ### .well-known/polis
 
-Public identity document at your domain root. Contains author details, the Ed25519 public key and its key history, site title, avatar, pointers to the bundles, licence and actor registry, and the messages key. Used by the discovery service and other readers to verify content signatures and discover site capabilities. (Active theme and active shape live in the *private* `.polis/bundles/registry.json`, not here.)
+Public identity document at your domain root. Contains author details, the Ed25519 public key and its key history, site title, avatar, pointers to the bundles, licence and actor registry, and the messages key. Used by the Discovery Service and other readers to verify content signatures and discover site capabilities. (Active theme and active shape live in the *private* `.polis/bundles/registry.json`, not here.)
 
 **Related**: public key, signature, bundle, canonical_url
 
@@ -428,6 +428,6 @@ Public identity document at your domain root. Contains author details, the Ed255
 
 ### witness
 
-A discovery service's signature over what it verified — that particular bytes existed, signed by the domain's key, by a date the site did not choose. Evidence, never a requirement: an artifact with no witness verifies exactly as before. Specified in [`signet/spec/witness.md`](../../signet/spec/witness.md).
+A Discovery Service's signature over what it verified — that particular bytes existed, signed by the domain's key, by a date the site did not choose. Evidence, never a requirement: an artifact with no witness verifies exactly as before. Specified in [`signet/spec/witness.md`](../../signet/spec/witness.md).
 
-**Related**: discovery service, signature
+**Related**: Discovery Service, signature

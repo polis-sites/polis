@@ -1,0 +1,406 @@
+[
+  {
+    "license": {},
+    "summary": ""
+  },
+  {
+    "license": {
+      "attribution": "required"
+    },
+    "summary": "Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y"
+    },
+    "summary": "Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required"
+    },
+    "summary": "Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n"
+    },
+    "summary": "Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required"
+    },
+    "summary": "Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "search": "y"
+    },
+    "summary": "Search engines may index this work and link readers back."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "search": "y"
+    },
+    "summary": "Search engines may index this work and link readers back. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "search": "y"
+    },
+    "summary": "Search engines may index this work and link readers back. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "search": "y"
+    },
+    "summary": "Search engines may index this work and link readers back. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "search": "y"
+    },
+    "summary": "Search engines may index this work and link readers back. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "search": "y"
+    },
+    "summary": "Search engines may index this work and link readers back. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "search": "n"
+    },
+    "summary": "Search indexing is not permitted."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "search": "n"
+    },
+    "summary": "Search indexing is not permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "search": "n"
+    },
+    "summary": "Search indexing is not permitted. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "search": "n"
+    },
+    "summary": "Search indexing is not permitted. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "search": "n"
+    },
+    "summary": "Search indexing is not permitted. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "search": "n"
+    },
+    "summary": "Search indexing is not permitted. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "search": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "search": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "search": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "search": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "search": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "search": "y",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "search": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Search indexing is not permitted."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "search": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Search indexing is not permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "search": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Search indexing is not permitted. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "search": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Search indexing is not permitted. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "search": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Search indexing is not permitted. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "search": "n",
+      "train-ai": "y"
+    },
+    "summary": "AI training on this work is permitted. Search indexing is not permitted. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "search": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work, except the models a search engine needs to index it and link readers back."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "search": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work, except the models a search engine needs to index it and link readers back. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "search": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work, except the models a search engine needs to index it and link readers back. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "search": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work, except the models a search engine needs to index it and link readers back. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "search": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work, except the models a search engine needs to index it and link readers back. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "search": "y",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work, except the models a search engine needs to index it and link readers back. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "search": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Search indexing is not permitted."
+  },
+  {
+    "license": {
+      "attribution": "required",
+      "search": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Search indexing is not permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "search": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Search indexing is not permitted. Summarising it into an answer is permitted."
+  },
+  {
+    "license": {
+      "ai-input": "y",
+      "attribution": "required",
+      "search": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Search indexing is not permitted. Summarising it into an answer is permitted. Credit is required wherever it is used."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "search": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Search indexing is not permitted. Nobody may summarise it into an answer that replaces the visit."
+  },
+  {
+    "license": {
+      "ai-input": "n",
+      "attribution": "required",
+      "search": "n",
+      "train-ai": "n"
+    },
+    "summary": "No AI training on this work. Search indexing is not permitted. Nobody may summarise it into an answer that replaces the visit. Credit is required wherever it is used."
+  }
+]

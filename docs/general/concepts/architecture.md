@@ -2,7 +2,7 @@
 
 *For* [Developers](../../README.md#building-on-polis) · [Reviewers](../../README.md#reviewing-the-security-and-identity-design) · [Writers](../../README.md#writing-on-polis) — *Kind* [Concept](../../README.md#kinds-of-page) — *See also* [reference](../../spec/README.md) · [guide](../guides/get-started.md)
 
-What polis is, where a site can run, how people and software reach it, and what the discovery service does. Read this
+What polis is, where a site can run, how people and software reach it, and what the Discovery Service does. Read this
 first; every other page fills in one part of it.
 
 ---
@@ -66,7 +66,7 @@ and any site to a new address, with `polis branch`. Who can sign as you in each 
 ## How people and software reach it
 
 - **Readers** read the pages, which hold everything, blessed comments included: reading needs no script and no
-  discovery service. Two small scripts add the reader's own side where a site uses them: the **widget** (follow, and a
+  Discovery Service. Two small scripts add the reader's own side where a site uses them: the **widget** (follow, and a
   reply box that acts through the reader's own site) and, on polis.pub, a mark that leads a signed-in visitor back to
   their own site ([the tour](../../handbook/foreign-site-widget.md)).
 - **Feed readers** follow `/feed.xml`, an Atom feed of the newest 50 posts, with no polis software at all.
@@ -86,10 +86,10 @@ app, the API, MCP and the CLI all call.
 
 ---
 
-## What a discovery service does
+## What a Discovery Service does
 
 A site on its own can be read, verified and followed by feed. What it can't do alone is learn that someone **else**
-commented on it, followed it or blessed something. A **discovery service** (DS) is how sites tell each other:
+commented on it, followed it or blessed something. A **Discovery Service** (DS) is how sites tell each other:
 
 - **a directory of sites**: who has registered, and each site's public key and key history, as it saw them;
 - **a record of what was published**: the address, version and signature of each post, comment, follow, blessing and
@@ -103,7 +103,7 @@ It checks signatures on what it is given, and **it decides nothing for you**: it
 blesses a comment. That is your own software's, under your rules (Rosie, if you switch her on).
 
 It is optional. `DISCOVERY_SERVICE_URL=none` switches it off, and each command does its local work and says what it
-skipped ([without a discovery service](without-a-discovery-service.md)). A site that registered can leave: its
+skipped ([without a Discovery Service](without-a-discovery-service.md)). A site that registered can leave: its
 registration goes, and the records of what it published stay, with the public keys they are checked against
 ([registration and privacy](../security/registration-and-privacy.md#what-happens-when-you-unregister)). The default is `ds.polis.pub`, which
 polis.pub runs. Its source is public ([polis-sites/discovery-service](https://github.com/polis-sites/discovery-service)),
@@ -141,7 +141,7 @@ rules wherever your site's server runs.
 | The server and owner app | `webapp/` (`polis-server`, `polis-full`) | `/v1`, MCP, `/pql/`, the owner app, and serving a site |
 | The bash CLI | `cli-bash/` | a maintained subset of the Go CLI ([parity](../../cli/implementation-parity.md)) |
 | The JS SDK | `sdk/` | `@polis-pub/sdk` and `@polis-pub/next` |
-| The discovery service | [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service) | what `ds.polis.pub` runs; [its API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) |
+| The Discovery Service | [polis-sites/discovery-service](https://github.com/polis-sites/discovery-service) | what `ds.polis.pub` runs; [its API](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md) |
 
 The webapp imports the CLI's packages and never the reverse. The bundle format lets a site declare content types,
 shapes and themes; today polis loads only its own bundle, `pub.polis.core` ([bundles](bundles.md)).

@@ -102,12 +102,13 @@ function page(title, head, body) {
 
 async function postPage(r) {
   const post = await polis.getPost(r.post);
+  const terms = polis.licenseTerms(post);   // null when the post carries no licence
   const comments = `<div data-polis-widget="reply" data-author="${new URL(SITE).host}" data-post-url="${post.source}" data-page-type="post"></div>
 <script src="${WIDGET_ORIGIN}/widget-${WIDGET_VERSION}.js" integrity="${WIDGET_INTEGRITY}" crossorigin="anonymous" async></script>`;
   return page(post.title,
     `<link rel="canonical" href="${r.canonical}">` + (post.license ? `<link rel="license" href="${post.license.terms}">` : ''),
     `<h1>${esc(post.title)}</h1>${marked.parse(body(post))}
-<p><small>${esc(polis.licenseNotice(post))} · <a href="${post.source}">signed source</a></small></p>${comments}`);
+<p><small>${terms ? `${esc(terms.summary)} <a href="${esc(terms.url)}">Full terms</a> · ` : ''}<a href="${post.source}">signed source</a></small></p>${comments}`);
 }
 
 async function home() {
@@ -160,7 +161,7 @@ POLIS_SITE=https://vdibart.polis.pub POLIS_DISPLAY=http://localhost:3000 node se
 ```
 
 and open `http://localhost:3000`. It keeps what it read until a webhook arrives or it restarts. What each page showing a post must carry (the canonical link, the signed source, the
-licence notice) and the rest of the SDK, for building something other than a list of posts: the SDK's
+licence's terms) and the rest of the SDK, for building something other than a list of posts: the SDK's
 [AGENTS.md](../../../sdk/packages/sdk/AGENTS.md). `marked` is only an example renderer; the SDK gives you the post's
 markdown and leaves the rendering to you. If posts may contain HTML, sanitize it as AGENTS.md says.
 

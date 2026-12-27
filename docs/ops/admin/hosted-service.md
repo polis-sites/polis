@@ -165,7 +165,7 @@ Each tenant exposes a public `GET /v1/wake` endpoint that the DS calls after emi
 
 Anyone can call it, for any tenant. What a call can cost, and the two defences that bound it:
 - **A cold load: the per-client limit.** A call for a tenant that is not in the cache loads its server, which starts its sync goroutine and can evict another tenant from the cache (500 entries). This is the expensive part, and the **per-client limit** bounds it: 60 wakes per minute per client address, across all tenants, checked before the cache is touched (`wake_limit.go`). A refusal logs `rate_limit.hit` with `scope: wake`.
-- **A sync cycle: the per-tenant cooldown.** Every accepted call asks for one, and each cycle calls the discovery service. `TriggerSync` merges only wakes that arrive while a sync is still queued, and an empty sync takes about 42 ms, so on its own it merges almost nothing: on 2026-09-27, 70 wakes from one address ran 56 empty sync cycles in eight seconds. So a tenant has a **wake cooldown of 30 seconds** (`wakeSyncCooldown`, `wake_limit.go`): a wake triggers a sync only if no wake has triggered one for that tenant in the last 30 seconds. A wake inside the cooldown is not dropped; one sync runs when the cooldown ends, and every wake before then joins it. The cooldown belongs to the tenant, not to an address, so it holds however many addresses call: at most two wake syncs a minute per tenant.
+- **A sync cycle: the per-tenant cooldown.** Every accepted call asks for one, and each cycle calls the Discovery Service. `TriggerSync` merges only wakes that arrive while a sync is still queued, and an empty sync takes about 42 ms, so on its own it merges almost nothing: on 2026-09-27, 70 wakes from one address ran 56 empty sync cycles in eight seconds. So a tenant has a **wake cooldown of 30 seconds** (`wakeSyncCooldown`, `wake_limit.go`): a wake triggers a sync only if no wake has triggered one for that tenant in the last 30 seconds. A wake inside the cooldown is not dropped; one sync runs when the cooldown ends, and every wake before then joins it. The cooldown belongs to the tenant, not to an address, so it holds however many addresses call: at most two wake syncs a minute per tenant.
 
 The cooldown starts only from syncs that wakes triggered, not from the other syncs a tenant runs (at start, after a write, and when the owner reads their network and the last sync is more than two minutes old), which would otherwise swallow wakes for a tenant in use. A wake is deferred rather than dropped because no timer syncs a site: for an idle tenant, a dropped wake would wait for the next wake or the owner's next read.
 
@@ -210,12 +210,12 @@ Health checks (`/health`) and `/.well-known/polis` fetches are excluded from log
 (`webapp/internal/hosted/hosted.go`, `ServeHTTP`).
 
 **Every line shares a base schema:** `ts` (RFC 3339, UTC) and `source` (`http`, `landlord`, `security`, and on the
-discovery service `api`, `admin`, `auth`, `system`, `perf`, `security`, `db`). Named events carry
+Discovery Service `api`, `admin`, `auth`, `system`, `perf`, `security`, `db`). Named events carry
 their name in `action`. ⭐ **Nothing in the services knows where the logs go**, so any log aggregator works.
 
 ### Correlation IDs
 
-An operation that crosses into the discovery service is joined across logs by `request_id`, sent as
+An operation that crosses into the Discovery Service is joined across logs by `request_id`, sent as
 the `X-Request-Id` header. The DS reads it, or generates a UUID when it is absent, and stamps it on
 every line it logs for that request.
 

@@ -81,7 +81,7 @@ Full shape and the exact signing base:
 ### `pub.polis.follow` is signed
 
 The follow list is **authored, not derived** — your action puts an entry in it, it is the source of
-truth the discovery service mirrors, and nothing writes it from DS data. So it carries a `signature`
+truth the Discovery Service mirrors, and nothing writes it from DS data. So it carries a `signature`
 over its own contents, exactly as posts and comments do, and for the same reason: the follow graph is
 what every trust computation weights by, and an unsigned roster is editable by anything that can write
 the file.
@@ -115,7 +115,7 @@ content.
 Full shape and the exact signing base:
 [`docs/signet/spec/attestation.md`](../../signet/spec/attestation.md#the-signed-follow-file).
 
-**Blessings** are not a separate content type. A blessing is the post author admitting a comment onto their own pages: the author's software records it in a **signed blessing list**, `content/pub.polis.core/comment/blessed.json`, and the discovery service records the relationship and announces it. See [`signet/spec/attestation.md` § The signed blessing list](../../signet/spec/attestation.md#the-signed-blessing-list) for the file and [content-system.md § Events](content-system.md#events) for the lifecycle.
+**Blessings** are not a separate content type. A blessing is the post author admitting a comment onto their own pages: the author's software records it in a **signed blessing list**, `content/pub.polis.core/comment/blessed.json`, and the Discovery Service records the relationship and announces it. See [`signet/spec/attestation.md` § The signed blessing list](../../signet/spec/attestation.md#the-signed-blessing-list) for the file and [content-system.md § Events](content-system.md#events) for the lifecycle.
 
 ---
 
@@ -135,13 +135,13 @@ and anyone may read it, count it, or ask for it.
 
 | Asked of | Every comment on a post by Alice | The comments waiting for Alice's blessing |
 |---|---|---|
-| **The discovery service** | all of them (its content records: `GET /v1/content?type=pub.polis.comment&metadata.in_reply_to=<post>`) | all of them (its relationship records: `GET /v1/relationships?type=pub.polis.comment.blessing&status=pending`) |
+| **The Discovery Service** | all of them (its content records: `GET /v1/content?type=pub.polis.comment&metadata.in_reply_to=<post>`) | all of them (its relationship records: `GET /v1/relationships?type=pub.polis.comment.blessing&status=pending`) |
 | **Alice's own site, by anyone but Alice** | only the ones Alice blessed (`all comments on <post>`) | none (`… to bless`): a waiting comment is unblessed |
 | **Alice's own site, by Alice** (signed in, or a token with `read`) | all of them, each marked blessed or not | all of them |
 | **Bob's site** | all of them, each marked blessed or not (`all comments on <Alice's post>`) | (Bob's site answers `to bless` about Bob's own posts, by the same rule as Alice's) |
 
 Alice's site is her page: what it serves about her posts is what she has chosen to stand beside them, whether you
-read it as a page or ask it for data. The discovery service and other sites are not her page, so they tell you
+read it as a page or ask it for data. The Discovery Service and other sites are not her page, so they tell you
 everything. Anyone who wants Alice's choices from somewhere else can ask for them: `all blessed comments on
 <post>`.
 

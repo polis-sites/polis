@@ -147,6 +147,30 @@ const OTHER = Symbol('polis: another site');
 
 const newestFirst = (a, b) => (a.published < b.published ? 1 : a.published > b.published ? -1 : 0);
 
+/** A web address, or '' for anything else: it is about to be a link. */
+const webURL = (u) => (/^https?:\/\//i.test(u || '') ? u : '');
+
+/**
+ * A licence's terms as sentences a person can read: the words polis's own
+ * pages use (test/terms-vector.json holds every case, written from polis).
+ * It says only what the licence states. Allowing search allows the models a
+ * search engine runs on, so a "no" to training names that exception.
+ * @param {Record<string, string>} l
+ */
+function termsSummary(l) {
+  const train = l['train-ai'], search = l.search, input = l['ai-input'];
+  const said = [];
+  if (train === 'n' && search === 'y') said.push('No AI training on this work, except the models a search engine needs to index it and link readers back');
+  else if (train === 'n') said.push('No AI training on this work');
+  else if (train === 'y') said.push('AI training on this work is permitted');
+  else if (search === 'y') said.push('Search engines may index this work and link readers back');
+  if (search === 'n') said.push('Search indexing is not permitted');
+  if (input === 'n') said.push('Nobody may summarise it into an answer that replaces the visit');
+  else if (input === 'y') said.push('Summarising it into an answer is permitted');
+  if (l.attribution === 'required') said.push('Credit is required wherever it is used');
+  return said.length ? said.join('. ') + '.' : '';
+}
+
 /**
  * Connect to a polis site.
  * @param {{
@@ -480,15 +504,27 @@ export function createPolis(options) {
     },
 
     /**
-     * The licence notice a page showing this post should carry (its own terms).
+     * The post's own terms, in plain words, with the parts a page needs to link
+     * the full ones. Null when the post carries no licence.
+     * @param {Post} post
+     * @returns {{ summary: string, url: string, profile: string } | null}
+     */
+    licenseTerms(post) {
+      const l = post.license;
+      if (!l) return null;
+      return { summary: termsSummary(l), url: webURL(l.terms), profile: l.profile || '' };
+    },
+
+    /**
+     * The licence notice a page showing this post should carry, as one line of
+     * plain text. To link the full terms, use licenseTerms.
      * @param {Post} post
      * @returns {string}
      */
     licenseNotice(post) {
-      const l = post.license;
-      if (!l) return '';
-      const terms = l.terms ? ' Terms: ' + l.terms : '';
-      return 'Published by ' + site + ' under ' + (l.profile || 'its stated terms') + '.' + terms;
+      const t = api.licenseTerms(post);
+      if (!t) return '';
+      return [t.summary, t.url && 'Full terms: ' + t.url].filter(Boolean).join(' ');
     },
 
     /**

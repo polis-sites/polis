@@ -261,26 +261,30 @@ func (rr *Remote) RunArtifact(contentURL string) *Report {
 
 	pubKey, keyErr := rr.PublishedKey(baseURL)
 	if keyErr != nil {
+		r.facts.noKey = true
 		r.na("content.artifact", FamilyContent, "no key to verify against — "+keyErr.Error())
 		return r
 	}
 
-	fm, _, perr := ParseFrontmatter(body)
+	fm, text, perr := ParseFrontmatter(body)
 	if perr != nil {
+		r.facts.notAnItem = true
 		r.fail("content.artifact", FamilyContent, "not a signed polis artifact: "+perr.Error(), 1)
 		return r
 	}
+	r.About = aboutMarkdown(contentURL, baseURL, fm, text)
 
 	base := strings.TrimRight(baseURL, "/")
 	chain, chainNote := rr.chains[base], rr.chainNotes[base]
 	res := VerifyContentWithHistory(body, pubKey, chain, fm.ObjectType())
 	switch {
 	case res.Signature == SigValid && res.Key.Source == KeyRetired:
+		r.facts.retiredKey = true
 		r.pass("content.artifact", FamilyContent, "signature "+res.Key.Describe()+" (site: "+baseURL+")", 1)
 	case res.Signature == SigValid:
 		r.pass("content.artifact", FamilyContent, "signature verifies against the key published at "+baseURL, 1)
 	case res.Signature == SigUnsigned:
-		r.pass("content.artifact", FamilyContent, "not signed, which is allowed; there is no signature to check", 1)
+		r.passWithout(AbsentSignature, "content.artifact", FamilyContent, "not signed, which is allowed; there is no signature to check", 1)
 	default:
 		detail := errText(res.SigError)
 		if chain == nil && chainNote != "" {
@@ -482,6 +486,11 @@ func recordKindNames() string {
 // whether its bytes are its current_version, and the witness axis.
 func (rr *Remote) runRecord(r *Report, contentURL, baseURL string, body []byte) {
 	v := rr.verifyRecord(body, baseURL)
+	r.facts.notAnItem = v.parseErr != nil || v.kind == nil || (v.keyErr == nil && v.status == "")
+	r.facts.noKey = v.keyErr != nil
+	if v.kind != nil {
+		r.About = &About{Kind: v.kind.name, Site: v.signer, Published: v.claimed}
+	}
 	switch {
 	case v.parseErr != nil:
 		r.fail("content.artifact", FamilyContent, "not a signed polis artifact: a JSON document that does not parse: "+v.parseErr.Error(), 1)
@@ -499,12 +508,13 @@ func (rr *Remote) runRecord(r *Report, contentURL, baseURL string, body []byte) 
 	switch v.status {
 	case "valid":
 		if used := KeyUsedFor(rr.chains[v.signer], v.retired, v.claimed); used.Source == KeyRetired {
+			r.facts.retiredKey = true
 			r.pass("content.artifact", FamilyContent, kind.name+" signature "+used.Describe()+" (site: "+v.signer+")", 1)
 		} else {
 			r.pass("content.artifact", FamilyContent, kind.name+" signature verifies against "+where, 1)
 		}
 	case "unsigned":
-		r.pass("content.artifact", FamilyContent, kind.name+" not signed, which is allowed; there is no signature to check", 1)
+		r.passWithout(AbsentSignature, "content.artifact", FamilyContent, kind.name+" not signed, which is allowed; there is no signature to check", 1)
 	case "invalid":
 		r.fail("content.artifact", FamilyContent, kind.name+" signature does NOT verify against "+where, 1, rr.recordFailureDetail(v))
 	case "":
@@ -618,6 +628,9 @@ func (rr *Remote) RunSite(baseURL string) *Report {
 		} `json:"bundles"`
 	}
 	if jerr := json.Unmarshal([]byte(wkBody), &wk); jerr != nil {
+		// A website that answers every address with its own page is not a
+		// polis site with a broken file.
+		r.facts.notAPolisSite = strings.HasPrefix(strings.TrimSpace(wkBody), "<")
 		r.fail("identity.well_known", FamilyIdentity, ".well-known/polis is served and does not parse: "+jerr.Error(), 1)
 	} else if wk.PublicKey == "" {
 		r.fail("identity.well_known", FamilyIdentity, ".well-known/polis is served and publishes no public_key", 1)
@@ -684,7 +697,9 @@ func (rr *Remote) checkRemotePrivateFiles(r *Report, base string) {
 	}
 	if len(res.Exposures) > 0 {
 		var findings []string
+		r.facts.exposed = len(res.Exposures)
 		for _, e := range res.Exposures {
+			r.facts.exposedKey = r.facts.exposedKey || e.KeyHeader
 			f := fmt.Sprintf("%s → %d", e.URL, e.Status)
 			if e.KeyHeader {
 				f += " (the response holds a private key; rotate it)"
@@ -1077,6 +1092,7 @@ func (rr *Remote) checkRemoteIndex(r *Report, base, indexKey string, pubKey []by
 		}
 		sort.Strings(types)
 		r.PostToCheck = newestPostURL(base, entries)
+		r.Listed = listedKinds(listed)
 		r.na("index.consistency", FamilyIndex, fmt.Sprintf("the index is served and parses, listing %d entries (%s), "+
 			"but a site-level check does not fetch each item it lists to compare it: validate an item at its own address",
 			len(entries), strings.Join(types, ", ")))
@@ -1400,4 +1416,19 @@ func normalizeBase(u string) string {
 		return "https://" + u
 	}
 	return u
+}
+
+// listedKinds keeps the kinds polis writes and counts the rest as "other": an
+// index is the checked site's own text, and can name any number of kinds.
+func listedKinds(listed map[string]int) map[string]int {
+	out := map[string]int{}
+	for kind, n := range listed {
+		switch kind {
+		case "post", "comment", "attestation", "tag":
+			out[kind] = n
+		default:
+			out["other"] += n
+		}
+	}
+	return out
 }

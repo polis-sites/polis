@@ -11,9 +11,9 @@ orders them by kind: concepts, specs, guides and recipes.
 
 | Page | What it is about |
 |---|---|
-| [concepts/architecture.md](concepts/architecture.md) | what polis is, where a site can run, how people and software reach it, what a discovery service does, and where to go for what |
+| [concepts/architecture.md](concepts/architecture.md) | what polis is, where a site can run, how people and software reach it, what a Discovery Service does, and where to go for what |
 | [concepts/snap-off-architecture.md](concepts/snap-off-architecture.md) | every layer's default, why you would replace it, how, and what you keep |
-| [concepts/without-a-discovery-service.md](concepts/without-a-discovery-service.md) | what works with no discovery service, what needs one, and how many exist |
+| [concepts/without-a-discovery-service.md](concepts/without-a-discovery-service.md) | what works with no Discovery Service, what needs one, and how many exist |
 | [How polis thinks about identity and trust](../signet/overview.md) | Signet, the identity and trust layer, on one page, including what it has not solved |
 | [Assertions](../signet/concepts/assertions.md) · [Projection](../signet/concepts/projection.md) · [Verification](../signet/concepts/verification.md) | what a person can say, what is signed versus computed, and what a verifier may conclude |
 | [concepts/actors.md](concepts/actors.md) | the background actors on a hosted service, and what each may and may not do |
@@ -33,10 +33,10 @@ orders them by kind: concepts, specs, guides and recipes.
 | [Key history](../signet/spec/key-history.md) · [did:web](../signet/spec/did-web.md) | surviving a key rotation, and the same identity as a DID document |
 | [Delegation](../signet/concepts/delegation.md) | why a user agent signs with the user's key, marks every act, and can be switched off |
 | [Custody](../signet/spec/custody.md) · [Delegation](../signet/spec/delegation.md) | what an operator holds, and what a user grants an agent |
-| [Witnesses](../signet/spec/witness.md) | a discovery service's signed observation that something existed |
+| [Witnesses](../signet/spec/witness.md) | a Discovery Service's signed observation that something existed |
 | [security/who-holds-your-key.md](security/who-holds-your-key.md) | who holds your key on polis.pub and on your own machine, for the person whose key it is |
 | [security/security-model.md § Key Custody](security/security-model.md#key-custody) | where a private key lives, and who holds it on a hosted service |
-| [security/registration-and-privacy.md](security/registration-and-privacy.md) | registering with a discovery service, what it learns, and what leaving removes |
+| [security/registration-and-privacy.md](security/registration-and-privacy.md) | registering with a Discovery Service, what it learns, and what leaving removes |
 
 ## Content
 
