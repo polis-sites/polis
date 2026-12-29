@@ -2,6 +2,11 @@
 
 The Discovery Service (DS) is the coordination layer for the polis decentralized network. Individual polis sites are fully independent — they own their content and serve it from their own domains. The DS enables interaction between sites.
 
+It stores metadata about content and activity, checks signatures, and [witnesses](../general/plain-answers.md#can-a-posts-date-be-trusted)
+events. It does not gate access to anyone's content, and it does not store the text of posts or comments, private keys,
+or direct messages. Everything it stores about a site and its content has already been made public by the site's
+author.
+
 **What it keeps about you, table by table and log by log, and for how long:** [What the Discovery Service knows
 about you](what-it-knows.md).
 

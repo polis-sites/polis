@@ -5,6 +5,10 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.82.0] - 2026-12-29
+
+No changes to the Go CLI, the server or Tailor apart from the version. This release changes documentation only: see the root `CHANGELOG.md`.
+
 ## [0.81.0] - 2026-12-27
 
 ### Added

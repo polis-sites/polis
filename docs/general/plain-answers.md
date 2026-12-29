@@ -152,8 +152,13 @@ polis.pub's [terms](https://polis.pub/legal/terms).
 
 ## What needs the Discovery Service?
 
-A Discovery Service is an index that sites register with. Everything polis does falls into one
-of three groups:
+A Discovery Service is an index that sites register with. It stores metadata about content and
+activity, checks signatures, and [witnesses](#can-a-posts-date-be-trusted) events. It does not
+gate access to anyone's content, and it does not store the text of posts or comments, private
+keys, or direct messages. Everything it stores about a site and its content has already been made
+public by the site's author ([what it knows](../ds/what-it-knows.md), table by table).
+
+Everything polis does falls into one of three groups:
 
 - **Works with no Discovery Service:** publishing, rendering and serving your site, following,
   reading the posts of the sites you follow, verifying signatures, rotating your key from the

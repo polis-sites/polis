@@ -70,7 +70,7 @@ Content integrity uses **SHA-256** hashes stored in the `current-version` frontm
 | **Purpose** | Content integrity verification, version tracking |
 | **Format** | `sha256:<hex-digest>` in frontmatter |
 
-The hash is computed over the canonicalized body content (leading empty lines stripped, trailing whitespace trimmed per line, single trailing newline). This ensures identical content produces identical hashes regardless of trivial whitespace differences.
+The hash is computed over the canonicalized body content (CRLF and lone CR turned into LF, leading empty lines stripped, trailing spaces and tabs trimmed per line, trailing empty lines dropped, single trailing newline; `CanonicalizeContent`). This ensures identical content produces identical hashes regardless of trivial whitespace differences.
 
 ### SHA-256 API Key Hashing
 
@@ -99,6 +99,8 @@ Both CLI implementations generate Ed25519 keypairs during `polis init`:
 
 The Go CLI implements its own OpenSSH private key encoder to avoid depending on external tools, while producing byte-compatible output with `ssh-keygen`.
 
+Two other paths make a site's key. A hosting service that holds its users' keys (polis.pub) generates one at signup. A remote instance that signs for its owner generates its key on first start, into its own private store: a conditional create, so two cold starts cannot make two identities, and never an overwrite ([8.16](#816-a-remote-instance)).
+
 ### Key Storage
 
 Keys are stored in the site's private directory:
@@ -113,8 +115,12 @@ Keys are stored in the site's private directory:
 |------|-------------|-----------|---------|
 | `id_ed25519` | `0600` | Never | Signing content |
 | `id_ed25519.pub` | `0644` | Via `.well-known/polis` | Signature verification |
+| `id_ed25519.new` | `0600` | Never | During a rotation only: the new private key, staged before it is announced |
+| `id_ed25519.prev` | `0600` | Never | During a rotation only: the retiring private key, kept from the install until the handover is recorded in `.well-known/polis`, so an interrupted rotation can be finished |
 
-`polis init` makes git ignore `.polis/`, so `git add` leaves the private key out. In a folder that already has a `.gitignore`, it adds the first two lines below if they are missing and keeps the rest. It cannot do so when `.gitignore` is a symbolic link, which git does not read; it then warns and says what to add. Before 0.73.0 it left an existing `.gitignore` alone, so a site started in such a folder could commit its key: check with `git ls-files .polis`, which should print nothing. The `.gitignore` that `polis init` creates contains:
+`.polis/` and `.polis/keys/` are created `0700`. A rotation removes `.new` and `.prev` when it finishes, and an account archive on polis.pub leaves both out, as it does any retired `.old` backup.
+
+`polis init` makes git ignore `.polis/`, so `git add` leaves the private key out. In a folder that already has a `.gitignore`, it adds whichever of the entries `.polis/` and `.env*` are missing, under the comment line below, and keeps the rest. It cannot do so when `.gitignore` is a symbolic link, which git does not read; it then warns and says what to add. Before 0.73.0 it left an existing `.gitignore` alone, so a site started in such a folder could commit its key: check with `git ls-files .polis`, which should print nothing. The `.gitignore` that `polis init` creates contains:
 
 ```gitignore
 # polis internals and secrets
@@ -124,7 +130,7 @@ Keys are stored in the site's private directory:
 
 ### What is never served
 
-The reference server (the webapp's `--reader` and `--mirror` modes, and polis.pub) refuses a fixed list of private names **in any segment of a path**, not only at the root, and matches them without regard to case:
+The reference server (`polis serve` in every mode, the owner's default included, and polis.pub) refuses a fixed list of private names **in any segment of a path**, not only at the root, and matches them without regard to case:
 
 | Kind | Names |
 |------|-------|
@@ -139,7 +145,7 @@ Two names are stated exceptions: `.well-known/` at the root, which the protocol 
 
 The server also serves a file with no extension only under `.well-known/`. Most private files have no extension (`id_rsa`, `.git/HEAD`), so this is a second layer under the list.
 
-⚠️ **A static host serves whatever it is given.** If you deploy by copying the site directory to a host (rsync, an object store, a plain web server), none of the above applies unless the host is configured to refuse those names. Deploying with git honours the `.gitignore` that `polis init` writes (on a filesystem, and only when the site has none), whose only private-file entries are `.polis/` and `.env*`; the rest of the list above is not in it, and git still commits a file that was already tracked. **Check what your host actually serves** with `polis validate https://your.site`: it asks for every name above and fails if any comes back (`identity.private_files_served`).
+⚠️ **A static host serves whatever it is given.** A remote instance's own deploy to Vercel leaves every name above, and any `.env` file, out of what it uploads. If you deploy by copying the site directory to a host (rsync, an object store, a plain web server), none of the above applies unless the host is configured to refuse those names. Deploying with git honours the `.gitignore` that `polis init` writes or completes (on a filesystem), whose only private-file entries are `.polis/` and `.env*`; the rest of the list above is not in it, and git still commits a file that was already tracked. **Check what your host actually serves** with `polis validate https://your.site`: it asks for every name above and fails if any comes back (`identity.private_files_served`).
 
 ### Key Custody
 
@@ -201,6 +207,8 @@ it. Two consequences follow:
   states. If the two on-disk copies ever diverge, that divergence stays visible where Patrol reports it
   rather than being silently resolved.
 
+The document carries one thing that is not a key: `alsoKnownAs`, the site's display websites (for example `https://vdibart.com`). Each is taken from the site's own record of a link made both ways, issued only after the website's confirmation file named the site, so the document says nothing the two sites have not both said. A site with no display website publishes the same document as before, byte for byte ([did:web §3.7](../../signet/spec/did-web.md)).
+
 After a rotation, retired keys stay in the DID Document's `verificationMethod` and drop out of
 `assertionMethod` and `authentication`, so a resolver can still find the key an older artifact was
 signed with. Signed key succession itself lives on the site, in `.well-known/polis` →
@@ -230,7 +238,7 @@ Both CLI implementations check for existing keys before generation and refuse to
 | Check | Status |
 |-------|--------|
 | Private key never published | `polis init` makes `.gitignore` cover `.polis/`, and warns when it cannot; refused by the reference server in any path segment; checked from outside by `polis validate <url>` (see *What is never served*) |
-| Private key permissions | `0600` set at `os.WriteFile` |
+| Private key permissions | `0600`, set as the file is written (on a filesystem, atomically: a temporary file, synced, then renamed into place) |
 | Key generated with strong RNG | `crypto/rand.Reader` (system CSPRNG) |
 | No key escrow or backup | User responsibility |
 | Key never transmitted | Only public key published |
@@ -390,7 +398,7 @@ Self-reported fields (email, display names, timestamps), who holds a key, the Di
 
 ### Discovery Service Trust
 
-The Discovery Service signs its responses, so a client can detect a response tampered with on the way. ⚠️ **What the stream says is trusted to the service itself:** no client checks a stream event against its author's key today. The service checks the author's signature when a site registers or publishes, but most events it relays carry the signature of that registration, not one over the event, so a reader can't rebuild what was signed. So a compromised service could invent an event. The `require_author_signatures` setting in a site's verification settings has no effect yet. Checking events against the author's key, as a setting for an operator and for each site, is planned work. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
+The Discovery Service signs its responses, so a client can detect a response tampered with on the way. ⚠️ **What the stream says is trusted to the service itself:** no client checks a stream event against its author's key today. The service checks the author's signature when a site registers or publishes, but most events in its stream carry the signature of that registration, not one over the event, so a reader can't rebuild what was signed. So a compromised service could invent an event. The `require_author_signatures` setting in a site's verification settings has no effect yet. Checking events against the author's key, as a setting for an operator and for each site, is planned work. It decides no blessing: blessing decisions are signed by the post author and the service only witnesses them. A compromised service can still suppress or delay events and see who follows whom. What the service signs and keeps is specified in the [witness spec](../../signet/spec/witness.md#8-the-discovery-services-side-stated-honestly).
 
 **Why `ds_key_id` sits outside the service's signature.** A signed response carries `ds_signature` and
 `ds_key_id`, and the signature covers the response minus both, so the key id is not signed. That is
@@ -443,6 +451,8 @@ See [writable grammar](../reference/policy-grammar.md#writable-grammar).
 
 Private rules before public, first match wins. See [evaluation semantics](../reference/policy-grammar.md#evaluation-semantics).
 
+⚠️ **The evaluator fails open in two ways.** A rule it cannot parse is skipped silently, so a mistyped `deny` does nothing, with no error at the time (Patrol reports an unparseable rule on polis.pub afterwards). And an event no rule matches is allowed. The default public policy ends in `deny all from all`, which closes the second for a site that keeps it. Check a policy you write with `polis validate`, run in the site's folder, before relying on it: it parses every rule.
+
 ### Examples
 
 See [common recipes](../../cli/user/policies.md#common-recipes).
@@ -457,11 +467,11 @@ Older blessing rules are still parsed, because historical signed attestations em
 
 ### DM Acceptance Policy
 
-Which sites may send a site direct messages is decided by Layer 1 `allow` / `deny` rules on `pub.polis.dm`, evaluated before any cryptographic work. See [Layer 1 in the policy grammar](../reference/policy-grammar.md#layer-1--tenant-inbound).
+Which sites may send a site direct messages is decided by Layer 1 `allow` / `deny` rules on `pub.polis.dm`, evaluated once the request's freshness and signature have been checked (which fetches the sender's key), and before the message is decrypted or stored. So a denied sender still costs the recipient one key fetch and one signature check; the rate limits in [7.14](#714-dm-spam--flooding) bound that. See [Layer 1 in the policy grammar](../reference/policy-grammar.md#layer-1--tenant-inbound).
 
 ### Integration Points
 
-Policies gate inbound content, notifications, DM acceptance and the blessing decision. See [the three layers](../reference/policy-grammar.md#the-three-layers-in-detail).
+Policies are evaluated in three places: accepting a direct message, the sender's check before sending one, and the blessing decision on a comment (Rosie's, and the pass that runs when a follow or unfollow changes which authors your rules bless). Nothing else is gated by them yet: they do not filter inbound content in general, and the outbound layer (`emit`/`omit`, which would cover notifications) has no evaluator. See [the three layers](../reference/policy-grammar.md#the-three-layers-in-detail).
 
 ### Go Interface
 
@@ -501,7 +511,7 @@ The reference implementation is `cli-go/pkg/policy`.
 |--------|--------|
 | **Attack** | Attacker compromises the DS and injects false follow/content/blessing events |
 | **Mitigation** | DS envelope signature on all query responses, verified against the DS public key at `/.well-known/polis`: clients reject a response whose signature is invalid. ⚠️ There is no second layer yet: no client checks a stream event against its author's key (see residual risk). Key rotation recovery: on DS verification failure, client re-fetches the DS key and retries once. |
-| **Detection** | Verification failures logged with actor domain, event type, and failure reason. Per-domain failure counters persisted across sync cycles. 3+ consecutive DS envelope failures suspend sync with warning. 5+ author failures from same domain in 24h trigger blocking recommendation. |
+| **Detection** | Verification failures are logged with the failure reason. 3 consecutive failed queries to the DS suspend sync for 5 minutes with a warning; this counts any failure, a network error as well as a bad envelope signature. There is no per-author detection yet: the code for counting author failures exists but is off, because no client checks a stream event against its author's key (above). |
 | **Residual risk** | DS can suppress events (censorship/denial of service) or leak metadata (who follows whom). A compromised DS can also invent stream events: clients trust the stream to the service and check no event against its author's key (see *Discovery Service Trust*). The DS no longer decides blessings, so a compromised DS cannot grant one: a blessing needs the post author's signature. It could still withhold or delay a blessing request. |
 
 ### 7.5 Replay Attacks
@@ -520,8 +530,9 @@ request is what its canonical covers, not what the request contains.
 
 | Request | Freshness | Notes |
 |---|---|---|
-| `POST /v1/sites` — **unregister** | ✅ ±5 min | |
+| `POST /v1/sites/unregister` | ✅ ±5 min | |
 | `POST /v1/sites/keys/rotate` | ✅ ±5 min | |
+| `POST /v1/sites/branched` | ✅ ±5 min | the key handover it carries has no window of its own; it must be dated within 30 days before the new site registered |
 | `POST /v1/relationships` | ✅ ±5 min | a captured grant could otherwise be replayed after a later deny, reverting the decision |
 | `POST /v1/content/unregister` | ✅ ±5 min | |
 | `POST /v1/content/unpublish` | ✅ ±5 min | |
@@ -564,7 +575,7 @@ while the same key is still published for that domain.
 |--------|--------|
 | **Attack** | Attacker creates many sites that all follow a target to inflate follower counts |
 | **Mitigation** | Follower counts are informational only; no algorithmic amplification |
-| **Residual risk** | Follower list metadata is public. The DS rate-limits follow announcements per domain (its stream-publish limit, [DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits)), so volume-based inflation is bounded |
+| **Residual risk** | Follower list metadata is public, and a count can be inflated. Each attacking site needs only one follow, so the DS's per-domain limit on stream publishes ([DS API reference](https://github.com/polis-sites/discovery-service/blob/main/docs/api-reference.md#per-domain-limits)) does not bound it; what does is the cost of making many sites (a domain each, or a polis.pub signup each, which is limited per address) and the DS's per-address limits on registration |
 
 ### 7.9 Content Hash Collision
 
@@ -673,7 +684,7 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 | Aspect | Detail |
 |--------|--------|
 | **Attack** | Sender delivers encrypted message containing malicious content (exploit payloads, phishing links, HTML injection) |
-| **Mitigation** | The box is authenticated (Poly1305), so a message that fails to open is marked undecryptable rather than shown. Opened text is inserted into the page as text (`textContent`), never as HTML, so markup is inert and links are not made clickable. The envelope is capped at 64 KB before it is stored |
+| **Mitigation** | The box is authenticated (Poly1305), so a message that fails to open is marked undecryptable rather than shown. Opened text is HTML-escaped (`&`, `<`, `>`, `"` and `'`) before it is placed in the page, so markup is inert and links are not made clickable. The envelope is capped at 64 KB before it is stored |
 | **Residual risk** | There is no validation of the plaintext beyond decoding it as UTF-8. Server operator stores encrypted blobs they cannot inspect (inherent to E2E encryption). Social engineering content cannot be prevented by technical controls. |
 
 ### 7.21 Prompt Injection Through Other People's Content
@@ -756,6 +767,14 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 | **Mitigation** | Every endpoint accepts only a plain domain name. The name is resolved once, refused if any address it gives is not public, and the connection is made to the address that was checked, with the certificate checked against the name, so a second DNS answer changes nothing. Redirects (at most three, none for a wake) are held to the same rules. When a key can't be read the caller is told only that; what the target answered goes to the operator's log |
 | **Residual risk** | How long a refusal takes can still hint at what was tried. A caller can make the service fetch `/.well-known/polis` from any public domain, within the per-client limits |
 
+### 7.31 Taking Over a polis.pub Account Through Its Email
+
+| Aspect | Detail |
+|--------|--------|
+| **Attack** | polis.pub signs its users in by email: a link (15 minutes) or a 6-digit code (10 minutes). Whoever reads the account's inbox, or relays a phished code in real time, signs in as the owner. The owner can then make tokens, connect agents, and request the export, which is also sent as a link to the same inbox and contains the site's private key. With the key, the attacker can rotate it, and whoever rotates first wins ([7.2](#72-key-compromise)) |
+| **Mitigation** | A code allows 5 tries, wrong or right, and is stored only as an HMAC. An export can be requested once every 10 minutes. The owner is emailed when an agent is connected, and the old address is told when the email changes. The key never leaves polis.pub except through the export |
+| **Residual risk** | **On polis.pub, the email account is the master key.** There is no second factor yet (passkeys on polis.pub are on the [roadmap](../roadmap.md)), and a rotation made with a stolen key cannot be undone. Protect the inbox with strong sign-in of its own. The way out of this risk is to hold your own key ([who holds your key](who-holds-your-key.md#moving-from-hosted-to-your-own-machine)) |
+
 ---
 
 ## 8. Feature Security Analysis
@@ -776,7 +795,7 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 |--------|-------------------|
 | **Authorship** | Signed with the commenter's site key, not the host site's |
 | **Integrity** | SHA-256 hash + signature verification |
-| **Authorization** | Blessing workflow; site owner must approve (grant) comments |
+| **Authorization** | Blessing workflow: a comment appears on the post author's site only once the author blesses it. Unblessed, it stays on its writer's site, readable there; nothing hides it from anyone else |
 | **Policy control** | Policies can auto-grant, auto-deny, or require manual review |
 | **In-reply-to binding** | Comment references specific post URL and version hash |
 
@@ -786,7 +805,7 @@ it. Exhausting a recipient now takes many addresses. It is visible as `dm.delive
 |--------|-------------------|
 | **Request** | Commenter signs blessing request with their key |
 | **Grant** | Site owner approves; blessed comment published on their site |
-| **Deny** | Site owner rejects; comment not published |
+| **Deny** | Site owner rejects; the comment is not shown on their site. It stays published on the commenter's own site |
 | **Beseech** | Commenter submits comment to DS for site owner review |
 | **Policy integration** | `EvaluateExplicit` determines auto-grant/auto-deny/manual |
 | **Trust boundary** | Site owner has full control over what appears on their site |
@@ -855,12 +874,12 @@ with tools the host does not control. A first message sent without comparing is 
 
 | Aspect | Security Property |
 |--------|-------------------|
-| **Availability** | Self-hosting only. Disabled on polis.pub (`EnableHooks = false`; all hook endpoints return 403) |
+| **Availability** | Only under `polis serve` (or `polis-server`) on the owner's own machine, where they run after any write, including an agent's write through `/v1`. Off on polis.pub and on a remote instance, and the CLI runs no hooks. There is no way to upload or edit a hook through the app or the API: a hook is a file the owner puts in the site folder |
 | **Execution model** | Shell scripts invoked via `exec.CommandContext` with 30-second timeout |
 | **Path containment** | A hook must be a regular file inside the site directory **after symlinks are resolved**. A link to a script elsewhere in the site runs; a link that leads outside it is refused (`outside site directory`) and nothing is executed. The resolved path is what runs. To run a script installed elsewhere on the system, call it from a hook script inside the site |
 | **Environment** | Inherits parent process environment plus `POLIS_*` variables (event, path, title, version, timestamp, site dir, config dir, commit message) |
 | **Input** | JSON payload on stdin containing event metadata |
-| **Output** | Combined stdout/stderr captured and returned to the caller. A hook script uploaded through the webapp is capped at 32KB (`MaxHookBodySize`) |
+| **Output** | Combined stdout/stderr captured and returned to the caller |
 | **Discovery** | Explicit config (`.polis/webapp/config.json` hooks section) or convention (`.polis/webapp/hooks/{event}.sh`) |
 | **No sandboxing** | Scripts run with the same user/permissions as the polis process. No seccomp, no chroot, no capabilities restriction |
 | **No signature verification** | Hook scripts are not signed or verified. Any executable file at the configured/conventional path will be run |
@@ -879,6 +898,8 @@ with tools the host does not control. A first message sent without comparing is 
 | **Cross-site comment verification** | Verifies the comments in the tenant's own comment directory (normally the tenant's own comments) against the key of the author each names, resolved through the author's published key history (fetched from the author's `.well-known/polis` via HTTPS); an unreachable author is reported, not counted as checked |
 | **Agent acts** | For every post, comment and blessing marked as a user agent's: the grant it cites is on the site, verifies and names that agent; it was signed while the grant stood; the grant allowed it; and a marked post or comment has its write in the site's act log. It alerts the operator and is never part of a site's published health, because the act log it partly rests on is private and unsigned. It cannot see an agent using the owner's full key, and signed times are the signer's own claim. `polis validate` runs the same check on any site |
 | **Signed-artifact checks** | Also verifies the identity-document snapshot, the messages-key signature, the follow file and blessing list signatures, served artifacts against disk, licence origin, key-history chain validity and head agreement, the signatures on attestation records (grants included), the licence, tag files and the operator's actor registry, each resolved through the site's key history (the follow file and blessing list carry no signing time, so they are checked against the current key only), and reports signed fields the verifier does not recognise. Judge reports and never heals |
+| **Private files are not served** | Asks for every private name the server must refuse (*What is never served*, above), over the loopback for each tenant and once a sweep over the public internet, so an edge or CDN rule that exposes a file is caught too. It reads only a bounded prefix, looking for a key header, and keeps nothing. ⛔ An exposure is never published in a signed integrity observation, which would point at the open file before it was closed; it reaches the operator through the security event log only. Report, never heal |
+| **Certificate health** | Once a sweep, a TLS handshake with each public hostname through the whole Cloudflare-to-Fly chain, reporting a certificate that is expiring, expired or not presented |
 | **State persistence** | Judge state survives restarts via a persistent volume |
 | **Observability** | All findings emitted as structured JSON events (`judge.sweep`, `judge.fail.*`, `judge.alert.*`, `judge.info.*`) to an observability backend for monitoring and alerting |
 | **Graceful degradation** | External HTTP failures (item 6) are skipped gracefully with 5-second timeouts; unreachable domains are cached to avoid retry storms |
@@ -901,7 +922,11 @@ Rate limiting is enforced at every network boundary, returning `429` with a `Ret
 | **Site API (`/v1`) — per IP** | Calls carrying neither a token nor a site's signature | an hourly budget per address (IPv6 by /64), shared across the sites one process serves ([API reference](../../api/developer/reference.md#personal-tokens-and-grants)) |
 | **Hosted — agent sign-in registration** | Anonymous client registration on `polis.pub`, where agent sign-in is on | 10 per caller an hour; past 300 in an hour, only a caller's first; past 3,000, none. IPv6 callers count by /64. Clients using a metadata document do not register |
 | **DM — per sender + global** | Inbound DM delivery, per recipient site, checked by the recipient after verification | 10/sender/hr, 100/hr global (configurable via `POLIS_DM_RATE_*`) |
+| **Hosted — per IP, per recipient** | Inbound DM delivery at the hosting edge, charged **first**, before any sender is read | 50/hr per recipient per address, half the recipient's budget (`POLIS_DM_RATE_PER_IP`) |
 | **Hosted — per claimed sender + per tenant** | Inbound DM delivery at the hosting edge, **before** the recipient verifies anything | the same 10/sender/hr and 100/hr budgets (`POLIS_DM_RATE_*`) |
+| **Hosted — per IP** | The front page's signup steps: the handle check as the visitor types, and confirming the emailed link | 60/min; confirming 30 per 15 min per client and 10 per 15 min per link |
+| **Hosted — per IP** | `validate.polis.pub` runs | 30/min per client, at most 16 at once, each answer kept for 10 minutes |
+| **Hosted — per IP** | Waking a site | 60/min per client (`POLIS_WAKE_RATE_PER_CLIENT`) |
 
 Every DS write first passes the per-IP `write-preauth` budget, before its handler runs. Every per-domain limit is counted only after the request's signature verifies, so requests a site did not sign cannot spend its limit and keep it from rotating a key or unpublishing; the per-IP budget is what bounds those. A recipient's own DM rate checks run after the timestamp and signature checks (Section 7.14), so they bound what a verified sender may deliver rather than protecting against unverified floods. On `polis.pub` the hosting edge adds a budget in front of them, charged to the sender the request claims to be, with the trade-off stated in Section 7.14; a claimed sender that is not a well-formed domain name is refused there outright, before it can key anything. Their counters are in memory, per recipient site and per process, and start again after a restart. Memory is bounded first by the limiters themselves: each one drops expired counters as it goes, at a cost that stays flat however many distinct callers it has seen, and Reaper's periodic sweep of the hosted per-IP and per-email maps is the backstop behind that.
 
@@ -912,16 +937,16 @@ The CLI generates and holds people's signing keys, so a vulnerable dependency or
 
 | What | How | When |
 |------|-----|------|
-| **Known vulnerabilities in Go code** | `govulncheck`, against the Go vulnerability database. It reports only vulnerabilities in code polis can actually reach, and a reachable one refuses the deploy or release. Each Go module is scanned the way it is released (on its own, not through the development workspace) and under the Go toolchain that builds it, because the standard library's fixes arrive with the toolchain | Before every deploy of `polis.pub` and the Discovery Service, and before every release |
+| **Known vulnerabilities in Go code** | `govulncheck`, against the Go vulnerability database. It reports only vulnerabilities in code polis can actually reach, and a reachable one refuses the deploy or release. Each Go module is scanned the way it is released (on its own, not through the development workspace) and under the Go toolchain that builds it, because the standard library's fixes arrive with the toolchain | Before every deploy of `polis.pub`, and before every release (the Discovery Service has no Go code) |
 | **Known vulnerabilities in the Discovery Service's dependencies** | `deno audit` against its lockfile | Before every discovery-service deploy, and before every release |
 | **Known vulnerabilities in the container images** | Grype, over the operating-system packages of the image actually built. The image is built first, scanned, and only then deployed, so what was scanned is what runs. A High or Critical finding with a fix available refuses the deploy; one with no fix yet is recorded | Before every deploy of `polis.pub` and the Discovery Service |
-| **Static security analysis of Go code** | `gosec`, through `golangci-lint`, both pinned like the scanners above. Any finding refuses the deploy or release until it is fixed or suppressed in the code with its reason beside it, including in code written before the check existed | Before every deploy of `polis.pub` and the Discovery Service, and before every release |
+| **Static security analysis of Go code** | `gosec`, through `golangci-lint`, both pinned like the scanners above. Any finding refuses the deploy or release until it is fixed or suppressed in the code with its reason beside it, including in code written before the check existed | Before every deploy of `polis.pub`, and before every release |
 | **Fuzzing** | Go's native fuzzing, over every parser that reads bytes from another site: PQL queries, policy rules, the six signed JSON types and the blessing list, `.well-known/polis`, direct-message envelopes; and the agent sign-in server's anonymous inputs (client registration, authorize and token requests), checked never to register a redirect it must refuse, redirect anywhere the client did not register, or issue a token from nothing. A differential target checks that what a post or comment's signer signed is exactly what every verifier rebuilds, since a disagreement there is either authentic content reported as tampered or a forgery. A crash refuses the deploy or release | Briefly (seconds per target) before every deploy of `polis.pub` and before every release |
 | **Release binaries** | The built binaries are scanned too. A binary scan counts every vulnerable function linked in, called or not, so its result is recorded with the release rather than refusing it | Every release |
 | **Credentials** | `gitleaks`, with an allow-list in which every entry records why it is safe. It runs over each push of the development repository, and over the public tree before each release is published. On the public repository, GitHub's secret scanning with push protection refuses a push that contains a credential it recognises | Every push, and every release |
-| **A weekly re-scan** | The Go vulnerability check, the static analysis, the fuzz targets (longer, 30 seconds each) and the Discovery Service's dependency audit also run once a week on the development repository, so a vulnerability published against code that has not changed is found without waiting for the next deploy. On the public repository, GitHub's Dependabot alerts report a vulnerable Go dependency | Weekly, and as advisories are published |
+| **A weekly re-scan** | The Go vulnerability check, the static analysis and the fuzz targets (longer, 30 seconds each) also run once a week on the development repository, and the Discovery Service's dependency audit runs once a week in its own public repository, so a vulnerability published against code that has not changed is found without waiting for the next deploy. On the public repository, GitHub's Dependabot alerts report a vulnerable Go dependency | Weekly, and as advisories are published |
 
-**How versions are pinned.** Each Go module pins exact dependency versions, verified by checksum (`go.mod`, `go.sum`), and names the Go toolchain that builds it, so a build never silently uses an older or unpatched one. The Discovery Service's dependencies are locked (`deno.lock`) and installed with `--frozen`. The scanners themselves are pinned the same way. The container images `polis.pub` and the Discovery Service run are pinned by digest rather than by tag, on a supported base image release.
+**How versions are pinned.** Each Go module pins exact dependency versions, verified by checksum (`go.mod`, `go.sum`), and names the Go toolchain that builds it, so a build never silently uses an older or unpatched one. The Discovery Service's dependencies are locked (`deno.lock`) and installed with `--frozen`. The scanners themselves are pinned the same way. The container images `polis.pub` and the Discovery Service run are pinned by digest rather than by tag, on a supported base image release. One exception: the log shipper, the small service that forwards every app's logs to the log store, runs a vendor image pinned by version tag, not by digest, and it is not in the image scan.
 
 **What this does not do.** A scan finds only vulnerabilities already in a database; it is not an audit. A fix reaches `polis.pub` only when it is deployed, and reaches a self-hosted site only when its owner upgrades: fixes go into the latest release only (see [SECURITY.md](SECURITY.md)). Release archives are published with SHA-256 checksums. From the first release that carries `checksums.txt.sig`, those checksums are **signed by the polis release key** (an SSH signature under the namespace `polis-release`), whose public half is published in the repository and pinned in the programs that download releases: the installer (`scripts/install.sh`), `polis-upgrade` and the code that fetches a remote instance's function build, each of which refuses a file the signed checksums do not name. A release made before then carries unsigned checksums, which show a download was not corrupted, not who built it. Each signed release also carries an SBOM (SPDX) per archive. The signature says who published a file, not how it was built: the build itself runs on the release machine and carries no build provenance.
 
@@ -1025,6 +1050,13 @@ is enforced and watched in three places:
 - **On every page, by the content policy.** The tenant policy allows no inline script and script only from
   the page's own origin and `polis.pub` (`script-src 'self' https://polis.pub`), so the absence of tenant
   `.js` files is what leaves a tenant page with no script of its own to run.
+
+**The script that does run on a tenant page is polis's own:** the shape's controller (`/v5.js`, kept byte-identical
+to the shipped copy every sweep) and the comment and follow widget, served by `polis.pub` and loaded with a
+subresource-integrity hash. The widget holds a reader's widget token where script can read it
+(`polis_widget_token`, per origin, not `HttpOnly`), which is why the rule above is the control it is: a tenant
+script on any polis.pub page could read the tokens of that page's readers. A token reaches only commenting and
+following ([7.27](#727-a-display-website-misusing-its-readers-tokens)).
 
 **How `.xml` is handled.** A browser runs script in an XML document through an XHTML or SVG element, or through
 a stylesheet the document names, so `.xml` counts as script-capable like `.js` and `.svg`. polis writes three,
@@ -1149,7 +1181,7 @@ For private content, polis could add:
 ### Hardware Key Support
 
 Integration with hardware security modules (HSMs) or hardware keys:
-- FIDO2/WebAuthn for webapp authentication
+- FIDO2/WebAuthn for signing in: shipped on a remote instance, which signs its owner in with a passkey ([8.16](#816-a-remote-instance)). Passkey sign-in on polis.pub is on the [roadmap](../roadmap.md); until then polis.pub signs in by email ([7.31](#731-taking-over-a-polispub-account-through-its-email))
 - Hardware-backed Ed25519 signing (e.g., YubiKey)
 - Air-gapped signing workflows
 
@@ -1159,11 +1191,16 @@ Integration with hardware security modules (HSMs) or hardware keys:
 
 | Date | Change |
 |------|--------|
+| 2026-12-28 | A pre-launch check against the code. New 7.31: on polis.pub, whoever controls the account's email can sign in and take the export, which holds the key. Section 6: the evaluator fails open (an unparseable rule is skipped, no match allows); DM rules run after the signature check, not before any cryptographic work; policies gate three things, not inbound content or notifications. 7.4: per-author failure detection is off, and a sync suspension counts any failed query. 7.5: the unregister path is `/v1/sites/unregister`, and `POST /v1/sites/branched` is listed. 7.8: the per-domain limit does not bound follower inflation. 8.2 and 8.3: a denied comment stays on its writer's site. 8.9: hooks run only under `polis serve`, with no upload. 8.10: Judge's private-file and certificate checks. 8.11: the per-IP DM budget and the signup, validate and wake limits. 8.12: the Go scanners run before polis.pub deploys only, the Discovery Service's weekly audit runs in its own repository, and the log shipper's image is pinned by tag. 8.15: the script polis runs on a tenant page. Section 2: the rotation's key files, the other two ways a key is made, `alsoKnownAs`, and `polis serve` refusing private names in every mode. Section 10: passkeys shipped on a remote instance |
+| 2026-12-27 | Section 5, *Discovery Service Trust*: the stream carries events, rather than the Discovery Service relaying them |
+| 2026-12-26 | Section 12: polis has not been independently audited, and reviews are welcome |
 | 2026-12-22 | Sections 7.5, 7.30 and *Signature Domain Separation*: the Discovery Service takes an event once and acts in the order they were signed; it accepts only plain domain names and never connects to a private address; its own signatures' shared namespace is stated. Corrected: an unregister could never be replayed as an unpublish, which this page had said since 2026-12-18 |
 | 2026-12-22 | Section 7.5: registrations carry a signed time; the Discovery Service refuses one older than what its author did since, reads a site's name and email only from the site, and serves no registration signature on the stream |
 | 2026-12-22 | Section 8.11: the Discovery Service counts every per-domain write limit after the signature verifies, so unsigned requests can no longer spend a site's limits |
 | 2026-12-21 | Section 8.15: a separate domain for user sites is described as the alternative considered, without named triggers |
+| 2026-12-20 | Added 8.16 (a remote instance: its owner's passkeys, its recovery key, and the one custody built, `--custody server`) |
 | 2026-12-19 | Section 8.11: every public route of a site's server has a per-client limit, the capability descriptor and enrolment included; sign-in and recovery refusals now carry `Retry-After` |
+| 2026-12-18 | Added 7.29 (another local program acting as the owner of `polis serve`: a per-launch secret replaces trusting any program on the machine) |
 | 2026-12-18 | Section 4: why the signed formats sharing the namespace `file` cannot be read as one another, the two exceptions (a content unregister and unpublish sign the same bytes; a signed query is not bound to its path), and that a new signed type takes its own namespace. Section 5: why the Discovery Service's key id sits outside its signature (a lookup hint that fails closed), and the service's own signed key history. Added 8.14 (browser security headers: HSTS preload, `Referrer-Policy`, `Permissions-Policy`; comment images shown as links) and 8.15 (tenants share `polis.pub`'s domain: why, the single control and what enforces it, what it does not cover, and what would force a separate user-site domain) |
 | 2026-12-12 | Section 8.11: a login email's 6-digit code can be re-used, for 2 minutes after it signs someone in and within its 5 tries, but only by the page that used it: the page sends a random retry value with the code, and only a request carrying the same value is signed in again. A lost answer on a flaky network no longer strands the person, and to anyone else (someone who saw the code) it stays single-use; the emailed link stays single-use |
 | 2026-12-05 | The widget no longer makes an account: its inline signups are retired, so no site, key, discovery registration or follow exists before its email is confirmed, and a stranger signs up on polis.pub's front page (7.28) |

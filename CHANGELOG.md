@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.82.0] - 2026-12-29
+
+No changes to the CLI, the server or Tailor apart from the version.
+
+### Docs
+
+- **[Docs]** The README, the Discovery Service's README and the plain answers say what the Discovery Service does in two sentences: it stores metadata about content and activity, checks signatures and witnesses events; it does not gate access to anyone's content, and it does not store the text of posts or comments, private keys or direct messages. The README also says a polis site needs no server or relay.
+- **[Docs]** The security model was checked against the code before launch. A new 7.31 says what email sign-in on polis.pub means: whoever controls the account's email can sign in and take the export, which holds the key. It corrects claims the code no longer bears out: the policy evaluator fails open (a rule it cannot parse is skipped, and no match allows), direct-message rules run after the signature check, policies are evaluated in three places, there is no per-author failure detection, hooks cannot be uploaded, the Go security scanners gate polis.pub and releases but not the Discovery Service (it has no Go code), and the log shipper's image is pinned by tag rather than by digest. It adds Judge's private-file and certificate checks, polis.pub's per-address limit on delivering direct messages and three more of its limits (signup, validate.polis.pub and waking a site), the script polis runs on a polis.pub page, and the key files a rotation keeps while it runs.
+- **[Docs]** The comparisons page was checked against each system's own sources: the Mastodon figures, s@'s wording, the ActivityPub authentication sentence and what Micropub reads are corrected, and arguments that did not hold are dropped. It draws the network (two sites and the Discovery Service), says what each difference buys a writer, and answers why polis is not built on the IndieWeb's standards.
+- **[Docs]** The roadmap lists a gap: there is no search of what posts say. Gather's *search all polis* finds people, sites, and posts by a word of their title, because the Discovery Service holds a post's title and never its text.
+
 ## [0.81.0] - 2026-12-27
 
 ### Added

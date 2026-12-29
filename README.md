@@ -4,11 +4,11 @@
 [![tests](https://github.com/polis-sites/polis/actions/workflows/tests.yml/badge.svg)](https://github.com/polis-sites/polis/actions/workflows/tests.yml)
 [![Tested on: Linux | macOS](https://img.shields.io/badge/Tested%20on-Linux%20%7C%20macOS-lightgrey.svg)](https://github.com/polis-sites/polis/actions/workflows/macos.yml)
 
-polis turns independent websites into a social network with little more than Markdown, JSON, static file hosting, DNS and a keypair. Your content is published to your site, signed with your key, open to anyone under your terms. No one can force their content onto your site or into your feed. Your agent is your algorithm.
+polis turns independent websites into a social network using little more than Markdown, JSON, DNS, and a keypair. Your content is published as static files to your site, signed with your key, with your terms attached. A polis site requires no server or relay. No one can force their content onto your site or into your feed. It is built so your agent can become your algorithm.
 
-Your polis identity is recognized by any polis site hosted anywhere. You can start on your laptop or on polis.pub then move your content and identity anywhere at any time. Moving your content is copying a folder of files to a new
+Your polis identity is recognized by any polis site hosted anywhere. You can start on your laptop or on polis.pub, then move your content anywhere at any time. Moving your content is copying a folder of files to a new
 machine and running some CLI commands; your content remains yours and your signatures remain valid
-([moving off polis.pub](docs/general/guides/move-off-polis-pub.md), [to a new address](docs/cli/user/command-reference.md#polis-branch)). Your followers will still be able to find you.
+([moving off polis.pub](docs/general/guides/move-off-polis-pub.md), [to a new address](docs/cli/user/command-reference.md#polis-branch)). In most cases, your followers will still be able to find you.
 
 *polis is not pol.is, the Computational Democracy Project's open-source tool for large-scale deliberation, and is not affiliated with it.*
 
@@ -145,7 +145,7 @@ More detail: [the architecture overview](docs/general/concepts/architecture.md).
 
 ## The Discovery Service
 
-A Discovery Service helps connect parts of the network that are unaware of each other. It records and relays metadata about events like registering, posting, and commenting. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
+A Discovery Service helps connect parts of the network that are unaware of each other. It stores metadata about content and activity, checks signatures, and [witnesses](docs/general/plain-answers.md#can-a-posts-date-be-trusted) events. It does not gate access to anyone's content, and it does not store the text of posts or comments, private keys, or direct messages. Everything it stores about a site and its content has already been made public by the site's author: [what the Discovery Service knows](docs/ds/what-it-knows.md) lists it table by table. polis.pub runs one, and [its source](https://github.com/polis-sites/discovery-service) is public.
 
 It is optional. Publishing, following, reading the posts of the sites you follow, and checking signatures work with no Discovery Service. Other features need one, including your followers finding you after a move: [what works without a Discovery Service](docs/general/concepts/without-a-discovery-service.md) has the full list, and how to run without one.
 
