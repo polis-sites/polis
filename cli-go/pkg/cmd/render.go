@@ -5,9 +5,11 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/polis-sites/polis/cli-go/pkg/bundle"
@@ -51,6 +53,28 @@ func keepDriftedPayload(dir string, now time.Time) ([]string, string, error) {
 	return kept, keptRel, nil
 }
 
+// refreshPayload brings the installed shapes and themes up to this polis's own,
+// keeping a copy of any that differ first. ⛔ When a newer polis installed them
+// it touches nothing and returns their names in newer: an older CLI beside a
+// newer server would otherwise put the old ones back at every render.
+func refreshPayload(dir string, now time.Time) (newer, kept []string, keptDir string, err error) {
+	// An unreadable registry is EnsureReferencePayload's to refuse, below.
+	if reg, rerr := bundle.LoadRegistry(storage.At(dir)); rerr == nil && reg != nil {
+		if newer = reg.NewerThan(bundle.DefaultCoreBundle()); len(newer) > 0 {
+			return newer, nil, "", nil
+		}
+	}
+	// ⛔ An edited shipped file is about to be replaced: keep a copy first, and
+	// say where. A refresh that would destroy the only copy of an edit refuses.
+	kept, keptDir, err = keepDriftedPayload(dir, now)
+	if err != nil {
+		return nil, nil, "", fmt.Errorf("%w: %v", errKeepPayload, err)
+	}
+	return nil, kept, keptDir, bundle.EnsureReferencePayload(storage.At(dir), "pub.polis.core")
+}
+
+var errKeepPayload = errors.New("could not keep a copy of the ones that differ")
+
 func handleRender(args []string) {
 	fs := newFlagSet("render")
 	force := fs.Bool("force", false, "Force re-render all files")
@@ -73,14 +97,16 @@ func handleRender(args []string) {
 	// shape dir until the next Medic cycle. EnsureReferencePayload is
 	// mtime-idempotent (skips writes when bytes match) so the production
 	// case is a no-op when versions already align.
-	// ⛔ An edited shipped file is about to be replaced: keep a copy first, and
-	// say where. A refresh that would destroy the only copy of an edit refuses.
-	kept, keptDir, err := keepDriftedPayload(dir, time.Now())
-	if err != nil {
-		exitErrorCode(codeRefused, "Not refreshing the installed shapes and themes: could not keep a copy of the ones that differ: %v", err)
+	newer, kept, keptDir, err := refreshPayload(dir, time.Now())
+	if errors.Is(err, errKeepPayload) {
+		exitErrorCode(codeRefused, "Not refreshing the installed shapes and themes: %v", err)
 	}
-	if err := bundle.EnsureReferencePayload(storage.At(dir), "pub.polis.core"); err != nil {
+	if err != nil {
 		exitError("Failed to refresh reference payload: %v", err)
+	}
+	if len(newer) > 0 {
+		fmt.Fprintf(os.Stderr, "[!] A newer polis installed this site's shapes and themes, so they were left as they are: %s\n", strings.Join(newer, ", "))
+		fmt.Fprintln(os.Stderr, "    Update polis, then render again.")
 	}
 	if len(kept) > 0 && !jsonOutput {
 		fmt.Fprintf(os.Stderr, "[!] %d installed shape/theme file(s) differed from this polis's copy (an older version, or edited by hand) and were replaced; the previous copies are in %s\n", len(kept), keptDir)

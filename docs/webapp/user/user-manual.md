@@ -24,11 +24,12 @@ line, everything here can also be done with [the polis CLI](../../cli/user/comma
 
 ### On polis.pub
 
-**Making a site.** On [polis.pub](https://polis.pub), write something, pick a handle, and give your email address.
-polis.pub sends a **Welcome to polis** email; click **Create my site**. That confirms your email and makes your site at
-`https://<handle>.polis.pub`, which follows `discover.polis.pub` so you have something to read from the start.
+**Making a site.** On [polis.pub](https://polis.pub), under **Host it for me**, pick a handle and give your email address.
+polis.pub sends a **Welcome to polis** email: type its six-digit code into the page, or click **Create my site** in it.
+That confirms your email, makes your site at `https://<handle>.polis.pub` and opens its app with help out. Your site
+follows `discover.polis.pub` so you have something to read from the start.
 
-Until you click it, your site is unconfirmed. After 7 days you get a reminder; after 14 days the site is archived. It is
+Until you do one of them, your site is unconfirmed. After 7 days you get a reminder; after 14 days the site is archived. It is
 kept, not deleted, and can be recovered.
 
 **Signing in.** Choose **sign in** on polis.pub and give your email address. You get a **Sign in to polis** email: click
@@ -167,6 +168,7 @@ you forget the password. What the lock protects, and what it doesn't: [direct-me
 ## enhance
 
 Your settings, in five groups. Click a card to open it, and again to close it; **search settings** finds one by name.
+To go further than the settings, see [make polis your own](../../general/guides/customize-polis.md).
 
 | Group | What's in it |
 |---|---|
@@ -221,8 +223,7 @@ polis.pub makes a new key for you ([move your site off polis.pub](../../general/
 your site keeps a signed record of every key it has had.
 
 On your own computer, publish the site afterwards: the new key is in `.well-known/polis`, and readers check your posts
-against the copy on your host. ⚠️ With no polis directory (`DISCOVERY_SERVICE_URL=none`), **Rotate** in the app stops
-halfway; run `polis rotate-key` on the command line instead, which finishes it.
+against the copy on your host.
 
 ## Taking it with you
 

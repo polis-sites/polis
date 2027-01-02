@@ -179,16 +179,23 @@ func (s *Server) handleRotateKey(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	dsClient := s.NewDSClient(r)
-	// ⛔ Only a refusal drops the staged key; a lost answer keeps it
-	// (site.AnnounceRotation).
-	witness, _, err := site.AnnounceRotation(r.Context(), s.Site(), dsClient, discovery.KeyRotationRequest{
-		Domain:        domain,
-		OldKey:        oldPubKey,
-		NewKey:        newPubKey,
-		TransitionSig: transitionSig,
-		Timestamp:     timestamp,
-	}, resuming)
+	// ⭐ With no discovery service, or one this site never registered with, there
+	// is nobody to tell: the rotation finishes on the site alone and the answer
+	// says so, as `polis rotate-key` does (cli-go/pkg/cmd/rotate_key.go).
+	announced := "skipped"
+	var witness *discovery.Witness
+	if s.DiscoveryURL != "" && s.IsRegisteredWithDS() {
+		announced = "success"
+		// ⛔ Only a refusal drops the staged key; a lost answer keeps it
+		// (site.AnnounceRotation).
+		witness, _, err = site.AnnounceRotation(r.Context(), s.Site(), s.NewDSClient(r), discovery.KeyRotationRequest{
+			Domain:        domain,
+			OldKey:        oldPubKey,
+			NewKey:        newPubKey,
+			TransitionSig: transitionSig,
+			Timestamp:     timestamp,
+		}, resuming)
+	}
 	if errors.Is(err, site.ErrRotationDiverged) {
 		s.LogError("Key rotation not finished: %v", err)
 		http.Error(w, "Key rotation not finished: the discovery service holds neither this site's key nor the staged "+
@@ -309,6 +316,7 @@ func (s *Server) handleRotateKey(w http.ResponseWriter, r *http.Request) {
 		"key_history_epoch": keyEpoch,
 		"following_resign":  string(followResign),
 		"blessed_resign":    string(blessedResign),
+		"ds_rotation":       announced,
 	})
 
 	w.Header().Set("Content-Type", "application/json")
@@ -318,6 +326,7 @@ func (s *Server) handleRotateKey(w http.ResponseWriter, r *http.Request) {
 		"key_history_epoch": keyEpoch,
 		"following_resign":  string(followResign),
 		"blessed_resign":    string(blessedResign),
+		"ds_rotation":       announced,
 	})
 }
 
@@ -1360,14 +1369,12 @@ func stripFrontmatter(content string) string {
 	if !strings.HasPrefix(content, "---") {
 		return content
 	}
-	// Find the closing ---
-	rest := content[3:]
-	idx := strings.Index(rest, "\n---")
-	if idx < 0 {
+	// ⭐ The one rule for where a block ends (signing.SplitFrontmatter): a line
+	// that is exactly ---, so ---- or "--- x" inside the block closes nothing.
+	_, after, ok := signing.SplitFrontmatter(content)
+	if !ok {
 		return content
 	}
-	// Return everything after the closing ---
-	after := rest[idx+4:]
 	return strings.TrimLeft(after, "\n")
 }
 

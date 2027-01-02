@@ -856,7 +856,9 @@ record is permanent.**
 - **Publishing halts when failures look like one common cause**: when more than half of the sites Judge
   considers, and at least three, are unhealthy at once, or when at least three not-yet-reported sites fail
   the same check. While it holds, no *not-verified* observation is published, and when it lifts Judge
-  publishes only what is *still* wrong. ⛔ **The halt suspects Judge before the sites.**
+  publishes only what is *still* wrong. ⛔ **The halt suspects Judge before the sites.** ⚠️ Sites are examined at
+  different times of the day, to keep the load even, so a fault in Judge can be published about one or two sites
+  before three have failed the same check.
 - **A rolling budget** caps how many records Judge may publish in a day. A healthy fleet never gets near
   it.
 - **Settings are strict**: a set but invalid value stops the server from starting, rather than silently

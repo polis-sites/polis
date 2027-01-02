@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.83.0] - 2027-01-02
+
+### Fixed
+
+- **[CLI]** `polis render` by an older polis no longer puts back older shapes and themes. When a newer polis installed them, render leaves them as they are and says so.
+- **[Webapp]** Rotating your key in the app works with no Discovery Service, or on a site not registered with one. It used to stop halfway and could never finish. The app says no Discovery Service was told, as `polis rotate-key` does. A key left staged by an earlier try is finished by rotating again.
+- **[CLI]** A page no longer shows part of a post's frontmatter when a line inside it starts with `---`. Only a line that is exactly `---` ends the block, as when a signature is checked.
+
+### Docs
+
+- **[Docs]** A new guide, *Make polis your own*, lists every way to customize a site, simplest first: the app's settings, your AI, themes, rules and buttons, scripts, a website of your own, and hosting it yourself.
+- **[Docs]** The app manual and the get-started guide describe polis.pub's new signup: a handle, an email and a six-digit code, with no post to write first. Rotating your key in the app is listed among the things that work with no Discovery Service.
+
 ## [0.82.0] - 2026-12-29
 
 No changes to the CLI, the server or Tailor apart from the version.

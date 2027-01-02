@@ -5,6 +5,14 @@ All notable changes to the Go CLI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.83.0] - 2027-01-02
+
+### Fixed
+
+- **`polis render` by an older polis no longer puts back older shapes and themes.** When a newer polis installed them, render leaves them and the registry alone and says so.
+- **[Webapp] Rotating your key in the app works with no Discovery Service**, or on a site not registered with one. It used to stop halfway and could never finish. The app says no Discovery Service was told, as `polis rotate-key` does; a key left staged by an earlier try is finished by rotating again.
+- **A page no longer shows part of a post's frontmatter when a line inside it starts with `---`.** Only a line that is exactly `---` ends the block, as when a signature is checked.
+
 ## [0.82.0] - 2026-12-29
 
 No changes to the Go CLI, the server or Tailor apart from the version. This release changes documentation only: see the root `CHANGELOG.md`.

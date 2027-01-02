@@ -27,6 +27,7 @@ its design stops.
 | Page | What it is for |
 |---|---|
 | [The polis app](webapp/user/user-manual.md) | **start here**: writing and looking after your site in a browser |
+| [Make polis your own](general/guides/customize-polis.md) | every way to change it, from a setting in the app to hosting it yourself |
 | [Command reference](cli/user/command-reference.md) · [Policies](cli/user/policies.md) | install the CLI, and every command; who may comment on you |
 | [Connect your AI](webapp/user/connect-your-ai.md) · [MCP preferred](general/mcp-preferred.md) | let an AI assistant work on your site, under a permission you give and can withdraw |
 | [Themes](general/guides/themes.md) · [Put a button in a post](general/guides/buttons-in-posts.md) | switch or restyle your site's look; mark a link as a button |

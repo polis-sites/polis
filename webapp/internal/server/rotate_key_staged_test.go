@@ -4,6 +4,7 @@ package server
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -16,6 +17,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/discovery"
 	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	"github.com/polis-sites/polis/cli-go/pkg/site"
+	polisurl "github.com/polis-sites/polis/cli-go/pkg/url"
 )
 
 // rotationServer is a configured server pointed at a DS that counts calls and
@@ -31,7 +33,6 @@ func rotationServer(t *testing.T, dsStatus int) (*Server, *atomic.Int32) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	t.Cleanup(ds.Close)
-	s.DiscoveryURL = ds.URL
 	// A real site has a genesis key history, dated from .well-known's created.
 	wkPath := filepath.Join(s.DataDir, ".well-known", "polis")
 	var wk map[string]interface{}
@@ -50,7 +51,17 @@ func rotationServer(t *testing.T, dsStatus int) (*Server, *atomic.Int32) {
 	if _, err := site.WriteGenesisKeyHistory(s.Site()); err != nil {
 		t.Fatal(err)
 	}
+	useDS(t, s, ds.URL)
 	return s, &calls
+}
+
+// useDS points the server at a discovery service the site is registered with.
+func useDS(t *testing.T, s *Server, url string) {
+	t.Helper()
+	s.DiscoveryURL = url
+	if err := discovery.WriteRegistrationMarker(s.Site(), url, "test-site.polis.pub", ""); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func keyBytes(t *testing.T, s *Server) []byte {
@@ -171,7 +182,7 @@ func TestARotationResumesWhenTheDSAlreadyHoldsTheStagedKey(t *testing.T) {
 		_, _ = w.Write([]byte(`{}`))
 	}))
 	defer ds.Close()
-	s.DiscoveryURL = ds.URL
+	useDS(t, s, ds.URL)
 	w := httptest.NewRecorder()
 	s.handleRotateKey(w, httptest.NewRequest(http.MethodPost, "/api/rotate-key", nil))
 	if w.Code != http.StatusOK {
@@ -223,5 +234,77 @@ func TestARotatedKeyIsAlways0600AndNothingIsLeftStaged(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(s.DataDir, site.StagedKeyKey)); !os.IsNotExist(err) {
 		t.Error("a staged key was left after a completed rotation")
+	}
+}
+
+// With no discovery service, or one the site is not registered with, a rotation
+// finishes on the site alone, says nobody was told, and leaves nothing staged.
+// A key an earlier version of this handler left staged is finished too.
+func TestARotationWithNoDiscoveryServiceFinishesAndSaysSo(t *testing.T) {
+	for name, tc := range map[string]struct {
+		off, staged bool
+	}{
+		"none configured":                         {off: true},
+		"none configured, a key left staged":      {off: true, staged: true},
+		"configured, site not registered with it": {},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, calls := rotationServer(t, http.StatusOK)
+			if tc.off {
+				s.DiscoveryURL = ""
+			} else {
+				s.DiscoveryURL = strings.Replace(s.DiscoveryURL, "127.0.0.1", "localhost", 1) // no marker for this one
+			}
+			before := keyBytes(t, s)
+			var staged []byte
+			if tc.staged {
+				priv, _, err := signing.GenerateKeypair()
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := site.StageRotationKey(context.Background(), s.Site(), priv); err != nil {
+					t.Fatal(err)
+				}
+				staged = priv
+			}
+			w := httptest.NewRecorder()
+			s.handleRotateKey(w, httptest.NewRequest(http.MethodPost, "/api/rotate-key", nil))
+			if w.Code != http.StatusOK {
+				t.Fatalf("rotate-key = %d: %s", w.Code, w.Body.String())
+			}
+			var resp map[string]any
+			if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
+				t.Fatal(err)
+			}
+			if resp["ds_rotation"] != "skipped" {
+				t.Errorf("ds_rotation = %v; want skipped", resp["ds_rotation"])
+			}
+			if calls.Load() != 0 {
+				t.Errorf("a discovery service was called %d times", calls.Load())
+			}
+			after := keyBytes(t, s)
+			if bytes.Equal(after, before) {
+				t.Error("the key did not change")
+			}
+			if staged != nil && !bytes.Equal(after, staged) {
+				t.Error("the staged key was not the one installed")
+			}
+			if _, err := os.Stat(filepath.Join(s.DataDir, site.StagedKeyKey)); !os.IsNotExist(err) {
+				t.Error("a staged key was left behind")
+			}
+			if err := site.VerifyChain(chainOf(t, s), polisurl.ExtractDomain(s.GetBaseURL())); err != nil {
+				t.Errorf("the key history does not verify: %v", err)
+			}
+		})
+	}
+}
+
+// A completed announcement says so.
+func TestARotationTheDiscoveryServiceTookSaysSo(t *testing.T) {
+	s, calls := rotationServer(t, http.StatusOK)
+	w := httptest.NewRecorder()
+	s.handleRotateKey(w, httptest.NewRequest(http.MethodPost, "/api/rotate-key", nil))
+	if w.Code != http.StatusOK || calls.Load() == 0 || !strings.Contains(w.Body.String(), `"ds_rotation":"success"`) {
+		t.Errorf("rotate-key = %d, DS calls %d: %s", w.Code, calls.Load(), w.Body.String())
 	}
 }

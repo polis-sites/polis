@@ -143,6 +143,7 @@ var hostAnswers = map[string]hostAnswer{
 		"success": hBool("Always true."), "public_key": hStr("The new identity key."),
 		"key_history_epoch": hNum("Its place in the key history."),
 		"following_resign":  hStr("How re-signing the follow list went."), "blessed_resign": hStr("How re-signing the blessed comments went."),
+		"ds_rotation": hStr("success when the discovery service took the new key; skipped when the site uses none or is not registered with it."),
 	})},
 	"pub.polis.site.projections": {output: hOut(map[string]any{
 		"projections":       hArr("The websites authorised to display this site, newest first.", projectionAnswer),

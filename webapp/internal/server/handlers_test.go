@@ -985,6 +985,11 @@ func TestStripFrontmatter(t *testing.T) {
 			expected: "",
 		},
 		{
+			name:     "a line that only starts with --- closes nothing",
+			input:    "---\ntitle: Hello\n----\n--- x\n---\nBody.\n\n---\n\nMore.",
+			expected: "Body.\n\n---\n\nMore.",
+		},
+		{
 			name:     "only frontmatter",
 			input:    "---\ntitle: Hello\n---\n",
 			expected: "",
@@ -2094,9 +2099,9 @@ func TestHandleRotateKey_NoBaseURL(t *testing.T) {
 	}
 }
 
-func TestHandleRotateKey_Success(t *testing.T) {
+func TestHandleRotateKey_NoAnswerFromTheDiscoveryService(t *testing.T) {
 	s := newConfiguredServer(t)
-	s.DiscoveryURL = "" // Will cause DS call to fail at network level
+	useDS(t, s, "http://127.0.0.1:1") // nothing listens there
 
 	// Save old key for comparison
 	oldPubKey := strings.TrimSpace(string(s.PublicKey))
@@ -2106,7 +2111,7 @@ func TestHandleRotateKey_Success(t *testing.T) {
 
 	s.handleRotateKey(w, req)
 
-	// DS call will fail since there's no real discovery service. ⛔ No answer
+	// The DS call fails: nothing listens at its address. ⛔ No answer
 	// is not a refusal: it is unknown whether the DS took the key, so the
 	// rotation is pending (503) and the staged key is kept.
 	if w.Code != http.StatusServiceUnavailable {

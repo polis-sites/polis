@@ -17,7 +17,7 @@ of the page.
 - Branding, not navigation, and it carries no notification dot.
 - A site's own pages and its owner app carry the **site's** mark and name, never the polis wordmark.
 
-**Tagline:** "yours, truly". It is in polis.pub's title, and it closes the front page's letter: *"Yours, truly."*
+**Tagline:** "yours, truly". It signs off what you write in the app, and the footer of older sites' pages.
 
 ## Type
 

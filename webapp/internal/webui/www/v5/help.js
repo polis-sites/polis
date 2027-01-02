@@ -195,7 +195,7 @@
     "topics": [
       [
         "What does signed mean?",
-        "Your site holds a key only you control. Each post and comment carries a signature made with it, so a copy anywhere can be checked against your site, and nobody can put words in your name."
+        "Your site has a key of its own, and each post and comment carries a signature made with it, so a copy anywhere can be checked against your site. On polis.pub, we keep the key for you; on your own server, you hold it."
       ],
       [
         "Who owns my site?",

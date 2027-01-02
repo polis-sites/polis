@@ -207,6 +207,10 @@
     // An old notification link's fragment goes to its place first.
     var fromHash = legacyHash(root.location.hash);
     if (fromHash) root.history.replaceState(null, '', fromHash);
+    // A new owner arrives at …#welcome, once: help opens on kay's introduction
+    // to polis, and the fragment goes, so a reload does not open it again.
+    var welcome = root.location.hash === '#welcome';
+    if (welcome) root.history.replaceState(null, '', root.location.pathname + root.location.search);
 
     // ── hints (1.16): one at a time, gone after 2.8s or the next click ──
     var hintTimer = 0;
@@ -649,6 +653,7 @@
       var r = route(root.location.pathname), sec = r.home ? HOME : r.section;
       // ⭐ /_/ shows the section in place, with no second redirect (3.9).
       go(sec, { push: false, sentence: r.sentence, group: r.group });
+      if (welcome) openHelp('polis');
       dots();
     })();
   }

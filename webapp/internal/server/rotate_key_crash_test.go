@@ -91,7 +91,7 @@ func TestARotationCrashedBeforeTheHistoryWriteIsFinishedAndTheChainVerifies(t *t
 	s.LoadKeys()
 
 	ds, posts := signedHistoryDS(t, oldPub, strings.TrimSpace(string(newPubSSH)))
-	s.DiscoveryURL = ds.URL
+	useDS(t, s, ds.URL)
 	w := httptest.NewRecorder()
 	s.handleRotateKey(w, httptest.NewRequest(http.MethodPost, "/api/rotate-key", nil))
 	if w.Code != http.StatusOK {

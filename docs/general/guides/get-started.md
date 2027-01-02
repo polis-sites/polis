@@ -32,8 +32,8 @@ your `PATH` if it says to.
 
 ## 1 · On polis.pub
 
-1. Go to [polis.pub](https://polis.pub). Write something, pick a handle and enter your email address.
-2. Click the link in the email polis.pub sends you. Your site is `https://<handle>.polis.pub`, and you're in its app.
+1. Go to [polis.pub](https://polis.pub). Under *Host it for me*, pick a handle and enter your email address.
+2. Type in the six-digit code polis.pub emails you, or click the link in that email. Your site is `https://<handle>.polis.pub`, and you're in its app.
 3. Check it from anywhere, if you have polis installed: `polis validate https://<handle>.polis.pub`.
 
 **Your key** is made and held by polis.pub, which signs for you. You can download your whole site, key included, at any

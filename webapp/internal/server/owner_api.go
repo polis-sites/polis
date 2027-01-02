@@ -52,7 +52,7 @@ func (s *Server) ownerRoutes() []api.HostRoute {
 			Type: "pub.polis.site", Action: "rotate_key", Method: "POST", Path: sitePath + "/key/rotate",
 			Summary: "Replace the site's signing key",
 			Description: "Makes a new identity key, signs the handover with the old one, records it in the site's " +
-				"key history and tells the discovery service. What the old key signed still verifies through the " +
+				"key history and tells the discovery service, when the site is registered with one. What the old key signed still verifies through the " +
 				"history. Owner only, on the owner's own sign-in: no token can do it.",
 			Auth: apidesc.AuthOwner, Scope: apidesc.ScopeFull, OwnerOnly: true, SignInOnly: true,
 			Write: true, Signs: true,

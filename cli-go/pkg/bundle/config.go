@@ -10,6 +10,9 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/polis-sites/polis/cli-go/pkg/atomicfile"
@@ -361,6 +364,60 @@ func (r *BundleRegistry) RecordInstalledVersions(b *Bundle) {
 			entry.ThemeVersions[name] = th.Version
 		}
 	}
+}
+
+// NewerThan names every shape and theme the registry records at a later version
+// than b ships, sorted, as "pub.polis.shapes.v5 0.3.24 (this polis has 0.3.23)".
+// Not empty means a newer polis installed them, and this one must not replace
+// them. A version that is not dotted numbers is never called newer.
+func (r *BundleRegistry) NewerThan(b *Bundle) []string {
+	entry := r.FindInstalledBundle(b.Name)
+	if entry == nil {
+		return nil
+	}
+	var newer []string
+	add := func(name, installed, shipped string) {
+		if versionLater(installed, shipped) {
+			newer = append(newer, fmt.Sprintf("%s %s (this polis has %s)", name, installed, shipped))
+		}
+	}
+	for name, sh := range b.Shapes {
+		if sh != nil {
+			add(name, entry.ShapeVersions[name], sh.Version)
+		}
+	}
+	for name, th := range b.Themes {
+		if th != nil {
+			add(name, entry.ThemeVersions[name], th.Version)
+		}
+	}
+	sort.Strings(newer)
+	return newer
+}
+
+// versionLater reports whether a is a later dotted-number version than b. False
+// when either is not one.
+func versionLater(a, b string) bool {
+	as, aok := versionNumbers(a)
+	bs, bok := versionNumbers(b)
+	return aok && bok && slices.Compare(as, bs) > 0
+}
+
+// versionNumbers splits a dotted-number version, without trailing zeros, so 0.3
+// and 0.3.0 are equal.
+func versionNumbers(v string) ([]int, bool) {
+	var nums []int
+	for _, part := range strings.Split(v, ".") {
+		n, err := strconv.Atoi(part)
+		if err != nil {
+			return nil, false
+		}
+		nums = append(nums, n)
+	}
+	for len(nums) > 0 && nums[len(nums)-1] == 0 {
+		nums = nums[:len(nums)-1]
+	}
+	return nums, true
 }
 
 // NeedsRefresh returns true if the bundle's currently-shipped shape/theme

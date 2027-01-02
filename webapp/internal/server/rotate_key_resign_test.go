@@ -28,7 +28,7 @@ func TestHandleRotateKeyResignsTheFollowFileAndBlessingList(t *testing.T) {
 		w.Write([]byte(`{}`))
 	}))
 	defer ds.Close()
-	s.DiscoveryURL = ds.URL
+	useDS(t, s, ds.URL)
 
 	// A real site has a genesis key history, which a rotation appends to.
 	wkPath := filepath.Join(s.DataDir, ".well-known", "polis")

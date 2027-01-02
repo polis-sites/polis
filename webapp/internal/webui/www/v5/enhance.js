@@ -811,7 +811,7 @@
         var ro = await api.post('/v1/site/key/rotate', {});
         b.disabled = false;
         if (!ro.ok) return failed(ro);
-        hint('Your new key is in place.');
+        hint('Your new key is in place.' + (ro.data && ro.data.ds_rotation === 'skipped' ? ' No Discovery Service was told: this site uses none, or is not registered with it.' : ''));
         return load();
       }
       case 'download': {

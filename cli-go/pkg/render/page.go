@@ -30,6 +30,7 @@ import (
 	"github.com/polis-sites/polis/cli-go/pkg/license"
 	"github.com/polis-sites/polis/cli-go/pkg/metadata"
 	"github.com/polis-sites/polis/cli-go/pkg/postpath"
+	"github.com/polis-sites/polis/cli-go/pkg/signing"
 	"github.com/polis-sites/polis/cli-go/pkg/site"
 	"github.com/polis-sites/polis/cli-go/pkg/template"
 	"github.com/polis-sites/polis/cli-go/pkg/theme"
@@ -1414,22 +1415,15 @@ func (r *PageRenderer) buildURL(path string) string {
 // parseFrontmatter extracts frontmatter fields from content.
 func parseFrontmatter(content string) map[string]string {
 	result := make(map[string]string)
-	content = strings.TrimSpace(content)
-	if !strings.HasPrefix(content, "---") {
+	// ⭐ The one rule for where a block ends (signing.SplitFrontmatter): a line
+	// that is exactly ---, so ---- or "--- x" inside the block closes nothing.
+	lines, _, ok := signing.SplitFrontmatter(strings.TrimSpace(content))
+	if !ok {
 		return result
 	}
-
-	// Find end of frontmatter
-	end := strings.Index(content[3:], "\n---")
-	if end == -1 {
-		return result
-	}
-
-	fm := content[4 : end+3]
-	lines := strings.Split(fm, "\n")
 
 	for _, line := range lines {
-		if strings.HasPrefix(line, "  ") || strings.HasPrefix(line, "\t") {
+		if signing.IsNestedLine(line) {
 			continue // Skip nested items
 		}
 		parts := strings.SplitN(line, ":", 2)
@@ -1472,16 +1466,11 @@ func yamlUnquote(v string) string {
 // stripFrontmatter removes frontmatter from content.
 func stripFrontmatter(content string) string {
 	content = strings.TrimSpace(content)
-	if !strings.HasPrefix(content, "---") {
+	_, body, ok := signing.SplitFrontmatter(content)
+	if !ok {
 		return content
 	}
-
-	end := strings.Index(content[3:], "\n---")
-	if end == -1 {
-		return content
-	}
-
-	return strings.TrimSpace(content[end+7:])
+	return strings.TrimSpace(body)
 }
 
 // parseNestedField extracts a nested field value from frontmatter.

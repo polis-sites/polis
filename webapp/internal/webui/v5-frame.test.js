@@ -176,6 +176,15 @@ test('faq is kay orienting someone to polis, with the docs inside it', () => {
   }
 });
 
+// A new owner arrives at …#welcome: help opens on that introduction once, since
+// the fragment is taken off the address before anything is drawn.
+test('#welcome opens the introduction, and is gone from the address first', () => {
+  const src = require('fs').readFileSync(path.join(www, 'frame.js'), 'utf8');
+  const gone = src.indexOf("if (welcome) root.history.replaceState("), opens = src.indexOf("if (welcome) openHelp('polis')");
+  assert.ok(gone > 0 && opens > gone);
+  assert.doesNotMatch(JSON.stringify(help), /only you control/, 'on polis.pub, polis.pub holds the key');
+});
+
 // ⭐ Invite: the follow link for a site polis.pub doesn't host, and why
 // the email fields give way, saying when inviting by email opens again.
 test('invite: the follow link, and when inviting by email opens again', () => {

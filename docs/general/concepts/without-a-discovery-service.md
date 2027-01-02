@@ -39,7 +39,7 @@ Everything polis does falls into one of three groups:
 | **Following** | The signed follow list is written on the follower's own site, after reading the other site's `.well-known/polis` directly (`cli-go/pkg/following/social.go`). |
 | **The following feed** (posts) | With no DS, `polis discover` and the owner app of a site you run yourself (`polis serve`) read each followed site's own public index, `content/pub.polis.core/index.jsonl`, which a polis server and a static host both serve (`cli-go/pkg/feed/direct.go`). See [the following feed without one](#the-following-feed-without-one), below. |
 | **Verifying** | A signature is checked against the key the site publishes, and an older one through the site's own key history, with no DS call (`polis validate`; [key history](../../signet/spec/key-history.md)). |
-| **Rotating your key with the CLI** | `polis rotate-key` records the handover in the site's own key history. With no DS, or a site not registered with one, it skips telling the DS and says so (`cli-go/pkg/cmd/rotate_key.go`). |
+| **Rotating your key**, in the owner app or with `polis rotate-key` | The handover is recorded in the site's own key history. With no DS, or a site not registered with one, both skip telling the DS and say so (`webapp/internal/server/handlers.go`, `cli-go/pkg/cmd/rotate_key.go`). |
 | **Your site's Atom feed** (`/feed.xml`) | A v5 site's `feed.xml` (Atom, its newest posts in full) is written by the render beside its pages, from its own signed posts ([shapes](shapes.md#the-feed-feedxml)). Any feed reader can follow it. |
 | **The licence** | A site's terms are a signed file on the site, and every surface that states them is generated from it. |
 | **Showing blessed comments on your own posts** | They are shown from your site's own signed blessing list (`content/pub.polis.core/comment/blessed.json`). |
@@ -57,7 +57,6 @@ Everything polis does falls into one of three groups:
 | **Comments in the following feed** | Read directly, the feed carries posts only. | **Yes.** The index the feed already reads lists the site's comments too, each with the post it replies to. The direct reader skips them. |
 | **Follows and blessings in the following feed** | With a DS, the feed also carries what the people you follow followed and blessed, from its event stream. | **Yes.** Each followed site publishes both as signed files: its follow list (`content/pub.polis.core/follow/following.json`) and its blessing list (`content/pub.polis.core/comment/blessed.json`). Nothing reads them for the feed yet. |
 | **Your followers finding you after a move** | `polis branch announce` presents the handover in the new site's key history, the old key signing over to the new one, and the DS checks it against the key it saw the old site holding, then publishes a `pub.polis.site.branched` event (`cli-go/pkg/cmd/branch_announce.go`). A follower's software learns of the move by asking the DS for it. Nothing on the old site points to the new one. | Only where the old site is still yours to change: it could name its new address. A site you left, on polis.pub say, has no such pointer. |
-| **Rotating your key in the owner app** | The owner app always tells the DS first, and the rotation fails if it cannot. | **Yes, and today: use the CLI.** `polis rotate-key` skips that step when there is no DS. |
 
 ### What a comment count means
 
